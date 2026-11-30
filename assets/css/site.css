@@ -829,8 +829,17 @@ iframe{max-width:100%}
 .rv-more summary{cursor:pointer;padding:13px 0;font-size:14px;font-weight:700;color:var(--graphite);list-style:none;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .rv-more summary .muted{font-weight:600;font-size:12.5px}
 .rv-more summary::-webkit-details-marker{display:none}
-.rv-more summary::before{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--concrete-2);color:var(--graphite);font-size:15px;font-weight:800}
-.rv-more[open] summary::before{content:"–"}
+.rv-more summary::before{
+  content:"";
+  flex:0 0 20px;
+  height:20px;
+  border-radius:50%;
+  color:var(--graphite);
+  background:
+    linear-gradient(currentColor,currentColor) center / 8px 2px no-repeat,
+    linear-gradient(currentColor,currentColor) center / 2px 8px no-repeat var(--concrete-2);
+}
+.rv-more[open] summary::before{background-size:8px 2px,0 0}
 .rv-more[open] summary{border-bottom:1px solid var(--concrete-2);margin-bottom:14px}
 .rv-more-body{padding-bottom:16px}
 .rv-card{padding:22px}
