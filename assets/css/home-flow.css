@@ -131,20 +131,29 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 
 .page-home #event-gallery { padding-block: var(--home-section-space); }
 .home-gallery-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 20px;
-  margin-top: 12px;
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  width: min(100%, 304px);
+  margin-top: 16px;
+  padding: 4px;
+  border: 1px solid var(--concrete-2);
+  border-radius: var(--radius-lg);
+  background: var(--concrete);
 }
 .home-gallery-nav a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
+  justify-content: center;
   min-height: 44px;
-  color: var(--cobalt-2);
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: 15px;
+  font-weight: 800;
 }
+.home-gallery-nav a:hover { background: var(--white); color: var(--cobalt-2); }
+.home-gallery-nav a[aria-selected="true"] { background: var(--cobalt); color: var(--white); }
 .home-gallery-venue {
   padding: clamp(18px, 4vw, 44px);
   background: var(--white);
@@ -157,7 +166,8 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 
 .home-gallery-more { margin-top: 24px; border: 1px solid var(--concrete-2); border-radius: var(--radius-lg); background: var(--white); }
 .home-gallery-more > summary { min-height: 52px; padding: 16px 20px; cursor: pointer; color: var(--cobalt-2); font-weight: 700; }
-.home-gallery-more[open] > .event-photo-grid { padding: 0 20px 20px; }
+.home-gallery-more[open] > :is(.event-photo-grid, .home-gallery-more-content) { padding: 0 20px 20px; }
+.home-gallery-more-content > div + div { margin-top: 28px; }
 .home-footer { padding-bottom: max(32px, env(safe-area-inset-bottom)); }
 .home-footer .logo .en { white-space: nowrap; }
 .home-footer .footer-grid { grid-template-columns: minmax(0, 1.8fr) 1fr 1fr; }
@@ -176,7 +186,7 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
   .home-intro-text { margin-top: 12px; }
   .home-footer .footer-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
   .home-footer .footer-grid > div { grid-column: 1 / -1; }
-  .home-gallery-more[open] > .event-photo-grid { padding: 0 12px 12px; }
+  .home-gallery-more[open] > :is(.event-photo-grid, .home-gallery-more-content) { padding: 0 12px 12px; }
 }
 @media (max-width: 360px) {
   .page-home .df-form { grid-template-columns: minmax(0, 1fr); gap: 14px; }

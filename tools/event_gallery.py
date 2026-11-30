@@ -1,5 +1,6 @@
 """Build the published event galleries for the homepage and both venues."""
 from pathlib import Path
+from html import escape
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -78,7 +79,7 @@ RECENT_PHOTOS = [
 ]
 CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
 HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
-SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=d53d552cf0ab"></script>'
+SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=83aebdd3328e"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
     ('함께 나누는 식사', '파티 장식이 있는 공간에서 식사를 나누는 참석자들'),
@@ -103,9 +104,10 @@ PHOTOS = [(directory, i, title, alt)
           for directory, group in [(RECENT_ASSET_DIR,RECENT_PHOTOS),(FOLDER_ASSET_DIR,FOLDER_PHOTOS),(ASSET_DIR,ORIGINAL_PHOTOS)]
           for i,(title,alt) in enumerate(group,1)]
 
-def event_photo_grid(asset_dir, photos, featured):
+def event_photo_grid(asset_dir, photos, featured, caption=''):
+    caption_attr = f' data-event-caption="{escape(caption)}"' if caption else ''
     cards = {
-        i: f'<figure class="event-photo"><a href="{asset_dir}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{asset_dir}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
+        i: f'<figure class="event-photo"><a href="{asset_dir}/photo-{i:02}.webp" data-event-photo{caption_attr} data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{asset_dir}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
         for i, title, alt in photos
     }
     preview = ''.join(cards[i] for i in featured)
@@ -152,6 +154,45 @@ def navy_linen_gallery(heading_tag='h3'):
 <!-- NAVY_LINEN_GALLERY_END -->'''
 
 
+
+def home_second_gallery():
+    sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
+                         for label, url in FAN_MEETING_SOURCES)
+    albums = [
+        ('table-lighting-gallery', '기본 가구와 조명 배치',
+         TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, 8,
+         '메가스팟 건대 2호 · 기본 가구와 조명 배치', ''),
+        ('fan-meeting-gallery', '라키 데뷔 3주년 팬미팅',
+         FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, 17,
+         '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅',
+         f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>'),
+        ('navy-linen-gallery', '네이비 연회 세팅',
+         NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, 1,
+         f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', ''),
+    ]
+    previews, sections = [], []
+    remaining = 0
+    for album_id, heading, directory, photos, featured, caption, extra in albums:
+        preview, more = event_photo_grid(directory, photos, (featured,), caption)
+        previews.append(preview)
+        remaining += len(photos) - 1
+        footer = f'\n          {extra}' if extra else ''
+        sections.append(f'''<div id="{album_id}">
+          <h4 class="h-m mb-2">{heading}</h4>
+          <div class="event-photo-grid">{more}</div>{footer}
+        </div>''')
+    more_sections = '\n            '.join(sections)
+    return f'''<div data-event-gallery>
+        <div class="home-event-preview">{''.join(previews)}</div>
+        <p class="tiny muted mt-3"><strong>네이비 세팅 시안</strong> · {NAVY_LINEN_NOTE}</p>
+        <details class="home-gallery-more">
+          <summary>사진 {remaining}장 더 보기</summary>
+          <div class="home-gallery-more-content">
+            {more_sections}
+          </div>
+        </details>
+      </div>'''
+
 def event_gallery_section():
     featured = [(ASSET_DIR, 5), (FOLDER_ASSET_DIR, 4), (FOLDER_ASSET_DIR, 2)]
     by_key = {photo[:2]: photo for photo in PHOTOS}
@@ -168,9 +209,9 @@ def event_gallery_section():
   <div class="container">
     <div class="section-head">
       <h2 class="h-l" id="home-gallery-title">호점별 공간 사진</h2>
-      <nav class="home-gallery-nav" aria-label="호점별 사진 바로가기">
-        <a href="#gallery-gundae-1">1호점 사진</a>
-        <a href="#gallery-gundae-2">2호점 사진</a>
+      <nav class="home-gallery-nav" data-home-gallery-tabs aria-label="사진 호점 선택">
+        <a href="#gallery-gundae-1" id="gallery-gundae-1-tab">1호점 사진</a>
+        <a href="#gallery-gundae-2" id="gallery-gundae-2-tab">2호점 사진</a>
       </nav>
     </div>
 
@@ -190,9 +231,7 @@ def event_gallery_section():
         <h3 class="h-l" id="gallery-gundae-2-title">건대 2호점</h3>
         <p>팬미팅 현장과 기본 가구·조명 배치, 연회 세팅 시안</p>
       </header>
-      {fan_meeting_gallery('h4')}
-      {table_lighting_gallery('h4')}
-      {navy_linen_gallery('h4')}
+      {home_second_gallery()}
     </section>
   </div>
 </section>

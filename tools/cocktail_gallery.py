@@ -12,7 +12,7 @@ ROOT=Path(__file__).resolve().parents[1]
 ASSET_DIR='/assets/img/cocktail/field/20261102'
 HOME_PHOTO=ASSET_DIR+'/home-bartender.jpg'
 CSS_LINK='<link rel="stylesheet" href="/assets/css/cocktail-field.css?v=20261102a">'
-SCRIPT_LINK='<script src="/assets/js/event-gallery.js?v=20261102b"></script>'
+SCRIPT_LINK='<script src="/assets/js/event-gallery.js?v=83aebdd3328e"></script>'
 PHOTOS=[
     (2, '칵테일 현장 제조','바텐더들이 지거로 계량하며 파란색 칵테일을 준비하는 모습'),
     (3, '웰컴 드링크 세팅','리본과 꽃 장식으로 준비한 웰컴 드링크 잔'),
