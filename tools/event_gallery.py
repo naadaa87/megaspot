@@ -8,18 +8,15 @@ FOLDER_ASSET_DIR = '/assets/img/events/20261102-folder'
 RECENT_ASSET_DIR = '/assets/img/events/20261104-wine-setting'
 FAN_MEETING_ASSET_DIR = '/assets/img/events/20261128-fanmeeting'
 FAN_MEETING_PHOTOS = [
-    ('팬미팅 기념 촬영', '팬미팅이 열린 홀에서 미소 짓는 라키'),
-    ('창가 간식 코너', '창가에 설치한 팬미팅 간식 코너'),
-    ('간식 배식 코너', '간식을 준비하는 배식 코너'),
-    ('핑거푸드 세팅', '컵에 담은 간식과 핑거푸드 테이블'),
-    ('포스터와 기념품', '포스터를 붙인 벽과 기념품 테이블'),
-    ('메가스팟 건대 2호 입구', '메가스팟 2호점 간판과 출입구'),
-    ('팬미팅 간식 시간', '창가에서 간식을 든 라키'),
-    ('마이크로 전하는 인사', '메가스팟 건대 2호에서 마이크를 든 라키'),
-    ('테이블에서 기념 촬영', '간식 테이블에서 기념 포즈를 취한 라키'),
-    ('팬미팅 포스터', '솔로 데뷔 3주년 팬미팅 안내 포스터'),
-    ('팬미팅 간식 구성', '테이블에 준비된 김밥과 간식'),
-    ('풍선으로 꾸민 창가', '창가와 천장에 설치한 노란 풍선 장식'),
+    (2, '창가 간식 코너', '창가에 설치한 팬미팅 간식 코너'),
+    (3, '간식 배식 코너', '간식을 준비하는 배식 코너'),
+    (4, '핑거푸드 세팅', '컵에 담은 간식과 핑거푸드 테이블'),
+    (5, '포스터와 기념품', '포스터를 붙인 벽과 기념품 테이블'),
+    (6, '메가스팟 건대 2호 입구', '메가스팟 2호점 간판과 출입구'),
+    (8, '마이크로 전하는 인사', '메가스팟 건대 2호에서 마이크를 든 라키'),
+    (10, '팬미팅 포스터', '솔로 데뷔 3주년 팬미팅 안내 포스터'),
+    (11, '팬미팅 간식 구성', '테이블에 준비된 김밥과 간식'),
+    (12, '풍선으로 꾸민 창가', '창가와 천장에 설치한 노란 풍선 장식'),
 ]
 FAN_MEETING_SOURCES = [
     ('Kelly · 현장 사진', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'),
@@ -82,13 +79,13 @@ PHOTOS = [(directory, i, title, alt)
           for i,(title,alt) in enumerate(group,1)]
 
 def fan_meeting_gallery():
-    cards = [
-        f'<figure class="event-photo"><a href="{FAN_MEETING_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{FAN_MEETING_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
-        for i, (title, alt) in enumerate(FAN_MEETING_PHOTOS, 1)
-    ]
-    featured = (1, 7, 11)
+    cards = {
+        i: f'<figure class="event-photo"><a href="{FAN_MEETING_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{FAN_MEETING_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
+        for i, title, alt in FAN_MEETING_PHOTOS
+    }
+    featured = (2, 8, 12)
     preview = ''.join(cards[i] for i in featured)
-    more = ''.join(card for i, card in enumerate(cards) if i not in featured)
+    more = ''.join(card for i, card in cards.items() if i not in featured)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
     return f'''<!-- FAN_MEETING_GALLERY_START -->
