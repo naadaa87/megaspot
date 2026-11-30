@@ -146,6 +146,11 @@
       btn.addEventListener('click', function(){ setMenu(!nav.classList.contains('open')); });
       nav.addEventListener('click', function(e){ if(e.target.closest('a')) setMenu(false); });
       document.addEventListener('keydown', function(e){ if(e.key==='Escape' && nav.classList.contains('open')){ setMenu(false); btn.focus(); } });
+      if(nav.classList.contains('gnb-mobile-nav')){
+        var dateLink=$('[data-close-mobile-nav]');
+        if(dateLink) dateLink.addEventListener('click', function(){ if(nav.classList.contains('open')) setMenu(false); });
+        window.matchMedia('(min-width: 900px)').addEventListener('change', function(e){ if(e.matches && nav.classList.contains('open')) setMenu(false); });
+      }
     }
     // current page marking
     var path=location.pathname.replace(/index\.html$/,'');

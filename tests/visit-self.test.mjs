@@ -114,9 +114,9 @@ test('신청 받는 시간 설정', async t => {
   assert.equal((await f.call('slots?space=both')).json.enabled, false);
 });
 
-test('고객 메뉴 곳곳에 사전답사 신청과 카톡문의가 있다', () => {
-  assert.match(read('tools/site-chrome/partials/header.html'), /href="\/visit\/"/);
-  assert.match(read('tools/site-chrome/partials/mobile-nav.html'), /href="\/visit\/"/);
+test('홈·공간·예약·안내 화면에서 사전답사 신청과 카톡문의에 접근할 수 있다', () => {
+  assert.match(read('tools/site-chrome/partials/footer.html'), /href="\/visit\/">사전답사 신청<\/a>[^<]*<a [^>]*data-kakao>카톡문의/);
+  assert.match(read('guide/index.html').split('</main>')[0], /href="\/visit\/">사전답사 신청/);
   for (const sp of ['megaspot-gundae', 'megaspot-gundae-2']) {
     const h = read(`spaces/${sp}/index.html`);
     assert.match(h, new RegExp(`href="/visit/\\?space=${sp}">사전답사 신청</a><a class="btn btn-kakao"`));

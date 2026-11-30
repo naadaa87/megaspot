@@ -4,8 +4,8 @@
 //   node tools/site-chrome/build.mjs --check   → 맞지 않는 화면이 있으면 목록을 보이고 1로 끝남 (테스트용)
 //
 // 고치는 곳은 tools/site-chrome/partials/ 한 군데입니다.
-//   header.html       <header class="site-header"> … </header>
-//   mobile-nav.html   <nav class="mobile-nav" id="mobile-nav"> … </nav>
+//   header.html       <header class="site-header gnb-header"> … </header>
+//   mobile-nav.html   <nav class="mobile-nav gnb-mobile-nav" id="mobile-nav"> … </nav>
 //   footer.html       <footer class="site-footer"> … </footer>
 //   그 밖의 파일      화면 안의 <!-- include:이름 --> … <!-- /include:이름 --> 자리
 // 화면마다 다른 값(예: 출장 케이터링 화면의 상담 전화)은 pages.json 의 replace 로 바꿉니다.
@@ -22,8 +22,8 @@ const partial = name => read(join(HERE, 'partials', name + '.html')).replace(/\n
 const PAGES = existsSync(join(HERE, 'pages.json')) ? JSON.parse(read(join(HERE, 'pages.json'))) : {};
 
 const BLOCKS = [
-  ['header', /<header class="site-header">[\s\S]*?<\/header>/],
-  ['mobile-nav', /<nav class="mobile-nav" id="mobile-nav"[\s\S]*?<\/nav>/],
+  ['header', /<header class="site-header(?: (?:home-header|gnb-header))?">[\s\S]*?<\/header>/],
+  ['mobile-nav', /<nav class="mobile-nav(?: (?:home-mobile-nav|gnb-mobile-nav))?" id="mobile-nav"[\s\S]*?<\/nav>/],
   ['footer', /<footer class="site-footer">[\s\S]*?<\/footer>/],
 ];
 

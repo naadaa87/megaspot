@@ -6,12 +6,6 @@
   const result = document.getElementById('df-result');
   if (!M || !form || !result) return;
 
-  const menuButton = document.querySelector('.home-header .menu-btn');
-  const dateLink = document.querySelector('.home-date-link');
-  dateLink?.addEventListener('click', function () {
-    if (menuButton?.getAttribute('aria-expanded') === 'true') menuButton.click();
-  });
-
   const dateField = document.getElementById('df-date');
   const startField = document.getElementById('df-start');
   const hoursField = document.getElementById('df-hours');

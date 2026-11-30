@@ -17,9 +17,33 @@ test('스크립트·스타일 판 번호가 파일 내용과 맞다', () => {
   assert.equal(r.code, 0, r.out);
 });
 
-test('머리말과 모바일 메뉴에 나의 예약확인이 있다', () => {
-  const header = readFileSync(new URL('../tools/site-chrome/partials/header.html', import.meta.url), 'utf8');
-  assert.match(header, /class="hdr-my" href="\/my-booking\/"/);
-  const nav = readFileSync(new URL('../tools/site-chrome/partials/mobile-nav.html', import.meta.url), 'utf8');
-  assert.match(nav, /href="\/my-booking\/"/);
+test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메뉴가 있다', () => {
+  const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const header = read('tools/site-chrome/partials/header.html').trimEnd();
+  const mobile = read('tools/site-chrome/partials/mobile-nav.html').trimEnd();
+  assert.match(header, /<header class="site-header gnb-header">/);
+  assert.match(mobile, /<nav class="mobile-nav gnb-mobile-nav" id="mobile-nav"/);
+  for (const path of [
+    'index.html',
+    'spaces/megaspot-gundae/index.html',
+    'spaces/megaspot-gundae-2/index.html',
+    'spaces/megaspot-gundae/pricing/index.html',
+    'spaces/megaspot-gundae-2/pricing/index.html',
+    'inquiry/index.html',
+    'guide/index.html',
+  ]) {
+    const page = read(path);
+    assert.ok(page.includes(header), path + ' 머리말');
+    assert.ok(page.includes(mobile), path + ' 모바일 메뉴');
+  }
+  const links = ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/#help', '/my-booking/'];
+  for (const href of links) {
+    assert.ok(header.includes('href="' + href + '"'), href);
+    assert.ok(mobile.includes('href="' + href + '"'), href);
+  }
+  assert.match(header, /class="gnb-booking-link" href="\/my-booking\/"/);
+  assert.match(header, /class="[^"]*\bgnb-date-link\b[^"]*" href="\/#date-first" data-close-mobile-nav/);
+  const home = read('index.html');
+  assert.match(home, /id="date-first"/);
+  assert.match(home, /id="help"/);
 });

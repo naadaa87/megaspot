@@ -25,15 +25,16 @@ test('질문은 공개 화면의 FAQ 에서만 모으고, 번호가 겹치지 �
   assert.ok(list.some(x => x.path === '/my-booking/'), '나의 예약확인 안내 질문');
 });
 
-test('검색 화면은 검색엔진에 열려 있고 머리말·꼬리말에서 들어올 수 있다', () => {
+test('검색 화면은 검색엔진에 열려 있고 이용 안내와 꼬리말에서 들어올 수 있다', () => {
   const page = read('help/index.html');
   assert.match(page, /<meta name="robots" content="index,follow/);
   assert.match(page, /<link rel="canonical" href="https:\/\/megaspot\.kr\/help\/">/);
   assert.match(page, /id="hp-q"[^>]*type="search"/);
   assert.match(page, /\/assets\/js\/pages\/help\.js\?v=[0-9a-f]{12}/);
   assert.match(read('sitemap.xml'), /<loc>https:\/\/megaspot\.kr\/help\/<\/loc>/);
-  assert.match(read('tools/site-chrome/partials/header.html'), /href="\/help\/"/);
+  assert.match(read('index.html'), /href="\/guide\/#faq"/);
   assert.match(read('tools/site-chrome/partials/footer.html'), /href="\/help\/"/);
-  assert.match(read('guide/index.html'), /href="\/help\/"/);
+  const guide = read('guide/index.html').split('</main>')[0];
+  assert.match(guide, /id="faq"[\s\S]*?href="\/help\/"/);
   assert.ok(!/예스출장/.test(page));
 });

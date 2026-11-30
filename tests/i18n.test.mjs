@@ -80,10 +80,7 @@ test('한국어 화면: 머리말·전체 메뉴·꼬리말에 언어 고르기,
   assert.ok(header.includes('data-lang-sw'));
   const home = read('index.html');
   assert.ok(home.includes('data-lang-sw'));
-  for (const p of ['/en/', '/ja/', '/zh/']) {
-    assert.ok(home.includes(`href="${p}"`), p);
-    assert.ok(home.match(/<nav class="mobile-nav home-mobile-nav"[\s\S]*?<\/nav>/)[0].includes(`href="${p}"`), 'mobile ' + p);
-  }
+  assert.ok(home.includes(mnav.trimEnd()), '홈 모바일 언어 메뉴');
   assert.match(read('tools/faq/build.mjs'), /'en', 'ja', 'zh'\]/);
   assert.ok(!read('help/index.html').includes('Can I book if I don'));
   const site = read('assets/js/site.js');
