@@ -10,6 +10,26 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_DIR = '/assets/img/events/20261102'
 FOLDER_ASSET_DIR = '/assets/img/events/20261102-folder'
 RECENT_ASSET_DIR = '/assets/img/events/20261104-wine-setting'
+DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
+DINNER_PHOTOS = [
+    ('메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
+    ('스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
+    ('메인 홀과 테이블 배치', '벽면 조명과 원목 테이블이 있는 행사장 전경'),
+    ('긴 테이블 디너 세팅', '긴 테이블 양쪽에 참석자들이 둘러앉은 모습'),
+    ('스크린 앞 기념 촬영', '메인 홀 스크린 앞 기념 촬영'),
+    ('마이크 진행', '스크린 앞에서 마이크로 행사를 진행하는 모습'),
+    ('진행자와 패널 좌석', '진행자와 패널을 위해 나란히 놓인 좌석'),
+    ('패널 토크', '패널 좌석과 마이크를 활용한 토크 현장'),
+    ('스크린 옆 패널 배치', '스크린 옆의 패널 좌석과 이동 동선'),
+    ('샹들리에 아래 촬영', '샹들리에와 홀 안쪽의 촬영 배경'),
+    ('뷔페 테이블 앞 촬영', '홀 안쪽에 마련한 뷔페 테이블'),
+    ('거울 앞 기념 촬영', '메인 홀의 조명과 장식 거울'),
+    ('뷔페와 통로', '뷔페 공간에서 메인 홀로 이어지는 통로'),
+    ('행사 준비 공간', '스크린 옆에 마련한 행사 준비 공간'),
+    ('벽면 장식과 테이블 준비', '메인 홀 벽면과 원목 테이블의 행사 준비 모습'),
+    ('창가에서 본 공간', '건물 창가의 좌석과 주변 풍경'),
+    ('입구 쪽 촬영 동선', '메인 홀 입구 쪽 통로와 벽면 좌석'),
+]
 RECENT_PHOTOS = [
     ('와인잔과 테이블 세팅', '와인잔과 병이 준비된 긴 테이블과 행사 공간'),
     ('대형 스크린 행사 준비', '대형 빔프로젝터 스크린과 행사 준비 공간'),
@@ -19,8 +39,8 @@ RECENT_PHOTOS = [
     ('행사 공간과 동선', '스크린과 테이블 사이의 넓은 이동 공간'),
     ('현장 준비 중인 공간', '와인잔과 테이블을 준비한 실제 행사 현장'),
 ]
-CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=20261103customerflow1">'
-HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=20261109homepreview1">'
+CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c8b74fdb7aa5">'
+HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c8b74fdb7aa5">'
 SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=20261102b"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
@@ -82,16 +102,40 @@ def build_venue():
     path=ROOT/'spaces/megaspot-gundae/index.html';page=path.read_text()
     cards=[]
     for i,(title,alt) in enumerate(RECENT_PHOTOS,1):
-        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.jpg" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption><span>{i:02}</span>{title}</figcaption></figure>')
-    section='<!-- VENUE_EVENT_GALLERY_START -->\n<section class="section sec-white sec-line" id="event-gallery"><div class="container"><div class="section-head"><div class="eyebrow">Real event setting</div><h2 class="h-l">행사 준비 현장 사진</h2><p class="lead">와인잔을 준비한 테이블부터 대형 스크린과 전체 배치까지, 실제 현장 7장을 확인하세요.</p></div><div class="event-photo-grid" data-event-gallery>'+''.join(cards)+'</div><p class="tiny muted mt-3">사진을 누르면 크게 볼 수 있습니다. 참석자 얼굴은 가림 처리했습니다.</p></div></section>\n<!-- VENUE_EVENT_GALLERY_END -->'
+        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>')
+    dinner = [
+        f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>'
+        for i,(title,alt) in enumerate(DINNER_PHOTOS,1)
+    ]
+    featured = (0, 2, 3)
+    dinner_preview = ''.join(dinner[i] for i in featured)
+    dinner_more = ''.join(card for i,card in enumerate(dinner) if i not in featured)
+    section=f'''<!-- VENUE_EVENT_GALLERY_START -->
+<section class="section sec-white sec-line" id="event-gallery">
+  <div class="container">
+    <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
+    <div data-event-gallery>
+      <h3 class="h-m">디너 행사 현장</h3>
+      <p class="small muted mt-1 mb-3">사진 {len(dinner)}장 · 참석자 얼굴과 행사 현수막은 가림 처리했습니다.</p>
+      <div class="event-photo-grid">{dinner_preview}</div>
+      <details class="mt-3"><summary class="btn btn-light">사진 {len(dinner)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{dinner_more}</div></details>
+    </div>
+    <div class="mt-5" data-event-gallery>
+      <h3 class="h-m">행사 준비 현장</h3>
+      <p class="small muted mt-1 mb-3">와인잔을 준비한 테이블부터 대형 스크린과 전체 배치까지 확인하세요.</p>
+      <div class="event-photo-grid">{''.join(cards)}</div>
+    </div>
+  </div>
+</section>
+<!-- VENUE_EVENT_GALLERY_END -->'''
     if '<!-- VENUE_EVENT_GALLERY_START -->' in page:
         page=re.sub(r'<!-- VENUE_EVENT_GALLERY_START -->.*?<!-- VENUE_EVENT_GALLERY_END -->',lambda _:section,page,flags=re.S)
     else:
         marker='<!-- ===== ② 내부 배치와 동선 ===== -->'
         if marker not in page:raise ValueError('Venue gallery insertion point missing')
         page=page.replace(marker,section+'\n\n'+marker,1)
-    if CSS_LINK not in page:page=page.replace('</head>',CSS_LINK+'\n</head>')
-    if SCRIPT_LINK not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
+    if '/assets/css/event-gallery.css?' not in page:page=page.replace('</head>',CSS_LINK+'\n</head>')
+    if '/assets/js/event-gallery.js?' not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
     path.write_text(page)
 
 if __name__=='__main__':

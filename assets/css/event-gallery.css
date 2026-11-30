@@ -21,3 +21,5 @@
   .home-event-preview .event-photo:first-child img{position:absolute;inset:0;height:100%;aspect-ratio:auto}
 }
 @media(prefers-reduced-motion:reduce){.event-photo img{transition:none}}
+.lightbox .lb-arrow{z-index:1;background:rgba(20,22,24,.68)}
+.lightbox .lb-arrow:hover{background:rgba(20,22,24,.85)}
