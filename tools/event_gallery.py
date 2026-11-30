@@ -1,8 +1,4 @@
-"""Published event photos: only reviewed copies with obscured faces.
-
-The original uploads stay outside the public repository. Used by the home page;
-rerun this file to refresh the home-page section.
-"""
+"""Build the published event galleries for the homepage and both venues."""
 from pathlib import Path
 import re
 
@@ -10,6 +6,26 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_DIR = '/assets/img/events/20261102'
 FOLDER_ASSET_DIR = '/assets/img/events/20261102-folder'
 RECENT_ASSET_DIR = '/assets/img/events/20261104-wine-setting'
+FAN_MEETING_ASSET_DIR = '/assets/img/events/20261128-fanmeeting'
+FAN_MEETING_PHOTOS = [
+    ('팬미팅 기념 촬영', '팬미팅이 열린 홀에서 미소 짓는 라키'),
+    ('창가 간식 코너', '창가에 설치한 팬미팅 간식 코너'),
+    ('간식 배식 코너', '간식을 준비하는 배식 코너'),
+    ('핑거푸드 세팅', '컵에 담은 간식과 핑거푸드 테이블'),
+    ('포스터와 기념품', '포스터를 붙인 벽과 기념품 테이블'),
+    ('메가스팟 건대 2호 입구', '메가스팟 2호점 간판과 출입구'),
+    ('팬미팅 간식 시간', '창가에서 간식을 든 라키'),
+    ('마이크로 전하는 인사', '메가스팟 건대 2호에서 마이크를 든 라키'),
+    ('테이블에서 기념 촬영', '간식 테이블에서 기념 포즈를 취한 라키'),
+    ('팬미팅 포스터', '솔로 데뷔 3주년 팬미팅 안내 포스터'),
+    ('팬미팅 간식 구성', '테이블에 준비된 김밥과 간식'),
+    ('풍선으로 꾸민 창가', '창가와 천장에 설치한 노란 풍선 장식'),
+]
+FAN_MEETING_SOURCES = [
+    ('Kelly · 현장 사진', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'),
+    ('Kelly · 팬미팅 사진', 'https://x.com/Kelly_Minhyuk/status/2126778903700410537'),
+    ('Tweety · 현장 사진', 'https://x.com/tweety_R_/status/2126668868458615146'),
+]
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
 DINNER_PHOTOS = [
     (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
@@ -38,9 +54,9 @@ RECENT_PHOTOS = [
     ('행사 공간과 동선', '스크린과 테이블 사이의 넓은 이동 공간'),
     ('현장 준비 중인 공간', '와인잔과 테이블을 준비한 실제 행사 현장'),
 ]
-CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c8b74fdb7aa5">'
-HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c8b74fdb7aa5">'
-SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=20261102b"></script>'
+CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=28033f05798c">'
+HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=28033f05798c">'
+SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=d53d552cf0ab"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
     ('함께 나누는 식사', '파티 장식이 있는 공간에서 식사를 나누는 참석자들'),
@@ -65,6 +81,26 @@ PHOTOS = [(directory, i, title, alt)
           for directory, group in [(RECENT_ASSET_DIR,RECENT_PHOTOS),(FOLDER_ASSET_DIR,FOLDER_PHOTOS),(ASSET_DIR,ORIGINAL_PHOTOS)]
           for i,(title,alt) in enumerate(group,1)]
 
+def fan_meeting_gallery():
+    cards = [
+        f'<figure class="event-photo"><a href="{FAN_MEETING_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{FAN_MEETING_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
+        for i, (title, alt) in enumerate(FAN_MEETING_PHOTOS, 1)
+    ]
+    featured = (1, 7, 11)
+    preview = ''.join(cards[i] for i in featured)
+    more = ''.join(card for i, card in enumerate(cards) if i not in featured)
+    sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
+                         for label, url in FAN_MEETING_SOURCES)
+    return f'''<!-- FAN_MEETING_GALLERY_START -->
+<div class="mt-5" id="fan-meeting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅">
+  <h3 class="h-m">라키 데뷔 3주년 팬미팅</h3>
+  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 2026년 11월 28일 · 사진 {len(cards)}장</p>
+  <div class="event-photo-grid">{preview}</div>
+  <details class="mt-3"><summary class="btn btn-light">사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
+  <p class="event-photo-sources tiny muted mt-3">사진 출처 · {sources}</p>
+</div>
+<!-- FAN_MEETING_GALLERY_END -->'''
+
 def event_gallery_section():
     featured = [(ASSET_DIR, 5), (FOLDER_ASSET_DIR, 4), (FOLDER_ASSET_DIR, 2)]
     by_key = {photo[:2]: photo for photo in PHOTOS}
@@ -77,7 +113,18 @@ def event_gallery_section():
     rest=''.join(cards[len(featured):])
     more=f'<details class="home-gallery-more"><summary>현장 사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
     return f'''<!-- EVENT_GALLERY_START -->
-<section class="section" id="event-gallery"><div class="container"><div class="section-head"><h2 class="h-l">실제 행사 현장</h2><p class="lead">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 확인하세요. 사진을 누르면 전체 {len(PHOTOS)}장을 크게 볼 수 있습니다.</p></div><div data-event-gallery><div class="home-event-preview">{preview}</div>{more}</div><p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p></div></section>
+<section class="section" id="event-gallery">
+  <div class="container">
+    <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
+    {fan_meeting_gallery()}
+    <div class="mt-5" data-event-gallery>
+      <h3 class="h-m">다른 행사 사진</h3>
+      <p class="small muted mt-1 mb-3">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 사진 {len(PHOTOS)}장으로 확인하세요.</p>
+      <div class="home-event-preview">{preview}</div>{more}
+      <p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p>
+    </div>
+  </div>
+</section>
 <!-- EVENT_GALLERY_END -->'''
 
 def build_home():
@@ -137,6 +184,25 @@ def build_venue():
     if '/assets/js/event-gallery.js?' not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
     path.write_text(page)
 
+def build_second_venue():
+    path = ROOT / 'spaces/megaspot-gundae-2/index.html'
+    page = path.read_text()
+    marker = '<!-- FAN_MEETING_GALLERY_START -->'
+    if marker in page:
+        page = re.sub(r'<!-- FAN_MEETING_GALLERY_START -->.*?<!-- FAN_MEETING_GALLERY_END -->',
+                      lambda _: fan_meeting_gallery(), page, flags=re.S)
+    else:
+        controls_end = 'id="open-all-photos">전체 보기</button>\n    </div>'
+        if controls_end not in page:
+            raise ValueError('Second venue gallery insertion point missing')
+        page = page.replace(controls_end, controls_end + '\n\n' + fan_meeting_gallery(), 1)
+    if '/assets/css/event-gallery.css?' not in page:
+        page = page.replace('</head>', CSS_LINK + '\n</head>')
+    if '/assets/js/event-gallery.js?' not in page:
+        page = page.replace('</body>', SCRIPT_LINK + '\n</body>')
+    path.write_text(page)
+
 if __name__=='__main__':
     build_home()
     build_venue()
+    build_second_venue()
