@@ -32,6 +32,7 @@ function fixture() {
 test('공간 목록·요금표: 1호·2호가 서버 카탈로그와 확정서 목록에 모두 있음', () => {
   assert.deepEqual(Object.keys(PRICING_ALL), ['megaspot-gundae', 'megaspot-gundae-2']);
   assert.equal(PRICING.people.base, 50); assert.equal(PRICING_ALL['megaspot-gundae-2'].people.base, 50);
+  assert.equal(PRICING.people.max, 200); assert.equal(PRICING_ALL['megaspot-gundae-2'].people.max, 500);
   assert.deepEqual(PRICING_ALL['megaspot-gundae-2'].hourly, PRICING.hourly);
   assert.equal(SPACES['megaspot-gundae-2'].name, '메가스팟 건대 2호'); assert.equal(SPACES['megaspot-gundae'].name, '메가스팟 건대 1호');
   assert.equal(spaceOk('megaspot-gundae-2'), 'megaspot-gundae-2'); assert.equal(spaceOk('evil'), 'megaspot-gundae'); assert.equal(spaceOk(''), 'megaspot-gundae');
@@ -52,6 +53,22 @@ test('홈페이지 문의: 2호 예약 신청은 저장되고, 모르는 공간�
   const items = (await admin('inquiries')).json.items;
   const by = Object.fromEntries(items.map(i => [i.ref, i.space_id]));
   assert.equal(by[a.json.ref], 'megaspot-gundae-2'); assert.equal(by[b.json.ref], 'megaspot-gundae'); assert.equal(by[d.json.ref], 'request');
+});
+
+test('예약 신청은 건대 2호 500명과 건대 1호 200명까지 저장하고 초과 인원을 거절한다', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2026-11-20T12:00:00+09:00'));
+  const { db, inquiry } = fixture();
+  t.after(() => db.close());
+  for (const [space_id, max] of [['megaspot-gundae', 200], ['megaspot-gundae-2', 500]]) {
+    const booking = { space_id, reserve: true, date: DATE, start_h: 19, end_h: 23 };
+    const accepted = await inquiry({ ...booking, headcount: max });
+    assert.equal(accepted.status, 200);
+    assert.equal(db.prepare('SELECT headcount FROM inquiries WHERE ref = ?').get(accepted.json.ref).headcount, max);
+    const rejected = await inquiry({ ...booking, headcount: max + 1 });
+    assert.equal(rejected.status, 400);
+    assert.equal(rejected.json.code, 'CAPACITY_EXCEEDED');
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM inquiries').get().count, 2);
 });
 
 test('새 요금표로 바뀐 뒤 열려 있던 계산기의 이전 견적은 저장하지 않는다', async t => {

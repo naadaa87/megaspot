@@ -131,14 +131,14 @@ function mobileNav(L, page) {
   <a class="btn btn-ghost" href="tel:${TEL}" data-phone>${PHONE}</a>
 </nav>`;
 }
-function footer(L, page) {
+function footer(L, page, V) {
   const u = L.ui, F = L.footer, b = `/${L.code}/`, n = u.nav, h = hrefsFor(page);
   return `<footer class="site-footer i18n-footer">
   <div class="container">
     <div class="footer-grid">
       <div>
         <a class="logo inv" href="${b}"><span class="en">MEGA<b>SPOT</b></span><span class="ko">메가스팟</span></a>
-        <p class="mt-2" style="max-width:42ch">${esc(F.about)}</p>
+        <p class="mt-2" style="max-width:42ch">${esc(fill(F.about, V))}</p>
         <a class="footer-kakao" href="${KAKAO}" target="_blank" rel="noopener" data-kakao aria-label="${esc(u.kakao)} ${esc(u.newTab)}">
           <img src="/assets/img/brand/kakao-qr.svg" width="80" height="80" alt="MEGASPOT KakaoTalk channel QR code" loading="lazy">
           <span><b>${u.kakao}</b>${esc(L.common.anyLang)}</span>
@@ -216,7 +216,7 @@ ${alternates(page).map(([hl, href]) => `<link rel="alternate" hreflang="${hl}" h
 </head>`;
 }
 
-function shell(L, page, T, ld, main) {
+function shell(L, page, T, ld, main, V) {
   return `${head(L, page, T, ld)}
 <body class="page-i18n page-i18n-${page.key}">
 <a class="skip-link" href="#main">${esc(L.ui.skip)}</a>
@@ -225,7 +225,7 @@ ${mobileNav(L, page)}
 <main id="main">
 ${main}
 </main>
-${footer(L, page)}
+${footer(L, page, V)}
 <script src="/assets/js/site.js?v=${ver('assets/js/site.js')}"></script>
 <script src="/assets/js/i18n.js?v=${ver('assets/js/i18n.js')}" defer></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
@@ -304,7 +304,7 @@ function homeMain(L, D, V) {
   <div class="container i-hero-in">
     <div class="i-hero-text">
       <p class="eyebrow">${esc(T.eyebrow)}</p>
-      <h1 class="i-h1 i-h1-xl">${esc(T.h1)}</h1>
+      <h1 class="i-h1 i-h1-xl">${esc(fill(T.h1, V))}</h1>
       <p class="lead i-lead">${esc(T.lead)}</p>
       <div class="i-cta mt-3"><a class="btn btn-primary btn-lg" href="${b}contact/">${u.quote} <span class="arrow">→</span></a><a class="btn btn-light btn-lg" href="${b}rates/">${u.nav.rates}</a></div>
       <p class="small muted mt-2">${esc(L.common.anyLang)}</p>
@@ -632,8 +632,9 @@ export function buildPages() {
   for (const L of LANGS) {
     const V = vars(L, D);
     for (const page of PAGES) {
-      const T = L.pages[page.key]; if (!T) throw new Error(`${L.code}: ${page.key} 글이 없습니다`);
-      out[`${L.code}/${page.slug}index.html`] = shell(L, page, T, ld(L, D, page, T, V), MAIN[page.key](L, D, V));
+      const template = L.pages[page.key]; if (!template) throw new Error(`${L.code}: ${page.key} 글이 없습니다`);
+      const T = { ...template, title: fill(template.title, V), desc: fill(template.desc, V) };
+      out[`${L.code}/${page.slug}index.html`] = shell(L, page, T, ld(L, D, page, T, V), MAIN[page.key](L, D, V), V);
     }
   }
   return out;

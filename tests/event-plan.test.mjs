@@ -81,9 +81,9 @@ test('부가세 별도 칵테일은 세액을 포함한 합계를 대관 소계�
 
 
 test('최대 인원으로 비교한 뒤 공간을 바꾸면 원래 요청 인원을 복구한다',()=>{
- const f=fixture();f.plan.saveSpace({people:200,requestedPeople:300,opt:{}},'megaspot-gundae');
- f.plan.keep({state:{people:200,requestedPeople:300,opt:{}},form:{},fields:{}});
- const next=f.plan.initial({people:'300'},'megaspot-gundae-2');assert.equal(next.people,300);assert.equal(next.requestedPeople,300);
+ const f=fixture();f.plan.saveSpace({people:200,requestedPeople:500,opt:{}},'megaspot-gundae');
+ f.plan.keep({state:{people:200,requestedPeople:500,opt:{}},form:{},fields:{}});
+ const next=f.plan.initial({people:'500'},'megaspot-gundae-2');assert.equal(next.people,500);assert.equal(next.requestedPeople,500);
 });
 test('다른 페이지에서 새 인원을 지정하면 과거의 초과 인원 요청보다 우선한다',()=>{
  const f=fixture();f.plan.saveSpace({people:200,requestedPeople:300,opt:{}},'megaspot-gundae');

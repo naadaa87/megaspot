@@ -31,9 +31,9 @@ test('2호점 200명 → 300명 입력 즉시 금액을 갱신하고 넣기도 3
   const f=bookingForm(),old=f.hint();assert.match(old,/2,040,000원/);
   f.input(300);assert.match(f.hint(),/3,040,000원/);assert.match(f.hint(),/300명 기준/);assert.notEqual(f.hint(),old);assert.equal(f.apply(),3040000);
 });
-test('2호점 201·250·300·350명은 각 인원 요금으로 계산하고 다른 화면의 1호점 계산기 상태를 사용하지 않음',()=>{
+test('2호점 201·250·300·350·450·500명은 각 인원 요금으로 계산하고 다른 화면의 1호점 계산기 상태를 사용하지 않음',()=>{
   const f=bookingForm();
-  for(const date of ['2026-11-18','2026-12-18'])for(const people of [201,250,300,350]){
+  for(const date of ['2026-11-18','2026-12-18'])for(const people of [201,250,300,350,450,500]){
     f.$('#bk-date').value=date;f.ctx.useSpace('megaspot-gundae');f.input(people);
     const expected=f.engine.forSpace('megaspot-gundae-2').quote({date,start:13,end:17,people,adminHours:true});
     assert.equal(expected.people,people);assert.match(f.hint(),new RegExp(people+'명 기준'));assert.equal(f.apply(),expected.total);

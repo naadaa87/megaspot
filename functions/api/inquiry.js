@@ -65,6 +65,8 @@ export async function onRequestPost({ request, env }) {
   // 이미 열어 둔 견적 계산기의 이전 요금이 신규 문의로 들어가는 것을 방지합니다.
   const estimateVersion = estimate.match(/^\[[^\r\n]+ 예상 금액\][ \t]+([^\r\n]+)/)?.[1];
   const pricing = PRICING_ALL[space_id];
+  if (reserve && pricing && headcount !== null && (headcount < 1 || headcount > pricing.people.max))
+    return err('이 공간은 최대 ' + pricing.people.max + '명까지 예약 신청할 수 있습니다. 인원을 확인해 주세요.', 400, 'CAPACITY_EXCEEDED');
   if (reserve && pricing && estimateVersion && estimateVersion !== pricing.version)
     return err('대관 요금이 갱신되었습니다. 화면을 새로고침하고 예상 금액을 다시 확인해 주세요.', 409, 'PRICE_CHANGED');
   if (packageId === 'full-day')

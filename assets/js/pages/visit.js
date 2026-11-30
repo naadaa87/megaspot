@@ -7,7 +7,7 @@
   var M=window.MEGASPOT; if(!M) return;
   var $=M.$, esc=M.esc, root=$('#vs-root'); if(!root) return;
   var KAKAO=(M.CONFIG&&M.CONFIG.kakaoChannel)||'https://pf.kakao.com/_LnxbmX/chat', PHONE=(M.CONFIG&&M.CONFIG.phone)||'010-2384-9580', STORE='ms_visits';
-  var SP=[['megaspot-gundae','건대 1호','190평 · 최대 200명'],['megaspot-gundae-2','건대 2호','400평 · 최대 350명'],['both','1호·2호 함께','같은 층 두 공간을 한 번에']];
+  var SP=[['megaspot-gundae','건대 1호','190평 · 최대 200명'],['megaspot-gundae-2','건대 2호','400평 · 최대 500명'],['both','1호·2호 함께','같은 층 두 공간을 한 번에']];
   var WHY={booking:'예약 있음',closed:'운영 마감',past:'신청 마감',off:'쉬는 날'};
   var st={space:'',from:'',date:'',time:'',days:[],duration:30};
 

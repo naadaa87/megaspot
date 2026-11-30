@@ -74,20 +74,20 @@ test('패키지 시간 버튼도 자동 계산으로 전환하고 날짜 변경 
  assert.equal(f.state.mode,'auto');assert.equal(f.ctx.NW.last.pkg.id,'day');assert.equal(f.$('#nw-disc-val').value,10);
  f.change('#nw-date','date','2026-12-18','change');assert.equal(f.ctx.NW.last.pkg.id,'day');assert.equal(f.$('#nw-disc-val').value,10);assert.equal(f.$('#nw-disc-why').value,'기존 할인');
 });
-test('문의 등록·수정은 2호점 201~350명을 유지하고 1호점 계산기 상태와 섞이지 않음',()=>{
+test('문의 등록·수정은 2호점 201~500명을 유지하고 1호점 계산기 상태와 섞이지 않음',()=>{
  const f=inquiryForm();
- for(const date of ['2026-11-18','2026-12-18'])for(const n of [201,250,300,350]){
+ for(const date of ['2026-11-18','2026-12-18'])for(const n of [201,250,300,350,450,500]){
   f.ctx.useSpace('megaspot-gundae');f.$('#nw-date').value=date;f.people(n);
   const q=engine.forSpace('megaspot-gundae-2').quote({adminHours:true,date,start:13,end:17,people:n});assert.equal(f.ctx.NW.last.people,n);assert.equal(f.ctx.NW.last.total,q.total);
  }
 });
-test('2호점 300명 자동 계산 문의의 등록·수정 저장과 다시 조회에서 인원·금액·계산 내역 일치',async t=>{
+test('2호점 500명 자동 계산 문의의 등록·수정 저장과 다시 조회에서 인원·금액·계산 내역 일치',async t=>{
  const f=fixture();t.after(()=>f.db.close());const E=engine.forSpace('megaspot-gundae-2');
  const payload=n=>{const q=E.quote({adminHours:true,date:DAY,start:13,end:17,people:n});return {name:'인원 회귀 검증',space_id:'megaspot-gundae-2',channel:'phone',date:DAY,start_h:13,end_h:17,headcount:n,amount_mode:'auto',total:q.total,estimate:E.summaryText(q,'')};};
- const created=await f.api('inquiries','POST',payload(300));let r=(await f.api('inquiries/'+created.ref)).item;
- assert.equal(r.headcount,300);assert.equal(r.data.headcount,300);assert.equal(r.data.total,payload(300).total);assert.match(r.data.estimate,/300명/);
- await f.api('inquiries/'+created.ref,'PATCH',{...payload(200),edit:true});await f.api('inquiries/'+created.ref,'PATCH',{...payload(300),edit:true});r=(await f.api('inquiries/'+created.ref)).item;
- assert.equal(r.headcount,300);assert.equal(r.data.total,payload(300).total);assert.match(r.data.estimate,/300명/);
+ const created=await f.api('inquiries','POST',payload(500));let r=(await f.api('inquiries/'+created.ref)).item;
+ assert.equal(r.headcount,500);assert.equal(r.data.headcount,500);assert.equal(r.data.total,payload(500).total);assert.match(r.data.estimate,/500명/);
+ await f.api('inquiries/'+created.ref,'PATCH',{...payload(200),edit:true});await f.api('inquiries/'+created.ref,'PATCH',{...payload(500),edit:true});r=(await f.api('inquiries/'+created.ref)).item;
+ assert.equal(r.headcount,500);assert.equal(r.data.total,payload(500).total);assert.match(r.data.estimate,/500명/);
 });
 test('어드민 요금 데이터와 계산기는 내용에 맞는 캐시 버전으로 최신 파일을 요청',()=>{
  const html=readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');

@@ -82,7 +82,7 @@ test('견적 호점 전환은 선택 옵션·매니저 수량을 보존하면서
  context.useSpace=id=>{context.E=ctx.window.MEGASPOT_PRICE.forSpace(id);context.D=context.E.data();};context.useSpace('megaspot-gundae');
  for(const [start,end]of [['  function fullDayForDate(', '  function nwHourOpts('],['  function qSpaceHint(', '  function fillForm('],['  function renderQuoteRates(', '  function renderExtras('],['  function readForm(', '  function compute(']])vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start))),context);
  context.readForm();const two=ctx.window.MEGASPOT_PRICE.forSpace('megaspot-gundae-2').data();
- assert.equal(context.Q.space,'megaspot-gundae-2');assert.equal(context.Q.quoteNo,'');assert.equal(elements['#q-people'].max,350);assert.equal(context.Q.people,300);
+ assert.equal(context.Q.space,'megaspot-gundae-2');assert.equal(context.Q.quoteNo,'');assert.equal(elements['#q-people'].max,500);assert.equal(context.Q.people,300);
  assert.ok(elements['#q-opts'].innerHTML.includes(money(two.options.find(o=>o.id==='cleaning').price)));assert.ok(elements['#q-space-hint'].textContent.includes(two.version));
  assert.equal(context.Q.opts.manager.on,true);assert.equal(context.Q.opts.manager.count,2);assert.equal(context.Q.opts.manager.hours,6);assert.equal(context.Q.opts.cleaning,true);assert.equal(context.Q.note,'입력 유지');
  elements['#q-space'].value='megaspot-gundae';context.readForm();assert.equal(context.Q.space,'megaspot-gundae');assert.equal(elements['#q-people'].max,200);assert.equal(Number(elements['#q-people'].value),200);assert.equal(context.Q.opts.cleaning,true);

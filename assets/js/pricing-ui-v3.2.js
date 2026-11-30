@@ -257,7 +257,7 @@
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     if(PLAN) q0=PLAN.initial(q0, SPACE_ID);
-    var requestedPeople = E.clampInt(q0.requestedPeople || q0.people, 1, 350, D.people.defaultPick || 30);
+    var requestedPeople = E.clampInt(q0.requestedPeople || q0.people, 1, Number.MAX_SAFE_INTEGER, D.people.defaultPick || 30);
     var st = { date: cfg.date || q0.date || defaultDate(), start: 13, end: 17, requestedPeople: requestedPeople, people: E.clampInt(requestedPeople, 1, D.people.max, D.people.defaultPick || 30), purpose: cfg.purpose || q0.purpose || '', regular: q0.type === 'regular',
                opt: { manager: false, managerCount: 1, managerHours: 0, cleaning: false, disposable: false, banner: false, xbanner: false } };
     var initialPackage = q0.pkg || q0.packageId;
@@ -337,7 +337,7 @@
       st.date = f('date').value || E.todayIso();
       st.start = +f('start').value; st.end = +f('end').value;
       if (st.end <= st.start){ st.end = Math.min(st.start + 1, D.openTo); f('end').value = st.end; }
-      var enteredPeople = E.clampInt(f('people').value, 1, 350, D.people.base);
+      var enteredPeople = E.clampInt(f('people').value, 1, Number.MAX_SAFE_INTEGER, D.people.base);
       if (enteredPeople !== st.people) st.requestedPeople = enteredPeople;
       st.people = E.clampInt(enteredPeople, 1, D.people.max, D.people.base);
       st.purpose = f('purpose').value; st.regular = f('regular').checked;
@@ -573,7 +573,7 @@
 
     // 인원·매니저 칸은 입력할 때마다(input) 이미 계산하므로, 칸을 벗어날 때 나는 change 는 건너뜁니다(안 그러면 '금액 구성 보기'를 누르는 순간 카드가 다시 그려져 닫힙니다)
     el.addEventListener('change', function(e){ if(PLAN&&e.target.closest('.plan-fields'))return; var n = e.target.name || ''; if (n.indexOf('rv_') === 0 || n === 'people' || n === 'managerCount' || n === 'managerHours') return; calc(); });
-    el.addEventListener('input', function(e){ if (e.target.name === 'people') st.requestedPeople=E.clampInt(e.target.value,1,350,D.people.base); if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
+    el.addEventListener('input', function(e){ if (e.target.name === 'people') st.requestedPeople=E.clampInt(e.target.value,1,Number.MAX_SAFE_INTEGER,D.people.base); if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
     out('pkgs').addEventListener('click', function(e){ var b = e.target.closest('.slot-btn'); if (!b) return; api.setPackage(b.dataset.pkg); });
     out('people-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('people').value = b.dataset.n; st.requestedPeople=+b.dataset.n; calc(); });
     out('date-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('date').value = b.dataset.d; calc(); });
@@ -640,7 +640,7 @@
           if (+o.start >= D.openFrom) f('start').value = o.start;
           if (+o.end > D.openFrom) f('end').value = o.end;
         }
-        if (o.people){ f('people').value = o.people; st.requestedPeople=E.clampInt(o.people,1,350,D.people.base); } if (o.purpose !== undefined) f('purpose').value = o.purpose;
+        if (o.people){ f('people').value = o.people; st.requestedPeople=E.clampInt(o.people,1,Number.MAX_SAFE_INTEGER,D.people.base); } if (o.purpose !== undefined) f('purpose').value = o.purpose;
         if (o.options){ ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ f(k).checked = o.options.indexOf(k) >= 0; }); }
         if (o.regular !== undefined) f('regular').checked = !!o.regular;
         if ((o.options && o.options.length) || o.regular){ var dm = el.querySelector('.rv-more'); if (dm) dm.open = true; }
