@@ -157,7 +157,13 @@
         }
       };
       btn.addEventListener('click', function(){ setMenu(!nav.classList.contains('open')); });
-      nav.addEventListener('click', function(e){ if(e.target.closest('a')) setMenu(false); });
+      nav.addEventListener('click', function(e){
+        if(e.target.closest('a')) setMenu(false);
+        if(sharedHeader && e.target===nav && window.matchMedia('(min-width: 1100px)').matches){
+          setMenu(false);
+          btn.focus();
+        }
+      });
       document.addEventListener('keydown', function(e){ if(e.key==='Escape' && nav.classList.contains('open')){ setMenu(false); btn.focus(); } });
       if(sharedHeader){
         sharedHeader.addEventListener('click', function(e){ if(e.target.closest('a') && nav.classList.contains('open')) setMenu(false); });
