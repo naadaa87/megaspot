@@ -1,9 +1,9 @@
 // Visible SpaceCloud products for the two MegaSpot venues.
 export const targets = Object.freeze({
   140188:{space:81999,product_name:'메가스팟 시간단위',heading:'건대파티룸 190평,200명 대형, 메가스팟 시간단위',mode:'hourly',minimum:3},
-  110429:{space:67179,product_name:'건대2호점 시간단위 대관',heading:'건대파티룸 360평,350명 대형, 건대2호점 시간단위 대관',mode:'hourly',minimum:1},
-  110782:{space:67179,product_name:'건대2호점 낮올나잇 대관',heading:'건대파티룸 360평,350명 대형, 건대2호점 낮올나잇 대관',mode:'split'},
-  110785:{space:67179,product_name:'건대2호점 올데이 전체대관',heading:'건대파티룸 360평,350명 대형, 건대2호점 올데이 전체대관',mode:'all_day'},
+  110429:{space:67179,product_name:'건대2호점 시간단위 대관',heading:/^건대파티룸 360평,(?:350|500)명 대형, 건대2호점 시간단위 대관$/,mode:'hourly',minimum:1},
+  110782:{space:67179,product_name:'건대2호점 낮올나잇 대관',heading:/^건대파티룸 360평,(?:350|500)명 대형, 건대2호점 낮올나잇 대관$/,mode:'split'},
+  110785:{space:67179,product_name:'건대2호점 올데이 전체대관',heading:/^건대파티룸 360평,(?:350|500)명 대형, 건대2호점 올데이 전체대관$/,mode:'all_day'},
 });
 
 export class ReviewRequired extends Error {}
