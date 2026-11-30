@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,quoteInput,saveQuote} from './helpers/admin-fixture.mjs';
 import {quoteUi} from './helpers/admin-quote-fixture.mjs';
+import {cateringAdmin} from '../functions/api/_catering.js';
 function editedInput(ui,{percent=10}={}){
  const E=ui.ctx.E0.forSpace('megaspot-gundae-2'),date='2026-12-18',q=E.quote({date,start:10,end:17,people:300,adminHours:true,options:{cleaning:true,manager:{count:2,hours:6}}});
  const discount=Math.round(q.total*percent/100);
@@ -38,4 +39,63 @@ for(const [field,value]of [['date','2026-12-19'],['start_h',11],['end_h',18],['h
 });
 test('총액이 같은 할인 사유 변경도 예전 문서와 구분',async t=>{
  const f=fixture();t.after(()=>f.db.close());await saveQuote(f.api);const before=await f.api('inquiries/MS-TEST'),old=before.quotes[0];await f.api('inquiries/MS-TEST','PATCH',{edit:true,...before.item.data,amount_mode:'manual',total:630000,price_adjustment:{type:'pct',value:10,reason:'변경한 협의 사유',base_total:700000,discount:70000,total:630000}});const r=await f.api('inquiries/MS-TEST'),ui=quoteUi();await ui.saved(old,r.item);const doc=ui.documents();assert.equal(doc.total,630000);assert.match(doc.html,/변경한 협의 사유/);assert.match(doc.text,/변경한 협의 사유/);assert.ok(ui.messages.some(x=>/변경/.test(x)));
+});
+
+test('저장한 견적 수정으로 과거 할인·옵션·별도 항목·출장뷔페를 불러와 새 번호로 저장', async t=>{
+ const f=fixture();t.after(()=>f.db.close());
+ const catering=cateringAdmin({course:'basic',people:130,note:'기존 메뉴'});
+ assert.ok(catering.total>0);
+ const extras=[{label:'테이블보',amount:208000},{kind:'catering',label:'출장뷔페 · 기존 메뉴',amount:catering.total,catering}];
+ const input=quoteInput({people:130,discType:'won',discVal:202000,discWhy:'예산 조정',
+   opts:{manager:{on:true,count:2,hours:4},cleaning:true,banner:true},extras});
+ const total=700000-202000+208000+catering.total;
+ await saveQuote(f.api,{input,extras,total});
+ const original=(await f.api('inquiries/MS-TEST')).quotes[0];
+ await f.api('inquiries/MS-TEST','PATCH',{total:total+15000});
+
+ const current=await f.api('inquiries/MS-TEST'),ui=quoteUi();
+ Object.assign(ui.state,current);
+ await ui.ctx.loadSavedQuote(original,'MS-TEST');
+ assert.equal(ui.elements['#q-edit-saved'].hidden,false);
+ assert.match(ui.messages.at(-1),/이 견적 수정/);
+ assert.equal(await ui.ctx.editSavedQuote(original,'MS-TEST'),true);
+ assert.equal(ui.ctx.quoteHistorical,false);
+ assert.equal(ui.elements['#q-people'].focused,true);
+ assert.equal(ui.documents().total,total);
+ assert.equal(ui.ctx.Q.discVal,202000);
+ assert.ok(ui.ctx.Q.opts.cleaning&&ui.ctx.Q.opts.banner);
+ assert.equal(ui.ctx.Q.opts.manager.count,2);
+ assert.equal(ui.ctx.Q.extras[0].amount,208000);
+ assert.equal(ui.ctx.Q.extras[1].catering.people,130);
+
+ ui.ctx.Q.people=143;
+ ui.ctx.onQuoteInput({target:{id:'q-people',dataset:{}}});
+ assert.equal(await ui.ctx.ensureCurrentQuote('save'),true);
+ const payload=ui.ctx.payload();
+ assert.equal(payload.source_quote_no,original.quote_no);
+ assert.equal(payload.expected_inquiry_version,current.quote_edit_version);
+ const saved=await f.api('quotes','POST',payload);
+ const result=await f.api('inquiries/MS-TEST');
+ assert.notEqual(saved.quote_no,original.quote_no);
+ assert.deepEqual(result.quotes.at(-1),original);
+ assert.equal(result.quotes[0].data.input.people,143);
+ assert.equal(result.quotes[0].data.input.discVal,202000);
+ assert.equal(result.quotes[0].data.extras[0].amount,208000);
+ assert.equal(result.quotes[0].data.extras[1].catering.people,130);
+});
+test('수정본을 여는 동안 문의가 바뀌면 저장을 멈추고 작성한 인원을 남김', async t=>{
+ const f=fixture();t.after(()=>f.db.close());
+ await saveQuote(f.api);
+ const ui=quoteUi();
+ Object.assign(ui.state,await f.api('inquiries/MS-TEST'));
+ const saved=ui.state.quotes[0];
+ assert.equal(await ui.ctx.editSavedQuote(saved,'MS-TEST'),true);
+ ui.ctx.Q.people=35;
+ ui.ctx.onQuoteInput({target:{id:'q-people',dataset:{}}});
+ await f.api('inquiries/MS-TEST','PATCH',{total:780000});
+ Object.assign(ui.state,await f.api('inquiries/MS-TEST'));
+ assert.equal(await ui.ctx.ensureCurrentQuote('save'),false);
+ assert.equal(ui.ctx.Q.people,35);
+ assert.match(ui.messages.at(-1),/다른 화면에서.*변경/);
+ assert.equal(ui.state.quotes.length,1);
 });

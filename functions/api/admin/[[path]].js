@@ -84,6 +84,16 @@ const DEPOSIT_REFUNDED_SQL = `(
     AND NOT EXISTS(SELECT 1 FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref
       AND other.booking_code<>b.booking_code AND other.status<>'cancelled'))
 )`;
+const QUOTE_EDIT_FIELDS = ['space_id','status','name','phone','email','event_date','headcount','data','updated_at'];
+const latestQuoteNoSql = foodOnly => foodOnly
+  ? 'SELECT l.quote_no FROM food_quote_links l JOIN quotes q ON q.quote_no=l.quote_no WHERE l.inquiry_ref=? ORDER BY q.id DESC LIMIT 1'
+  : 'SELECT quote_no FROM quotes WHERE inquiry_ref=? ORDER BY id DESC LIMIT 1';
+function quoteEditVersion(inquiry, latest) {
+  return sha256(JSON.stringify([inquiry.ref,...QUOTE_EDIT_FIELDS.map(key=>inquiry[key]??null),latest||'']));
+}
+function quoteEditConflict() {
+  return err('견적을 여는 동안 연결 문의 또는 견적이 변경됐습니다. 저장한 견적을 다시 열어 변경 내용을 확인해 주세요.',409,'QUOTE_EDIT_CHANGED');
+}
 const foodQuoteTotal = `(SELECT q.total FROM food_quote_links l JOIN quotes q ON q.quote_no=l.quote_no WHERE l.inquiry_ref=i.ref ORDER BY q.id DESC LIMIT 1)`;
 const archiveExists = `EXISTS(SELECT 1 FROM inquiries archived WHERE archived.ref=b.inquiry_ref AND archived.status='${DELETED}')`;
 const OPERATIONAL_BOOKING_SQL = `(b.space_id='${FOOD_SPACE}' OR NOT (b.status='cancelled' AND ${archiveExists}))`;
@@ -394,7 +404,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const wait = await inquiryWait(env, r.ref, r);
       const guides=await guideSummary(env,(bk || []).map(x=>x.booking_code)),settlements=await settlementsFor(env,(bk||[]).map(x=>x.booking_code));
       const pendingSettlement=!bk?.length?await inquirySettlement(env,r.ref):null;
-      return json({ ok: true, item: { ...r, data: safe(r.data) }, checks: await guideInquiryChecks(env,mDet[1],safe(c && c.checks)), quotes: (qs || []).map(q => ({ ...q, data: safe(q.data) })), ...(pendingSettlement?{inquiry_settlement:pendingSettlement}:{}), bookings: (bk || []).map(x=>({...x,settlement:settlements[x.booking_code],guide_status:guides[x.booking_code] || ''})), log: lg || [], wait, visits: await visitsForInquiry(env, mDet[1]), catering_order: await cateringOrderFor(env, mDet[1], '') });
+      return json({ ok: true, quote_edit_version:await quoteEditVersion(r,qs?.[0]?.quote_no), item: { ...r, data: safe(r.data) }, checks: await guideInquiryChecks(env,mDet[1],safe(c && c.checks)), quotes: (qs || []).map(q => ({ ...q, data: safe(q.data) })), ...(pendingSettlement?{inquiry_settlement:pendingSettlement}:{}), bookings: (bk || []).map(x=>({...x,settlement:settlements[x.booking_code],guide_status:guides[x.booking_code] || ''})), log: lg || [], wait, visits: await visitsForInquiry(env, mDet[1]), catering_order: await cateringOrderFor(env, mDet[1], '') });
     }
     if (path === 'inquiries' && method === 'POST') {
       // 카카오톡·전화·이메일·방문으로 받은 문의를 관리자가 직접 등록합니다.
@@ -482,10 +492,30 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (foodRef && !foodTarget) return err('연결할 식음료 문의를 찾을 수 없습니다.');
       if (foodTarget && ![...OPEN,'예약 확정'].includes(foodTarget.status)) return err('연결할 문의 상태를 확인해 주세요. 삭제된 문의는 먼저 복원해야 합니다.',409,'FOOD_CHANGED');
       if (ref && await foodInquiry(env,ref)) return err('식음료 단독 견적으로 저장해 주세요.');
-      if (!foodOnly) await preserveLegacyPayments(env);
       const inquiry = ref ? await env.DB.prepare('SELECT * FROM inquiries WHERE ref = ?').bind(ref).first() : null;
       if (ref && !inquiry) return err('연결할 문의번호를 찾을 수 없습니다.');
       if (inquiry && [DELETED, '대기 취소'].includes(inquiry.status)) return err('삭제·대기 취소된 문의는 복원한 뒤 견적을 저장해 주세요.');
+      const sourceQuoteNo = str(d.source_quote_no,40).toUpperCase();
+      let editGuard = null;
+      if (sourceQuoteNo) {
+        const sourceFilter = `q.quote_no=? AND q.inquiry_ref IS ?
+          AND (SELECT inquiry_ref FROM food_quote_links WHERE quote_no=q.quote_no LIMIT 1) IS ?
+          AND NOT EXISTS(SELECT 1 FROM quote_deletions WHERE quote_no=q.quote_no)`;
+        const sourceArgs = [sourceQuoteNo,ref||null,foodRef||null];
+        const source = await env.DB.prepare('SELECT q.data FROM quotes q WHERE '+sourceFilter).bind(...sourceArgs).first();
+        if (!source || !safe(source.data).input || !!safe(source.data).input.foodOnly !== foodOnly) return quoteEditConflict();
+        editGuard = {sql:'EXISTS(SELECT 1 FROM quotes q WHERE '+sourceFilter+')',args:sourceArgs};
+        const target = inquiry || foodTarget;
+        if (target) {
+          const latestSql = latestQuoteNoSql(foodOnly);
+          const latest = (await env.DB.prepare(latestSql).bind(target.ref).first())?.quote_no || '';
+          if (d.expected_inquiry_version !== await quoteEditVersion(target,latest)) return quoteEditConflict();
+          editGuard.sql += ' AND EXISTS(SELECT 1 FROM inquiries WHERE ref=? AND '+QUOTE_EDIT_FIELDS.map(key=>key+' IS ?').join(' AND ')+') AND COALESCE(('+latestSql+"),'')=?";
+          editGuard.args.push(target.ref,...QUOTE_EDIT_FIELDS.map(key=>target[key]??null),target.ref,latest);
+        }
+        data.source_quote_no = sourceQuoteNo;
+      }
+      if (!foodOnly) await preserveLegacyPayments(env);
       const quote_no = await uniqueRef(env, 'quotes', 'quote_no', 'Q');
       if (foodOnly && (!Array.isArray(data.extras) || !data.extras.length ||
         data.extras.some(row => !row || !['catering', 'reception', 'cocktail'].includes(row.kind) || !row[row.kind] || !(Number(row.amount) > 0)))) {
@@ -495,6 +525,20 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (input?.packageId === 'full-day' && (foodOnly || !fullDayFits(spaceOk(input.space || inquiry?.space_id),
         str(d.event_date, 10) || inquiry?.event_date, hourOk(input.start), hourOk(input.end)))) return fullDayError();
       const related=ref?(await env.DB.prepare('SELECT booking_code,status FROM bookings WHERE inquiry_ref=?').bind(ref).all()).results||[]:[];
+      if (editGuard && related.length && related.every(b=>b.status==='cancelled')) return err('취소된 예약은 견적을 수정할 수 없습니다. 취소 정산 내역을 확인해 주세요.',409,'QUOTE_EDIT_CLOSED');
+      if (editGuard && inquiry) {
+        const current = safe(inquiry.data);
+        for (const kind of ['catering','reception','cocktail']) {
+          const row = Array.isArray(data.extras) && data.extras.find(x=>x && F.isRow(kind,x));
+          const selection = current[kind];
+          if (!row || !selection) continue;
+          if (selection.removed || selection.status==='cancelled') return err('현재 취소된 식음료가 포함돼 있습니다. 수정본에서 항목을 빼거나 문의에서 상태를 확인해 주세요.',409,'QUOTE_EDIT_FOOD_CLOSED');
+          if (row[kind]) {
+            row[kind] = {...row[kind],status:selection.status||'pending',...(kind==='catering'?{order_ref:selection.order_ref||''}:{})};
+            if (Array.isArray(input?.extras)) input.extras = input.extras.map(x=>x && F.isRow(kind,x)?row:x);
+          }
+        }
+      }
       const cancelledQuote=related.length===1&&related[0].status==='cancelled'?(await settlementFor(env,related[0].booking_code)):null;
       if(cancelledQuote?.cancellation){
         if(d.settlement_revision!==undefined&&d.settlement_revision!==cancelledQuote.revision)return err('정산 내역이 변경됐습니다. 최신 내역을 확인한 뒤 견적을 다시 저장해 주세요.',409,'PAYMENT_CHANGED');
@@ -594,14 +638,25 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (serialized.length > 100000) return err('견적 내용이 너무 깁니다. 안내 메모나 추가 항목을 줄여 주세요.');
       const quoteArgs=[quote_no,ref||null,str(d.customer,120),isDate(str(d.event_date,10))?str(d.event_date,10):null,total,serialized,now()];
       const insertQuote='INSERT INTO quotes (quote_no, inquiry_ref, customer, event_date, total, data, created_at)';
-      if (foodRef) {
+      if (editGuard) {
+        // Put the compare-and-save first in the atomic batch. A stale copy fails the
+        // data NOT NULL constraint before any linked inquiry or reservation is changed.
+        statements.unshift(env.DB.prepare(insertQuote+' SELECT ?,?,?,?,?,CASE WHEN '+editGuard.sql+' THEN ? ELSE NULL END,?')
+          .bind(...quoteArgs.slice(0,5),...editGuard.args,quoteArgs[5],quoteArgs[6]));
+        if (foodRef) statements.push(env.DB.prepare('INSERT INTO food_quote_links(quote_no,inquiry_ref) VALUES(?,?)').bind(quote_no,foodRef));
+      } else if (foodRef) {
         statements.push(env.DB.prepare(insertQuote+` SELECT ?,?,?,?,?,?,? FROM inquiries
           WHERE ref=? AND space_id=? AND status IN ('문의 접수','조건 확인','견적 발송','결제 대기','예약 확정')`).bind(...quoteArgs,foodRef,FOOD_SPACE));
         statements.push(env.DB.prepare('INSERT INTO food_quote_links(quote_no,inquiry_ref) SELECT quote_no,? FROM quotes WHERE quote_no=?').bind(foodRef,quote_no));
       } else {
         statements.push(env.DB.prepare(insertQuote+' VALUES (?,?,?,?,?,?,?)').bind(...quoteArgs));
       }
-      const saved=await batch(env,statements);
+      let saved;
+      try { saved = await batch(env,statements); }
+      catch (error) {
+        if (editGuard && /NOT NULL constraint failed: quotes\.data/i.test(String(error?.message||error))) return quoteEditConflict();
+        throw error;
+      }
       if(foodRef && !(saved.at(-1)?.meta?.changes??saved.at(-1)?.changes))return err('연결할 문의 상태가 변경되었습니다. 문의를 다시 열어 주세요.',409,'FOOD_CHANGED');
       await log(env, 'quote.saved', foodRef || ref || quote_no, 'admin', { quote_no, total });
       return json({ ok: true, quote_no, ...(foodOnly?{food_inquiry_ref:foodRef}:{}), reception_revision, food_state:input?.food_state, confirm_doc_invalidated: invalidated });

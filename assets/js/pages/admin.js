@@ -1085,6 +1085,7 @@
 
   /* =================== 견적 계산 =================== */
   var quoteSettlement=null,Q, savedQuoteSnapshot=null, savedQuoteCreatedAt='', quoteDirty=false, quoteHistorical=false, quoteSaving=false;
+  var quoteSource=null, quoteRevision=null, quoteEditLoading=false;
   function invalidateQuote(reprice,roomChanged){ Q.quoteNo=''; if(reprice!==false){savedQuoteSnapshot=null;if(roomChanged)delete Q.roomAgreement;} savedQuoteCreatedAt=''; quoteDirty=true; }
   function blankQ(foodOnly){ useSpace(DEFAULT_SPACE); return { foodOnly:!!foodOnly, location:'', space:DEFAULT_SPACE, ref:'', customer:'', phone:'', email:'', date:foodOnly?'':todayIso(), start:13, end:17, packageId:'', people:foodOnly?null:D.people.base, purpose:'', regular:false,
     opts:{ manager:{on:false,count:1,hours:4}, cleaning:false, disposable:false, banner:false, xbanner:false },
@@ -1138,7 +1139,9 @@
       '<span>식음료 단독 견적 · 저장 후 기존 문의에 연결하거나 새 예약으로 등록할 수 있습니다.</span>';
     $('#q-mark-wrap').hidden=!Q.ref;
     var o=$('#q-open-ref'); if(o) o.addEventListener('click', function(){ openInquiry(Q.ref); });
-    var u=$('#q-unlink'); if(u) u.addEventListener('click', function(){ Q.ref=''; renderLink(); });
+    var u=$('#q-unlink');
+    if(u&&activeQuoteRevision())u.hidden=true;
+    else if(u)u.addEventListener('click', function(){ Q.ref=''; renderLink(); });
   }
   function readForm(){
     var qs=$('#q-space'), spaceChanged=!!(qs&&qs.value&&qs.value!==Q.space);
@@ -1263,9 +1266,8 @@
     return row?row.reception:!Q.ref&&Q.receptionExcluded?Q.reception_removed:undefined;
   }
   function savedStandaloneCatering(){
-    if(!Q.quoteNo||Q.ref) return null;
-    var snapshotRows=savedQuoteSnapshot&&savedQuoteSnapshot.extras;
-    var rows=(Array.isArray(snapshotRows)?snapshotRows:[]).concat(Q.extras||[]);
+    if(quoteHistorical||(!activeQuoteRevision()&&(!Q.quoteNo||Q.ref))) return null;
+    var rows=savedQuoteSnapshot?.extras||Q.extras||[];
     var row=rows.find(function(row){
       var c=row.catering;
       return window.MEGASPOT_FOOD_SERVICES.isRow('catering',row)
@@ -1276,11 +1278,13 @@
   function calc(){
     if(!E||!D){ $('#q-result').innerHTML='<div class="empty">요금표를 불러오지 못했습니다.</div>'; return; }
     readForm(); R=compute();
+    renderSavedQuoteActions();
     $('#q-save').disabled=quoteSaving||quoteHistorical||Q.foodOnly&&!R.extras.length;
     $('#q-copy').disabled=$('#q-print').disabled=Q.foodOnly&&!R.extras.length;
     $('#q-catering').hidden=Q.foodOnly||!R||!savedStandaloneCatering();
     $('#q-food-to-booking').hidden=!Q.foodOnly||!Q.quoteNo;
     $('#q-food-to-booking').textContent=Q.foodInquiryRef?'기존 문의에 견적 적용':'기존 문의 선택·새 예약 등록';
+    $('#q-reception').disabled=quoteHistorical;
     $('#q-reception').textContent=Q.receptionExcluded&&Q.reception_removed?'케이터링 다시 추가 →':'테이블 케이터링 추가 →';
     if(!R) return;
     if(Q.foodOnly){renderFoodQuoteResult();return;}
@@ -1316,8 +1320,21 @@
       +'<p class="tiny muted mt-2">견적 유효기간 '+esc(E.kdateY(R.validUntil))+'까지'+(Q.quoteNo?' · 저장된 견적번호 <b>'+esc(Q.quoteNo)+'</b>':' · 아직 저장하지 않음')+'</p>';
   }
   $('#q-form').addEventListener('submit',function(e){e.preventDefault();});
-  $('#q-form').addEventListener('input', function(e){ if(Q.foodOnly){invalidateQuote(e.target.id==='q-valid');calc();return;} if(e.target.id==='q-start'){ readForm(); $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Math.max(Q.end, Q.start+1)); } invalidateQuote(['q-customer','q-phone','q-email','q-note'].indexOf(e.target.id)<0,['q-space','q-date','q-start','q-end','q-people','q-purpose','q-regular'].indexOf(e.target.id)>=0||!!(e.target.dataset.opt||e.target.dataset.mgr)); calc(); });
-  $('#q-form').addEventListener('change', function(e){ if(Q.foodOnly){invalidateQuote(e.target.id==='q-valid');calc();return;} if(e.target.id==='q-start'){ readForm(); $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Math.max(Q.end, Q.start+1)); } invalidateQuote(['q-customer','q-phone','q-email','q-note'].indexOf(e.target.id)<0,['q-space','q-date','q-start','q-end','q-people','q-purpose','q-regular'].indexOf(e.target.id)>=0||!!(e.target.dataset.opt||e.target.dataset.mgr)); calc(); });
+  function onQuoteInput(e){
+    var id=e.target.id;
+    if(Q.foodOnly){invalidateQuote(id==='q-valid');calc();return;}
+    if(id==='q-start'){
+      readForm();
+      $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Math.max(Q.end, Q.start+1));
+    }
+    var roomChanged=['q-space','q-date','q-start','q-end','q-people','q-purpose','q-regular'].includes(id)||!!(e.target.dataset.opt||e.target.dataset.mgr);
+    if(activeQuoteRevision()&&id==='q-people')roomChanged=false;
+    invalidateQuote(!['q-customer','q-phone','q-email','q-note'].includes(id),roomChanged);
+    calc();
+  }
+  $('#q-form').addEventListener('input',onQuoteInput);
+  $('#q-form').addEventListener('change',onQuoteInput);
+  $('#q-edit-saved').addEventListener('click',function(){if(quoteSource?.draft===Q)return editSavedQuote(quoteSource.quote,quoteSource.ref);});
   $('#q-pkgs').addEventListener('click', function(e){ var b=e.target.closest('[data-pkg]'); if(!b||b.disabled||Q.foodOnly) return; readForm(); var p=E.findPkg(b.dataset.pkg); Q.packageId=''; Q.start=p.start; Q.end=p.end; $('#q-start').innerHTML=hourOpts(ADMIN_HOURS.from, ADMIN_HOURS.to-1, Q.start); $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Q.end); invalidateQuote(true,true); calc(); });
   $('#q-extra-add').addEventListener('click', function(){ readForm(); Q.extras.push({label:'',amount:0}); invalidateQuote(); renderExtras(); var l=$$('#q-extras [data-ex=label]'); if(l.length) l[l.length-1].focus(); });
   $('#q-extras').addEventListener('click', function(e){ var b=e.target.closest('[data-ex-del]'); if(!b) return; readForm();removeQuoteExtra(+b.dataset.exDel);renderExtras();calc(); });
@@ -1361,7 +1378,13 @@
     window.MEGASPOT_ADMIN.openCocktailQuote(Q,foodQuoteSelection('cocktail'));
   });
   $('#q-catering').addEventListener('click',ctOpenStandaloneQuote);
-  $('#q-reception').addEventListener('click',function(){readForm();window.MEGASPOT_ADMIN.openReception(Q.ref,{customer:Q.customer,phone:Q.phone,date:Q.date,space:Q.space,people:Q.people,reception:quoteReceptionConfig()});});
+  $('#q-reception').addEventListener('click',function(){
+    readForm();
+    var quoteDraft=activeQuoteRevision()?Q:null;
+    window.MEGASPOT_ADMIN.openReception(quoteDraft?'':Q.ref,{
+      quoteDraft:quoteDraft,customer:Q.customer,phone:Q.phone,date:Q.date,space:Q.space,people:Q.people,reception:quoteReceptionConfig()
+    });
+  });
 
   function quoteFromInquiry(it, lastQuote){
     if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 이 문의를 불러올까요?')) return false;
@@ -1403,10 +1426,30 @@
   }
   function ensureCurrentQuote(action){
     if(quoteHistorical){if(action==='save')M.toast('변경 전 견적 원본입니다. 최신 구성으로 열어 새 견적을 저장해 주세요.');return Promise.resolve(action!=='save');}
-    if(!Q.ref)return Promise.resolve(true);
-    readForm();var ref=Q.ref;
+    var revision=activeQuoteRevision();
+    var ref=Q.ref||revision?.ref;
+    if(!ref)return Promise.resolve(true);
+    readForm();
     return A('/inquiries/'+encodeURIComponent(ref)).then(function(r){
-      if(Q.ref!==ref)return false;var linked=(r.bookings||[]).filter(function(b){return b.status!=='cancelled';});if(!linked.length&&r.bookings?.length===1&&r.bookings[0].settlement?.cancellation)linked=r.bookings;quoteSettlement=linked.length===1?linked[0].settlement:(r.inquiry_settlement?.received>0?r.inquiry_settlement:null);var d=r.item.data||{},RC=window.MEGASPOT_RECEPTION_CALC;
+      if(revision ? activeQuoteRevision()!==revision : Q.ref!==ref)return false;
+      var linked=(r.bookings||[]).filter(function(b){return b.status!=='cancelled';});
+      if(!linked.length&&r.bookings?.length===1&&r.bookings[0].settlement?.cancellation)linked=r.bookings;
+      quoteSettlement=linked.length===1?linked[0].settlement:(r.inquiry_settlement?.received>0?r.inquiry_settlement:null);
+      var d=r.item.data||{},RC=window.MEGASPOT_RECEPTION_CALC;
+      if(revision){
+        if(r.quote_edit_version!==revision.version||
+          (r.bookings||[]).some(function(b,i){return revision.bookings[i]!==quoteBookingState(b);})||
+          (r.bookings||[]).length!==revision.bookings.length){
+          note($('#q-msg'),'다른 화면에서 문의 또는 예약이 변경됐습니다. 작성 중인 내용은 남겨 두었습니다. 최신 문의를 확인한 뒤 견적을 다시 열어 주세요.');
+          return false;
+        }
+        if(action==='save'&&!Q.foodOnly&&quoteFoodConflict(d,revision)){
+          note($('#q-msg'),'연결된 문의에 새로 추가됐거나 취소된 식음료 항목이 있습니다. 수정본에서 항목을 확인해 주세요. 작성 중인 견적은 그대로 남아 있습니다.');
+          return false;
+        }
+        Q.reception_revision=RC.revision(d);
+        return true;
+      }
       if(!RC.quoteCurrent(Q,d)||!window.MEGASPOT_FOOD_SERVICES.current(Q,d)){
         var include=!Q.receptionExcluded&&(d.reception_in_quote||Q.extras.some(function(x){return x.kind==='reception';})||!d.quote_input);
         Q=window.MEGASPOT_FOOD_SERVICES.syncQuote(RC.syncQuote(Q,d,include),d,false);invalidateQuote();fillForm();calc();note($('#q-msg'),'변경된 식음료 구성과 취소 상태를 최신 정보로 반영했습니다. 금액을 확인하고 견적 저장을 눌러 주세요.',true);
@@ -1414,6 +1457,68 @@
       }
       Q.reception_revision=RC.revision(d);return true;
     });
+  }
+  function activeQuoteRevision(){return quoteRevision?.draft===Q?quoteRevision:null;}
+  function quoteBookingState(b){return JSON.stringify([b.booking_code,b.date,b.slot,b.status,b.settlement?.revision]);}
+  function quoteFoodKinds(){return ['reception','catering','cocktail'];}
+  function quoteFoodRow(extras,kind){
+    return extras.find(function(row){return kind==='reception'?row.kind===kind:window.MEGASPOT_FOOD_SERVICES.isRow(kind,row);});
+  }
+  function quoteFoodConflict(data,revision){
+    return quoteFoodKinds().some(function(kind){
+      var live=data[kind], row=quoteFoodRow(Q.extras,kind);
+      if(!live)return false;
+      if(!row)return !revision.foodKinds.includes(kind)&&!!data[kind+'_in_quote']&&Number(data['included_'+kind+'_amount'])>0;
+      return live.status==='cancelled'||!!live.removed;
+    });
+  }
+  function rememberQuoteSource(quote,ref){
+    quoteSource={draft:Q,quote:quote,ref:ref};
+  }
+  function renderSavedQuoteActions(){
+    var revision=activeQuoteRevision(), source=quoteSource?.draft===Q?quoteSource:null;
+    $('#q-saved-actions').hidden=!revision&&!source;
+    $('#q-edit-saved').hidden=!!revision||!source;
+    $('#q-edit-saved').disabled=quoteEditLoading||quoteSaving;
+    $('#q-edit-info').textContent=revision
+      ? revision.source+'을(를) 바탕으로 수정 중입니다. 견적 저장을 누르면 새 번호로 저장됩니다.'
+        +(revision.ref?' 이 화면의 일정·인원·금액이 연결 문의에 반영됩니다.':'')
+        +(revision.outdated?' 현재 문의와 다른 조건이 있을 수 있습니다.':'')
+        +(!Q.foodOnly?' 인원·시간·옵션 등을 바꾸면 현재 요금표를 기준으로 다시 계산합니다.':'')
+      : source?'저장한 견적 '+source.quote.quote_no:'';
+  }
+  function editSavedQuote(quote,ref){
+    if(!quote?.data?.input||quoteSaving||quoteEditLoading)return Promise.resolve(false);
+    var foodOnly=!!quote.data.input.foodOnly;
+    var inquiryRef=foodOnly?quote.food_inquiry_ref||'':ref||quote.inquiry_ref||'';
+    var draft=Q;
+    quoteEditLoading=true;
+    renderSavedQuoteActions();
+    return (inquiryRef?A('/inquiries/'+encodeURIComponent(inquiryRef)):Promise.resolve(null)).then(function(current){
+      if(Q!==draft||quoteSaving)return false;
+      if(current&&!current.quote_edit_version){
+        note($('#q-msg'),'최신 문의 정보를 확인하지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.');
+        return false;
+      }
+      if(loadSavedQuote(quote,foodOnly?'':inquiryRef,{outdated:false})!==true)return false;
+      var data=current?.item?.data||{};
+      quoteRevision={
+        draft:Q,source:quote.quote_no,ref:inquiryRef,version:current?.quote_edit_version,
+        outdated:!!(current&&!foodOnly&&(!quoteMatchesInquiry(quote,current.item)||
+          !window.MEGASPOT_RECEPTION_CALC.quoteCurrent(quote.data.input,data)||
+          !window.MEGASPOT_FOOD_SERVICES.current(quote.data.input,data))),
+        foodKinds:quoteFoodKinds().filter(function(kind){return !!quoteFoodRow(Q.extras,kind);}),
+        bookings:(current?.bookings||[]).map(quoteBookingState)
+      };
+      invalidateQuote(false);
+      $('#q-mark').checked=false;
+      $('#q-msg').hidden=true;
+      renderLink();
+      calc();
+      $('#q-people').focus();
+      return true;
+    }).catch(function(error){if(!guard(error))note($('#q-msg'),error.message);return false;})
+      .finally(function(){quoteEditLoading=false;renderSavedQuoteActions();});
   }
   function openInquiryQuoteOriginal(q,ref){
     var owner=cur&&cur.item&&cur.item.ref===ref?cur.item:null;
@@ -1426,7 +1531,8 @@
     if(ref&&!checked)return A('/inquiries/'+encodeURIComponent(ref)).then(function(r){
       if(!quoteMatchesInquiry(q,r.item)||!window.MEGASPOT_RECEPTION_CALC.quoteCurrent((q.data||{}).input,r.item.data||{})||!window.MEGASPOT_FOOD_SERVICES.current((q.data||{}).input,r.item.data||{})){
         if(!quoteFromInquiry(r.item,(r.quotes||[])[0]))return;
-        note($('#q-msg'),'이 견적 이후 문의 조건·금액 또는 식음료 구성이 변경되어 최신 내용으로 열었습니다. 새 견적으로 저장해 주세요.',true);
+        rememberQuoteSource(q,ref);renderSavedQuoteActions();
+        note($('#q-msg'),'이 견적 이후 문의 조건·금액 또는 식음료 구성이 변경되어 최신 내용으로 열었습니다. 위의 ‘이 견적 수정’을 누르면 기존에 저장한 견적 구성을 불러옵니다.',true);
         var original=document.createElement('button');original.type='button';original.className='btn btn-light btn-sm';original.textContent='변경 전 견적 원본 보기';original.id='q-show-original';original.onclick=function(){loadSavedQuote(q,ref,{outdated:true,item:r.item});};$('#q-msg').appendChild(original);return;
       }
       loadSavedQuote(q,ref,{outdated:false,item:r.item});
@@ -1434,15 +1540,18 @@
     var inp=(q.data&&q.data.input)||null; if(!inp){ M.toast('이 견적은 다시 열 수 있는 정보가 없습니다.'); return; }
     if(quoteSaving||quoteDirty && !confirm('작성 중인 견적을 바꾸고 저장 견적을 열까요?')) return false;
     Q=Object.assign(blankQ(), JSON.parse(JSON.stringify(inp))); Q.space=spaceOk(Q.space||(q.data&&q.data.space)); Q.ref=ref||q.inquiry_ref||''; Q.quoteNo=q.quote_no; if(Q.foodOnly)Q.foodInquiryRef=q.food_inquiry_ref||'';
-    savedQuoteSnapshot=q.data&&Array.isArray(q.data.lines)?JSON.parse(JSON.stringify(q.data)):null; savedQuoteCreatedAt=q.created_at||''; quoteDirty=false; if(Q.foodOnly){quoteSettlement=null;$('#q-msg').hidden=true;} fillForm();setQuoteHistorical(!!(checked&&checked.outdated));calc();
-    if(quoteHistorical){note($('#q-msg'),'변경 전 견적 원본입니다. 저장·수정은 최신 구성에서 해 주세요.');var latest=document.createElement('button');latest.type='button';latest.id='q-show-current';latest.className='btn btn-light btn-sm';latest.textContent='최신 구성으로 열기';latest.onclick=function(){A('/inquiries/'+encodeURIComponent(ref)).then(function(r){if(quoteFromInquiry(r.item))calc();}).catch(function(e){if(!guard(e))M.toast(e.message);});};$('#q-msg').appendChild(latest);}return true;
+    savedQuoteSnapshot=q.data&&Array.isArray(q.data.lines)?JSON.parse(JSON.stringify(q.data)):null; savedQuoteCreatedAt=q.created_at||''; quoteDirty=false;
+    rememberQuoteSource(q,ref||q.inquiry_ref||'');
+    if(Q.foodOnly){quoteSettlement=null;$('#q-msg').hidden=true;} fillForm();setQuoteHistorical(!!(checked&&checked.outdated));calc();
+    if(quoteHistorical){note($('#q-msg'),'변경 전 견적 원본입니다. 이 구성을 바탕으로 고치려면 위의 ‘이 견적 수정’을 눌러 주세요.');var latest=document.createElement('button');latest.type='button';latest.id='q-show-current';latest.className='btn btn-light btn-sm';latest.textContent='최신 구성으로 열기';latest.onclick=function(){A('/inquiries/'+encodeURIComponent(ref)).then(function(r){if(quoteFromInquiry(r.item))calc();}).catch(function(e){if(!guard(e))M.toast(e.message);});};$('#q-msg').appendChild(latest);}return true;
   }
   function payload(){
-    var q=R.q;
-    if(Q.foodOnly)return {customer:Q.customer,event_date:Q.date,total:R.total,food_inquiry_ref:Q.foodInquiryRef||'',
+    var q=R.q, revision=activeQuoteRevision();
+    var revisionFields=revision?{source_quote_no:revision.source,expected_inquiry_version:revision.version}:{};
+    if(Q.foodOnly)return {...revisionFields,customer:Q.customer,event_date:Q.date,total:R.total,food_inquiry_ref:Q.foodInquiryRef||'',
       data:{input:JSON.parse(JSON.stringify(Q)),location:Q.location,date:Q.date,people:Q.people,lines:[],
         extras:R.extras,total:R.total,validUntil:R.validUntil,taxNote:quoteVatNote(),note:Q.note,phone:Q.phone,email:Q.email}};
-    return { settlement_revision:quoteSettlement?.revision,inquiry_ref:Q.ref, customer:Q.customer, event_date:Q.date, total:R.total, mark_sent:Q.ref && $('#q-mark').checked,
+    return { ...revisionFields,settlement_revision:quoteSettlement?.revision,inquiry_ref:Q.ref, customer:Q.customer, event_date:Q.date, total:R.total, mark_sent:Q.ref && $('#q-mark').checked,
       data:{ settlement:quoteSettlement?window.MEGASPOT_SETTLEMENT.calculate(Object.assign({},quoteSettlement,{amount:R.total})):null,input:JSON.parse(JSON.stringify(Q)), space:Q.space, spaceName:spaceName(Q.space), version:q.version||(!savedQuoteSnapshot?D.version:''), date:q.date, colLabel:q.colLabel, holiday:q.day.holiday||'', range:q.range, people:q.people, purpose:PUR[Q.purpose]||'',
         lines:R.lines, subtotal:R.sub, discount:R.disc, discountLabel:R.discLabel, discountWhy:Q.discWhy, extras:R.extras, total:R.total, deposit:R.deposit, validUntil:R.validUntil, refund:R.refund, taxNote:quoteVatNote(), note:Q.note, phone:Q.phone, email:Q.email } };
   }
@@ -1462,6 +1571,7 @@
         if(unchanged){
           Q.quoteNo=r.quote_no;quoteDirty=false;
           if(Q.foodOnly)savedQuoteSnapshot={validUntil:sent.data.validUntil};
+          if(activeQuoteRevision()){quoteRevision=null;quoteSource=null;renderLink();}
         }else if(Q===draft)quoteDirty=true;
         if(Q.ref&&Q.ref===sent.inquiry_ref&&r.reception_revision!=null){
           Q.reception_revision=r.reception_revision;
@@ -1688,9 +1798,11 @@
   function ctMarkup(){ return CSET?(+CSET.markup||0):null; }
   function loadCatering(){
     if(!CC){ $('#ct-result').innerHTML='<div class="empty">출장뷔페 자료(catering.js)를 불러오지 못했습니다.</div>'; return; }
-    ctFill(); ctCalc(); ctStatic(); ctPickCollapse(!!CT.target); if(!CT.standaloneQuote?.foodOnly){loadCtTargets();loadCtOrders();}
+    ctFill(); ctCalc(); ctStatic(); ctPickCollapse(!!CT.target);
+    if(!ctEditingQuoteDraft()){loadCtTargets();loadCtOrders();}
     if(!CSET) A('/settings/catering').then(function(r){ CSET=r.value; ctVendorFill(r); ctCalc(); }).catch(function(e){ if(!guard(e)) $('#cv-state').textContent=e.message||'발주처 정보를 불러오지 못했습니다.'; });
   }
+  function ctEditingQuoteDraft(){return !!(CT.standaloneQuote?.foodOnly||CT.standaloneQuote?.ref);}
   function ctFill(){
     $('#ct-customer').value=CT.customer; $('#ct-phone').value=CT.phone; $('#ct-date').value=CT.date; $('#ct-time').value=CT.time;
     $('#ct-people').value=CT.people||''; $('#ct-fee').value=CT.fee; $('#ct-note').value=CT.note;
@@ -1701,8 +1813,9 @@
     }).join('')+'<label class="ct-c none'+(!CT.course?' on':'')+'"><input type="radio" name="ct-course" value=""'+(!CT.course?' checked':'')+'><b>뷔페 없음</b><small>바베큐·생맥주·소주만</small></label>';
     $('#ct-bbq').innerHTML=CC.bbqOptions(CT.bbq); $('#ct-beer').innerHTML=CC.beerOptions(CT.beer); $('#ct-soju').value=CT.soju||0; $('#ct-soju-price').textContent=won(CD.soju.price);
     var foodOnly=!!CT.standaloneQuote?.foodOnly;
-    ['#ct-pick','#ct-save-box','#ct-board','#ct-reset'].forEach(function(id){$(id).hidden=foodOnly;});
-    ['#ct-customer','#ct-phone','#ct-date'].forEach(function(id){$(id).readOnly=foodOnly;});
+    var editingQuote=ctEditingQuoteDraft();
+    ['#ct-pick','#ct-save-box','#ct-board','#ct-reset'].forEach(function(id){$(id).hidden=editingQuote;});
+    ['#ct-customer','#ct-phone','#ct-date'].forEach(function(id){$(id).readOnly=editingQuote;});
     $('#ct-link').innerHTML=ctLinkHtml();
     var o=$('#ct-open-ref'); if(o) o.addEventListener('click', function(){ openInquiry(CT.ref); });
     var u=$('#ct-unlink'); if(u) u.addEventListener('click', function(){ CT.target=null; CT.ref=''; CT.oref=''; CT.order=null; CT.status='pending'; CT.loading=false; ctFill(); ctCalc(); ctPickCollapse(false); drawCtTargets(); });
@@ -1856,6 +1969,7 @@
       ctApplyConfig(catering);
       if(catering.fee!=null)CT.fee=catering.fee;
       CT.time=catering.meal_time||'';
+      if(Q.ref){CT.status=catering.status||'pending';CT.oref=catering.order_ref||'';}
     }
     go('catering');
   }
@@ -1890,7 +2004,7 @@
     }
     if(Q.foodOnly&&!CT.ref){M.toast('식음료 견적 화면에서 출장뷔페를 열어 주세요.');return;}
     var fresh=CT.ref?Q.ref!==CT.ref:(!Q.ref && (Q.customer!==CT.customer || Q.space!==spaceOk(CT.space) || Q.date!==CT.date));
-    if(!CT.ref && Q.ref){ M.toast('문의가 연결된 견적에는 다른 단독 구성의 출장뷔페를 추가할 수 없습니다. 견적을 초기화하거나 같은 문의를 골라 주세요.'); return; }
+    if(!CT.ref && Q.ref && CT.standaloneQuote!==Q){ M.toast('문의가 연결된 견적에는 다른 단독 구성의 출장뷔페를 추가할 수 없습니다. 견적을 초기화하거나 같은 문의를 골라 주세요.'); return; }
     if(fresh){
       if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 선택한 고객의 견적을 만들까요?')) return;
       CT.standaloneQuote=null;
@@ -1988,6 +2102,7 @@
   }
   function ctLinkHtml(){
     if(CT.standaloneQuote?.foodOnly)return '<span class="small muted">식음료 단독 견적의 출장뷔페 구성입니다.</span>';
+    if(ctEditingQuoteDraft())return '<span class="small muted">‘이 견적에 변경 반영’을 누른 뒤 견적 화면에서 저장해 주세요.</span>';
     var t=CT.target;
     if(!t) return '<span class="small muted">연결된 예약·문의가 없습니다. 위 ① 목록에서 고르면 그 건 기준으로 계산하고 저장할 수 있습니다. 고르지 않고 계산만 해서 안내문을 복사해도 됩니다.</span>';
     return '<div class="ct-target"><span class="ct-target-k '+(t.kind==='booking'?'bk':'iq')+'">'+(t.kind==='booking'?'예약 확정':'예약 문의')+'</span><b>'+esc(t.name||CT.customer||'')+'</b>'+spaceTag(t.space_id)
@@ -3198,8 +3313,12 @@
   function receptionToQuote(target, config, quote){
     if(Q.foodOnly&&!target.ref&&!target.foodQuote){M.toast('식음료 견적 화면에서 케이터링을 열어 주세요.');return Promise.resolve(false);}
     if(target.ref && Q.ref!==target.ref){ return A('/inquiries/'+encodeURIComponent(target.ref)).then(function(r){ if(!quoteFromInquiry(r.item,(r.quotes||[])[0])) return false; return receptionToQuote(target,config,quote); }); }
-    if(!target.ref && Q.ref){ M.toast('문의에 연결된 견적입니다. 케이터링 화면에서 같은 문의를 불러오거나 견적을 초기화해 주세요.'); return Promise.resolve(false); }
-    var fresh=!target.foodQuote&&!target.ref && (Q.customer!==target.customer || Q.space!==spaceOk(target.space) || target.date && Q.date!==target.date);
+    if(target.quoteDraft&&target.quoteDraft!==Q){
+      M.toast('다른 견적이 열려 있습니다. 반영할 견적에서 케이터링을 다시 열어 주세요.');
+      return Promise.resolve(false);
+    }
+    if(!target.ref && Q.ref&&!target.quoteDraft){ M.toast('문의에 연결된 견적입니다. 케이터링 화면에서 같은 문의를 불러오거나 견적을 초기화해 주세요.'); return Promise.resolve(false); }
+    var fresh=!target.foodQuote&&!target.quoteDraft&&!target.ref && (Q.customer!==target.customer || Q.space!==spaceOk(target.space) || target.date && Q.date!==target.date);
     if(fresh){
       if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 이 고객의 견적을 만들까요?')) return Promise.resolve(false);
       Q=blankQ(); Q.customer=target.customer; Q.phone=target.phone; Q.space=spaceOk(target.space); useSpace(Q.space); Q.people=Math.min(D.people.max,quote.people); Q.deposit=D.deposit.amount; if(target.date) Q.date=target.date;
