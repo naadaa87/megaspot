@@ -92,14 +92,14 @@
 }
 
 /* ---------- 요청서 ---------- */
-.tl-req{display:grid;gap:28px}
+.tl-req{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
 @media (min-width:1000px){.tl-req{grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr);gap:44px;align-items:start}.tl-req-side{position:sticky;top:calc(var(--header-h) + 20px)}}
 .tl-notes{display:grid;gap:8px;margin-top:18px}
 .tl-notes li{position:relative;padding-left:24px;font-size:14.5px;color:var(--ink-2);line-height:1.6}
 .tl-notes li::before{content:"";position:absolute;left:2px;top:7px;width:12px;height:7px;border-left:2px solid var(--cobalt);border-bottom:2px solid var(--cobalt);transform:rotate(-45deg)}
-.tl-form{display:flex;flex-direction:column;gap:18px;padding:26px}
+.tl-form{display:flex;flex-direction:column;gap:18px;min-width:0;padding:26px}
 @media (max-width:559px){.tl-form{padding:18px}}
-.tl-fs{border:0;margin:0;padding:0 0 18px;display:flex;flex-direction:column;gap:14px;border-bottom:1px solid var(--concrete-2)}
+.tl-fs{min-inline-size:0;border:0;margin:0;padding:0 0 18px;display:flex;flex-direction:column;gap:14px;border-bottom:1px solid var(--concrete-2)}
 .tl-fs legend{display:flex;align-items:center;gap:10px;padding:0;margin-bottom:14px;font-size:18px;font-weight:800;color:var(--graphite)}
 .tl-step{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--cobalt);color:#fff;font-size:13px;font-weight:800}
 .tl-opts{display:flex;flex-wrap:wrap;gap:8px}
@@ -112,7 +112,7 @@
 .tl-opts-sm .tl-opt span{min-height:36px;padding:0 12px;font-size:13px}
 .tl-inline{display:inline-flex;align-items:center;gap:7px;margin-top:6px;color:var(--ink-2);cursor:pointer}
 .tl-inline input{accent-color:var(--cobalt);width:16px;height:16px}
-.tl-times{display:flex;align-items:center;gap:8px}
+.tl-times{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
 .tl-times span{color:var(--ink-3)}
 .tl-narrow{max-width:300px}
 .tl-picked{display:flex;flex-wrap:wrap;gap:8px;min-height:46px;align-items:center;padding:8px;border:1px dashed var(--concrete);border-radius:var(--radius);background:var(--concrete-3)}

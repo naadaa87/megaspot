@@ -232,16 +232,35 @@ table{border-collapse:collapse;width:100%}
 
 /* ---------- forms ---------- */
 .form{display:grid;gap:18px}
-.field-row{display:grid;gap:14px}
-@media (min-width:720px){.field-row{grid-template-columns:1fr 1fr}.field-row.three{grid-template-columns:1fr 1fr 1fr}}
-.f{display:flex;flex-direction:column;gap:6px}
+.field-row{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+@media (min-width:720px){.field-row{grid-template-columns:repeat(2,minmax(0,1fr))}.field-row.three{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
 .f label,.f .lbl{font-size:13.5px;font-weight:700;color:var(--graphite)}
 .f label .req{color:var(--rust);margin-left:2px}
 .f .hint{font-size:12.5px;color:var(--ink-3)}
-.input,.select,.textarea{width:100%;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius);padding:11px 13px;font-size:15px;min-height:46px;transition:border-color .15s,box-shadow .15s}
+.input,.select,.textarea{width:100%;min-width:0;max-width:100%;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius);padding:11px 13px;font-size:15px;min-height:46px;transition:border-color .15s,box-shadow .15s}
 .input:focus,.select:focus,.textarea:focus{outline:0;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--cobalt-soft)}
 .textarea{min-height:120px;resize:vertical;line-height:1.55}
 .select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235B6168' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+/* Native date and time inputs must fit their field on mobile WebKit. */
+@media (max-width:999px){
+  body:not(.page-admin) input.input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){
+    display:block;
+    -webkit-appearance:none;
+    appearance:none;
+  }
+  body:not(.page-admin) input.input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])::-webkit-datetime-edit{
+    min-width:0;
+    max-width:100%;
+    padding:0;
+  }
+  body:not(.page-admin) input.input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])::-webkit-date-and-time-value{
+    min-width:0;
+    min-height:1.5em;
+    margin:0;
+    text-align:left;
+  }
+}
 .checks{display:flex;flex-wrap:wrap;gap:8px}
 .chk{display:inline-flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--concrete);border-radius:var(--radius);background:var(--white);font-size:14px;cursor:pointer;user-select:none}
 .chk input{accent-color:var(--cobalt);width:16px;height:16px;margin:0}
