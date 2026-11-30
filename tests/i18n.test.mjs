@@ -78,7 +78,12 @@ test('한국어 화면: 머리말·전체 메뉴·꼬리말에 언어 고르기,
   const header = read('tools/site-chrome/partials/header.html'), mnav = read('tools/site-chrome/partials/mobile-nav.html'), footer = read('tools/site-chrome/partials/footer.html');
   for (const s of [header, mnav, footer]) for (const p of ['/en/', '/ja/', '/zh/']) assert.ok(s.includes(`href="${p}"`), p);
   assert.ok(header.includes('data-lang-sw'));
-  const home = read('index.html'); assert.ok(home.includes('class="hero-lang"') && home.includes('data-lang-sw'));
+  const home = read('index.html');
+  assert.ok(home.includes('data-lang-sw'));
+  for (const p of ['/en/', '/ja/', '/zh/']) {
+    assert.ok(home.includes(`href="${p}"`), p);
+    assert.ok(home.match(/<nav class="mobile-nav home-mobile-nav"[\s\S]*?<\/nav>/)[0].includes(`href="${p}"`), 'mobile ' + p);
+  }
   assert.match(read('tools/faq/build.mjs'), /'en', 'ja', 'zh'\]/);
   assert.ok(!read('help/index.html').includes('Can I book if I don'));
   const site = read('assets/js/site.js');

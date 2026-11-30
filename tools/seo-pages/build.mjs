@@ -6,7 +6,7 @@
 //  · 머리말·꼬리말과 자산 버전은 about/index.html · planning/index.html 에서 읽어 오므로, 공통 메뉴가 바뀌면 다시 실행하면 됩니다.
 //  · 직영 공간의 면적·최대 인원은 assets/js/data/spaces.js, 입점 이용료는 functions/api/_hostplat.js 의 값을 씁니다.
 //  · 가이드 글 속 금액 예시(시간당 요금·패키지·보증금·환불 기준)는 assets/js/data/pricing-gundae.js 에서 계산합니다. 요금표를 고치면 다시 실행하세요.
-//  · 소개 화면(about/)의 '한눈에 보는 메가스팟'과 첫 화면(index.html)의 가이드 구역도 이 도구가 표시된 구간만 고칩니다 (2026-11-27).
+//  · 소개 화면(about/)의 '한눈에 보는 메가스팟'과 각 서비스의 관련 글 구역도 갱신합니다.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -477,11 +477,6 @@ function factsHtml() {
   </div>
 </section>`;
 }
-// 첫 화면의 가이드 구역 — 새 글이 생기면 첫 화면에서 바로 이어지게
-function homeGuidesHtml() {
-  const pick = GUIDE_INDEX.home.map(([slug, label]) => { const g = GUIDES.find(x => x.slug === slug); if (!g) throw new Error('첫 화면에 실을 가이드가 없습니다: ' + slug); return { ...g, label }; });
-  return `<section class="section sec-line" id="guides"><div class="container"><div class="eyebrow">Event guide</div><h2 class="h-m">행사 준비, 무엇부터 해야 할지 모를 때</h2><p class="lead" style="max-width:62ch;margin-top:8px">평수 계산부터 좌석 배치, 진행표, 예산, 계약까지 큰 모임을 준비하는 순서대로 정리했습니다.</p><nav class="home-more-links" aria-label="행사 준비 가이드">${pick.map(g => `<a href="${guidePath(g.slug)}"><b>${esc(g.label)} →</b><span>${esc(g.card)}</span></a>`).join('')}</nav><p class="mt-3"><a class="btn btn-light" href="/event-guide/">가이드 ${GUIDES.length}편 모두 보기 →</a></p></div></section>`;
-}
 function mark(src, name, body, anchor, where) {   // <!-- seo-pages:이름 --> 구간을 바꾸고, 없으면 anchor 앞(뒤)에 넣습니다
   const a = `<!-- seo-pages:${name} · tools/seo-pages/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->`, b = `<!-- /seo-pages:${name} -->`;
   const re = new RegExp(`<!-- seo-pages:${name}[^>]*-->[\\s\\S]*?<!-- /seo-pages:${name} -->\\n?`), next = `${a}\n${body}\n${b}\n`;
@@ -508,8 +503,7 @@ export function buildBlocks() {
   return {
     ...Object.fromEntries(Object.entries(RELATED).map(([file, slugs]) => [file, mark(read(file), 'related', relatedHtml(slugs), '</main>', 'before')])),
     'llms.txt': llmsText(),
-    'about/index.html': mark(read('about/index.html'), 'facts', factsHtml(), '<section class="section">', 'before'),
-    'index.html': mark(read('index.html'), 'guides', homeGuidesHtml(), '<section class="section" id="platform">', 'before')
+    'about/index.html': mark(read('about/index.html'), 'facts', factsHtml(), '<section class="section">', 'before')
   };
 }
 export function buildAll() {

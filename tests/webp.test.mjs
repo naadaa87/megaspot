@@ -34,5 +34,5 @@ test('사진 경로 규칙: m·t 크기는 WebP, 원본은 JPG · WebP 가 없�
     const p = join(root, 'assets/img', dir, size); if (!existsSync(p)) continue;
     for (const f of readdirSync(p).filter(x => x.endsWith('.jpg'))) assert.ok(existsSync(join(p, f.replace(/\.jpg$/, '.webp'))), `${dir}/${size}/${f} 의 WebP`);
   }
-  for (const page of ['index.html', 'spaces/megaspot-gundae/index.html', 'guide/index.html']) assert.match(readFileSync(join(root, page), 'utf8'), /quote-print\.css\?v=[0-9a-f]+" media="print"/, page);
+  for (const page of ['spaces/megaspot-gundae/index.html', 'guide/index.html']) assert.match(readFileSync(join(root, page), 'utf8'), /quote-print\.css\?v=[0-9a-f]+" media="print"/, page);
 });

@@ -100,7 +100,7 @@ test('무료 기간은 어디서나 ‘공간 공개 후 2개월’로 안내한
   const skip = new Set(['node_modules', '.git', 'tests', 'tools']), bad = /지금 입점하면\s*2개월|입점 ?등록 시 2개월|등록 후 2개월 무료|입점 후 2개월 무료/;
   const walk = dir => readdirSync(new URL(dir, root)).flatMap(n => { if (skip.has(n)) return []; const p = dir + n; return statSync(new URL(p, root)).isDirectory() ? walk(p + '/') : /\.(html|js|xml)$/.test(n) ? [p] : []; });
   for (const f of walk('./')) assert.ok(!bad.test(read(f)), f + ' 에 예전 무료 기간 문구가 남아 있습니다');
-  for (const f of ['host/index.html', 'index.html']) assert.ok(read(f).includes('공간 공개 후 2개월 무료'), f);
+  assert.ok(read('host/index.html').includes('공간 공개 후 2개월 무료'));
 });
 
 test('검색엔진 안내 파일과 공통 메뉴에 새 페이지가 들어 있다', () => {
@@ -108,10 +108,10 @@ test('검색엔진 안내 파일과 공통 메뉴에 새 페이지가 들어 있
   for (const p of pages) { assert.ok(sitemap.includes(`<loc>https://megaspot.kr${p.path}</loc>`), p.path); assert.ok(rss.includes(`<link>https://megaspot.kr${p.path}</link>`), p.path); }
   assert.equal((sitemap.match(/<urlset/g) || []).length, 1); assert.ok(sitemap.trimEnd().endsWith('</urlset>')); assert.ok(rss.trimEnd().endsWith('</rss>'));
   assert.ok(JSON.parse(read('_routes.json')).include.includes('/venues/*'), '공간 모음은 서버 함수를 거쳐야 입점 공간이 채워집니다');
-  for (const f of ['index.html', 'about/index.html', 'spaces/index.html', 'host/index.html', 'guide/index.html']) {
+  for (const f of ['about/index.html', 'spaces/index.html', 'host/index.html', 'guide/index.html']) {
     const h = read(f); assert.ok(h.includes('href="/venues/"') && h.includes('href="/event-guide/"'), f + ' 메뉴');
   }
-  assert.match(read('index.html'), /<title>메가스팟 \| 초대형 공간대여·대관 플랫폼/);
+  assert.match(read('index.html'), /<title>메가스팟 \| 건대 1·2호점 대관/);
   assert.ok(!/Disallow: \/(venues|event-guide)/.test(read('robots.txt')));
 });
 

@@ -73,17 +73,19 @@ test('용어 사전: 구조화 데이터와 화면의 용어·뜻이 같다', ()
   for (const m of html.matchAll(/<nav class="eg-idx"[^>]*>([\s\S]*?)<\/nav>/g)) for (const a of m[1].matchAll(/href="#(t-\d+)"/g)) assert.ok(shown.some(s => s[0] === a[1]));
 });
 
-test('소개 화면의 요약 표와 첫 화면의 가이드 구역', () => {
+test('소개 화면의 요약 표와 두 직영 호점 중심의 첫 화면', () => {
   const ctx = { window: {} }; vm.runInNewContext(read('assets/js/data/spaces.js'), ctx);
   const about = read('about/index.html'), facts = about.slice(about.indexOf('<!-- seo-pages:facts'), about.indexOf('<!-- /seo-pages:facts -->'));
   assert.ok(facts.includes('한눈에 보는 메가스팟'));
   for (const id of ['megaspot-gundae', 'megaspot-gundae-2']) { const s = ctx.window.MEGASPOT_SPACES.find(x => x.id === id); assert.ok(facts.includes(`${s.area.pyeong}평`) && facts.includes(`최대 ${s.capacity.max}명`), id); }
   assert.ok(facts.includes(`1시간 총 ${man(P.hourly.wd.morning + P.surcharge.amount)}부터`)); assert.ok(facts.includes(man(P.deposit.amount)));
   assert.ok(ld(about).some(x => x['@type'] === 'AboutPage'));
-  const home = read('index.html'), guides = home.slice(home.indexOf('<!-- seo-pages:guides'), home.indexOf('<!-- /seo-pages:guides -->'));
-  for (const [slug, label] of INDEX.home) assert.ok(guides.includes(`href="/event-guide/${slug}/"><b>${esc(label)} →</b>`), slug);
-  assert.equal((home.match(/<!-- seo-pages:guides/g) || []).length, 1); assert.equal((home.match(/<h1[\s>]/g) || []).length, 1);
-  for (const slug of NEW_HUBS) assert.ok(home.includes(`href="/venues/${slug}/"`), '첫 화면 → ' + slug);
+  const home = read('index.html');
+  const cardPaths = [...home.matchAll(/class="home-venue-link" href="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(cardPaths, ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/']);
+  assert.ok(home.indexOf('id="spaces-compare"') < home.indexOf('id="date-first"'));
+  assert.doesNotMatch(home, /href="\/(?:host|community|meetups|venues|kit|planning)\//);
+  assert.equal((home.match(/<h1[\s>]/g) || []).length, 1);
 });
 
 test('서비스·공간 화면 아래 ‘함께 읽으면 좋은 글’이 한 번씩 있고 글로 이어진다', () => {

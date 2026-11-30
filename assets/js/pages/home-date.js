@@ -1,39 +1,134 @@
-/* 홈 · 날짜부터 확인하기 (2026-11-25)
-   날짜·시작·이용 시간·인원으로 건대 1호·2호가 그 시간에 비었는지(공개 예약 현황)와 예상 금액(요금표 계산)을 함께 보여 줍니다.
-   금액은 공간료·인원 추가 기준의 예상치이고, 옵션·식음료·보증금은 예약/견적 문의에서 더합니다. */
-(function(){
-  var M=window.MEGASPOT, PRICE=window.MEGASPOT_PRICE, R=M&&M.reservations; if(!M||!PRICE) return;
-  var $=M.$, esc=M.esc, form=$('#df-form'), out=$('#df-result'); if(!form) return;
-  var SP=[['megaspot-gundae','건대 1호','190평 · 최대 200명'],['megaspot-gundae-2','건대 2호','400평 · 최대 350명']];
-  var today=new Date(Date.now()+9*36e5).toISOString().slice(0,10);
-  var hl=function(h){ return (h>=24?'다음 날 ':'')+('0'+(h%24)).slice(-2)+':00'; };
-  $('#df-date').min=today; $('#df-date').value=PRICE.addDays?PRICE.addDays(today,14):today;
-  $('#df-start').innerHTML=Array.from({length:22},function(_,i){ var h=i+5; return '<option value="'+h+'"'+(h===13?' selected':'')+'>'+hl(h)+'</option>'; }).join('');
-  $('#df-hours').innerHTML=[1,2,3,4,5,6,7,8,10,12,13].map(function(n){ return '<option value="'+n+'"'+(n===4?' selected':'')+'>'+n+'시간</option>'; }).join('');
-  function q(o){ return new URLSearchParams(o).toString(); }
-  function check(e){
-    if(e) e.preventDefault();
-    var date=$('#df-date').value, start=+$('#df-start').value, hours=+$('#df-hours').value, people=Math.max(1,parseInt($('#df-people').value,10)||1), end=start+hours;
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today){ out.innerHTML='<p class="small err">이용일을 오늘 이후로 골라 주세요.</p>'; return; }
-    out.innerHTML='<p class="small muted">확인하는 중…</p>';
-    Promise.all(SP.map(function(s){
-      var E=PRICE.forSpace(s[0]), D=E.data&&E.data();
-      if(!D) return Promise.resolve({s:s,err:'요금표를 불러오지 못했습니다.'});
-      if(end>D.openTo){ return Promise.resolve({s:s,err:'이용 시간이 운영 시간(다음 날 '+('0'+(D.openTo-24)).slice(-2)+':00)을 넘습니다.'}); }
-      var over=people>D.people.max, qt=E.quote({date:date,start:start,end:end,people:Math.min(people,D.people.max)});
-      var av=R&&R.checkRange?R.checkRange({space:s[0],date:date,start:start,end:end}).catch(function(){ return {unknown:true}; }):Promise.resolve({unknown:true});
-      return av.then(function(v){ return {s:s,q:qt,v:v,over:over,max:D.people.max,deposit:D.deposit&&D.deposit.amount}; });
-    })).then(function(rows){
-      out.innerHTML='<div class="df-rows">'+rows.map(function(r){
-        var s=r.s; if(r.err) return '<div class="df-row"><b>'+esc(s[1])+'</b><p class="small">'+esc(r.err)+'</p></div>';
-        var v=r.v||{}, state=r.over?['over','인원 초과','최대 '+r.max+'명까지 이용할 수 있어요']:v.closed?['no','신청 불가','이 날짜는 예약을 받지 않습니다']:v.conflict?['no','이미 예약 있음','같은 시간에 확정 예약이 있어요. 다른 시간이나 다른 공간을 확인해 보세요']:v.unknown?['ask','확인 필요','예약 현황을 확인하지 못했어요. 문의 주시면 바로 확인해 드립니다']:['ok','이 시간 비어 있음','확정 예약이 없는 시간입니다. 최종 가능 여부는 신청 후 확인합니다'];
-        var link='/inquiry/?'+q({space:s[0],date:date,start:start,end:end,people:people})+'#reserve';
-        return '<div class="df-row df-'+state[0]+'"><div class="df-row-h"><b>'+esc(s[1])+'</b><small>'+esc(s[2])+'</small><em>'+esc(state[1])+'</em></div>'
-          +(r.q&&!r.over?'<p class="df-price">예상 '+esc(PRICE.won(r.q.total))+(r.q.pkg?' <small>'+esc(r.q.pkg.label)+' 적용</small>':'')+'</p>':'')
-          +'<p class="small muted">'+esc(state[2])+(r.deposit?' · 보증금 '+esc(PRICE.man(r.deposit))+' 별도':'')+'</p>'
-          +'<div class="df-acts"><a class="btn btn-primary btn-sm" href="'+esc(link)+'">이 조건으로 견적 보기 →</a><a class="btn btn-light btn-sm" href="/visit/?space='+s[0]+'">사전답사 신청</a></div></div>';
-      }).join('')+'</div><p class="tiny muted mt-1">'+esc(PRICE.kdate?PRICE.kdate(date):date)+' '+hl(start)+'–'+hl(end)+' · '+people+'명 기준 · 공간료와 인원 추가만 계산한 예상 금액입니다. 옵션·식음료는 견적 화면에서 더할 수 있어요.</p>';
-    });
+/* Compare confirmed occupancy and estimated room fees for the same conditions. */
+(function () {
+  const M = window.MEGASPOT;
+  const price = window.MEGASPOT_PRICE;
+  const form = document.getElementById('df-form');
+  const result = document.getElementById('df-result');
+  if (!M || !form || !result) return;
+
+  const menuButton = document.querySelector('.home-header .menu-btn');
+  const dateLink = document.querySelector('.home-date-link');
+  dateLink?.addEventListener('click', function () {
+    if (menuButton?.getAttribute('aria-expanded') === 'true') menuButton.click();
+  });
+
+  const dateField = document.getElementById('df-date');
+  const startField = document.getElementById('df-start');
+  const hoursField = document.getElementById('df-hours');
+  const peopleField = document.getElementById('df-people');
+  const venues = [
+    { id: 'megaspot-gundae', name: '건대 1호', size: '190평' },
+    { id: 'megaspot-gundae-2', name: '건대 2호', size: '400평' }
+  ];
+  const firstHour = 5;
+  const closingHour = 31;
+  let requestId = 0;
+
+  function setDateBounds() {
+    const koreaClock = Date.now() + 9 * 36e5;
+    dateField.min = new Date(koreaClock).toISOString().slice(0, 10);
+    // The calendar checks through two days after the selected date.
+    dateField.max = new Date(koreaClock + 398 * 864e5).toISOString().slice(0, 10);
   }
-  form.addEventListener('submit',check);
+
+  function timeLabel(hour) {
+    return (hour >= 24 ? '다음 날 ' : '') + String(hour % 24).padStart(2, '0') + ':00';
+  }
+
+  function fillHours() {
+    const previous = hoursField.value;
+    const maxHours = closingHour - Number(startField.value || firstHour);
+    hoursField.replaceChildren(new Option('이용 시간 선택', ''));
+    for (let hours = 1; hours <= maxHours; hours++) {
+      hoursField.add(new Option(hours + '시간', hours));
+    }
+    hoursField.value = Number(previous) <= maxHours ? previous : '';
+  }
+
+  startField.replaceChildren(new Option('시작 시간 선택', ''));
+  for (let hour = firstHour; hour < closingHour; hour++) {
+    startField.add(new Option(timeLabel(hour), hour));
+  }
+  setDateBounds();
+  fillHours();
+  startField.addEventListener('change', fillHours);
+
+  function clearResult() {
+    requestId++;
+    result.replaceChildren();
+  }
+
+  form.addEventListener('input', clearResult);
+  form.addEventListener('change', clearResult);
+
+  async function checkVenue(venue, choice, people) {
+    const contact = { href: '#help', label: '예약 상담 안내' };
+    let max, quote;
+    try {
+      const engine = price.forSpace(venue.id);
+      const data = engine.data();
+      max = data.people.max;
+      if (people > max) {
+        return { venue, max, kind: 'over', label: '인원 초과', detail: '최대 ' + max + '명까지 이용할 수 있습니다.' };
+      }
+      if (choice.start < data.openFrom || choice.end > data.openTo || choice.end - choice.start < data.minHours) {
+        return { venue, max, kind: 'no', label: '이용 시간 확인', detail: '운영 시간에 맞춰 시작 시간과 이용 시간을 다시 선택해 주세요.' };
+      }
+      quote = engine.quote({ ...choice, people });
+      if (!quote || !Number.isFinite(quote.total)) throw new Error('Quote unavailable');
+    } catch {
+      return { venue, max, kind: 'ask', label: '금액 확인 필요', detail: '예상 금액을 계산하지 못했습니다. 다시 확인하거나 운영팀에 문의해 주세요.', action: contact };
+    }
+
+    const schedule = { space: venue.id, ...choice };
+    let status;
+    try {
+      status = await M.reservations.checkRange(schedule, true);
+    } catch {
+      return { venue, max, quote, kind: 'ask', label: '예약 현황 확인 필요', detail: '예약 현황을 불러오지 못했습니다. 다시 확인하거나 운영팀에 문의해 주세요.', action: contact };
+    }
+    if (status.invalid || status.closed) {
+      return { venue, max, kind: 'no', label: '선택한 일정으로 신청 불가', detail: '이용일과 시간을 다시 선택해 주세요.' };
+    }
+    if (status.conflict) {
+      return { venue, max, kind: 'no', label: '확정 예약과 겹침', detail: '다른 시간이나 호점을 확인해 주세요.' };
+    }
+    if (status.unknown) {
+      return { venue, max, quote, kind: 'ask', label: '예약 시간 확인 필요', detail: '확정 예약이 있어 운영팀의 시간 확인이 필요합니다.', action: contact };
+    }
+    const query = new URLSearchParams({ ...schedule, people });
+    return { venue, max, quote, kind: 'ok', label: '겹치는 확정 예약 없음', detail: '최종 이용 가능 여부는 상담 시 확인합니다.', action: { href: '/inquiry/?' + query + '#reserve', label: '이 조건으로 견적 보기 →' } };
+  }
+
+  function renderVenue(row) {
+    const esc = M.esc;
+    const size = row.venue.size + (row.max ? ' · 최대 ' + row.max + '명' : '');
+    const quote = row.quote;
+    const amount = quote ? '<p class="df-price">예상 ' + esc(price.won(quote.total))
+      + (quote.pkg ? ' <small>' + esc(quote.pkg.label) + ' 적용</small>' : '') + '</p>' : '';
+    const deposit = quote && quote.deposit ? ' 보증금 ' + esc(price.man(quote.deposit)) + '은 별도입니다.' : '';
+    const action = row.action ? '<div class="df-acts"><a class="btn btn-light btn-sm" href="' + esc(row.action.href) + '">' + esc(row.action.label) + '</a></div>' : '';
+    return '<article class="df-row df-' + row.kind + '"><div class="df-row-h"><b>' + esc(row.venue.name) + '</b><small>' + esc(size)
+      + '</small><em>' + esc(row.label) + '</em></div>' + amount + '<p class="small muted">' + esc(row.detail) + deposit + '</p>' + action + '</article>';
+  }
+
+  form.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    setDateBounds();
+    if (!form.reportValidity()) return;
+
+    const date = dateField.value;
+    const start = Number(startField.value);
+    const end = start + Number(hoursField.value);
+    const people = peopleField.valueAsNumber;
+    const id = ++requestId;
+    result.innerHTML = '<p class="small muted">예약 현황과 예상 금액을 확인하는 중입니다…</p>';
+
+    const rows = await Promise.all(venues.map(venue => checkVenue(venue, { date, start, end }, people)));
+    if (id !== requestId) return;
+    const timing = (price ? price.kdateY(date) : date) + ' · ' + timeLabel(start) + '–' + timeLabel(end) + ' · ' + people + '명';
+    result.innerHTML = '<p class="small df-summary"><strong>' + M.esc(timing) + '</strong></p>'
+      + '<div class="df-rows">' + rows.map(renderVenue).join('') + '</div>'
+      + (rows.some(row => row.quote) ? '<p class="small muted mt-1">예상 금액에는 공간료와 추가 인원 요금이 포함됩니다. 식음료와 옵션은 견적 화면에서 더할 수 있습니다.</p>' : '');
+  });
 })();
