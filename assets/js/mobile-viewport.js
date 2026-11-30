@@ -43,6 +43,9 @@
     function schedule(show){reveal=reveal||show===true;if(!queued){queued=true;requestAnimationFrame(update);}}
     document.addEventListener('focusin',function(){schedule(true);});
     document.addEventListener('focusout',function(){schedule(false);});
+    // WebKit's native date input may dispatch focus without dispatching focusin.
+    document.addEventListener('focus',function(e){if(e.target.type==='date')schedule(true);},true);
+    document.addEventListener('blur',function(e){if(e.target.type==='date')schedule(false);},true);
     window.addEventListener('resize',function(){schedule(true);});
     if(vv){vv.addEventListener('resize',function(){schedule(true);});vv.addEventListener('scroll',function(){schedule(false);});}
     schedule(false);
