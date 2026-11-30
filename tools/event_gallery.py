@@ -42,6 +42,12 @@ FAN_MEETING_SOURCES = [
     ('Kelly · 팬미팅 사진', 'https://x.com/Kelly_Minhyuk/status/2126778903700410537'),
     ('Tweety · 현장 사진', 'https://x.com/tweety_R_/status/2126668868458615146'),
 ]
+NAVY_LINEN_ASSET_DIR = '/assets/img/events/20261130-navy-linen'
+NAVY_LINEN_PHOTOS = [
+    (1, '네이비 세팅 정면 시안', '네이비 테이블보와 의자보, 아이보리 리본, 흰색 레이스 러너를 적용한 홀 정면'),
+    (2, '네이비 세팅 측면 시안', '네이비 의자보와 레이스 러너를 적용한 홀 측면'),
+]
+NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
 DINNER_PHOTOS = [
     (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
@@ -70,8 +76,8 @@ RECENT_PHOTOS = [
     ('행사 공간과 동선', '스크린과 테이블 사이의 넓은 이동 공간'),
     ('현장 준비 중인 공간', '와인잔과 테이블을 준비한 실제 행사 현장'),
 ]
-CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c30a807ed29e">'
-HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c30a807ed29e">'
+CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
+HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
 SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=d53d552cf0ab"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
@@ -134,6 +140,18 @@ def table_lighting_gallery():
 <!-- TABLE_LIGHTING_GALLERY_END -->'''
 
 
+def navy_linen_gallery():
+    cards, _ = event_photo_grid(NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS,
+                                [number for number, _, _ in NAVY_LINEN_PHOTOS])
+    return f'''<!-- NAVY_LINEN_GALLERY_START -->
+<div class="mt-5" id="navy-linen-gallery" data-event-gallery data-event-caption="네이비 세팅 시안 · {NAVY_LINEN_NOTE}">
+  <h3 class="h-m">네이비 연회 세팅</h3>
+  <p class="small muted mt-1 mb-3"><strong>{NAVY_LINEN_NOTE}</strong> · 메가스팟 건대 2호 배치 시안</p>
+  <div class="event-photo-grid navy-linen-grid">{cards}</div>
+</div>
+<!-- NAVY_LINEN_GALLERY_END -->'''
+
+
 def event_gallery_section():
     featured = [(ASSET_DIR, 5), (FOLDER_ASSET_DIR, 4), (FOLDER_ASSET_DIR, 2)]
     by_key = {photo[:2]: photo for photo in PHOTOS}
@@ -148,9 +166,10 @@ def event_gallery_section():
     return f'''<!-- EVENT_GALLERY_START -->
 <section class="section" id="event-gallery">
   <div class="container">
-    <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
+    <div class="section-head"><h2 class="h-l">행사 현장과 공간 세팅</h2></div>
     {fan_meeting_gallery()}
     {table_lighting_gallery()}
+    {navy_linen_gallery()}
     <div class="mt-5" data-event-gallery>
       <h3 class="h-m">다른 행사 사진</h3>
       <p class="small muted mt-1 mb-3">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 사진 {len(PHOTOS)}장으로 확인하세요.</p>
@@ -236,6 +255,12 @@ def build_second_venue():
                       lambda _: table_lighting_gallery(), page, flags=re.S)
     else:
         page = page.replace(lighting_end, lighting_end + '\n\n' + table_lighting_gallery(), 1)
+    if '<!-- NAVY_LINEN_GALLERY_START -->' in page:
+        page = re.sub(r'<!-- NAVY_LINEN_GALLERY_START -->.*?<!-- NAVY_LINEN_GALLERY_END -->',
+                      lambda _: navy_linen_gallery(), page, flags=re.S)
+    else:
+        marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
+        page = page.replace(marker, marker + '\n\n' + navy_linen_gallery(), 1)
     if '/assets/css/event-gallery.css?' not in page:
         page = page.replace('</head>', CSS_LINK + '\n</head>')
     if '/assets/js/event-gallery.js?' not in page:

@@ -171,8 +171,7 @@ window.MEGASPOT_SPACES = [
     status: 'open',               // open(운영 중) | opening(오픈 예정 · 사전 예약) | planned(준비 중)
     statusLabel: '지금 예약 가능',
     opening: '2026-11-13',        // 오픈일 — 화면에는 쓰지 않습니다. 달력·계산기가 이 날짜 이전을 고르지 못하게 할 때만 씁니다
-    renders: false,               // 공간 전경과 연회 배치 예시는 각 사진의 tag로 구분
-    coverNote: '테이블보·의자보 별도 대여',
+    renders: false,               // 공간 전경과 기본 가구 배치는 사진의 tag로 구분
     sibling: { id: 'megaspot-gundae', note: '같은 층의 190평 메가스팟 건대 1호는 지금 바로 이용할 수 있습니다.' },
     tagline: '건대입구 한아름건물 2층 · 1호 옆 400평 초대형 홀 · 최대 500명',
     summary: '메가스팟 건대 1호와 같은 층에 새로 문을 연 400평 초대형 홀입니다. 1호의 두 배가 넘는 면적에 최대 500명까지 한 공간에 모일 수 있고, 200인치 레이저 빔프로젝터 2대와 무선마이크·4웨이 음향, 350명분 테이블·의자를 갖추고 있습니다. 밝은 천장과 콘크리트 바닥의 개방형 공간이라 대규모 세미나·총회·송년회·연회·마켓처럼 1호로는 인원이 넘치는 행사를 열 수 있습니다. 날짜·시간·인원을 넣어 금액을 바로 확인하고 예약을 신청할 수 있습니다.',
@@ -194,7 +193,7 @@ window.MEGASPOT_SPACES = [
     purposeFit: { seminar:'적합', workshop:'적합', networking:'적합', community:'조건 확인', class:'조건 확인', culture:'조건 확인', party:'적합', popup:'적합', shooting:'조건 확인' },
     features: ['screen','sound','kitchen','parking','elevator','wifi','booth','stage'],
     themes: ['bright'],
-    cover: 'r28-matte-black',
+    cover: 'r32-bright-furniture-layout',
     highlights: [
       { k:'400평', v:'초대형 개방형 홀', d:'1호(190평)의 두 배가 넘는 한 층 한 호실. 기둥 외에 시야를 막는 벽이 없습니다' },
       { k:'최대 500명', v:'기준 50명 포함', d:'공간료에 50명이 들어 있고 51명째부터 1명당 1만 원. 배치별 착석 인원은 상담으로 안내' },
@@ -204,16 +203,13 @@ window.MEGASPOT_SPACES = [
       { k:'주차 120여 대', v:'건물 주차장 · 엘리베이터', d:'주차권은 1시간 4,000원, 일일권 30,000원' }
     ],
     photos: [
-      { id:'r28-matte-black', title:'메인 홀 6인용 연회 배치 예시', cap:'원형 테이블과 의자 6개를 검정 테이블보와 의자보로 꾸민 연출 이미지입니다. 작은 조화를 테이블 중앙에 배치했습니다.', zone:'hall', tag:'연회 배치 예시', hasLinenRental:true },
-      { id:'r32-bright-furniture-layout', title:'커버 없이 꾸민 메인 홀', cap:'2호점 메인 홀에 원형 테이블과 흰색 접이식 사각 테이블을 배치한 모습입니다. 현장 사진의 통로와 상판을 정리하고 밝기를 보정했습니다.', zone:'hall', tag:'기본 가구 배치 예시', isBasicFurniture:true },
-      { id:'r22-matte-black', title:'홀 입구 쪽 연회 배치 예시', cap:'검정 테이블보와 의자보를 씌운 연회 배치를 홀 입구에서 바라본 연출 이미지입니다. 접수와 식사 동선을 함께 계획할 수 있습니다.', zone:'hall', tag:'연회 배치 예시', hasLinenRental:true },
-      { id:'r23-matte-black', title:'창가 쪽 연회 배치 예시', cap:'검정 테이블보와 의자보를 씌운 원형 테이블을 창을 따라 배치한 연출 이미지입니다. 행사 인원과 통로를 고려해 배치를 상담합니다.', zone:'windows', tag:'연회 배치 예시', hasLinenRental:true },
+      { id:'r32-bright-furniture-layout', title:'메인 홀 기본 가구 배치', cap:'2호점 메인 홀에 원형 테이블과 흰색 접이식 사각 테이블을 배치한 모습입니다. 현장 사진의 통로와 상판을 정리하고 밝기를 보정했습니다.', zone:'hall', tag:'기본 가구 배치 예시', isBasicFurniture:true },
       { id:'r24', title:'비워 둔 메인 홀 전체', cap:'가구를 배치하지 않은 메인 홀의 공간 전경입니다. 기둥과 창, 바닥 구획을 살펴볼 수 있습니다.', zone:'hall', tag:'공간 전경' },
       { id:'r25', title:'창가에서 본 메인 홀', cap:'연속창 쪽에서 홀 안쪽을 바라본 공간 전경입니다. 행사에 필요한 활동 면적과 동선을 확인해보세요.', zone:'windows', tag:'공간 전경' },
       { id:'r26', title:'입구 쪽에서 본 홀', cap:'입구 쪽에서 바라본 메인 홀과 벽면의 공간 전경입니다. 장비 설치 위치와 배치는 예약 전 상담으로 확인해주세요.', zone:'hall', tag:'공간 전경' },
       { id:'r27', title:'출입구와 리셉션 동선', cap:'홀로 이어지는 출입구와 리셉션 구역입니다. 행사 접수와 참석자 이동 동선을 계획할 때 참고해주세요.', zone:'entrance', tag:'공간 전경' }
     ],
-    photoNote: '공간 전경과 연회 배치 예시입니다. 테이블·의자·꽃 장식 등 연출 구성과 제공 조건은 예약 전 상담으로 확인해주세요.',
+    photoNote: '홀과 창가, 출입구의 공간 전경입니다. 가구·장식 구성과 제공 조건은 예약 전 상담으로 확인해 주세요.',
     zones: [
       { id:'hall',    n:'01', label:'메인 홀',            en:'MAIN HALL',   desc:'400평 개방형 홀. 발표·식사·교류를 한 자리에서 진행하고, 인원에 따라 일부만 나눠 쓸 수도 있습니다.', photo:'r24' },
       { id:'screen',  n:'02', label:'홀 안쪽',            en:'INNER HALL',  desc:'홀 안쪽의 공간 전경입니다. 화면·음향 장비의 설치 위치와 행사 배치는 상담에서 함께 확인합니다.', photo:'r26' },
@@ -223,7 +219,7 @@ window.MEGASPOT_SPACES = [
     layouts: [
       { id:'lecture',  label:'강연형',   en:'THEATER',  photo:'r24', photoLabel:'배치 상담용 공간 전경', fit:'총회·강연·대규모 세미나', desc:'스크린을 향해 좌석을 열로 배치합니다. 350명 규모 발표형 행사에 맞춰 통로와 무대 폭을 넓게 잡습니다.', check:'좌석 수·시야·마이크 수량·무대 설치', capacityNote:'실제 배치로 확인해 안내' },
       { id:'classroom',label:'책상형',   en:'CLASSROOM',photo:'r25', photoLabel:'배치 상담용 공간 전경', fit:'워크숍·교육·클래스', desc:'긴 테이블을 스크린 방향으로 두고 팀별로 앉습니다. 팀 수가 많은 기업 교육에 맞습니다.', check:'테이블 수·전원 위치·다과 동선', capacityNote:'실제 배치로 확인해 안내' },
-      { id:'banquet',  label:'연회형',   en:'BANQUET',  photo:'r28-matte-black', fit:'송년회·시상식·동문회·만찬', desc:'원형 테이블 중심으로 식사와 프로그램을 함께 진행하는 배치 예시입니다. 가구·장식 구성과 출장뷔페 동선을 함께 상담합니다.', check:'음식 반입 범위·출장뷔페·정리 기준', capacityNote:'실제 배치로 확인해 안내' },
+      { id:'banquet',  label:'연회형',   en:'BANQUET',  photo:'r32-bright-furniture-layout', fit:'송년회·시상식·동문회·만찬', desc:'원형 테이블을 중심으로 식사와 프로그램을 함께 진행할 수 있습니다. 가구·장식 구성과 출장뷔페 동선을 함께 상담합니다.', check:'음식 반입 범위·출장뷔페·정리 기준', capacityNote:'실제 배치로 확인해 안내' },
       { id:'standing', label:'교류형',   en:'STANDING', photo:'r26', photoLabel:'배치 상담용 공간 전경', fit:'네트워킹·리셉션·마켓·전시', desc:'홀을 비우고 바 테이블과 부스를 두는 배치입니다. 400평 전체를 활동 면적으로 씁니다.', check:'부스 수·전력·설치·철수 시간', capacityNote:'실제 배치로 확인해 안내' }
     ],
     hours: { note:'1호와 같이 새벽 05시부터 다음 날 07시까지 1시간 단위로 이용 시간을 잡습니다. 시간당 요금 × 이용 시간에 1건당 기본 인원 가산액을 더하고, 낮(10–17시)·올데이(10–24시)·올나잇(18시–다음 날 07시) 패키지로 묶으면 더 저렴합니다. 12월·1월은 성수기 요금이 적용됩니다.' },
