@@ -163,6 +163,31 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-options-content > p a { color: var(--cobalt-2); font-weight: 700; }
 
 .page-home #event-gallery { padding-block: var(--home-section-space); }
+.home-gallery-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 12px;
+}
+.home-gallery-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cobalt-2);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.home-gallery-venue {
+  padding: clamp(18px, 4vw, 44px);
+  background: var(--white);
+  border-radius: var(--radius-lg);
+}
+.home-gallery-venue + .home-gallery-venue { margin-top: clamp(28px, 5vw, 64px); }
+.home-gallery-venue-head { margin-bottom: clamp(20px, 3vw, 32px); }
+.home-gallery-venue-head p { margin-top: 8px; color: var(--ink-2); }
+.home-gallery-venue #fan-meeting-gallery { margin-top: 0; }
+
 .home-gallery-more { margin-top: 24px; border: 1px solid var(--concrete-2); border-radius: var(--radius-lg); background: var(--white); }
 .home-gallery-more > summary { min-height: 52px; padding: 16px 20px; cursor: pointer; color: var(--cobalt-2); font-weight: 700; }
 .home-gallery-more[open] > .event-photo-grid { padding: 0 20px 20px; }

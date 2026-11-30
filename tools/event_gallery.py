@@ -112,14 +112,14 @@ def event_photo_grid(asset_dir, photos, featured):
     more = ''.join(card for i, card in cards.items() if i not in featured)
     return preview, more
 
-def fan_meeting_gallery():
+def fan_meeting_gallery(heading_tag='h3'):
     featured = (17, 13, 14)
     preview, more = event_photo_grid(FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
     return f'''<!-- FAN_MEETING_GALLERY_START -->
 <div class="mt-5" id="fan-meeting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅">
-  <h3 class="h-m">라키 데뷔 3주년 팬미팅</h3>
+  <{heading_tag} class="h-m">라키 데뷔 3주년 팬미팅</{heading_tag}>
   <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 2026년 11월 28일 · 사진 {len(FAN_MEETING_PHOTOS)}장</p>
   <div class="event-photo-grid">{preview}</div>
   <details class="mt-3"><summary class="btn btn-light">사진 {len(FAN_MEETING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
@@ -127,12 +127,12 @@ def fan_meeting_gallery():
 </div>
 <!-- FAN_MEETING_GALLERY_END -->'''
 
-def table_lighting_gallery():
+def table_lighting_gallery(heading_tag='h3'):
     featured = (11, 1, 5)
     preview, more = event_photo_grid(TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, featured)
     return f'''<!-- TABLE_LIGHTING_GALLERY_START -->
 <div class="mt-5" id="table-lighting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 기본 가구와 조명 배치">
-  <h3 class="h-m">기본 가구와 조명 배치</h3>
+  <{heading_tag} class="h-m">기본 가구와 조명 배치</{heading_tag}>
   <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 사진 {len(TABLE_LIGHTING_PHOTOS)}장</p>
   <div class="event-photo-grid">{preview}</div>
   <details class="mt-3"><summary class="btn btn-light">사진 {len(TABLE_LIGHTING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
@@ -140,12 +140,12 @@ def table_lighting_gallery():
 <!-- TABLE_LIGHTING_GALLERY_END -->'''
 
 
-def navy_linen_gallery():
+def navy_linen_gallery(heading_tag='h3'):
     cards, _ = event_photo_grid(NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS,
                                 [number for number, _, _ in NAVY_LINEN_PHOTOS])
     return f'''<!-- NAVY_LINEN_GALLERY_START -->
 <div class="mt-5" id="navy-linen-gallery" data-event-gallery data-event-caption="네이비 세팅 시안 · {NAVY_LINEN_NOTE}">
-  <h3 class="h-m">네이비 연회 세팅</h3>
+  <{heading_tag} class="h-m">네이비 연회 세팅</{heading_tag}>
   <p class="small muted mt-1 mb-3"><strong>{NAVY_LINEN_NOTE}</strong> · 메가스팟 건대 2호 배치 시안</p>
   <div class="event-photo-grid navy-linen-grid">{cards}</div>
 </div>
@@ -164,18 +164,36 @@ def event_gallery_section():
     rest=''.join(cards[len(featured):])
     more=f'<details class="home-gallery-more"><summary>현장 사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
     return f'''<!-- EVENT_GALLERY_START -->
-<section class="section" id="event-gallery">
+<section class="section" id="event-gallery" aria-labelledby="home-gallery-title">
   <div class="container">
-    <div class="section-head"><h2 class="h-l">행사 현장과 공간 세팅</h2></div>
-    {fan_meeting_gallery()}
-    {table_lighting_gallery()}
-    {navy_linen_gallery()}
-    <div class="mt-5" data-event-gallery>
-      <h3 class="h-m">다른 행사 사진</h3>
-      <p class="small muted mt-1 mb-3">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 사진 {len(PHOTOS)}장으로 확인하세요.</p>
-      <div class="home-event-preview">{preview}</div>{more}
-      <p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p>
+    <div class="section-head">
+      <h2 class="h-l" id="home-gallery-title">호점별 공간 사진</h2>
+      <nav class="home-gallery-nav" aria-label="호점별 사진 바로가기">
+        <a href="#gallery-gundae-1">1호점 사진</a>
+        <a href="#gallery-gundae-2">2호점 사진</a>
+      </nav>
     </div>
+
+    <section class="home-gallery-venue" id="gallery-gundae-1" aria-labelledby="gallery-gundae-1-title" tabindex="-1">
+      <header class="home-gallery-venue-head">
+        <h3 class="h-l" id="gallery-gundae-1-title">건대 1호점</h3>
+        <p>만찬과 뷔페 리셉션 등 실제 행사 사진 {len(PHOTOS)}장</p>
+      </header>
+      <div data-event-gallery data-event-caption="메가스팟 건대 1호점 · 실제 행사 현장">
+        <div class="home-event-preview">{preview}</div>{more}
+        <p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p>
+      </div>
+    </section>
+
+    <section class="home-gallery-venue" id="gallery-gundae-2" aria-labelledby="gallery-gundae-2-title" tabindex="-1">
+      <header class="home-gallery-venue-head">
+        <h3 class="h-l" id="gallery-gundae-2-title">건대 2호점</h3>
+        <p>팬미팅 현장과 기본 가구·조명 배치, 연회 세팅 시안</p>
+      </header>
+      {fan_meeting_gallery('h4')}
+      {table_lighting_gallery('h4')}
+      {navy_linen_gallery('h4')}
+    </section>
   </div>
 </section>
 <!-- EVENT_GALLERY_END -->'''
