@@ -208,6 +208,7 @@
       +historyHtml()
       +'</div>';
     bindForm();
+    if(saving) lockControls(true);
   }
   function blank(){ return {kind:'receipt',paid_on:cur.today,amount:'',method:'',method_note:'',item:'rental',payer:'',proof:'',ref_no:'',memo:'',request_id:rid()}; }
   function reservationBalance(){
@@ -239,7 +240,7 @@
       +'<div class="lg-grid"><label class="lg-wide">'+(money?'메모':'사유 (필수)')+'<input class="input" data-f="memo" maxlength="300" placeholder="'+(money?'예: 잔금 · 12/3 통화 후 입금 확인':f.kind==='charge'?'예: 2시간 연장 · 인원 20명 추가':'예: 재방문 할인 · 장비 고장 보상')+'" value="'+esc(f.memo)+'"></label>'
       +'<label>담당자<input class="input" data-f="by" maxlength="30" placeholder="이름" value="'+esc(by())+'"></label></div>'
       +(isEdit?'<label class="lg-wide lg-reason">'+(editingShared?'고친 이유 (필수)':'고친 이유')+' <small>변경 이력에 남습니다</small><input class="input" data-f="reason" maxlength="300"></label>':'')
-      +'<div class="lg-f-acts"><button type="button" class="btn btn-primary" data-do="save"'+(saving?' disabled':'')+'>'+(isEdit?'고친 내용 저장':shared?'수납·환불 기록 저장':'장부에 저장')+'</button>'
+      +'<div class="lg-f-acts"><button type="button" class="btn btn-primary" data-do="save">'+(isEdit?'고친 내용 저장':shared?'수납·환불 기록 저장':'장부에 저장')+'</button>'
       +(isEdit?'<button type="button" class="btn btn-light" data-do="cancel-edit">고치기 그만두기</button><button type="button" class="btn btn-light lg-danger" data-do="void-open">이 기록 취소…</button>':'<button type="button" class="btn btn-light" data-do="reset">새로 쓰기</button>')+'</div>'
       +(isEdit?'<div class="lg-void" hidden><label>취소 사유 (필수)<input class="input" data-f="void_reason" maxlength="300" placeholder="예: 같은 입금을 두 번 적음 · 금액을 잘못 적음"></label><button type="button" class="btn btn-primary lg-danger-solid" data-do="void">기록 취소</button><p class="tiny muted">잘못 입력한 기록을 취소합니다. 실제 결제나 환불이 실행되지는 않습니다.</p></div>':'')
       +'</section>';
@@ -318,12 +319,14 @@
     if(shared)body.expected_revision=cur.settlement_revision;
     var path=entryPath(code,isEdit?edit.id:null);
     if(!path)return;
-    saving=true; btn.disabled=true;
+    saving=true; lockControls(true);
     if(isEdit)Object.assign(body,{action:'edit',version:edit.version,reason:f.reason||''});
-    X.A(path,{method:'POST',body:body}).then(function(){
+    window.MEGASPOT_RECEIPT_REVIEW.submit(body,function(payload){
+      return X.A(path,{method:'POST',body:payload});
+    }).then(function(){
       M.toast(isEdit?'고친 내용을 저장했습니다.':shared?'예약현황과 공유하는 수납·환불 기록에 저장했습니다.':'장부에 저장했습니다.');
       return refreshAfterSave(code,shared,f);
-    }).catch(function(e){ try{ fail(e); }catch(x){} }).finally(finishSave);
+    }).catch(function(e){ try{ fail(e); }catch(x){} }).finally(function(){finishSave(btn);});
   }
   function voidEntry(){
     if(saving)return;
@@ -333,13 +336,17 @@
     if(shared){body.expected_revision=cur.settlement_revision;body.request_id=f.void_request_id||(f.void_request_id=rid());}
     var path=entryPath(code,edit.id);
     if(!path)return;
-    saving=true;btn.disabled=true;
+    saving=true;lockControls(true);
     X.A(path,{method:'POST',body:body})
-      .then(function(){ M.toast('기록을 취소했습니다. 취소한 기록에서 확인할 수 있습니다.'); return refreshAfterSave(code,shared,f); }).catch(function(e){ try{ fail(e); }catch(x){} }).finally(finishSave);
+      .then(function(){ M.toast('기록을 취소했습니다. 취소한 기록에서 확인할 수 있습니다.'); return refreshAfterSave(code,shared,f); }).catch(function(e){ try{ fail(e); }catch(x){} }).finally(function(){finishSave(btn);});
   }
-  function finishSave(){
+  function lockControls(disabled){
+    D.querySelectorAll('input,select,textarea,button').forEach(function(el){el.disabled=disabled;});
+  }
+  function finishSave(button){
     saving=false;
-    D.querySelectorAll('[data-do=save],[data-do=void]').forEach(function(btn){btn.disabled=false;});
+    lockControls(false);
+    if(D.open&&button.isConnected)button.focus({preventScroll:true});
   }
   function refreshAfterSave(code,shared,savedForm){
     if(shared){
@@ -380,6 +387,7 @@
     if(t.name==='lg-kind'){ readForm(); var k=t.value; form.kind=k; if(k.indexOf('deposit')===0) form.item='deposit'; else if(form.item==='deposit') form.item=k==='charge'?'extra':'rental'; if(!MONEY.includes(k)||(isSharedKind(k)&&form.method==='payapp')) form.method=''; render(); focusForm(); }
     else if(t.name==='lg-method'){ form.method=t.value; D.querySelectorAll('.lg-methods .lg-seg').forEach(function(l){ l.classList.toggle('on',l.querySelector('input').checked); }); var on=D.querySelector('#lg-f [data-f=method_note]'); if(on){ on.hidden=t.value!=='other'; if(!on.hidden) on.focus(); } }
   });
+  D.addEventListener('cancel',function(e){if(saving)e.preventDefault();});
   D.addEventListener('close',function(){ ++openRequest; cur=null; edit=null; form=null; });
   window.addEventListener('admin-settlement-saved',function(e){
     if(notifyingBooking)return;

@@ -2,6 +2,7 @@ import {FOOD_SPACE,foodReservationDepositError,foodReservationFeeSql} from './_f
 import {json,err,now,str} from './_lib.js';
 import {S,settlementFor,settlementRevisionSql,paymentConfirmation,paymentDocumentStatements} from './_settlement.js';
 import {confirmationSourceSQL} from './_confirmation_auto.js';
+import {checkReceiptDuplicate} from './_receipt_duplicate.js';
 const changed=r=>Number(r?.meta?.changes??r?.changes??0);
 async function result(env,code,added,duplicate=false){
  const row=await env.DB.prepare("SELECT * FROM reservation_payment_scopes_v2 WHERE target_type='booking' AND target_ref=?").bind(code).first();
@@ -26,12 +27,17 @@ export async function paymentReceiptAdmin(env,code,d){
  }
  if(['fully_paid','venue_fully_paid'].includes(d.status)&&settlement.amount!=null&&total-settlement.refunded<settlement.amount)return err('전체 입금 완료로 저장하려면 환불 반영 후 남은 잔금이 0원이어야 합니다. 실제 누적 입금액이나 결제 상태를 확인해 주세요.');
  if(typeof env.DB.batch!=='function')return err('수납과 상태의 일괄 저장을 지원하지 않습니다.',503);
- const added=total-settlement.received,time=now(),prepared=added>0?await paymentConfirmation(env,code,settlement,added,0,time):null;
+ const added=total-settlement.received;
+ const duplicateInput=added>0?{ownerType:'booking',ownerRef:code,amount:added,note,requestId:id,
+  revision:d.expected_settlement_revision,confirmation:d.duplicate_confirmation}:null;
+ const review=duplicateInput?await checkReceiptDuplicate(env,duplicateInput):null;
+ if(review?.response)return review.response;
+ const time=now(),prepared=added>0?await paymentConfirmation(env,code,settlement,added,0,time):null;
  const writes=[
   env.DB.prepare(`INSERT OR IGNORE INTO reservation_payment_receipt_requests(booking_code,request_id,status,received_total,added,note,payment_revision,settlement_revision,created_at)
    SELECT b.booking_code,?,?,?,?,?,?,?,? FROM bookings b WHERE b.booking_code=? AND b.status IN ('confirmed','completed','payment_review') AND ${settlementRevisionSql()}=?
-   AND COALESCE((SELECT version FROM reservation_payment_scopes_v2 WHERE target_type='booking' AND target_ref=b.booking_code),0)=?${checkingDeposit?` AND ${foodReservationFeeSql()}=?`:''}${prepared?` AND ${confirmationSourceSQL}=?`:''}`)
-   .bind(id,d.status,total,added,note,d.expected_revision,d.expected_settlement_revision,time,code,d.expected_settlement_revision,d.expected_revision,...(checkingDeposit?[food.fee]:[]),...(prepared?[prepared.revision]:[])),
+   AND COALESCE((SELECT version FROM reservation_payment_scopes_v2 WHERE target_type='booking' AND target_ref=b.booking_code),0)=?${checkingDeposit?` AND ${foodReservationFeeSql()}=?`:''}${prepared?` AND ${confirmationSourceSQL}=?`:''}${review?` AND (${review.guard.sql})`:''}`)
+   .bind(id,d.status,total,added,note,d.expected_revision,d.expected_settlement_revision,time,code,d.expected_settlement_revision,d.expected_revision,...(checkingDeposit?[food.fee]:[]),...(prepared?[prepared.revision]:[]),...(review?.guard.args||[])),
   env.DB.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,request_id,'receipt',added,?,created_at FROM reservation_payment_receipt_requests WHERE booking_code=? AND request_id=? AND added>0 AND changes()>0")
    .bind(food&&note?note:str(S.describeManualPayment(note,'결제 상태 변경 · 누적 이용료 '+total.toLocaleString('ko-KR')+'원'),300),code,id),
   ...(added>0?paymentDocumentStatements(env,code,id,'entry',prepared,time):[]),
@@ -39,11 +45,11 @@ export async function paymentReceiptAdmin(env,code,d){
    SELECT 'booking',b.booking_code,?,1,? FROM bookings b WHERE b.booking_code=? AND EXISTS(SELECT 1 FROM reservation_payment_receipt_requests WHERE booking_code=b.booking_code AND request_id=? AND payment_revision=?)
    ON CONFLICT(target_type,target_ref) DO UPDATE SET status=excluded.status,version=reservation_payment_scopes_v2.version+1,updated_at=excluded.updated_at WHERE reservation_payment_scopes_v2.version=?`)
    .bind(d.status,time,code,id,d.expected_revision,d.expected_revision),
-  env.DB.prepare("INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT 'reservation.payment_check',?,'admin',?,? WHERE changes()>0").bind(code,JSON.stringify({status:d.status,received_total:total,receipt_added:added,request_id:id}),time),
+  env.DB.prepare("INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT 'reservation.payment_check',?,'admin',?,? WHERE changes()>0").bind(code,JSON.stringify({status:d.status,received_total:total,receipt_added:added,request_id:id,...(review?.reviewed?{separate_receipt_confirmed:true}:{})}),time),
   env.DB.prepare("INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT 'booking.payment.receipt',?,'admin',?,? WHERE changes()>0 AND ?>0").bind(code,JSON.stringify({amount:added,request_id:id,source:'payment_scope'}),time,added)
  ];
  const results=await env.DB.batch(writes),saved=await env.DB.prepare('SELECT * FROM reservation_payment_receipt_requests WHERE booking_code=? AND request_id=?').bind(code,id).first();
- if(!saved)return err('수납이나 결제 상태가 바뀌었습니다. 최신 내역을 확인해 주세요.',409,'PAYMENT_CHANGED');
+ if(!saved)return (duplicateInput&&(await checkReceiptDuplicate(env,duplicateInput)).response)||err('수납이나 결제 상태가 바뀌었습니다. 최신 내역을 확인해 주세요.',409,'PAYMENT_CHANGED');
  if(saved.status!==d.status||saved.received_total!==total||saved.note!==note)return err('다른 수납 요청에 사용된 번호입니다.',409,'PAYMENT_CONFLICT');
  return result(env,code,added,!changed(results[0]));
 }

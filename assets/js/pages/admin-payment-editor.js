@@ -86,12 +86,20 @@
   var signature=JSON.stringify(draft),foodOnly=info.food_only;
   if(!pending||pending.signature!==signature){var body={status:draft.status,expected_revision:info.payment_revision};if(info.receipt_available)Object.assign(body,{received_total:Number(draft.total),receipt_note:note,expected_settlement_revision:info.settlement.revision,request_id:'scope_'+crypto.randomUUID()});pending={signature:signature,body:body};}
   busy=true;paint();var savedTarget=target,view=trigger&&trigger.closest('.adm-view');
-  X.A('/reservation-payment-checks/'+target,{method:'PUT',body:pending.body}).then(function(r){
+  window.MEGASPOT_RECEIPT_REVIEW.submit(pending.body,function(payload){
+   return X.A('/reservation-payment-checks/'+savedTarget,{method:'PUT',body:payload});
+  }).then(function(r){
    busy=false;close();var detail={target:savedTarget,status:r.payment_status,receipt_added:r.receipt_added||0,code:r.booking_code||(savedTarget.startsWith('booking/')?savedTarget.slice(8):''),ref:savedTarget.startsWith('inquiry/')?savedTarget.slice(8):''};
    if(detail.receipt_added>0)window.dispatchEvent(new CustomEvent('admin-settlement-saved',{detail:detail}));window.dispatchEvent(new CustomEvent('admin-payment-status-saved',{detail:{...detail,food_only:foodOnly}}));
    M.toast(detail.receipt_added>0?'결제 상태와 추가 수납 '+money(detail.receipt_added)+'을 저장했습니다.':'추가 수납 없이 결제 상태를 저장했습니다.');
    if(view){var fallback=view.querySelector('#bk-payment-filter,#cal-payment-filter,#rs-payment-filter');if(fallback)fallback.focus({preventScroll:true});}
-  }).catch(function(e){busy=false;if(X.guard(e)){close();return;}if(e.status===409){initialStatus='';read(e.message||'최신 기록을 다시 확인해 주세요.');}else{paint(e.status?e.message:'저장 결과를 확인하지 못했습니다. 같은 내용으로 다시 저장하면 중복 기록을 방지합니다.');}});
+  }).catch(function(e){
+   busy=false;
+   if(e.code==='RECEIPT_REVIEW_DECLINED'){pending=null;paint(e.message);dialog.querySelector('[data-ape-save]').focus({preventScroll:true});return;}
+   if(X.guard(e)){close();return;}
+   if(e.status===409){initialStatus='';read(e.message||'최신 기록을 다시 확인해 주세요.');}
+   else{paint(e.status?e.message:'저장 결과를 확인하지 못했습니다. 같은 내용으로 다시 저장하면 중복 기록을 방지합니다.');}
+  });
  }
  function open(button,selected,requestedTarget){if(busy)return;trigger=button;target=requestedTarget||button.dataset.paymentEditor;initialStatus=selected||'';dialog.showModal();read();}
  document.addEventListener('click',function(e){var b=e.target.closest('[data-payment-editor]');if(!b||b.disabled||busy)return;e.preventDefault();e.stopPropagation();open(b);});

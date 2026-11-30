@@ -9,6 +9,7 @@ import {bookingAmountSql} from './_amounts.js';
 import {batch} from './_admin_booking.js';
 import {confirmationSourceSQL,prepareCombinedConfirmation,prepareSettlementConfirmation} from './_confirmation_auto.js';
 import {parseDoc} from './_confirm.js';
+import {checkReceiptDuplicate} from './_receipt_duplicate.js';
 export {S};
 // Test orders never count as real receipts. Full refunds remain visible in both totals.
 const gross = code => `(SELECT COALESCE(SUM(o.price),0) FROM orders o WHERE o.booking_code=${code} AND o.test=0 AND o.status IN ('paid','refunded'))`;
@@ -82,10 +83,14 @@ async function combinedReceipt(env,code,d,settlement){
  if(d.expected_revision!==settlement.revision||d.deposit_revision!==c.revision||deposit!==c.amount)return err('수납 또는 보증금 정보가 바뀌었습니다. 새로고침 후 확인해 주세요.',409,'PAYMENT_CHANGED');
  if(settlement.balance==null||fee>settlement.balance)return err('보증금을 제외한 이용료가 남은 잔금보다 큽니다. 입금 내역을 다시 확인해 주세요.');
  if(typeof env.DB.batch!=='function')return err('합산 입금의 일괄 저장을 지원하지 않습니다.',503);
+ const duplicateInput={ownerType:'booking',ownerRef:code,amount:fee,totalAmount:total,note,requestId:id,
+  revision:d.expected_revision,confirmation:d.duplicate_confirmation};
+ const review=await checkReceiptDuplicate(env,duplicateInput);
+ if(review.response)return review.response;
  const time=now(),summary=`합산 입금 ${total.toLocaleString('ko-KR')}원 (이용료 ${fee.toLocaleString('ko-KR')}원 + 반환 보증금 ${deposit.toLocaleString('ko-KR')}원)`,paymentNote=str(S.describeManualPayment(note,summary),300);
  const confirmation=await prepareCombinedConfirmation(env,code,settlement,fee,deposit,time);
  const statements=[
-  env.DB.prepare(`INSERT OR IGNORE INTO booking_combined_receipts(booking_code,request_id,total,fee,deposit,note,created_at) SELECT booking_code,?,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND ${depositContextSql()}=? AND ${confirmationSourceSQL}=?`).bind(id,total,fee,deposit,note,time,code,d.expected_revision,d.deposit_revision,confirmation.revision),
+  env.DB.prepare(`INSERT OR IGNORE INTO booking_combined_receipts(booking_code,request_id,total,fee,deposit,note,created_at) SELECT booking_code,?,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND ${depositContextSql()}=? AND ${confirmationSourceSQL}=? AND (${review.guard.sql})`).bind(id,total,fee,deposit,note,time,code,d.expected_revision,d.deposit_revision,confirmation.revision,...review.guard.args),
   env.DB.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,request_id,'receipt',fee,?,created_at FROM booking_combined_receipts WHERE booking_code=? AND request_id=? AND changes()>0").bind(paymentNote,code,id),
   env.DB.prepare('INSERT INTO booking_refunds(booking_code,amount,created_at,updated_at) SELECT ?,?,?,? WHERE changes()>0 ON CONFLICT(booking_code) DO UPDATE SET amount=booking_refunds.amount').bind(code,deposit,time,time),
   // The updated document and its audit record commit with the receipt, before the paid
@@ -101,10 +106,10 @@ async function combinedReceipt(env,code,d,settlement){
  }
  statements.push(env.DB.prepare("UPDATE deposit_notifications SET status='cancelled',error='합산 입금으로 보증금 확인 완료',updated_at=? WHERE booking_code=? AND kind='payment' AND mode='live' AND status IN ('queued','review') AND request_id IS NULL AND provider_mid IS NULL AND EXISTS(SELECT 1 FROM booking_combined_receipts WHERE booking_code=? AND request_id=?)").bind(time,code,code,id));
  const result=await env.DB.batch(statements),saved=await env.DB.prepare('SELECT * FROM booking_combined_receipts WHERE booking_code=? AND request_id=?').bind(code,id).first();
- if(!saved)return err('다른 관리자가 수납·보증금 정보를 변경했습니다. 새로고침 후 확인해 주세요.',409,'PAYMENT_CHANGED');
+ if(!saved)return (await checkReceiptDuplicate(env,duplicateInput)).response||err('다른 관리자가 수납·보증금 정보를 변경했습니다. 새로고침 후 확인해 주세요.',409,'PAYMENT_CHANGED');
  if(saved.total!==total||saved.deposit!==deposit||saved.note!==note)return err('다른 합산 입금에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');
  const duplicate=!(result[0]?.meta?.changes??result[0]?.changes);
- if(!duplicate)await log(env,'booking.payment.combined',code,'admin',{request_id:id,total,fee,deposit,note});
+ if(!duplicate)await log(env,'booking.payment.combined',code,'admin',{request_id:id,total,fee,deposit,note,...(review.reviewed?{separate_receipt_confirmed:true}:{})});
  return combinedResult(env,code,saved,duplicate);
 }
 async function paymentResult(env,code,duplicate=false){
@@ -156,13 +161,18 @@ export async function settlementAdmin({env,request,path,method,ledgerInput=null,
  if(existing){if(existing.kind!==kind||existing.amount!==amount||existing.note!==str(d.note,300))return err('다른 기록에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');return paymentResult(env,code,true);}
  if(d.expected_revision!==settlement.revision)return err('수납 내역이나 예약 금액이 바뀌었습니다. 최신 금액을 확인한 뒤 다시 기록해 주세요.',409,'PAYMENT_CHANGED');
  if(kind==='refund'&&amount>settlement.net)return err('환불 완료액은 현재 수납액보다 클 수 없습니다.');
+ const note=str(d.note,300),duplicateInput=kind==='receipt'?{ownerType:'booking',ownerRef:code,amount,note,requestId:id,
+  revision:d.expected_revision,refNo:ledgerMetadata?.ref_no,confirmation:d.duplicate_confirmation}:null;
+ const review=duplicateInput?await checkReceiptDuplicate(env,duplicateInput):null;
+ if(review?.response)return review.response;
  const time=now();const net=`${gross('b.booking_code')}-${returned('b.booking_code')}+${manual('b.booking_code','receipt')}-${manual('b.booking_code','refund')}`;
  const prepared=await paymentConfirmation(env,code,settlement,kind==='receipt'?amount:0,kind==='refund'?amount:0,time);
- const result=await batch(env,[env.DB.prepare(`INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND (?='receipt' OR ?<=(${net}))${prepared?` AND ${confirmationSourceSQL}=?`:''}`).bind(id,kind,amount,str(d.note,300),time,code,d.expected_revision,kind,amount,...(prepared?[prepared.revision]:[])),...ledgerMetadataStatements(env,code,id,'entry',ledgerMetadata),...paymentDocumentStatements(env,code,id,'entry',prepared,time),...refundCompletionStatements(env,code,'EXISTS(SELECT 1 FROM booking_payment_entries WHERE booking_code=? AND request_id=?)',[code,id],time)]);
- const saved=await env.DB.prepare('SELECT id,kind,amount,note FROM booking_payment_entries WHERE booking_code=? AND request_id=?').bind(code,id).first();if(!saved)return err('수납 내역이 변경됐습니다. 다시 불러와 확인해 주세요.',409,'PAYMENT_CHANGED');
- if(saved.kind!==kind||saved.amount!==amount||saved.note!==str(d.note,300))return err('다른 기록에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');
+ const result=await batch(env,[env.DB.prepare(`INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND (?='receipt' OR ?<=(${net}))${prepared?` AND ${confirmationSourceSQL}=?`:''}${review?` AND (${review.guard.sql})`:''}`).bind(id,kind,amount,note,time,code,d.expected_revision,kind,amount,...(prepared?[prepared.revision]:[]),...(review?.guard.args||[])),...ledgerMetadataStatements(env,code,id,'entry',ledgerMetadata),...paymentDocumentStatements(env,code,id,'entry',prepared,time),...refundCompletionStatements(env,code,'EXISTS(SELECT 1 FROM booking_payment_entries WHERE booking_code=? AND request_id=?)',[code,id],time)]);
+ const saved=await env.DB.prepare('SELECT id,kind,amount,note FROM booking_payment_entries WHERE booking_code=? AND request_id=?').bind(code,id).first();
+ if(!saved)return (duplicateInput&&(await checkReceiptDuplicate(env,duplicateInput)).response)||err('수납 내역이 변경됐습니다. 다시 불러와 확인해 주세요.',409,'PAYMENT_CHANGED');
+ if(saved.kind!==kind||saved.amount!==amount||saved.note!==note)return err('다른 기록에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');
  if(!(result?.[0]?.meta?.changes??result?.[0]?.changes))return paymentResult(env,code,true);
- await log(env,'booking.payment.'+kind,code,'admin',{amount,request_id:id,note:str(d.note,300)});
+ await log(env,'booking.payment.'+kind,code,'admin',{amount,request_id:id,note,...(review?.reviewed?{separate_receipt_confirmed:true}:{})});
  return paymentResult(env,code);
 }
 async function correctEntry(env,request,code,entryId,settlement,ledgerInput,ledgerMetadata){

@@ -7,7 +7,17 @@
  document.querySelector('.adm-main').prepend(box);var notice='',store;try{store=root.sessionStorage;}catch{}
  function render(){var item=journal.current();box.hidden=!document.body.classList.contains('adm-on')||(!item&&!notice);box.querySelector('p').textContent=notice||(item?(item.kind==='inquiry-payment'?'문의 ':'예약 ')+item.code+' · '+(item.kind==='cancellation'?'취소 수수료':item.body.action?'수납·환불 기록 정정·취소':item.body.kind==='refund'?'환불':'수납')+' '+Number(item.body.fee??item.body.amount).toLocaleString('ko-KR')+'원 저장 결과를 확인해야 합니다. 같은 요청으로 확인하므로 중복 기록하지 않습니다.':'');box.querySelector('#admin-save-retry').hidden=!item;box.querySelector('#admin-save-retry').disabled=journal.busy();box.querySelector('#admin-save-dismiss').hidden=!!item;}
  var journal=lib.create({storage:store,api:X.A,changed:function(){notice='';render();}});root.MEGASPOT_ADMIN_SAVE=journal;
- box.querySelector('#admin-save-retry').onclick=function(){var item=journal.current();if(!item)return;journal.retry().then(function(){notice='저장 결과를 확인했습니다. 최신 정산 내역을 불러왔습니다.';root.dispatchEvent(new CustomEvent('admin-save-recovered',{detail:item}));}).catch(function(e){notice=e.message||'연결을 확인한 뒤 다시 시도해 주세요.';X.guard(e);if(!journal.current())root.dispatchEvent(new CustomEvent('admin-save-recovered',{detail:{...item,conflict:true}}));}).finally(render);};
+ box.querySelector('#admin-save-retry').onclick=function(){
+  var item=journal.current();if(!item)return;
+  root.MEGASPOT_RECEIPT_REVIEW.submit(item.body,function(body){return journal.submit(item.kind,item.code,item.path,body);}).then(function(){
+   notice='저장 결과를 확인했습니다. 최신 정산 내역을 불러왔습니다.';
+   root.dispatchEvent(new CustomEvent('admin-save-recovered',{detail:item}));
+  }).catch(function(e){
+   notice=e.message||'연결을 확인한 뒤 다시 시도해 주세요.';X.guard(e);
+   if(e.code==='RECEIPT_REVIEW_DECLINED'){render();box.querySelector('#admin-save-dismiss').focus({preventScroll:true});}
+   else if(!journal.current())root.dispatchEvent(new CustomEvent('admin-save-recovered',{detail:{...item,conflict:true}}));
+  }).finally(render);
+ };
  box.querySelector('#admin-save-dismiss').onclick=function(){notice='';render();};new MutationObserver(render).observe(document.body,{attributes:true,attributeFilter:['class']});render();
 })(typeof window!=='undefined'?window:globalThis,function(){
  'use strict';var KEY='megaspot:admin-save:v1';

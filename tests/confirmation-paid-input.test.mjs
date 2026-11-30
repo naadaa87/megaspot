@@ -11,6 +11,7 @@ async function setup(t){
  for(const id of ['customer','event','time-note','amount','amount-note','pay','paid','deposit','items','note','processing-date','processing-method']){const el=c.$('#cd-'+id);let value='';Object.defineProperty(el,'value',{get:()=>value,set:v=>{value=String(v);},configurable:true});}
  Object.assign(c,{crypto,CDS:await f.api('bookings/BK-TEST/confirm-doc'),cdState(){},cdPreview(){},refreshLists(){},drawerDirty:{},A:api});c.cdFill(ui.defaults(c.CDS));
  c.window.MEGASPOT_ADMIN_SAVE=Recovery.create({storage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},api:(...args)=>c.A(...args)});
+ c.window.MEGASPOT_RECEIPT_REVIEW={submit:(body,send)=>send(body)};
  return {...f,ui,c,paid:n=>ui.elements['#cd-paid'].value=String(n),settlement:()=>f.api('bookings/BK-TEST/settlement')};
 }
 test('confirmation receipt field is editable in whole won and its preview recalculates balance without writing',async t=>{

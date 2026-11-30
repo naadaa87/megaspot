@@ -445,7 +445,7 @@ async function saveSharedEntry(env,request,code,d,entryId=null) {
   if(prior&&!str(d.reason,300))return err('공통 수납 기록을 고치거나 취소하려면 사유를 적어 주세요.');
   const requestId=str(d.request_id,80);
   if(!REQ.test(requestId))return err('저장 요청번호가 올바르지 않습니다. 화면을 새로고침해 주세요.');
-  const body={request_id:requestId,expected_revision:d.expected_revision,
+  const body={request_id:requestId,expected_revision:d.expected_revision,duplicate_confirmation:d.duplicate_confirmation,
     ...(prior?{action,entry_version:d.version,reason:d.reason}:{})};
   let ledgerMetadata=null;
   if(action!=='void'){

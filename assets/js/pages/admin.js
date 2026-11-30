@@ -2831,7 +2831,7 @@
     if(!CDS)return Promise.reject(new Error('예약 정보를 불러오는 중입니다.'));
     var expected=window.MEGASPOT_RECEPTION_CALC.revision(CDS.inquiry),expectedPayment=CDS.settlement&&CDS.settlement.revision,code=CDS.booking.code;
     var journal=window.MEGASPOT_ADMIN_SAVE,pending=journal&&journal.current(),settings=cdSettings(),recover=pending&&pending.kind==='payment'&&pending.code===code&&pending.path==='/bookings/'+encodeURIComponent(code)+'/settlement'&&pending.body.kind==='receipt'&&window.MEGASPOT_SETTLEMENT.manualPaymentParts(pending.body.note).memo===cdReceiptSummary(settings.paid);
-    var operation=(recover?journal.retry().then(function(result){if(!CDS||CDS.booking.code!==code)throw new Error('수납 기록은 확인되었습니다. 해당 예약을 다시 열어 주세요.');CDS.settlement=result.settlement;expectedPayment=result.settlement.revision;}):Promise.resolve()).then(function(){return A('/bookings/'+encodeURIComponent(code)+'/confirm-doc');}).then(function(fresh){
+    var operation=(recover?cdSubmitReceipt(journal,code,pending.path,pending.body).then(function(result){if(!CDS||CDS.booking.code!==code)throw new Error('수납 기록은 확인되었습니다. 해당 예약을 다시 열어 주세요.');CDS.settlement=result.settlement;expectedPayment=result.settlement.revision;}):Promise.resolve()).then(function(){return A('/bookings/'+encodeURIComponent(code)+'/confirm-doc');}).then(function(fresh){
       if(!CDS||CDS.booking.code!==code)throw new Error('다른 예약을 열었습니다. 현재 예약을 확인하고 다시 발급해 주세요.');
       if(fresh.booking.status==='cancelled'){
         var cancelled=cdSettings();cancelled.amount=fresh.settlement.amount;cancelled.paid=fresh.settlement.net;cancelled.pay_status=fresh.settlement.status==='cancelled_review'?'pending':fresh.settlement.status;
@@ -2862,13 +2862,19 @@
     });
     cdSave.running=operation.finally(function(){cdSave.running=null;});return cdSave.running;
   }
+  function cdSubmitReceipt(journal,code,path,body){
+    return window.MEGASPOT_RECEIPT_REVIEW.submit(body,function(payload){
+      if(!CDS||CDS.booking.code!==code||$('#adm-cdoc').hidden)throw new Error('해당 예약의 확정서를 열어 입금 기록을 다시 확인해 주세요.');
+      return journal.submit('payment',code,path,payload);
+    });
+  }
   function cdRecordReceipt(fresh,sent){
     if(!sent.show_amount||sent.paid===fresh.settlement.net)return Promise.resolve(fresh);
     var journal=window.MEGASPOT_ADMIN_SAVE;if(!journal)return Promise.reject(new Error('수납 저장 도구를 불러오지 못했습니다. 새로고침한 뒤 다시 저장해 주세요.'));
     var code=fresh.booking.code,path='/bookings/'+encodeURIComponent(code)+'/settlement',summary=cdReceiptSummary(sent.paid),pending=journal.current();
     var noteText=window.MEGASPOT_SETTLEMENT.manualPaymentNote($('#cd-processing-date').value,$('#cd-processing-method').value,summary,$('#cd-processing-account').value);
     var body=pending&&pending.kind==='payment'&&pending.code===code&&pending.path===path&&pending.body.kind==='receipt'&&window.MEGASPOT_SETTLEMENT.manualPaymentParts(pending.body.note).memo===summary?pending.body:{kind:'receipt',amount:sent.paid-fresh.settlement.net,note:noteText,expected_revision:fresh.settlement.revision,request_id:crypto.randomUUID()};
-    return journal.submit('payment',code,path,body).then(function(result){
+    return cdSubmitReceipt(journal,code,path,body).then(function(result){
       refreshLists();return A('/bookings/'+encodeURIComponent(code)+'/confirm-doc').then(function(current){
         if(current.booking.status==='cancelled'||current.conditions_revision!==fresh.conditions_revision||window.MEGASPOT_RECEPTION_CALC.revision(current.inquiry)!==window.MEGASPOT_RECEPTION_CALC.revision(fresh.inquiry)||current.settlement.revision!==result.settlement.revision)throw new Error('수납 기록은 저장되었습니다. 예약 조건 또는 수납 내역이 추가로 변경되어 확정서 발급을 중단했습니다. 최신 예약을 다시 열어 확인해 주세요.');
         return current;
@@ -2879,7 +2885,7 @@
   function cdRun(btn, job){
     var m=$('#cd-msg'); m.hidden=true; cdBusy(btn, true);
     return cdSave().then(function(){ return cdPreview(); }).then(function(){ return job($('#cd-canvas'), cdDoc()); })
-      .catch(function(e){ if(!guard(e)) note(m, e.message||'처리하지 못했습니다.'); }).finally(function(){ cdBusy(btn, false); });
+      .catch(function(e){ if(!guard(e)) note(m, e.message||'처리하지 못했습니다.'); }).finally(function(){ cdBusy(btn, false); btn.focus({preventScroll:true}); });
   }
   function cdCopy(t, msg){ return (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ M.toast(msg); }).catch(function(){ window.prompt('아래 내용을 복사해 주세요.', t); }); }
   function cdRefreshPayment(code){
@@ -2901,7 +2907,7 @@
     $('#cd-processing-method').innerHTML='<option value="">미확인</option>'+window.MEGASPOT_SETTLEMENT.manualPaymentMethods.map(function(method){return '<option>'+esc(method)+'</option>';}).join('');
     $('#cd-form').addEventListener('input', cdQueue); $('#cd-form').addEventListener('change', function(e){ if(e.target.id==='cd-show-amount') cdAmountToggle(); cdQueue(); });
     $('#cd-save').addEventListener('click', function(){ var b=this, m=$('#cd-msg'); m.hidden=true; cdBusy(b, true, '저장하는 중…');
-      cdSave(true).then(function(){ cdPreview(); note(m, '확정서를 발급했습니다. PDF·이미지로 내려받거나 고객용 링크를 보내 주세요.', true); }).catch(function(e){ if(!guard(e)) note(m, e.message); }).finally(function(){ cdBusy(b, false); }); });
+      cdSave(true).then(function(){ cdPreview(); note(m, '확정서를 발급했습니다. PDF·이미지로 내려받거나 고객용 링크를 보내 주세요.', true); }).catch(function(e){ if(!guard(e)) note(m, e.message); }).finally(function(){ cdBusy(b, false); b.focus({preventScroll:true}); }); });
     $('#cd-pdf').addEventListener('click', function(){ cdRun(this, function(cv, d){ return CDX.pdfBlob(cv, '메가스팟 예약확정서 '+d.code).then(function(b){ CDX.download(b, CDX.fileName(d,'pdf')); M.toast('PDF를 내려받았습니다.'); }); }); });
     $('#cd-png').addEventListener('click', function(){ cdRun(this, function(cv, d){ return CDX.pngBlob(cv).then(function(b){ CDX.download(b, CDX.fileName(d,'png')); M.toast('이미지를 내려받았습니다.'); }); }); });
     $('#cd-share').addEventListener('click', function(){ cdRun(this, function(cv, d){ return CDX.share(cv, d, CDS.link).then(function(res){
