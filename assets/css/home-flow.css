@@ -1,13 +1,7 @@
 /* 메가스팟 건대 1·2호점 홈페이지 */
 .page-home {
-  --home-gutter: clamp(20px, 4vw, 44px);
   --home-section-space: clamp(48px, 7vw, 96px);
   background: var(--concrete-3);
-}
-.page-home .container {
-  max-width: 1280px;
-  padding-left: max(var(--home-gutter), env(safe-area-inset-left));
-  padding-right: max(var(--home-gutter), env(safe-area-inset-right));
 }
 .page-home main [id] { scroll-margin-top: calc(var(--header-h) + env(safe-area-inset-top) + 16px); }
 .page-home .quick-bar { display: none; }
