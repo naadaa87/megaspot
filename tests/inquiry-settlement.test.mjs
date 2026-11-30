@@ -189,6 +189,60 @@ test('취소된 미확정 문의는 완료 환불을 등록하고 이미 기록�
   assert.equal((await edit(f, id, 'correct', { amount: 150000 })).settlement.net, 120000);
 });
 
+test('보관된 식음료 문의의 중복 예약금만 사유를 남겨 취소하고 복원할 수 있다', async t => {
+  const f = closeWith(t, fixture({ space: 'food-only' }));
+  const amount = 220000, bookedCode = 'BK-KEEP', paidOn = '2026-11-23';
+  const note = S.manualPaymentNote(paidOn, '계좌이체', '예약금');
+  const journal = 'ledger/entries?from=' + paidOn + '&to=' + paidOn;
+  const revenue = 'revenue?from=' + DAY + '&to=' + DAY;
+  await record(f, 'receipt', amount, { note });
+  f.db.prepare("UPDATE inquiries SET status='삭제됨' WHERE ref='MS-TEST'").run();
+
+  f.db.prepare(`INSERT INTO bookings(booking_code,space_id,customer_name,phone,phone_last4,date,headcount,status,amount,start_h,end_h,created_at)
+    VALUES(?,'food-only','검증 고객','010-1234-5678','5678',?,30,'confirmed',500000,10,17,?)`).run(bookedCode, DAY, DAY);
+  f.db.prepare(`INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at)
+    VALUES(?,'keep-booked-deposit','receipt',?,?,?)`).run(bookedCode, amount, note, paidOn);
+  const booked = 'bookings/' + bookedCode + '/settlement';
+  const archived = await f.api(ledger), entry = archived.entries[0];
+  const bookedBefore = await f.api(booked);
+  assert.equal(archived.editable, false);
+  assert.equal(archived.history_editable, true);
+  assert.equal((await f.api(journal)).net, amount * 2);
+  assert.equal((await f.api(revenue)).total.received, amount * 2);
+  for (const kind of ['receipt', 'refund']) {
+    const denied = await f.api(ledger, 'POST', {
+      kind, amount, note, request_id: 'archived-new-' + kind, expected_revision: archived.settlement.revision,
+    }, 409);
+    assert.equal(denied.code, 'PAYMENT_CHANGED');
+  }
+  const foreignEntry = bookedBefore.entries[0];
+  const denied = await f.api(ledger + '/entries/' + foreignEntry.id, 'POST', {
+    action: 'void', reason: '다른 예약의 기록', request_id: 'archived-foreign-record',
+    expected_revision: archived.settlement.revision, entry_version: foreignEntry.version,
+  }, 404);
+  assert.equal(denied.code, 'NOT_FOUND');
+
+  const reason = '확정 예약과 중복된 예약금 기록';
+  assert.equal((await edit(f, entry.id, 'void', { reason })).settlement.net, 0);
+  const voided = await f.api(ledger);
+  assert.equal(voided.settlement.inquiry_status, '삭제됨');
+  assert.equal(voided.entries[0].state, 'void');
+  assert.equal(voided.history[0].reason, reason);
+  assert.deepEqual((await f.api(journal)).entries.map(e => e.id), ['entry:' + foreignEntry.id]);
+  assert.equal((await f.api(revenue)).total.received, amount);
+  assert.equal((await f.api(revenue)).total.refunded, 0);
+  assert.deepEqual(await f.api(booked), bookedBefore);
+
+  assert.equal((await edit(f, entry.id, 'correct', { reason: '보관 문의 기록 복원' })).settlement.net, amount);
+  const restored = await f.api(ledger);
+  assert.equal(restored.settlement.inquiry_status, '삭제됨');
+  assert.equal(restored.entries[0].state, 'active');
+  assert.equal(restored.history.length, 2);
+  assert.equal((await f.api(journal)).net, amount * 2);
+  assert.equal((await f.api(revenue)).total.received, amount * 2);
+  assert.deepEqual(await f.api(booked), bookedBefore);
+});
+
 test('확정 전 정정의 감사 이력이 저장되지 않으면 정산과 원본도 이전 상태를 유지한다', async t => {
   const f = closeWith(t, fixture());
   await record(f, 'receipt', 200000);

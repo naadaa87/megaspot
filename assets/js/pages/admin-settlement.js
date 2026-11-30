@@ -29,6 +29,8 @@
   return (state.inquiry?'/inquiries/':'/bookings/')+encodeURIComponent(state.code)+'/settlement'+(suffix||'');
  }
  function readOnly(){return state.inquiry&&state.data?.editable===false;}
+ function canEditHistory(){return !readOnly()||state.data?.history_editable===true;}
+ function formReadOnly(){return readOnly()&&(!state.editing||!canEditHistory());}
  function foodBooking(){return (state.inquiry?state.data?.settlement?.space_id:state.data?.deposit?.space_id)==='food-only';}
  function settlementTitle(){$('#payment-title').textContent=(state.inquiry?'문의 수납·환불 · ':'이용료 수납·정산 · ')+state.code;}
  async function readSettlement(suffix){
@@ -43,6 +45,7 @@
  function editor(){
   var e=state.editing,isVoid=e&&e.action==='void',food=foodBooking(),noDeposit=state.inquiry||food;
   var refundOnly=state.inquiry&&state.data?.refund_only&&!e;
+  $('#payment-form').hidden=!!state.result||formReadOnly();
   if(refundOnly)$('#payment-kind').value='refund';
   dialog.classList.toggle('food-payment-dialog',food);
   $('#payment-processing-fields').hidden=!!isVoid;
@@ -56,6 +59,7 @@
   $('#payment-kind option[value=receipt]').disabled=!!refundOnly;
   ['#payment-processing-date','#payment-processing-method','#payment-processing-account'].forEach(function(sel){$(sel).disabled=state.busy||!!isVoid;});
   $('#payment-reason-wrap').hidden=!e;$('#payment-reason').required=!!e;$('#payment-new').hidden=!e;
+  $('#payment-new').textContent=readOnly()?'정정 닫기':'새 기록으로 전환';
   $('#payment-mode').textContent=e?(isVoid?'기록 #'+e.id+' 취소':'기록 #'+e.id+' 정정·복원'):({balance:'잔금 입금 기록',refund:'환불 기록'}[state.shortcut]||'새 완료 내역 기록');
   $('#payment-save').textContent=e?(isVoid?'이 기록 취소':'정정 내용 저장'):$('#payment-kind').value==='combined'?'합산 입금 처리 · 계좌 등록 안내':'완료 내역 기록';
   $('#payment-kind option[value=combined]').disabled=noDeposit||!!e||!!state.data?.deposit?.reason;splitView();
@@ -73,7 +77,7 @@
  $('#payment-kind').addEventListener('change',function(){if(this.value==='combined'&&state.data){$('#payment-amount').value=state.data.settlement.balance+state.data.deposit.amount;$('#payment-combined-confirm').checked=false;}editor();});
  $('#payment-amount').addEventListener('input',function(){$('#payment-combined-confirm').checked=false;splitView();});
  function resultView(){
-  var r=state.result;$('#payment-result').hidden=!r;$('#payment-form').hidden=!!r||readOnly();if(!r)return;
+  var r=state.result;$('#payment-result').hidden=!r;$('#payment-form').hidden=!!r||formReadOnly();if(!r)return;
   $('#payment-result-summary').textContent='이용료 '+won(r.combined_receipt.fee)+' 수납 · 보증금 '+won(r.combined_receipt.deposit)+' 입금 확인';
   $('#payment-document-state').textContent=r.confirmation&&r.confirmation.current?'최신 수납 내역으로 자동 발급 완료':'후속 변경이 있어 최신 내용을 확인해 주세요.';
   $('#payment-document').disabled=state.busy||!(r.confirmation&&r.confirmation.issued);
@@ -107,7 +111,7 @@
   $('#payment-history').innerHTML=(r.entries||[]).map(function(e){
    var history=(r.history||[]).filter(function(h){return h.entry_id===e.id;}).sort(function(a,b){return a.id-b.id;});
    var original='원본 · '+e.created_at+' · '+kindLabel(e.original_kind)+' '+won(e.original_amount)+(e.original_note?' · '+e.original_note:'');
-   var controls=readOnly()?'':'<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-light btn-xs" type="button" data-payment-edit="'+e.id+'">'+(e.state==='void'?'복원·정정':'정정')+'</button>'+(e.state==='void'?'':'<button class="btn btn-light btn-xs" type="button" data-payment-void="'+e.id+'">기록 취소</button>')+'</div>';
+   var controls=canEditHistory()?'<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-light btn-xs" type="button" data-payment-edit="'+e.id+'">'+(e.state==='void'?'복원·정정':'정정')+'</button>'+(e.state==='void'?'':'<button class="btn btn-light btn-xs" type="button" data-payment-void="'+e.id+'">기록 취소</button>')+'</div>':'';
    return '<article class="payment-entry'+(e.state==='void'?' is-void':'')+'" data-payment-entry="'+e.id+'"><p class="small"><b>#'+e.id+' · '+(e.state==='void'?'기록 취소됨 · ':e.version?'정정됨 · ':'')+kindLabel(e.kind)+' '+won(e.amount)+'</b>'+(e.note?' · '+M.esc(e.note):'')+'</p>'+controls+'<details><summary>원본·변경 이력 ('+history.length+')</summary><p>'+M.esc(original)+'</p>'+history.map(function(h){return '<p>'+M.esc(h.created_at)+' · '+(h.action==='void'?'기록 취소':kindLabel(h.kind)+' '+won(h.amount)+(h.note?' · '+M.esc(h.note):''))+'<br>사유: '+M.esc(h.reason)+'</p>';}).join('')+'</details></article>';
   }).join('')||'<p class="small muted">수기 기록이 없습니다. 온라인 결제 내역은 주문·결제에서 확인할 수 있습니다.</p>';
   if(r.history_truncated)$('#payment-history').insertAdjacentHTML('beforeend','<p class="tiny muted">변경 이력은 최근 1,000건을 표시합니다.</p>');
@@ -136,7 +140,7 @@
   readSettlement().then(function(r){
    if(n!==state.request)return;
    paint(r);$('#payment-history-details').open=!!inquiry||action==='history';
-   if(readOnly())$('#payment-msg').textContent='문의 상태를 확인해 주세요. 현재 수납·환불 내역을 조회할 수 있습니다.';
+   if(readOnly())$('#payment-msg').textContent=canEditHistory()?'보관된 문의의 기존 수납·환불을 정정하거나 기록 취소할 수 있습니다.':'문의 상태를 확인해 주세요. 현재 수납·환불 내역을 조회할 수 있습니다.';
    if(!state.inquiry)applyFoodPaymentChoice(action);
   }).catch(error).finally(function(){if(n===state.request)busy(false);});
  }
@@ -148,7 +152,7 @@
  ['input','change'].forEach(function(name){$('#payment-form').addEventListener(name,function(){state.dirty=true;state.pending=null;});});
  $('#payment-new').onclick=function(){if(state.dirty&&!confirm('입력 중인 정정 내용을 버리고 새 기록을 만들까요?'))return;reset();};
  $('#payment-history').onclick=function(event){
-  if(state.busy||!state.data||readOnly())return;var b=event.target.closest('[data-payment-edit],[data-payment-void]');if(!b)return;
+  if(state.busy||!state.data||!canEditHistory())return;var b=event.target.closest('[data-payment-edit],[data-payment-void]');if(!b)return;
   if(state.dirty&&!confirm('입력 중인 내용을 바꾸고 이 기록을 선택할까요?'))return;
   var id=Number(b.dataset.paymentEdit||b.dataset.paymentVoid),e=state.data.entries.find(function(x){return x.id===id;});if(!e)return;
   state.result=null;resultView();reset();state.editing={id:id,version:e.version,action:b.hasAttribute('data-payment-void')?'void':'correct'};
@@ -166,7 +170,7 @@
   readSettlement('?before='+state.data.next_before).then(function(r){paint(r,code===state.code);}).catch(error).finally(function(){busy(false);});
  };
  $('#payment-form').addEventListener('submit',function(event){
-  event.preventDefault();if(state.busy||!state.data||readOnly())return;
+  event.preventDefault();if(state.busy||!state.data||formReadOnly())return;
   var edit=state.editing,amount=Number($('#payment-amount').value),reason=$('#payment-reason').value.trim();
   if(!Number.isSafeInteger(amount)||amount<=0){error(Error('금액을 확인해 주세요.'));return;}if(edit&&!reason){error(Error('정정·취소 사유를 입력해 주세요.'));return;}
   var combined=!edit&&$('#payment-kind').value==='combined';if(combined&&(!$('#payment-combined-confirm').checked||state.data.deposit.reason||amount<=state.data.deposit.amount||state.data.settlement.balance==null||amount-state.data.deposit.amount>state.data.settlement.balance)){error(Error('실제 입금액과 이용료·보증금 구분을 다시 확인해 주세요.'));return;}

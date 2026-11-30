@@ -9,6 +9,8 @@ const pendingStatuses=['문의 접수','조건 확인','견적 발송','결제 �
 const refundStatuses=['취소·환불','대기 취소'];
 const statusFilter=statuses=>`i.status IN (${statuses.map(status=>"'"+status+"'").join(',')})`;
 const pending=statusFilter(pendingStatuses),refundable=statusFilter(refundStatuses);
+const archivedFoodStatus='삭제됨';
+const archivedFoodHistory=`i.status='${archivedFoodStatus}' AND i.space_id='${FOOD_SPACE}'`;
 const scopeVersion="COALESCE((SELECT version FROM reservation_payment_scopes_v2 WHERE target_type='inquiry' AND target_ref=i.ref),0)";
 const inquiryFee="CASE WHEN i.space_id='food-only' THEN json_extract(i.data,'$.food_event.reservation_fee') ELSE json_extract(i.data,'$.reservation_fee') END";
 const noBooking="NOT EXISTS(SELECT 1 FROM bookings active WHERE active.inquiry_ref=i.ref AND active.status<>'cancelled')";
@@ -77,6 +79,8 @@ export async function inquiryReceiptAdmin(env,ref,d){
 
 const changes = result => Number(result?.meta?.changes ?? result?.changes ?? 0);
 const editableInquiry = status => pendingStatuses.includes(status)||refundStatuses.includes(status);
+const editableInquiryHistory = settlement => editableInquiry(settlement.inquiry_status)||
+ (settlement.inquiry_status===archivedFoodStatus&&settlement.space_id===FOOD_SPACE);
 const moved = () => err('예약이 연결되었습니다. 최신 문의나 예약을 열어 수납 내역을 확인해 주세요.',409,'PAYMENT_CHANGED');
 const stale = () => err('문의나 수납 내역이 변경되었습니다. 최신 내역을 다시 확인해 주세요.',409,'PAYMENT_CHANGED');
 const conflict = () => err('다른 수납 기록에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');
@@ -120,6 +124,7 @@ export async function inquirySettlementAdmin({env,request,url,path,method}){
   const entries=(results||[]).slice(0,90),ids=entries.map(entry=>entry.id);
   const history=ids.length?(await env.DB.prepare(`SELECT * FROM booking_payment_revisions WHERE booking_code=? AND entry_id IN (${ids.map(()=>'?').join(',')}) ORDER BY id DESC LIMIT 1001`).bind(ledger,...ids).all()).results||[]:[];
   return json({ok:true,settlement,editable:editableInquiry(settlement.inquiry_status),
+   history_editable:editableInquiryHistory(settlement),
    refund_only:refundStatuses.includes(settlement.inquiry_status),
    entries,history:history.slice(0,1000),history_truncated:history.length>1000,
    has_more:(results||[]).length>90,next_before:entries.at(-1)?.id||null,online:await onlinePaymentsFor(env,ref,{inquiry:true})});
@@ -141,7 +146,8 @@ export async function inquirySettlementAdmin({env,request,url,path,method}){
  if(await inquiryReceiptBooking(env,ref))return moved();
  const settlement=await inquirySettlement(env,ref);
  if(!settlement)return err('문의를 찾을 수 없습니다.',404,'NOT_FOUND');
- if(!editableInquiry(settlement.inquiry_status)||d.expected_revision!==settlement.revision)return stale();
+ const editable=correction?editableInquiryHistory(settlement):editableInquiry(settlement.inquiry_status);
+ if(!editable||d.expected_revision!==settlement.revision)return stale();
 
  let entry=null;
  if(correction){
@@ -159,7 +165,9 @@ export async function inquirySettlementAdmin({env,request,url,path,method}){
  const previousScope=(await env.DB.prepare("SELECT status FROM reservation_payment_scopes_v2 WHERE target_type='inquiry' AND target_ref=?").bind(ref).first())?.status;
  const scope=scopeAfterEdit(settlement,previousScope,settlement.net-previousNet+nextNet);
  const time=now();
- const guard=`i.ref=? AND (${pending}${correction||kind==='refund'?` OR ${refundable}`:''}) AND ${noBooking}
+ const allowedStatus=correction?`${pending} OR ${refundable} OR (${archivedFoodHistory})`:
+  kind==='refund'?`${pending} OR ${refundable}`:pending;
+ const guard=`i.ref=? AND (${allowedStatus}) AND ${noBooking}
   AND ${inquiryReceiptRevisionSql()}=?
   AND NOT EXISTS(SELECT 1 FROM inquiry_payment_owners WHERE inquiry_ref=i.ref AND booking_code IS NOT NULL)`;
  const noOtherRequest=`NOT EXISTS(SELECT 1 FROM reservation_payment_receipt_requests WHERE booking_code=${owner} AND request_id=?)
