@@ -413,7 +413,7 @@ async function saveSharedEntry(env,request,code,d,entryId=null) {
   if(!result.ok)return result;
   const saved=await result.json();
   const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes({scope:'booking',includeVoid:true})}
-    ${canonicalDetail} WHERE m.id='entry:'||COALESCE(?2,(
+    ${canonicalDetail} WHERE m.id='entry:'||COALESCE(CAST(?2 AS INTEGER),(
       SELECT id FROM booking_payment_entries WHERE booking_code=?3 AND request_id=?4))`)
     .bind(JSON.stringify([code]),entryId,code,requestId).all();
   return json({...saved,entry:results?.length?sharedOut(results[0]):null});
