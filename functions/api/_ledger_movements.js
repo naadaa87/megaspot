@@ -31,6 +31,8 @@ export function ledgerMovementCtes({scope='',receiptOnly=false,includeVoid=false
       CASE WHEN e.request_id='legacy-confirmation' THEN 'legacy:'||e.booking_code ELSE 'manual:'||e.id END AS copied_ref,
       m.metadata,'' AS title`;
   const manualFilter=`e.amount>0 ${includeVoid?'':"AND e.state='active'"} ${receiptOnly?"AND e.kind='receipt'":''}`;
+  // D1 allows five SELECT terms per compound query. Combine the manual
+  // inquiry and booking sources before merging with legacy and online cash.
   return `ledger_online AS (
     SELECT ${onlineCols('o.booking_code')}
     FROM orders o LEFT JOIN payapp_payments p ON p.oid=o.oid JOIN bookings b ON b.booking_code=o.booking_code
@@ -50,7 +52,7 @@ export function ledgerMovementCtes({scope='',receiptOnly=false,includeVoid=false
         ORDER BY e.id LIMIT 1) AS event_key,
       SUM(r.amount) OVER(PARTITION BY r.oid ORDER BY r.created_at,r.mul_no)-r.amount AS previous
     FROM payapp_refunds r JOIN ledger_online o ON o.oid=r.oid
-  )`}, ledger_cash AS (
+  )`}, ledger_manual AS (
     SELECT ${manualCols}
     FROM booking_payment_current e JOIN bookings b ON b.booking_code=e.booking_code
     LEFT JOIN ledger_payment_metadata m ON m.entry_id=e.id
@@ -61,6 +63,8 @@ export function ledgerMovementCtes({scope='',receiptOnly=false,includeVoid=false
     JOIN inquiries i ON i.ref=substr(e.booking_code,9) AND e.booking_code=('inquiry:'||i.ref)
     LEFT JOIN ledger_payment_metadata m ON m.entry_id=e.id
     WHERE ${manualFilter} AND ${activeInquiryCash('i')} ${where('e')}`:''}
+  ), ledger_cash AS (
+    SELECT * FROM ledger_manual
     UNION ALL
     SELECT 'legacy:'||p.booking_code,p.booking_code,'receipt',p.amount,'기존 확정서에 적힌 받은 금액',
       p.created_at,p.created_at,'active',0,NULL,'','',0,'legacy:'||p.booking_code,NULL,'기존 확정서'
