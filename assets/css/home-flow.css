@@ -177,11 +177,14 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 }
 @media (max-width: 639px) {
   .home-venue-grid, .home-help-grid { grid-template-columns: minmax(0, 1fr); }
+  .page-home .df-form input[type=date] { display: block; max-width: 100%; appearance: none; }
+  .page-home .df-form input[type=date]::-webkit-datetime-edit { min-width: 0; padding: 0; }
+  .page-home .df-form input[type=date]::-webkit-date-and-time-value { min-height: 1.5em; text-align: left; }
   .home-intro-text { margin-top: 12px; }
   .home-footer .footer-grid { grid-template-columns: 1fr 1fr; gap: 16px; }
   .home-footer .footer-grid > div { grid-column: 1 / -1; }
   .home-gallery-more[open] > :is(.event-photo-grid, .home-gallery-more-content) { padding: 0 12px 12px; }
 }
-@media (max-width: 360px) {
+@media (max-width: 479px) {
   .page-home .df-form { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 }

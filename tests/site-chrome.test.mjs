@@ -36,13 +36,24 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
     assert.ok(page.includes(header), path + ' 머리말');
     assert.ok(page.includes(mobile), path + ' 모바일 메뉴');
   }
-  const links = ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/#help', '/my-booking/'];
+  const links = ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/catering/#food-compare', '/#help', '/my-booking/'];
   for (const href of links) {
     assert.ok(header.includes('href="' + href + '"'), href);
     assert.ok(mobile.includes('href="' + href + '"'), href);
   }
+  assert.match(header, /href="\/catering\/#food-compare">식음료 서비스<\/a>/);
+  assert.match(header, /aria-expanded="false" aria-controls="mobile-nav"/);
+  assert.match(header, /class="gnb-menu-label">전체 메뉴<\/span>/);
+  const secondaryLinks = [
+    '/catering/', '/reception/', '/cocktail/', '/mc/', '/planning/',
+    '/visit/', '/parking/purchase/', '/help/', '/event-guide/',
+    '/community/', '/community/free/', '/kit/', '/invite/new/', '/play/', '/host/', '/login/',
+  ];
+  for (const href of secondaryLinks) {
+    assert.ok(mobile.includes('href="' + href + '"'), href);
+  }
   assert.match(header, /class="gnb-booking-link" href="\/my-booking\/"/);
-  assert.match(header, /class="[^"]*\bgnb-date-link\b[^"]*" href="\/#date-first" data-close-mobile-nav/);
+  assert.match(header, /class="[^"]*\bgnb-date-link\b[^"]*" href="\/#date-first"/);
   const home = read('index.html');
   assert.match(home, /id="date-first"/);
   assert.match(home, /id="help"/);
