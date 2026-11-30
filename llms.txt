@@ -135,4 +135,4 @@
 
 ## 회사
 
-- [메가스팟 소개](https://megaspot.kr/about/) · [패밀리 사이트](https://megaspot.kr/family/)
+- [메가스팟 소개](https://megaspot.kr/about/) · [운영진 소개](https://megaspot.kr/about/team/) — 최시준 대표, 서영주(줄리) 대표 · [패밀리 사이트](https://megaspot.kr/family/)
