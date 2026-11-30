@@ -79,9 +79,9 @@ export async function cateringCounts(env) {
   };
 }
 // 예약·문의 행에 붙일 진행 건 요약 (SQL 조각) — b: bookings 별칭, i: inquiries 별칭
-export const ORDER_OF_BOOKING = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.booking_code = b.booking_code OR (b.inquiry_ref IS NOT NULL AND b.inquiry_ref <> '' AND co.inquiry_ref = b.inquiry_ref) ORDER BY co.id DESC LIMIT 1)";
-export const ORDER_OF_INQUIRY = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.inquiry_ref = i.ref ORDER BY co.id DESC LIMIT 1)";
-export function orderBrief(s) { const o = safe(s); return o && o.ref ? { ref: o.ref, status: o.status, status_label: CAT_STATUS[o.status] || o.status, total: o.total ?? null, summary: o.summary || '' } : null; }
+export const ORDER_OF_BOOKING = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.booking_code = b.booking_code OR (b.inquiry_ref IS NOT NULL AND b.inquiry_ref <> '' AND co.inquiry_ref = b.inquiry_ref) ORDER BY co.id DESC LIMIT 1)";
+export const ORDER_OF_INQUIRY = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.inquiry_ref = i.ref ORDER BY co.id DESC LIMIT 1)";
+export function orderBrief(s) { const o = safe(s); return o && o.ref ? { ref: o.ref, status: o.status, status_label: CAT_STATUS[o.status] || o.status, total: o.total ?? null, people: o.people ?? null, summary: o.summary || '' } : null; }
 
 // 관리자 API — admin/[[path]].js 가 로그인 확인 뒤 부릅니다. 처리하지 않는 경로면 null.
 export async function cateringOrdersAdmin(request, env, path, method, url) {

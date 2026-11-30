@@ -659,7 +659,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       }
       if(foodRef && !(saved.at(-1)?.meta?.changes??saved.at(-1)?.changes))return err('연결할 문의 상태가 변경되었습니다. 문의를 다시 열어 주세요.',409,'FOOD_CHANGED');
       await log(env, 'quote.saved', foodRef || ref || quote_no, 'admin', { quote_no, total });
-      return json({ ok: true, quote_no, ...(foodOnly?{food_inquiry_ref:foodRef}:{}), reception_revision, food_state:input?.food_state, confirm_doc_invalidated: invalidated });
+      return json({ ok: true, quote_no, ...(foodOnly?{food_inquiry_ref:foodRef}:{}), booking_synced:!!inquiry&&related.some(b=>b.status!=='cancelled'), reception_revision, food_state:input?.food_state, confirm_doc_invalidated: invalidated });
     }
     // 저장한 견적 삭제 (2026-11-26): 문의·예약에 연결되지 않은 견적만. quotes 행은 지우지 않고 quote_deletions 에 적어 목록에서 뺍니다.
     const mQuoteDel = path.match(/^quotes\/([A-Za-z0-9-]{3,40})$/);

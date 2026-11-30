@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fixture,quoteInput,saveQuote} from './helpers/admin-fixture.mjs';
 import {cateringAdmin} from '../functions/api/_catering.js';
+import Reception from '../assets/js/reception-calc.js';
 
 const ref='MS-TEST';
 const details=f=>f.api('inquiries/'+ref);
@@ -82,11 +83,41 @@ test('a historical catering count change keeps the active order link and confirm
   const newFood=buffet(143),body=revision(original,quote_edit_version,{people:143,extras:[newFood]});
   body.data.extras=[newFood];body.data.total=body.total=630000+newFood.amount;
   body.data.input.reception_revision=(await details(f)).item.data.reception_revision;
-  await f.api('quotes','POST',body);
+  const saved=await f.api('quotes','POST',body);
+  assert.equal(saved.booking_synced,true);
   const after=await details(f);
   assert.equal(after.item.data.catering.people,143);
   assert.equal(after.item.data.catering.status,'confirmed');
   assert.equal(after.item.data.catering.order_ref,item.ref);
   assert.equal(f.db.prepare('SELECT people FROM catering_orders WHERE ref=?').get(item.ref).people,143);
+  const booking=(await f.api('reservations')).items[0];
+  assert.equal(booking.services.find(s=>s.kind==='catering').people,143);
+  assert.equal(booking.amount,body.total);
   assert.deepEqual(after.quotes[1],original);
+});
+
+test('editing only reception servings updates the linked reservation and balance without changing receipts',async t=>{
+  const f=fixture({booking:true}); t.after(()=>f.db.close());
+  function receptionRow(people){
+    const reception=Reception.selection({course:'cf-classic',people,format:'table'});
+    return {kind:'reception',label:reception.summary,amount:reception.total,reception};
+  }
+  const previous=receptionRow(90);
+  await saveQuote(f.api,{total:630000+previous.amount,input:quoteInput({people:95,extras:[previous]}),extras:[previous]});
+  const paymentPath='bookings/BK-TEST/settlement', entry=await f.api(paymentPath);
+  await f.api(paymentPath,'POST',{kind:'receipt',amount:400000,note:'검증용 입금',request_id:'qa-reception-revision',expected_revision:entry.settlement.revision});
+  const {quotes:[original],quote_edit_version,item}=await details(f);
+  const next=receptionRow(95),body=revision(original,quote_edit_version,{extras:[next],reception_revision:item.data.reception_revision});
+  body.data.extras=[next];body.data.total=body.total=630000+next.amount;
+  assert.equal((await f.api('quotes','POST',body)).booking_synced,true);
+  const inquiry=await details(f),booking=(await f.api('reservations')).items[0],payment=await f.api(paymentPath);
+  assert.equal(inquiry.item.data.reception.people,95);
+  assert.equal(inquiry.item.effective_amount,body.total);
+  assert.equal(booking.headcount,95);
+  assert.deepEqual(booking.services,[{kind:'reception',status:'pending',people:95}]);
+  assert.equal(booking.amount,body.total);
+  assert.equal(payment.entries.length,1);
+  assert.equal(payment.settlement.net,400000);
+  assert.equal(payment.settlement.balance,body.total-400000);
+  assert.deepEqual(inquiry.quotes[1],original);
 });
