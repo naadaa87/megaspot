@@ -8,6 +8,7 @@ import { cateringAdmin } from './_catering.js';
 import { batch } from './_admin_booking.js';
 import {updateFood,F,directFoodRevision,directRevisionStatement} from './_food_services.js';
 import {inquiryAmountSql} from './_amounts.js';
+import {buffetDocumentSql,updateVenueBuffet} from './_catering_quote_sync.js';
 
 export const CAT_STATUS = { pending: '대기', confirmed: '확정', cancelled: '취소' };
 const ACTIVE_INQ = ['문의 접수', '조건 확인', '견적 발송', '결제 대기'];
@@ -30,17 +31,31 @@ function forInquiry(q, o) {
   return { ...q, by: 'admin', status: o.status, status_label: CAT_STATUS[o.status], order_ref: o.ref, meal_time: o.meal_time || '' };
 }
 async function syncInquiry(env, ref, value, statements = []) {
-  if(!ref){await batch(env,statements);return 0;}
-  const row=await env.DB.prepare(`SELECT data, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(ref).first();
-  if(!row){await batch(env,statements);return;}
-  const old=safe(row.data),base={...old};
-  if((Number(old.included_catering_amount)>0||old.catering_in_quote)&&row.effective_amount!=null)base.total=row.effective_amount;
+  if(!ref){await batch(env,statements);return {revision:0};}
+  const row=await env.DB.prepare(`SELECT i.*, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(ref).first();
+  if(!row){await batch(env,statements);return {revision:0};}
+  const old=safe(row.data),time=now();
   const removed={...(old.catering||{}),removed:true};delete removed.status;delete removed.status_label;delete removed.order_ref;
-  const result=updateFood(base,'catering',value||removed);
-  if((Number(old.included_catering_amount)>0||old.catering_in_quote)&&result.data.total!=null)statements.push(env.DB.prepare("UPDATE bookings SET amount = ?, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(result.data.total,now(),ref));
-  if(result.changed)statements.push(env.DB.prepare("UPDATE bookings SET confirm_doc = NULL, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(now(),ref));
-  statements.push(env.DB.prepare('UPDATE inquiries SET data = ?, updated_at = ? WHERE ref = ?').bind(JSON.stringify(result.data),now(),ref));
-  await batch(env,statements);return result.data.reception_revision||0;
+  const selection=value||removed;
+  const alreadyIncluded=row.effective_amount!=null&&(Number(old.included_catering_amount)>0||old.catering_in_quote);
+  const result=row.space_id==='food-only'
+    ? {...updateFood(alreadyIncluded?{...old,total:row.effective_amount}:old,'catering',selection),include:alreadyIncluded}
+    : await updateVenueBuffet(env,row,old,selection,time);
+  if(result.unpriced)return {error:err('공간 대관 금액을 먼저 저장한 뒤 출장뷔페를 확정해 주세요.',409,'VENUE_AMOUNT_REQUIRED')};
+  const next=result.next||result.data;
+  statements.unshift(env.DB.prepare('UPDATE inquiries SET data=CASE WHEN data IS ? THEN ? ELSE NULL END,updated_at=? WHERE ref=?')
+    .bind(row.data,JSON.stringify(next),time,ref));
+  if(result.quote)statements.push(env.DB.prepare(result.quote).bind(...result.quoteArgs));
+  if(result.include)statements.push(env.DB.prepare("UPDATE bookings SET amount=?,updated_at=? WHERE inquiry_ref=? AND status<>'cancelled'").bind(next.total,time,ref));
+  if(result.changed){
+    const doc=result.include&&row.space_id!=='food-only'?buffetDocumentSql(selection,next.included_catering_amount,time):{sql:'NULL',args:[]};
+    statements.push(env.DB.prepare(`UPDATE bookings SET confirm_doc=${doc.sql},updated_at=? WHERE inquiry_ref=? AND status<>'cancelled'`).bind(...doc.args,time,ref));
+  }
+  try{await batch(env,statements);}catch(error){
+    if(/NOT NULL constraint failed: inquiries\.data/i.test(String(error?.message||error)))return {error:err('다른 화면에서 문의가 변경됐습니다. 최신 내용을 확인한 뒤 다시 저장해 주세요.',409,'RECEPTION_CHANGED')};
+    throw error;
+  }
+  return {revision:next.reception_revision||0,quote_no:result.quoteNo,booking_amount:result.include?next.total:null};
 }
 // 예약 또는 문의 하나의 기본 정보 (이름·연락처·날짜·인원·공간)
 async function loadTarget(env, inquiry_ref, booking_code) {
@@ -158,7 +173,7 @@ export async function cateringOrdersAdmin(request, env, path, method, url) {
       const d=await readJson(request);if(d.reception_revision!==undefined&&Number(d.reception_revision)!==Number(cur.food_revision||0))return err('식음료 구성이 변경됐습니다. 예약·문의를 다시 불러와 주세요.',409,'RECEPTION_CHANGED');
       const statements=[env.DB.prepare('DELETE FROM catering_orders WHERE ref = ?').bind(cur.ref)];let revision=0;
       if(!cur.inquiry_ref&&cur.booking_code){const value=safe(cur.data),bk=await env.DB.prepare('SELECT amount FROM bookings WHERE booking_code=?').bind(cur.booking_code).first();revision=(await directFoodRevision(env,cur.booking_code))+1;if(Number(value.included_amount)>0)statements.push(env.DB.prepare('UPDATE bookings SET amount=? WHERE booking_code=?').bind(Math.max(0,Number(bk.amount)-Number(value.included_amount)),cur.booking_code));statements.push(env.DB.prepare('UPDATE bookings SET confirm_doc=NULL,updated_at=? WHERE booking_code=?').bind(now(),cur.booking_code),directRevisionStatement(env,cur.booking_code,revision,now()));}
-      const linkedRevision=await syncInquiry(env, cur.inquiry_ref, null,statements);if(cur.inquiry_ref)revision=linkedRevision;
+      const synced=await syncInquiry(env,cur.inquiry_ref,null,statements);if(synced.error)return synced.error;if(cur.inquiry_ref)revision=synced.revision;
       await log(env, 'catering.deleted', cur.inquiry_ref || cur.booking_code || cur.ref, 'admin', { order: cur.ref });
       return json({ ok: true,reception_revision:revision });
     }
@@ -181,6 +196,8 @@ async function saveOrder(env, d, cur, tg) {
   const status = d.status === undefined ? (cur ? cur.status : 'pending') : str(d.status, 12);
   if (!CAT_STATUS[status]) return err('상태는 대기·확정·취소 중에서 골라 주세요.');
   const b = tg.b, i = tg.i, has = (k) => d[k] !== undefined;
+  if(status==='confirmed'&&[b?.status,i?.status].some(s=>['cancelled','취소·환불','대기 취소','삭제됨'].includes(s)))
+    return err('취소·삭제된 예약이나 문의는 복원한 뒤 변경해 주세요.',409,'TARGET_CANCELLED');
   const date = has('date') ? str(d.date, 10) : (cur ? cur.event_date || '' : (b ? b.date : (i ? i.event_date || '' : '')));
   if (date && !isDate(date)) return err('행사일을 확인해 주세요.');
   const o = {
@@ -195,13 +212,16 @@ async function saveOrder(env, d, cur, tg) {
   const data = { ...q, confirmed_at: status === 'confirmed' ? ((prev && prev.confirmed_at) || t) : '' };
   if(!o.inquiry_ref&&o.booking_code){
     const bk=await env.DB.prepare('SELECT amount FROM bookings WHERE booking_code=?').bind(o.booking_code).first();
-    const include=d.include_in_booking===undefined?!!prev?.include_in_booking:!!d.include_in_booking;
-    if(include&&bk.amount==null)return err('공간 예약 금액을 먼저 정한 뒤 출장뷔페 금액을 포함해 주세요.');
+    const include=status==='confirmed'||(d.include_in_booking===undefined?!!prev?.include_in_booking:!!d.include_in_booking);
+    if(include&&bk.amount==null)return err('공간 대관 금액을 먼저 저장한 뒤 출장뷔페를 확정해 주세요.',409,'VENUE_AMOUNT_REQUIRED');
     const next=include&&status!=='cancelled'?q.total:0,oldAmount=Number(prev?.included_amount)||0;
     const changed=F.key('catering',{...prev,status:cur?.status,meal_time:cur?.meal_time})!==F.key('catering',{...q,status,meal_time:o.meal_time})||include!==!!prev?.include_in_booking;
     data.include_in_booking=include;data.included_amount=next;data.food_revision=currentVersion+(changed?1:0);
     if(include||oldAmount>0)statements.push(env.DB.prepare('UPDATE bookings SET amount=?,updated_at=? WHERE booking_code=?').bind(Math.max(0,Number(bk.amount)-oldAmount+next),t,o.booking_code));
-    if(changed)statements.push(env.DB.prepare('UPDATE bookings SET confirm_doc=NULL,updated_at=? WHERE booking_code=?').bind(t,o.booking_code),directRevisionStatement(env,o.booking_code,data.food_revision,t));
+    if(changed){
+      const doc=include||oldAmount>0?buffetDocumentSql({...q,status,meal_time:o.meal_time},next,t):{sql:'NULL',args:[]};
+      statements.push(env.DB.prepare(`UPDATE bookings SET confirm_doc=${doc.sql},updated_at=? WHERE booking_code=?`).bind(...doc.args,t,o.booking_code),directRevisionStatement(env,o.booking_code,data.food_revision,t));
+    }
   }
   let ref = cur ? cur.ref : '';
   if (cur) {
@@ -212,10 +232,12 @@ async function saveOrder(env, d, cur, tg) {
     statements.push(env.DB.prepare('INSERT INTO catering_orders (ref, inquiry_ref, booking_code, space_id, event_date, meal_time, customer, phone, people, status, total, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(ref, o.inquiry_ref || null, o.booking_code || null, o.space_id, o.date || null, o.meal_time, o.customer, o.phone, o.people, o.status, q.total, JSON.stringify(data), t, t));
   }
-  const linkedRevision=await syncInquiry(env, o.inquiry_ref, forInquiry(q, { ...o, ref }),statements),revision=o.inquiry_ref?linkedRevision:data.food_revision||0;
+  const synced=await syncInquiry(env,o.inquiry_ref,forInquiry(q,{...o,ref}),statements);
+  if(synced.error)return synced.error;
+  const revision=o.inquiry_ref?synced.revision:data.food_revision||0;
   const changed = cur && cur.status !== status;
   await log(env, !cur ? 'catering.created' : changed ? 'catering.status' : 'catering.updated', o.inquiry_ref || o.booking_code || ref, 'admin',
     { order: ref, status, ...(changed ? { from: cur.status } : {}), total: q.total, summary: q.summary });
   const row = await env.DB.prepare(`SELECT ${COLS} FROM catering_orders co WHERE co.ref = ?`).bind(ref).first();
-  return json({ ok: true, created: !cur, item: {...publicOrder(row),reception_revision:revision} });
+  return json({ ok: true, created: !cur, quote_no:synced.quote_no, booking_amount:synced.booking_amount, item: {...publicOrder(row),reception_revision:revision} });
 }

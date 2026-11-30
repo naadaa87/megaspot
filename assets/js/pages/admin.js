@@ -2162,9 +2162,12 @@
   function ctSaveUi(){
     var has=!!CT.target;$('#ct-include-wrap').hidden=!(has&&CT.target.code&&!CT.target.ref);
     $$('#ct-save-box input[name=ct-status]').forEach(function(i){ i.checked=i.value===CT.status; i.disabled=!has; i.closest('.ct-st-o').classList.toggle('on', i.checked); });
+    $('#ct-include-booking').disabled=CT.status==='confirmed';
+    if(CT.status==='confirmed')$('#ct-include-booking').checked=true;
     $('#ct-save').disabled=!has||!!CT.loading; $('#ct-del').hidden=!CT.oref; $('#ct-save-box').classList.toggle('off', !has);
     $('#ct-save-state').innerHTML=CT.order?esc(CT.order.ref)+' '+catBadge(CT.order)+' 저장됨':'';
     $('#ct-save-hint').textContent=!has?'위 ① 목록에서 예약이나 문의를 고르면 이 계산을 그 건에 저장하고 대기·확정을 관리할 수 있습니다.'
+      :CT.status==='confirmed'?'확정으로 저장하면 출장뷔페 금액이 견적과 연동된 예약 금액에 반영됩니다.'
       :CT.order?'구성이나 상태를 바꾼 뒤 다시 저장하면 같은 건이 고쳐집니다. 문의와 연결된 건은 문의 목록·상세에도 바로 반영됩니다.'
       :'처음에는 \'대기\'로 저장해 두고 상담을 이어 가다가, 고객이 확정하면 \'확정\'으로 바꿔 저장하세요.';
   }
@@ -2178,7 +2181,7 @@
       reception_revision:t.reception_revision, include_in_booking:t.code&&!t.ref?$('#ct-include-booking').checked:undefined, config:{ course:CT.course, people:CT.people, bbq:CT.bbq, beer:CT.beer, soju:CT.soju, fee:CT.fee, note:CT.note } };
     A('/catering/orders',{method:'POST', body:body}).then(function(r){
       ctApplyOrder(r.item);if(CT.target)CT.target.reception_revision=r.item.reception_revision;ctFill(); ctCalc();
-      M.toast((t.name?t.name+' 님 ':'')+'출장뷔페를 \''+r.item.status_label+'\'(으)로 저장했습니다 · '+won(r.item.total)+' (부가세 포함)');
+      M.toast((t.name?t.name+' 님 ':'')+'출장뷔페를 \''+r.item.status_label+'\'(으)로 저장했습니다 · '+won(r.item.total)+' (부가세 포함)'+(r.quote_no?' · 견적 '+r.quote_no+'과 연결 예약에 반영했습니다.':''));
       loadCtOrders(); loadCtTargets(); refreshLists();
     }).catch(function(e){ if(!guard(e)) note(msg, e.message); }).finally(function(){ b.disabled=!CT.target; });
   }

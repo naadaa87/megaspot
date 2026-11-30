@@ -47,7 +47,7 @@ import { depositMethodSql } from '../_deposit_payment_methods.js';
 import {paymentScheduleAdmin} from '../_booking_payment_schedule.js';
 import { portalAdmin } from '../_booking_portal.js';
 import { cateringAdmin } from '../_catering.js';
-import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions } from '../_confirm.js';
+import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, withBuffetSettlement } from '../_confirm.js';
 import { inquiryAmountSql, bookingAmountSql, amountOverrideSql } from '../_amounts.js';
 import {F,foodExtras,updateFood,syncFoodInput,cocktailAdmin,stripFoodItems,confirmationFoodData,foodDocuments} from '../_food_services.js';
 import { receptionAdmin, receptionExtra, receptionDocument, receptionChanged, withoutReceptionItems, receptionRevision, syncReceptionInput, receptionConflict } from '../_reception.js';
@@ -1150,7 +1150,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const cat = idata.catering || ord || null;
         const settlement=await settlementFor(env,code),pref=await env.DB.prepare('SELECT show_amount FROM booking_reconfirmations WHERE booking_code=? ORDER BY id DESC LIMIT 1').bind(code).first();
         const inq = { ref: row.inquiry_ref || '', name: idata.name || '', org: idata.org || '', purpose: idata.purpose || '', options: idata.options || {}, reception_revision:receptionRevision(idata), catering: cat, cocktail:idata.cocktail||null, reception: idata.reception || null, included_reception_amount: idata.included_reception_amount || 0,included_cocktail_amount:idata.included_cocktail_amount||0, t_start: idata.t_start || '', t_end: idata.t_end || '', start_h: idata.start_h ?? null, end_h: idata.end_h ?? null };
-        const doc = parseDoc(row.confirm_doc), currentReception = receptionDocument(idata, row.effective_amount), currentFoods=foodDocuments({...idata,catering:cat},row.effective_amount);
+        const doc = withBuffetSettlement(parseDoc(row.confirm_doc),settlement), currentReception = receptionDocument(idata, row.effective_amount), currentFoods=foodDocuments({...idata,catering:cat},row.effective_amount);
         const foodNeedsReissue = !!doc?.food_needs_reissue;
         const needs_reissue = foodNeedsReissue || !!(doc?.issued_at && (doc.settlement?.revision!==settlement.revision||(currentReception&&!Object.hasOwn(doc,'reception'))||(currentFoods.length&&!Object.hasOwn(doc,'food_services'))));
         const previewDoc = {...(doc||{}),settlement:row.space_id===FOOD_SPACE||settlement.venue_reservation_fee>0||doc?.settlement?.venue_reservation_fee>0||!doc?.settlement?settlement:doc.settlement,

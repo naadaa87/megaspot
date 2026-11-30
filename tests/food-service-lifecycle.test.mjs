@@ -5,7 +5,8 @@ import F from '../assets/js/food-services.js';
 import C from '../assets/js/reception-calc.js';
 import {cateringAdmin} from '../functions/api/_catering.js';
 import {cocktailAdmin} from '../functions/api/_food_services.js';
-import {publicDoc} from '../functions/api/_confirm.js';
+import {confirmToken,publicDoc} from '../functions/api/_confirm.js';
+import {onRequestGet as publicConfirmation} from '../functions/api/confirm.js';
 import O from '../assets/js/inquiry-overview.js';
 function setup(t){const f=fixture({booking:true});t.after(()=>f.db.close());return f;}
 async function item(f){return(await f.api('inquiries/MS-TEST')).item;}
@@ -39,7 +40,9 @@ test('칵테일·뷔페 가격 변조와 중복 항목은 저장되지 않음',a
  const f=setup(t);for(const [kind,value] of [['catering',buffet()],['cocktail',cocktail()]]){const row=F.extra(kind,value);await f.api('quotes','POST',{inquiry_ref:'MS-TEST',total:10000000,data:{input:quoteInput(),extras:[{...row,amount:1}]}},400);await f.api('quotes','POST',{inquiry_ref:'MS-TEST',total:10000000,data:{input:quoteInput(),extras:[row,row]}},400);}assert.equal((await f.api('inquiries/MS-TEST')).quotes.length,0);
 });
 test('뷔페 진행 건과 문의의 구성·금액·견적 입력이 동기화되고 삭제 뒤 복원 가능',async t=>{
- const f=setup(t);let it=await initial(f,{catering:buffet()}),order=(await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:it.data.catering,status:'confirmed',meal_time:'18:30',reception_revision:it.data.reception_revision})).item;it=await item(f);assert.equal(it.data.catering.order_ref,order.ref);await issue(f);order=(await f.api('catering/orders/'+order.ref,'PATCH',{config:{course:'premium',people:70,beer:2},status:'confirmed',meal_time:'19:00',reception_revision:it.data.reception_revision})).item;it=await item(f);assert.equal(it.effective_amount,580000+order.total);assert.equal(it.data.quote_input.extras.find(x=>x.kind==='catering').catering.meal_time,'19:00');assert.equal((await f.api('bookings/BK-TEST/confirm-doc')).doc,null);
+ const f=setup(t);let it=await initial(f,{catering:buffet()}),order=(await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:it.data.catering,status:'confirmed',meal_time:'18:30',reception_revision:it.data.reception_revision})).item;it=await item(f);assert.equal(it.data.catering.order_ref,order.ref);const issued=await issue(f);order=(await f.api('catering/orders/'+order.ref,'PATCH',{config:{course:'premium',people:70,beer:2},status:'confirmed',meal_time:'19:00',reception_revision:it.data.reception_revision})).item;it=await item(f);assert.equal(it.effective_amount,580000+order.total);assert.equal(it.data.quote_input.extras.find(x=>x.kind==='catering').catering.meal_time,'19:00');
+ const current=await f.api('bookings/BK-TEST/confirm-doc');
+ assert.equal(current.doc.issued_at,issued.doc.issued_at);assert.equal(current.doc.amount,it.effective_amount);
  await f.api('catering/orders/'+order.ref,'DELETE',{reception_revision:it.data.reception_revision-1},409);await f.api('catering/orders/'+order.ref,'DELETE',{reception_revision:it.data.reception_revision});it=await item(f);assert.equal(it.effective_amount,580000);assert.equal(it.data.catering.removed,true);assert.equal(it.data.quote_input.extras.some(x=>x.kind==='catering'),false);await saveQuote(f.api,{total:580000,input:it.data.quote_input,extras:it.data.quote_input.extras});await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:buffet(),status:'pending',reception_revision:it.data.reception_revision});it=await item(f);assert.equal(it.effective_amount,580000+it.data.catering.total);
 });
 test('직접 예약의 뷔페 포함·변경·취소·복원·삭제는 금액과 확정서에 반영',async t=>{
@@ -69,7 +72,7 @@ test('문의 목록은 별도로 저장한 출장뷔페의 최신 예상 합계�
  }
  const before=(await item(f)).effective_amount;
  for(const people of [60,80]){
-  const saved=await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:{course:'classic',people},status:'confirmed'});
+  const saved=await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:{course:'classic',people},status:'pending'});
   const row=(await f.api('inquiries?q=MS-TEST')).items[0];
   const html=context.inquiryListAmount(row,row.data);
   assert.ok(html.includes(context.won(before+saved.item.total)));
@@ -84,4 +87,49 @@ test('문의 목록은 별도로 저장한 출장뷔페의 최신 예상 합계�
  const legacy=(await f.api('inquiries?q=MS-TEST')).items[0];
  assert.equal(legacy.legacy_quote_catering_amount,latest);
  assert.ok(context.inquiryListAmount(legacy,legacy.data).includes('<b>'+context.won(combined)+'</b>'));
+});
+
+for(const entry of ['catering','reservation'])test(`출장뷔페 확정 경로 ${entry}: 협의 대관료, 이전 견적·수납 및 기존 확정서 링크 유지`,async t=>{
+ const f=setup(t),config={course:'basic',people:60,beer:1,soju:20};
+ await saveQuote(f.api,{total:3989000,input:quoteInput()});
+ const original=(await f.api('inquiries/MS-TEST')).quotes[0];
+ await f.api('inquiries/MS-TEST','PATCH',{total:1380000});
+ const order=(await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config,status:'pending'})).item;
+ const paymentPath='bookings/BK-TEST/settlement';
+ const before=await f.api(paymentPath);
+ await f.api(paymentPath,'POST',{kind:'receipt',amount:300000,note:'검증 수납',request_id:'test-buffet-confirm',expected_revision:before.settlement.revision});
+ await f.api('bookings/BK-TEST/confirm-doc','PUT',{doc:{amount:1380000,note:'기존 안내',show_amount:true}});
+ const link=await confirmToken(f.env,'BK-TEST'),quick='reservation-services/booking/BK-TEST/catering';
+ const confirm=async()=>entry==='catering'
+  ? f.api('catering/orders/'+order.ref,'PATCH',{status:'confirmed'})
+  : f.api(quick,'PUT',{status:'confirmed',expected_revision:(await f.api(quick)).revision});
+ const first=await confirm();
+ assert.ok(first.quote_no);
+ await confirm();
+ const detail=await f.api('inquiries/MS-TEST'),booking=(await f.api('reservations')).items[0],payment=await f.api(paymentPath);
+ assert.equal(detail.quotes.length,2);
+ assert.deepEqual(detail.quotes[1],original);
+ assert.deepEqual(detail.quotes[0].data.extras.map(row=>[row.kind,row.amount]),[['catering',2926000]]);
+ assert.equal(detail.quotes[0].data.lines[0].amount,1380000);
+ for(const total of [detail.item.effective_amount,detail.quotes[0].total,booking.amount])assert.equal(total,4306000);
+ assert.equal(payment.entries.length,1);assert.equal(payment.settlement.net,300000);assert.equal(payment.settlement.balance,4006000);
+ const admin=await f.api('bookings/BK-TEST/confirm-doc');
+ assert.equal(admin.needs_reissue,false);assert.equal(admin.doc.amount,4306000);assert.equal(admin.doc.food_services[0].included,true);
+ const publicResponse=await publicConfirmation({env:f.env,request:new Request('https://local.test/api/confirm?c=BK-TEST&k='+link)});
+ const published=(await publicResponse.json()).doc;
+ assert.equal(publicResponse.status,200);assert.equal(published.amount,4306000);assert.equal(published.note,'기존 안내');
+ assert.equal(published.food_services[0].amount,2926000);assert.equal(published.food_services[0].included,true);
+});
+
+test('기존 견적에 포함 금액 필드 없이 저장한 출장뷔페를 확정해도 중복 합산하지 않는다',async t=>{
+ const f=setup(t);
+ const before=await initial(f,{catering:buffet()});
+ f.db.exec("UPDATE inquiries SET data=json_remove(data,'$.included_catering_amount','$.catering_in_quote') WHERE ref='MS-TEST'");
+ const status='reservation-services/booking/BK-TEST/catering';
+ const info=await f.api(status);
+ await f.api(status,'PUT',{status:'confirmed',expected_revision:info.revision});
+ const after=await f.api('inquiries/MS-TEST');
+ assert.equal(after.item.effective_amount,before.effective_amount);
+ assert.equal(after.quotes[0].total,before.effective_amount);
+ assert.equal(after.item.data.included_catering_amount,before.data.catering.total);
 });

@@ -64,6 +64,12 @@ export function cleanDoc(d) {
   };
 }
 export function parseDoc(raw) { if (!raw) return null; try { const o = JSON.parse(raw); return o && typeof o === 'object' ? o : null; } catch { return null; } }
+export function withBuffetSettlement(doc, settlement) {
+  if (!doc?.catering_live) return doc;
+  return { ...doc, amount: settlement.amount, paid: settlement.net, settlement,
+    pay_status: settlement.status === 'unpriced' ? 'pending' : settlement.status,
+    items: (doc.items || []).filter(item => !/^출장뷔페\s*·/.test(item)) };
+}
 
 // 고객 화면·확정서 그림에 쓰는 값 (연락처는 가운데를 가립니다)
 export function publicDoc(row, doc) {

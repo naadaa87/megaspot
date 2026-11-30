@@ -21,8 +21,9 @@
  }
  function paint(message){
   var kind=info?info.kind:target.split('/')[2];
+  var hint=kind==='catering'?'출장뷔페를 확정하면 견적과 예약 금액에 추가됩니다. 이미 발급한 확정서에도 반영됩니다.':'견적에 포함한 식음료를 취소하면 합계에서 제외됩니다. 변경한 예약은 확정서를 다시 발급해 주세요.';
   panel.innerHTML='<div class="asp-head"><strong id="asp-title">'+X.esc(names[kind]||'식음료')+' 상태 변경</strong><button type="button" class="btn btn-light btn-xs" data-asp-close aria-label="상태 변경 닫기"'+(busy?' disabled':'')+'>닫기</button></div>'
-   +(info?'<p class="asp-customer">'+X.esc(info.name)+'</p><div class="asp-options" role="group" aria-label="진행 상태">'+Object.keys(states).map(function(s){return '<button type="button" class="btn btn-light asp-option'+(s===info.status?' is-current':'')+'" data-asp-status="'+s+'" aria-pressed="'+(s===info.status)+'"'+(busy||(s==='confirmed'&&!info.can_confirm)?' disabled':'')+'>'+states[s]+'</button>';}).join('')+'</div><p class="tiny muted">'+(!info.can_confirm?'확정하려면 식음료 서비스에서 코스·인원·금액을 먼저 정해 주세요.':'견적에 포함한 식음료를 취소하면 합계에서 제외됩니다. 변경한 예약은 확정서를 다시 발급해 주세요.')+'</p><button type="button" class="linkish" data-asp-config'+(busy?' disabled':'')+'>식음료 구성 확인 →</button>':'<p class="small">불러오는 중…</p>')
+   +(info?'<p class="asp-customer">'+X.esc(info.name)+'</p><div class="asp-options" role="group" aria-label="진행 상태">'+Object.keys(states).map(function(s){return '<button type="button" class="btn btn-light asp-option'+(s===info.status?' is-current':'')+'" data-asp-status="'+s+'" aria-pressed="'+(s===info.status)+'"'+(busy||(s==='confirmed'&&!info.can_confirm)?' disabled':'')+'>'+states[s]+'</button>';}).join('')+'</div><p class="tiny muted">'+(!info.can_confirm?'확정하려면 식음료 서비스에서 코스·인원·금액을 먼저 정해 주세요.':hint)+'</p><button type="button" class="linkish" data-asp-config'+(busy?' disabled':'')+'>식음료 구성 확인 →</button>':'<p class="small">불러오는 중…</p>')
    +'<p class="asp-message small" role="status" aria-live="polite">'+X.esc(message||'')+'</p>';
   panel.setAttribute('aria-busy',String(busy));place(panel,trigger);
  }
@@ -36,12 +37,12 @@
   var anchor=tooltip.contains(button)?dot:button,selected=button.dataset.serviceTarget;dismiss(false);hideTip();trigger=anchor;target=selected;info=null;trigger.setAttribute('aria-expanded','true');panel.hidden=false;paint();panel.querySelector('[data-asp-close]').focus({preventScroll:true});read();
  }
  function save(status){
-  if(busy||!info||status===info.status)return;
+  if(busy||!info||(status===info.status&&!(info.kind==='catering'&&status==='confirmed'&&!info.buffet_included)))return;
   busy=true;paint('저장 중…');
   var oldTarget=target,oldTrigger=trigger;
   X.A('/reservation-services/'+target,{method:'PUT',body:{status:status,expected_revision:info.revision}}).then(function(r){
    busy=false;dismiss(false);window.dispatchEvent(new CustomEvent('admin-service-status-saved',{detail:{target:oldTarget,status:r.status}}));
-   M.toast((names[r.kind]||'식음료')+'를 '+states[r.status]+' 상태로 변경했습니다.'+(r.confirm_doc_invalidated?' 예약확정서를 다시 발급해 주세요.':''));
+   M.toast((names[r.kind]||'식음료')+'를 '+states[r.status]+' 상태로 변경했습니다.'+(r.buffet_synced?' 견적과 연결된 예약 금액에 반영했습니다.':r.confirm_doc_invalidated?' 예약확정서를 다시 발급해 주세요.':''));
    var oldView=oldTrigger.closest('.adm-view'),id=oldTarget;
    setTimeout(function(){var next=Array.from(document.querySelectorAll('[data-service-target]')).find(function(e){return e.dataset.serviceTarget===id&&e.getClientRects().length;});if(next)next.focus({preventScroll:true});else if(oldView){var fallback=oldView.querySelector('#bk-service-filter,#rs-service-filter,#cal-filter');if(fallback)fallback.focus({preventScroll:true});}},200);
   }).catch(function(e){busy=false;if(!X.guard(e))read(e.message||'저장하지 못했습니다. 다시 시도해 주세요.');else dismiss(false);});
