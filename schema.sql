@@ -1403,6 +1403,12 @@ CREATE TABLE IF NOT EXISTS ledger_revisions (   -- 수납 장부 (2026-11-28): �
 );
 CREATE INDEX IF NOT EXISTS idx_ledger_revisions_code ON ledger_revisions(booking_code, id);
 
+-- Shared settlement entries own the money. The ledger keeps only supplemental entry details here.
+CREATE TABLE IF NOT EXISTS ledger_payment_metadata (
+  entry_id INTEGER PRIMARY KEY REFERENCES booking_payment_entries(id),
+  metadata TEXT NOT NULL CHECK (json_valid(metadata))
+);
+
 CREATE TABLE IF NOT EXISTS talents (   -- MC·아나운서·강사·레크리에이션 진행자 프로필 (2026-11-25) · 연락처는 private 칸에만 두고 공개 화면·API에는 내보내지 않음
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   slug TEXT NOT NULL UNIQUE,              -- 주소용 영문 이름 (/mc/view/?id=kim-sol)

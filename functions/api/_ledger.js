@@ -1,31 +1,25 @@
-// 관리자 '수납 장부' (2026-11-28) — 고객(예약)마다 받은 돈을 수납일자·수납방법별로 적어 두고, 받을 돈과 맞춰 봅니다.
-//
-//  · 받을 돈(청구 금액) = 예약 금액(기존 정산 계산을 읽기만 함, 필요하면 장부에서 따로 지정) + 추가 청구 − 할인·감액
-//  · 받은 돈 = 장부에 적은 수납 − 환불.  보증금(입금·반환)은 따로 셉니다.
-//  · 수납방법: 계좌이체(법인) · 계좌이체(개인) · 온라인(페이앱) · 현장결제(포스기) · 현금 · 기타(직접 입력)
-//  · 기존 시스템에 남은 결제 기록(페이앱 온라인 결제·결제링크·이용료 수납·정산 기록)은 '참고'로만 보여 주고,
-//    담당자가 확인한 뒤 [장부에 옮기기]로 한 건씩 적습니다. 같은 기록은 두 번 옮겨지지 않습니다.
-//
-//  ※ 이 파일이 쓰는 곳은 새 표 세 개(ledger_entries · ledger_bookings · ledger_revisions)뿐입니다.
-//    예약·문의·주문·결제·정산·보증금 표는 읽기만 하고, 확정서·알림·상태도 바꾸지 않습니다.
+// 관리자 수납 장부: 이용료 수납·환불은 예약 정산 기록을 그대로 읽고 씁니다.
+// 보증금과 장부에서 따로 조정한 청구 기준·금액은 매출에 섞지 않습니다.
 import { json, err, readJson, str, now, kstToday, SPACES } from './_lib.js';
-import { settlementsFor } from './_settlement.js';
+import { S, preserveLegacyPayments, settlementAdmin, settlementsFor } from './_settlement.js';
 import { defaultBalanceDue, shiftDay } from './_booking_payment_schedule.js';
-import { onlinePaymentsFor, refundAmountSql } from './_payapp_refund_history.js';
+import { refundAmountSql } from './_payapp_refund_history.js';
+import { fallbackRefundAtSql, ledgerMovementCtes, ledgerSettlementNote, manualLedgerMethod, validLedgerDay } from './_ledger_movements.js';
 import { refundBooking, initialDepositAmount } from './_deposit_refunds.js';
 
-export const METHODS = { bank_corp: '계좌이체(법인)', bank_personal: '계좌이체(개인)', payapp: '온라인(페이앱)', pos: '현장결제(포스기)', cash: '현금', other: '기타' };
+export const METHODS = { bank_corp: '계좌이체(법인)', bank_personal: '계좌이체(개인)', bank_unspecified: '계좌이체', payapp: '온라인(페이앱)', pos: '현장결제(포스기)', cash: '현금', other: '기타' };
 export const KINDS = { receipt: '수납', refund: '환불', deposit_in: '보증금 입금', deposit_out: '보증금 반환', charge: '추가 청구', discount: '할인·감액' };
 export const ITEMS = { rental: '이용료', food: '식음료', service: '부가서비스', extra: '추가 요금', other: '기타' };
 export const PROOFS = { tax_invoice: '세금계산서', cash_receipt: '현금영수증', card: '카드 매출전표', none: '발행 안 함' };
 export const STATUS = { unpaid: '미수', partial: '일부 수납', paid: '완납', over: '초과 수납', unbilled: '금액 미정' };
 const BOOKING_STATUS = { confirmed: '예약 확정', completed: '이용 완료', cancelled: '취소', payment_review: '결제 확인 중', pending: '대기' };
-const MONEY = ['receipt', 'refund', 'deposit_in', 'deposit_out'];
+const SHARED = ['receipt', 'refund'];
+const MONEY = [...SHARED, 'deposit_in', 'deposit_out'];
 const SPACE_NAMES = { ...SPACES, 'food-only': '식음료 단독' };
-const CODE = /^[A-Z0-9][A-Z0-9-]{3,40}$/, DATE = /^\d{4}-\d{2}-\d{2}$/, REQ = /^[a-zA-Z0-9_-]{8,80}$/;
+const CODE = /^[A-Z0-9][A-Z0-9-]{3,40}$/, REQ = /^[a-zA-Z0-9_-]{8,80}$/;
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const changed = r => (r?.meta?.changes ?? r?.changes ?? 0) > 0;   // D1·로컬 sqlite 둘 다
-const validDate = d => DATE.test(d) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
+const validDate = validLedgerDay;
 // 저장 시각(UTC 'YYYY-MM-DD HH:MM:SS') → 한국 날짜
 export const kstDay = at => { const t = Date.parse(String(at || '').replace(' ', 'T') + (/Z$|[+-]\d\d:?\d\d$/.test(String(at || '')) ? '' : 'Z')); return isFinite(t) ? new Date(t + 9 * 36e5).toISOString().slice(0, 10) : ''; };
 export const dday = (date, today) => Math.round((Date.parse(date + 'T00:00:00Z') - Date.parse(today + 'T00:00:00Z')) / 864e5);
@@ -58,37 +52,59 @@ export function summarize({ base = null, sums = {}, systemNet = 0, onlineNet = 0
 
 // 결제링크로 받은 온라인 결제 (주문에 예약번호가 붙지 않는 결제라 따로 읽습니다)
 async function linkPayments(env, codes) {
-  return inList(env, `SELECT l.booking_code, l.title AS link_title, o.oid, o.title, o.price, o.status, o.paid_at, o.created_at, o.pay_method, p.mul_no, ${refundAmountSql('o')} AS refunded
+  return inList(env, `SELECT l.booking_code, l.title AS link_title, o.oid, o.title, o.price, o.status, o.paid_at, o.created_at, o.pay_method, p.mul_no, ${refundAmountSql('o')} AS refunded, ${fallbackRefundAtSql('o')} AS refund_at
     FROM payment_links l JOIN orders o ON o.oid = l.order_oid LEFT JOIN payapp_payments p ON p.oid = o.oid
     WHERE l.booking_code IN (?) AND o.booking_code IS NULL AND o.test = 0 AND o.status IN ('paid','refunded') ORDER BY o.id`, codes);
 }
 
+// An imported copy may carry descriptive fields, but never its own amount/date.
+const legacyCopySql = (row, move) => `${row}.booking_code=${move}.booking_code AND ${row}.source_ref=${move}.copied_ref
+  AND ${row}.kind=${move}.kind AND ${row}.amount=${move}.amount`;
+const officialWhere = "e.kind NOT IN ('receipt','refund')";
+const legacyReviewCte = `legacy_review AS (
+  SELECT e.booking_code,COUNT(*) AS count,SUM(e.amount) AS amount
+  FROM ledger_entries e WHERE e.booking_code IN (SELECT value FROM json_each(?1))
+    AND e.state='active' AND e.kind IN ('receipt','refund')
+    AND (e.source_ref IS NULL OR NOT EXISTS(SELECT 1 FROM ledger_dated m WHERE ${legacyCopySql('e','m')}))
+  GROUP BY e.booking_code)`;
+
 // 예약번호 목록 → 장부 요약 (수납 관리 화면도 이 함수를 씁니다)
 export async function ledgerSummaries(env, codes, settle = null) {
   if (!codes.length) return {};
-  const [S, sums, meta, links] = await Promise.all([
+  const [S, sums, meta, links, cash] = await Promise.all([
     settle ? Promise.resolve(settle) : settlementsFor(env, codes),
-    inList(env, "SELECT booking_code, kind, method, SUM(amount) AS total, COUNT(*) AS n FROM ledger_entries WHERE state = 'active' AND booking_code IN (?) GROUP BY booking_code, kind, method", codes),
+    inList(env, "SELECT booking_code, kind, SUM(amount) AS total, COUNT(*) AS n FROM ledger_entries e WHERE state='active' AND "+officialWhere+" AND booking_code IN (?) GROUP BY booking_code, kind", codes),
     inList(env, 'SELECT * FROM ledger_bookings WHERE booking_code IN (?)', codes),
-    linkPayments(env, codes)
+    linkPayments(env, codes),
+    env.DB.prepare(`WITH ${ledgerMovementCtes({scope:'booking'})}, ${legacyReviewCte}, ranked AS (
+      SELECT *,COUNT(*) OVER(PARTITION BY booking_code) AS count,
+        ROW_NUMBER() OVER(PARTITION BY booking_code ORDER BY kind='receipt' DESC,paid_on DESC,created_at DESC,id DESC) AS rn
+      FROM ledger_dated
+    ) SELECT c.value AS booking_code,r.id,r.kind,r.amount,r.paid_on,r.ledger_method,r.metadata,r.count,
+      rr.count AS review_count,rr.amount AS review_amount
+      FROM json_each(?1) c LEFT JOIN ranked r ON r.booking_code=c.value AND r.rn=1
+      LEFT JOIN legacy_review rr ON rr.booking_code=c.value`).bind(JSON.stringify(codes)).all().then(r=>r.results||[])
   ]);
-  const last = await inList(env, "SELECT booking_code, paid_on, method, method_note, amount FROM ledger_entries WHERE state = 'active' AND kind = 'receipt' AND booking_code IN (?) ORDER BY paid_on DESC, id DESC", codes);
+  const indexed = new Map(cash.map(r=>[r.booking_code,r]));
   const out = {};
   for (const code of codes) {
-    const m = meta.find(r => r.booking_code === code) || null, st = S[code] || {};
-    const own = {}; let n = 0, ledgerOnline = 0;
-    for (const r of sums) if (r.booking_code === code) {
-      own[r.kind] = (own[r.kind] || 0) + r.total; n += r.n;
-      if (r.method === 'payapp') ledgerOnline += r.kind === 'receipt' ? r.total : r.kind === 'refund' ? -r.total : 0;
-    }
-    const linkNet = links.filter(r => r.booking_code === code).reduce((a, r) => a + Math.max(0, r.price - (r.refunded || 0)), 0);
-    const base = m && m.base_override != null ? m.base_override : (st.amount ?? null);
-    const lr = last.find(r => r.booking_code === code);
-    const onlineNet = (st.pg_received || 0) - (st.pg_refunded || 0) + linkNet;
-    out[code] = { ...summarize({ base, sums: own, systemNet: (st.net || 0) + linkNet, onlineNet, ledgerOnline, checked: !!(m && m.checked_at) }),
-      entries: n, system_received: (st.received || 0) + links.filter(r => r.booking_code === code).reduce((a, r) => a + r.price, 0), base_source: m && m.base_override != null ? 'ledger' : 'booking', booking_amount: st.amount ?? null,
-      checked_at: m ? m.checked_at || null : null, memo: m ? m.memo : '',
-      last_receipt: lr ? { paid_on: lr.paid_on, method: lr.method, method_label: lr.method === 'other' ? (lr.method_note || '기타') : METHODS[lr.method] || '', amount: lr.amount } : null };
+    const m=meta.find(r=>r.booking_code===code)||null, st=S[code]||{}, current=indexed.get(code)||{};
+    const own={receipt:st.received||0,refund:st.refunded||0};
+    let n=current.count||0;
+    for(const r of sums)if(r.booking_code===code){ own[r.kind]=r.total; n+=r.n; }
+    const detached=links.filter(r=>r.booking_code===code);
+    const linkNet=detached.reduce((a,r)=>a+Math.max(0,r.price-(r.refunded||0)),0);
+    const base=m?.base_override ?? st.amount ?? null;
+    const last=current.kind==='receipt'?current:null;
+    const methodNote=last?.ledger_method==='other'?safeJson(last.metadata)?.method_note||'':'';
+    out[code]={
+      ...summarize({base,sums:own,systemNet:st.net||0}),
+      entries:n,system_received:st.received||0,base_source:m?.base_override!=null?'ledger':'booking',booking_amount:st.amount??null,
+      checked_at:m?.checked_at||null,memo:m?.memo||'',
+      last_receipt:last?{paid_on:last.paid_on,method:last.ledger_method,method_label:methodNote||METHODS[last.ledger_method]||'',amount:last.amount}:null,
+      legacy_unverified_count:current.review_count||0,detached_link_count:detached.length,
+      unrecorded:(current.review_amount||0)+linkNet,sync:!!(current.review_count||detached.length)
+    };
   }
   return out;
 }
@@ -127,8 +143,9 @@ export async function ledgerList(env, { from, to, today = kstToday() } = {}) {
   const counts = { all: items.length, todo: count(x => x.todo), due: count(x => x.balance > 0), sync: count(x => x.sync), overdue: count(x => x.overdue), after: count(x => x.after) };
   for (const k of Object.keys(STATUS)) counts[k] = count(x => x.status === k);
   const month = today.slice(0, 7);
-  const { results: monthRows } = await env.DB.prepare("SELECT kind, method, SUM(amount) AS total, COUNT(*) AS n FROM ledger_entries WHERE state = 'active' AND paid_on BETWEEN ? AND ? GROUP BY kind, method")
-    .bind(month + '-01', month + '-31').all();
+  const { results: monthRows } = await env.DB.prepare(`WITH ${ledgerMovementCtes()}
+    SELECT kind,SUM(amount) AS total,COUNT(*) AS n FROM ledger_dated
+    WHERE paid_on BETWEEN ? AND ? GROUP BY kind`).bind(month+'-01',today).all();
   const mr = monthRows || [], net = mr.reduce((a, r) => a + (r.kind === 'receipt' ? r.total : r.kind === 'refund' ? -r.total : 0), 0);
   return { today, from, to, counts, truncated: (results || []).length > 3000,
     totals: { outstanding: total(x => x.balance > 0), overdue: total(x => x.overdue), after: total(x => x.after), unrecorded: items.filter(x => x.sync).reduce((a, x) => a + x.unrecorded, 0) },
@@ -137,30 +154,45 @@ export async function ledgerList(env, { from, to, today = kstToday() } = {}) {
 }
 const options = () => ({ methods: METHODS, kinds: KINDS, items: ITEMS, proofs: PROOFS, status: STATUS });
 
-// 수납 내역 (수납일자 기준, 모든 고객)
-export async function ledgerJournal(env, { from, to, method = '', kind = '', today = kstToday() } = {}) {
-  const month = today.slice(0, 7);
-  from = validDate(from) ? from : month + '-01'; to = validDate(to) ? to : today;
-  if (from > to) [from, to] = [to, from];
-  const where = ["e.state = 'active'", 'e.paid_on BETWEEN ? AND ?'], args = [from, to];
-  if (has(METHODS, method)) { where.push('e.method = ?'); args.push(method); }
-  if (has(KINDS, kind)) { where.push('e.kind = ?'); args.push(kind); }
-  const { results } = await env.DB.prepare(`SELECT e.*, b.customer_name, b.phone, b.date AS booking_date, b.space_id, b.status AS booking_status,
-      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.org') END AS org
-    FROM ledger_entries e LEFT JOIN bookings b ON b.booking_code = e.booking_code LEFT JOIN inquiries i ON i.ref = b.inquiry_ref
-    WHERE ${where.join(' AND ')} ORDER BY e.paid_on DESC, e.id DESC LIMIT 3001`).bind(...args).all();
-  const rows = (results || []).slice(0, 3000).map(r => ({ ...entryOut(r), name: r.customer_name || '', org: r.org || '', phone: r.phone || '', booking_date: r.booking_date || '', space: SPACE_NAMES[r.space_id] || r.space_id || '' }));
-  const byMethod = {};
-  for (const k of [...Object.keys(METHODS), '']) byMethod[k] = { receipt: 0, refund: 0, deposit_in: 0, deposit_out: 0, net: 0, n: 0 };
-  const byKind = {}; for (const k of Object.keys(KINDS)) byKind[k] = 0;
-  for (const r of rows) {
-    byKind[r.kind] += r.amount;
-    if (!MONEY.includes(r.kind)) continue;
-    const m = byMethod[r.method] || byMethod['']; m[r.kind] += r.amount; m.n++;
-    m.net = m.receipt - m.refund;
+// 수납 내역 (수납일자 기준, 모든 예약)
+export async function ledgerJournal(env, {from,to,method='',kind='',today=kstToday()}={}) {
+  from=validDate(from)?from:today.slice(0,7)+'-01';
+  to=validDate(to)?to:today;
+  if(from>to)[from,to]=[to,from];
+  const where=['paid_on BETWEEN ? AND ?'], filters=[from,to];
+  if(has(METHODS,method)||method==='unknown'){where.push('ledger_method=?');filters.push(method==='unknown'?'':method);}
+  if(has(KINDS,kind)){where.push('kind=?');filters.push(kind);}
+  const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes()}, combined AS (
+    SELECT id,booking_code,kind,amount,note,created_at,updated_at,state,version,explicit_day,
+      ledger_method,ref_no,editable,metadata,title,paid_on,1 AS shared
+    FROM ledger_dated
+    UNION ALL
+    SELECT 'local:'||e.id,e.booking_code,e.kind,e.amount,e.memo,e.created_at,e.updated_at,e.state,e.version,
+      e.paid_on,e.method,e.ref_no,1,json_object('item',e.item,'method_note',e.method_note,'payer',e.payer,'proof',e.proof,
+        'recorded_by',e.recorded_by), '',e.paid_on,0
+    FROM ledger_entries e WHERE e.state='active' AND ${officialWhere}
+  ), filtered AS (
+    SELECT * FROM combined WHERE ${where.join(' AND ')} ORDER BY paid_on DESC,created_at DESC,id DESC LIMIT 3001
+  )
+  SELECT e.*,b.customer_name,b.phone,b.date AS booking_date,b.space_id,
+    CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.org') END AS org
+  FROM filtered e LEFT JOIN bookings b ON b.booking_code=e.booking_code LEFT JOIN inquiries i ON i.ref=b.inquiry_ref
+  ORDER BY e.paid_on DESC,e.created_at DESC,e.id DESC`).bind(...filters).all();
+  const rows=(results||[]).slice(0,3000).map(r=>({
+    ...(r.shared?sharedOut(r):entryOut({...safeJson(r.metadata),...r,id:Number(r.id.slice(6)),method:r.ledger_method,memo:r.note})),
+    name:r.customer_name||'',org:r.org||'',phone:r.phone||'',booking_date:r.booking_date||'',space:SPACE_NAMES[r.space_id]||r.space_id||''
+  }));
+  const byMethod=Object.fromEntries([...Object.keys(METHODS),''].map(key=>[key,{receipt:0,refund:0,deposit_in:0,deposit_out:0,net:0,n:0}]));
+  const byKind=Object.fromEntries(Object.keys(KINDS).map(key=>[key,0]));
+  for(const r of rows){
+    byKind[r.kind]+=r.amount;
+    if(!MONEY.includes(r.kind))continue;
+    const m=byMethod[r.method]||byMethod['']; m[r.kind]+=r.amount; m.n++;
+    m.net=m.receipt-m.refund;
   }
-  return { from, to, method: has(METHODS, method) ? method : '', kind: has(KINDS, kind) ? kind : '', truncated: (results || []).length > 3000, entries: rows, by_method: byMethod, by_kind: byKind,
-    net: byKind.receipt - byKind.refund, options: options() };
+  return {from,to,method:has(METHODS,method)||method==='unknown'?method:'',kind:has(KINDS,kind)?kind:'',
+    truncated:(results||[]).length>3000,entries:rows,by_method:byMethod,by_kind:byKind,
+    net:byKind.receipt-byKind.refund,options:options()};
 }
 
 function entryOut(r) {
@@ -170,31 +202,44 @@ function entryOut(r) {
     recorded_by: r.recorded_by, state: r.state, void_reason: r.void_reason, version: r.version, created_at: r.created_at, updated_at: r.updated_at };
 }
 
-// 기존 시스템에 남은 결제 기록 → 장부에 옮길 수 있는 줄 (읽기만 함)
-async function references(env, code, settle) {
-  const out = [], [online, links, manual] = await Promise.all([
-    onlinePaymentsFor(env, code),
-    linkPayments(env, [code]),
-    env.DB.prepare("SELECT id, kind, amount, note, created_at FROM booking_payment_current WHERE booking_code = ? AND state = 'active' ORDER BY id").bind(code).all().then(r => r.results || [])
+function sharedOut(r) {
+  const meta={...safeJson(r.metadata)}, {memo}=S.manualPaymentParts(r.note);
+  const method=r.ledger_method||'';
+  return {...entryOut({
+    id:r.id,booking_code:r.booking_code,kind:r.kind,amount:r.amount,method,
+    method_note:method==='other'?meta.method_note||'':'',
+    paid_on:r.paid_on,memo:memo||r.title||'',item:meta.item||'',payer:meta.payer||'',proof:meta.proof||'',
+    ref_no:r.ref_no||meta.ref_no||'',recorded_by:meta.recorded_by||'',state:r.state,version:r.version,
+    created_at:r.created_at,updated_at:r.updated_at,source_ref:'',void_reason:r.void_reason||''
+  }),shared:true,editable:!!Number(r.editable),date_estimated:!r.explicit_day};
+}
+
+function legacyOut(r) {
+  return {...entryOut(r),shared:false,editable:!SHARED.includes(r.kind)&&r.state==='active',
+    legacy_unverified:SHARED.includes(r.kind)};
+}
+
+async function detachedReferences(env,code){
+  const links=await linkPayments(env,[code]);
+  return links.flatMap(o=>[
+    {source:'link:'+o.oid,group:'예약 미연결 결제링크',kind:'receipt',amount:o.price,date:kstDay(o.paid_at||o.created_at),
+      method:'payapp',ref_no:o.mul_no||o.oid,label:o.title||o.link_title||'결제링크',note:'주문번호 '+o.oid,needs_review:true},
+    ...(o.refunded>0?[{source:'link-refund:'+o.oid,group:'예약 미연결 결제링크',kind:'refund',amount:o.refunded,date:kstDay(o.refund_at),
+      method:'payapp',ref_no:o.mul_no||o.oid,label:(o.title||o.link_title||'결제링크')+' 취소',note:'주문번호 '+o.oid,needs_review:true}]:[])
   ]);
-  for (const o of online) {
-    out.push({ source: 'order:' + o.oid, group: '온라인 결제(페이앱)', kind: 'receipt', amount: o.price, date: kstDay(o.paid_at || o.created_at), method: 'payapp', ref_no: o.mul_no || o.oid, label: o.title || '온라인 결제', note: '주문번호 ' + o.oid });
-    for (const e of o.events || []) if (e.effective_amount > 0)
-      out.push({ source: 'refund:' + e.event_key, group: '온라인 결제(페이앱)', kind: 'refund', amount: e.effective_amount, date: kstDay(e.provider_at || e.created_at), method: 'payapp', ref_no: e.refund_no || o.mul_no || o.oid, label: (o.title || '온라인 결제') + ' 취소', note: '주문번호 ' + o.oid });
-  }
-  for (const o of links) {
-    out.push({ source: 'link:' + o.oid, group: '결제링크(페이앱)', kind: 'receipt', amount: o.price, date: kstDay(o.paid_at || o.created_at), method: 'payapp', ref_no: o.mul_no || o.oid, label: o.title || o.link_title || '결제링크', note: '주문번호 ' + o.oid });
-    if (o.refunded > 0) out.push({ source: 'link-refund:' + o.oid, group: '결제링크(페이앱)', kind: 'refund', amount: o.refunded, date: kstDay(o.paid_at || o.created_at), method: 'payapp', ref_no: o.mul_no || o.oid, label: (o.title || '결제링크') + ' 취소', note: '주문번호 ' + o.oid });
-  }
-  let manualReceipts = 0;
-  for (const e of manual) {
-    if (e.kind === 'receipt') manualReceipts += e.amount;
-    out.push({ source: 'manual:' + e.id, group: '이용료 수납·정산 기록', kind: e.kind, amount: e.amount, date: kstDay(e.created_at), method: '', ref_no: '', label: e.kind === 'receipt' ? '입금 기록' : '환불 기록', note: e.note || '' });
-  }
-  // 예전 확정서에만 적혀 있고 수납·정산 기록으로 옮겨지기 전인 받은 금액
-  const legacy = settle && settle.legacy_pending ? Math.max(0, (settle.manual_received || 0) - manualReceipts) : 0;
-  if (legacy > 0) out.push({ source: 'legacy:' + code, group: '이용료 수납·정산 기록', kind: 'receipt', amount: legacy, date: '', method: '', ref_no: '', label: '예전 확정서에 적힌 받은 금액', note: '수납·정산 기록으로 옮겨지기 전 금액' });
-  return out;
+}
+
+const canonicalDetail=`SELECT m.*,(SELECT reason FROM booking_payment_revisions WHERE id=m.version AND action='void') AS void_reason
+  FROM ledger_dated m`.replaceAll('\`','`');
+
+function officialHistory(row){
+  const entry=(kind,amount,note)=>{
+    const fields=S.manualPaymentParts(note);
+    return {kind,amount,paid_on:fields.date,method:manualLedgerMethod(fields),memo:fields.memo};
+  };
+  return {id:'revision:'+row.id,entry_id:'entry:'+row.entry_id,action:row.action==='correct'?'edit':'void',
+    before:entry(row.before_kind,row.before_amount,row.before_note),after:entry(row.kind,row.amount,row.note),
+    reason:row.reason,recorded_by:'',at:row.created_at};
 }
 
 // 예약 1건 장부
@@ -202,29 +247,41 @@ export async function ledgerDetail(env, code, today = kstToday()) {
   const b = await env.DB.prepare(BOOKING_SELECT + ' WHERE b.booking_code = ?').bind(code).first();
   if (!b) return null;
   const settle = (await settlementsFor(env, [code]))[code] || {};
-  const [sum, entries, revisions, meta, refs, sched, journey, deposit, others] = await Promise.all([
+  const [sum, entries, cash, revisions, officialRevisions, meta, refs, sched, journey, deposit, others] = await Promise.all([
     ledgerSummaries(env, [code], { [code]: settle }),
-    env.DB.prepare('SELECT * FROM ledger_entries WHERE booking_code = ? ORDER BY paid_on DESC, id DESC').bind(code).all().then(r => r.results || []),
-    env.DB.prepare('SELECT * FROM ledger_revisions WHERE booking_code = ? ORDER BY id DESC LIMIT 200').bind(code).all().then(r => r.results || []),
+    env.DB.prepare('SELECT * FROM ledger_entries WHERE booking_code = ? ORDER BY paid_on DESC, id DESC').bind(code).all().then(r=>r.results||[]),
+    env.DB.prepare(`WITH ${ledgerMovementCtes({scope:'booking',includeVoid:true})} ${canonicalDetail}
+      ORDER BY m.paid_on DESC,m.created_at DESC,m.id DESC`).bind(JSON.stringify([code])).all().then(r=>r.results||[]),
+    env.DB.prepare('SELECT * FROM ledger_revisions WHERE booking_code = ? ORDER BY id DESC LIMIT 200').bind(code).all().then(r=>r.results||[]),
+    env.DB.prepare(`SELECT r.*,COALESCE(p.kind,e.kind) AS before_kind,COALESCE(p.amount,e.amount) AS before_amount,
+      COALESCE(p.note,e.note) AS before_note FROM booking_payment_revisions r
+      JOIN booking_payment_entries e ON e.id=r.entry_id LEFT JOIN booking_payment_revisions p ON p.id=r.previous_version
+      WHERE r.booking_code=? ORDER BY r.id DESC LIMIT 200`).bind(code).all().then(r=>r.results||[]),
     env.DB.prepare('SELECT * FROM ledger_bookings WHERE booking_code = ?').bind(code).first(),
-    references(env, code, settle),
+    detachedReferences(env,code),
     env.DB.prepare('SELECT due_date FROM booking_payment_schedule WHERE booking_code = ?').bind(code).first(),
     env.DB.prepare('SELECT confirmed_at FROM booking_journey_state WHERE booking_code = ?').bind(code).first(),
     refundBooking(env, code).catch(() => null),
     env.DB.prepare(BOOKING_SELECT + " WHERE REPLACE(REPLACE(b.phone, '-', ''), ' ', '') = ? AND b.booking_code <> ? ORDER BY b.date DESC LIMIT 12").bind(String(b.phone || '').replace(/[^\d]/g, ''), code).all().then(r => r.results || [])
   ]);
-  const active = new Map(entries.filter(e => e.state === 'active' && e.source_ref).map(e => [e.source_ref, e.id]));
+  const copyKey = e=>JSON.stringify([e.source_ref||e.copied_ref,e.kind,e.amount]);
+  const moneyBySource=new Map(cash.map(r=>[copyKey(r),r]));
+  const copies=new Map(entries.filter(r=>r.state==='active' && r.source_ref && moneyBySource.has(copyKey(r)))
+    .map(r=>[copyKey(r),r]));
+  const merged=[...cash.map(r=>sharedOut({...r,metadata:r.metadata||JSON.stringify(copies.get(copyKey(r))||null)})),
+    ...entries.filter(r=>!r.source_ref||!moneyBySource.has(copyKey(r))).map(legacyOut)]
+    .sort((a,b)=>String(b.paid_on).localeCompare(String(a.paid_on))||String(b.created_at).localeCompare(String(a.created_at)));
   const otherSum = await ledgerSummaries(env, others.map(o => o.booking_code));
   const due = sched?.due_date || defaultBalanceDue({ ...b, confirmed_at: journey?.confirmed_at || null });
   const l = sum[code];
   return {
     booking: { ...bookingRow(b, today), due_date: due, overdue: l.balance > 0 && (today > due || dday(b.date, today) < 0) },
     ledger: l, meta: meta ? { base_override: meta.base_override, base_reason: meta.base_reason, checked_at: meta.checked_at, memo: meta.memo, updated_at: meta.updated_at } : null,
-    entries: entries.map(entryOut),
-    history: revisions.map(r => ({ id: r.id, entry_id: r.entry_id, action: r.action, reason: r.reason, before: safeJson(r.before), after: safeJson(r.after), recorded_by: r.recorded_by, at: r.created_at })),
-    // 시스템 기준 받은 금액: 기존 정산(온라인 결제·이용료 수납·정산 기록) + 예약에 연결된 결제링크 결제
-    system: { amount: settle.amount ?? null, received: l.system_received, refunded: l.system_received - l.system_net, net: l.system_net, legacy_pending: !!settle.legacy_pending,
-      references: refs.map(x => ({ ...x, done: active.has(x.source), entry_id: active.get(x.source) || null })) },
+    entries:merged,settlement_revision:settle.revision,
+    history:[...revisions.map(r=>({id:r.id,entry_id:r.entry_id,action:r.action,reason:r.reason,before:safeJson(r.before),after:safeJson(r.after),
+      recorded_by:r.recorded_by,at:r.created_at})),...officialRevisions.map(officialHistory)].sort((a,b)=>b.at.localeCompare(a.at)).slice(0,200),
+    system:{amount:settle.amount??null,received:settle.received||0,refunded:settle.refunded||0,net:settle.net||0,
+      legacy_pending:!!settle.legacy_pending,references:refs},
     deposit: deposit ? { amount: deposit.deposit_amount ?? initialDepositAmount(deposit), state: deposit.state || '', method: deposit.deposit_method || '' } : null,
     others: others.map(o => ({ ...bookingRow(o, today), billed: otherSum[o.booking_code]?.billed ?? null, received: otherSum[o.booking_code]?.received ?? 0, balance: otherSum[o.booking_code]?.balance ?? null, status: otherSum[o.booking_code]?.status, status_label: otherSum[o.booking_code]?.status_label })),
     options: options(), today
@@ -233,17 +290,17 @@ export async function ledgerDetail(env, code, today = kstToday()) {
 const safeJson = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 
 // 입력값 확인 (새 기록·수정 공통)
-function clean(d, today) {
+function clean(d,today,{allowMissingDate=false,allowUnknown=false}={}) {
   const kind = has(KINDS, d.kind) ? d.kind : '';
   if (!kind) return { error: '종류(수납·환불·보증금·추가 청구·할인)를 골라 주세요.' };
   const amount = Number(d.amount);
   if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1e9) return { error: '금액을 원 단위 숫자로 적어 주세요.' };
   const paid_on = String(d.paid_on || '');
-  if (!validDate(paid_on) || paid_on < '2020-01-01') return { error: (MONEY.includes(kind) ? '수납일자' : '청구일') + '를 확인해 주세요.' };
+  if (!(allowMissingDate && !paid_on) && (!validDate(paid_on) || paid_on < '2020-01-01')) return { error: (MONEY.includes(kind) ? '수납일자' : '청구일') + '를 확인해 주세요.' };
   if (paid_on > today) return { error: '오늘 이후 날짜로는 적을 수 없습니다. 실제로 받은(돌려준) 날짜를 적어 주세요.' };
   const money = MONEY.includes(kind);
   const method = money ? (has(METHODS, d.method) ? d.method : '') : '';
-  if (money && !method) return { error: '수납방법을 골라 주세요.' };
+  if (money && !method && !(allowUnknown && !d.method)) return { error: '수납방법을 골라 주세요.' };
   const method_note = method === 'other' ? str(d.method_note, 40) : '';
   if (method === 'other' && !method_note) return { error: "'기타' 수납방법은 내용을 직접 적어 주세요. 예: 상품권, 상계 처리" };
   const memo = str(d.memo, 300);
@@ -259,10 +316,9 @@ const pick = e => Object.fromEntries(FIELDS.concat(['source_ref', 'state', 'void
 // 바꾼 뒤에도 환불이 받은 돈을, 보증금 반환이 받은 보증금을 넘지 않는지
 async function guardTotals(env, code, change) {
   const { results } = await env.DB.prepare("SELECT id, kind, amount FROM ledger_entries WHERE booking_code = ? AND state = 'active'").bind(code).all();
-  const s = { receipt: 0, refund: 0, deposit_in: 0, deposit_out: 0 };
+  const s={deposit_in:0,deposit_out:0};
   for (const e of results || []) if (e.id !== change.id && has(s, e.kind)) s[e.kind] += e.amount;
   if (change.value && has(s, change.value.kind)) s[change.value.kind] += change.value.amount;
-  if (s.refund > s.receipt) return '환불 금액이 장부에 적힌 받은 금액보다 큽니다. 받은 기록을 먼저 적어 주세요.';
   if (s.deposit_out > s.deposit_in) return '보증금 반환 금액이 장부에 적힌 보증금 입금보다 큽니다. 보증금 입금을 먼저 적어 주세요.';
   return '';
 }
@@ -278,15 +334,8 @@ async function createEntry(env, code, d) {
   const today = kstToday(), c = clean(d, today);
   if (c.error) return err(c.error);
   const v = c.value;
-  let source = null;
-  if (d.source_ref) {
-    source = str(d.source_ref, 120);
-    const settle = (await settlementsFor(env, [code]))[code] || {};
-    const ref = (await references(env, code, settle)).find(x => x.source === source);
-    if (!ref) return err('옮길 결제 기록을 찾지 못했습니다. 새로고침 후 다시 골라 주세요.', 409, 'LEDGER_SOURCE');
-    if (ref.kind !== v.kind || ref.amount !== v.amount) return err('옮기는 결제 기록과 종류·금액이 같아야 합니다. 금액이 다르면 [장부에 옮기기] 대신 직접 기록해 주세요.');
-    if (await env.DB.prepare("SELECT id FROM ledger_entries WHERE source_ref = ? AND state = 'active'").bind(source).first()) return err('이미 장부에 옮긴 결제 기록입니다.', 409, 'LEDGER_SOURCE');
-  }
+  if(d.source_ref||SHARED.includes(v.kind)) return err('이용료 수납·환불은 예약과 연결된 공통 기록으로 관리합니다.',409,'PAYMENT_CHANGED');
+  const source=null;
   const bad = await guardTotals(env, code, { value: v });
   if (bad) return err(bad);
   const t = now();
@@ -301,6 +350,7 @@ async function createEntry(env, code, d) {
 async function changeEntry(env, code, entryId, d) {
   const e = await env.DB.prepare('SELECT * FROM ledger_entries WHERE id = ? AND booking_code = ?').bind(entryId, code).first();
   if (!e) return err('장부 기록을 찾지 못했습니다.', 404, 'NOT_FOUND');
+  if(SHARED.includes(e.kind))return err('이전 장부 기록은 원본 확인용입니다.',409,'LEDGER_LEGACY');
   if (e.state !== 'active') return err('이미 취소한 기록입니다.', 409, 'LEDGER_CHANGED');
   if (d.version !== e.version) return err('다른 화면에서 이 기록이 바뀌었습니다. 새로고침 후 다시 확인해 주세요.', 409, 'LEDGER_CHANGED');
   const t = now(), by = str(d.recorded_by, 30), reason = str(d.reason, 300);
@@ -318,6 +368,7 @@ async function changeEntry(env, code, entryId, d) {
   const c = clean({ ...d, recorded_by: by }, kstToday());
   if (c.error) return err(c.error);
   const v = c.value;
+  if(SHARED.includes(v.kind))return err('정산과 연결되는 새 수납·환불 기록으로 입력해 주세요.');
   if (e.source_ref && (v.kind !== e.kind || v.amount !== e.amount)) return err('시스템 결제에서 옮긴 기록은 종류·금액을 바꿀 수 없습니다. 이 기록을 취소한 뒤 다시 적어 주세요.');
   const bad = await guardTotals(env, code, { id: e.id, value: v });
   if (bad) return err(bad);
@@ -330,7 +381,45 @@ async function changeEntry(env, code, entryId, d) {
   return json({ ok: true, entry: entryOut(after) });
 }
 
-// 예약별 설정: 청구 기준 금액 직접 지정 · 기존 결제 옮기기 끝(확인 완료) · 장부 메모
+async function saveSharedEntry(env,request,code,d,entryId=null) {
+  const prior=entryId===null?null:await env.DB.prepare('SELECT * FROM booking_payment_current WHERE booking_code=? AND id=?').bind(code,entryId).first();
+  if(entryId!==null&&(!prior||prior.request_id==='legacy-confirmation'||(prior.state!=='active'&&d.action!=='void')))
+    return err('이 기록은 장부에서 고칠 수 없습니다. 예약 수납 기록을 확인해 주세요.',409,'LEDGER_READ_ONLY');
+  const action=prior?(d.action==='void'?'void':d.action==='edit'?'correct':''):'';
+  if(prior&&!action)return err('정정 또는 취소를 골라 주세요.');
+  if(prior&&!str(d.reason,300))return err('공통 수납 기록을 고치거나 취소하려면 사유를 적어 주세요.');
+  const requestId=str(d.request_id,80);
+  if(!REQ.test(requestId))return err('저장 요청번호가 올바르지 않습니다. 화면을 새로고침해 주세요.');
+  const body={request_id:requestId,expected_revision:d.expected_revision,
+    ...(prior?{action,entry_version:d.version,reason:d.reason}:{})};
+  let ledgerMetadata=null;
+  if(action!=='void'){
+    const parts=S.manualPaymentParts(prior?.note);
+    const c=clean(d,kstToday(),{
+      allowUnknown:!!prior&&!manualLedgerMethod(parts),allowMissingDate:!!prior&&!validDate(parts.date)
+    });
+    if(c.error)return err(c.error);
+    const v=c.value;
+    if(!SHARED.includes(v.kind))return err('공통 기록에서는 수납·환불만 입력할 수 있습니다.');
+    if(v.method==='payapp')return err('페이앱 결제는 자동 반영됩니다. 연결 주문이나 결제 내역을 확인해 주세요.');
+    Object.assign(body,{kind:v.kind,amount:v.amount,note:ledgerSettlementNote(v,prior?.note)});
+    const {item,method_note,payer,proof,ref_no,recorded_by}=v;
+    ledgerMetadata={item,method_note,payer,proof,ref_no,recorded_by};
+  }
+  // The normal reservation route preserves legacy document payments before writing.
+  // Do the same for this booking so a first receipt never replaces an older amount.
+  await preserveLegacyPayments(env,code);
+  const result=await settlementAdmin({env,request,path:'bookings/'+code+'/settlement'+(prior?'/entries/'+entryId:''),method:'POST',ledgerInput:body,ledgerMetadata});
+  if(!result.ok)return result;
+  const saved=await result.json();
+  const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes({scope:'booking',includeVoid:true})}
+    ${canonicalDetail} WHERE m.id='entry:'||COALESCE(?2,(
+      SELECT id FROM booking_payment_entries WHERE booking_code=?3 AND request_id=?4))`)
+    .bind(JSON.stringify([code]),entryId,code,requestId).all();
+  return json({...saved,entry:results?.length?sharedOut(results[0]):null});
+}
+
+// 예약별 설정: 청구 기준 금액 직접 지정 · 장부 메모
 async function saveMeta(env, code, d) {
   const before = await env.DB.prepare('SELECT * FROM ledger_bookings WHERE booking_code = ?').bind(code).first();
   const t = now(), by = str(d.recorded_by, 30);
@@ -360,7 +449,7 @@ export async function ledgerAdmin({ request, env, path, method, url }) {
   const q = url ? new URL(url).searchParams : new URL(request.url).searchParams;
   if (path === 'ledger' && method === 'GET') return json({ ok: true, ...(await ledgerList(env, { from: q.get('from'), to: q.get('to') })) });
   if (path === 'ledger/entries' && method === 'GET') return json({ ok: true, ...(await ledgerJournal(env, { from: q.get('from'), to: q.get('to'), method: q.get('method') || '', kind: q.get('kind') || '' })) });
-  const m = path.match(/^ledger\/([A-Za-z0-9-]+)(?:\/(entries|meta)(?:\/(\d+))?)?$/);
+  const m = path.match(/^ledger\/([A-Za-z0-9-]+)(?:\/(entries|meta)(?:\/((?:entry(?::|%3[aA]))?\d+))?)?$/);
   if (!m) return null;
   const code = m[1].toUpperCase();
   if (!CODE.test(code)) return err('예약번호를 확인해 주세요.');
@@ -373,6 +462,9 @@ export async function ledgerAdmin({ request, env, path, method, url }) {
   if (!(await env.DB.prepare('SELECT 1 FROM bookings WHERE booking_code = ?').bind(code).first())) return err('예약을 찾지 못했습니다.', 404, 'NOT_FOUND');
   let d; try { d = await readJson(request, 8192); } catch (e) { return err(e.message); }
   if (m[2] === 'meta') return m[3] ? err('지원하지 않는 요청입니다.', 405, 'METHOD') : saveMeta(env, code, d);
-  if (m[3]) return changeEntry(env, code, Number(m[3]), d);
-  return createEntry(env, code, d);
+  const sharedId=m[3]?.match(/^entry(?::|%3[aA])(\d+)$/);
+  if(sharedId)return saveSharedEntry(env,request,code,d,Number(sharedId[1]));
+  if (m[3]) return changeEntry(env,code,Number(m[3]),d);
+  if(d.source_ref)return err('기존 결제는 공통 기록에 표시됩니다. 중복으로 등록할 수 없습니다.',409,'LEDGER_SOURCE');
+  return SHARED.includes(d.kind)?saveSharedEntry(env,request,code,d):createEntry(env,code,d);
 }

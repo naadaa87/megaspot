@@ -32,7 +32,11 @@ export function legacyPaymentSourceSql(){return `SELECT b.booking_code,
 export function legacyPaymentSql(){return `INSERT OR IGNORE INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at)
  SELECT booking_code,'legacy-confirmation','receipt',amount,'기존 확정서의 받은 금액 이관',created_at FROM (${legacyPaymentSourceSql()})`;}
 export function legacyHandledSql(){return `INSERT OR IGNORE INTO settings(key,value,updated_at) SELECT 'payment_legacy:'||booking_code,'1',created_at FROM bookings WHERE json_valid(confirm_doc) AND json_type(confirm_doc,'$.settlement') IS NULL AND json_extract(confirm_doc,'$.paid') IS NOT NULL`;}
-export async function preserveLegacyPayments(env){await env.DB.prepare(legacyPaymentSql()).run();await env.DB.prepare(legacyHandledSql()).run();}
+export async function preserveLegacyPayments(env,onlyCode=''){
+ const add=onlyCode?' WHERE booking_code=?':'',handled=onlyCode?' AND booking_code=?':'',args=onlyCode?[onlyCode]:[];
+ await env.DB.prepare(legacyPaymentSql()+add).bind(...args).run();
+ await env.DB.prepare(legacyHandledSql()+handled).bind(...args).run();
+}
 const QUERY=`SELECT b.booking_code,b.status,b.confirm_doc,b.space_id,
  CASE WHEN b.space_id<>'${FOOD_SPACE}' THEN ${venueReservationFeeSql()} END AS venue_reservation_fee,
  CASE WHEN b.space_id='${FOOD_SPACE}' THEN ${foodReservationFeeSql()} END AS food_reservation_fee,
@@ -121,12 +125,22 @@ export function paymentDocumentStatements(env,code,id,source,prepared,time){
   env.DB.prepare("INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT ?,?,'admin',?,? WHERE changes()>0").bind(prepared.previously_issued?'booking.confirm_doc.updated':'booking.confirm_doc.issued',code,JSON.stringify({issue_no:prepared.doc.issue_no,request_id:id,source:'payment_'+source}),time)
  ];
 }
-export async function settlementAdmin({env,request,path,method}){
+// The ledger supplies descriptive fields internally. Store them with the shared
+// transaction; they never create a second payment or adjust its monetary fields.
+function ledgerMetadataStatements(env,code,requestId,source,metadata){
+ if(!metadata)return [];
+ const statement=source==='entry'
+  ? 'SELECT id,? FROM booking_payment_entries WHERE booking_code=? AND request_id=? AND changes()>0'
+  : 'SELECT entry_id,? FROM booking_payment_revisions WHERE booking_code=? AND request_id=? AND changes()>0';
+ return [env.DB.prepare('INSERT INTO ledger_payment_metadata(entry_id,metadata) '+statement+
+  ' ON CONFLICT(entry_id) DO UPDATE SET metadata=excluded.metadata').bind(JSON.stringify(metadata),code,requestId)];
+}
+export async function settlementAdmin({env,request,path,method,ledgerInput=null,ledgerMetadata=null}){
  const match=path.match(/^bookings\/([A-Z0-9-]+)\/settlement(?:\/entries\/(\d+))?$/);if(!match)return null;const code=match[1];
  if(!['GET','POST'].includes(method))return err('지원하지 않는 요청입니다.',405,'METHOD');
 
  const settlement=await settlementFor(env,code);if(!settlement)return err('예약을 찾을 수 없습니다.',404,'NOT_FOUND');
- if(match[2]){if(method!=='POST')return err('지원하지 않는 요청입니다.',405,'METHOD');return correctEntry(env,request,code,Number(match[2]),settlement);}
+ if(match[2]){if(method!=='POST')return err('지원하지 않는 요청입니다.',405,'METHOD');return correctEntry(env,request,code,Number(match[2]),settlement,ledgerInput,ledgerMetadata);}
  if(method==='GET'){
   const before=Number(new URL(request.url).searchParams.get('before'))||Number.MAX_SAFE_INTEGER;
   if(!Number.isSafeInteger(before)||before<1)return err('이전 기록의 위치를 확인해 주세요.');
@@ -135,7 +149,7 @@ export async function settlementAdmin({env,request,path,method}){
   const history=ids.length?(await env.DB.prepare('SELECT id,entry_id,request_id,previous_version,action,kind,amount,note,reason,created_at FROM booking_payment_revisions WHERE booking_code=? AND entry_id IN ('+ids.map(()=>'?').join(',')+') ORDER BY id DESC LIMIT 1001').bind(code,...ids).all()).results||[]:[];
   return json({ok:true,settlement,schedule:await paymentSchedule(env,await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(code).first()),deposit:await combinedContext(env,code),entries,has_more:(results||[]).length>90,next_before:entries.at(-1)?.id||null,history:history.slice(0,1000),history_truncated:history.length>1000,online:await onlinePaymentsFor(env,code)});
  }
- const d=await readJson(request);if(d.combined===true)return combinedReceipt(env,code,d,settlement);
+ const d=ledgerInput??await readJson(request);if(d.combined===true)return combinedReceipt(env,code,d,settlement);
  const id=str(d.request_id,80),amount=Number(d.amount),kind=d.kind;
  if(!/^[a-zA-Z0-9_-]{8,80}$/.test(id)||!['receipt','refund'].includes(kind)||!Number.isSafeInteger(amount)||amount<=0||amount>1e9)return err('입금·환불 종류와 실제 처리 금액을 확인해 주세요.');
  const existing=await env.DB.prepare('SELECT kind,amount,note FROM booking_payment_entries WHERE booking_code=? AND request_id=?').bind(code,id).first();
@@ -144,18 +158,18 @@ export async function settlementAdmin({env,request,path,method}){
  if(kind==='refund'&&amount>settlement.net)return err('환불 완료액은 현재 수납액보다 클 수 없습니다.');
  const time=now();const net=`${gross('b.booking_code')}-${returned('b.booking_code')}+${manual('b.booking_code','receipt')}-${manual('b.booking_code','refund')}`;
  const prepared=await paymentConfirmation(env,code,settlement,kind==='receipt'?amount:0,kind==='refund'?amount:0,time);
- const result=await batch(env,[env.DB.prepare(`INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND (?='receipt' OR ?<=(${net}))${prepared?` AND ${confirmationSourceSQL}=?`:''}`).bind(id,kind,amount,str(d.note,300),time,code,d.expected_revision,kind,amount,...(prepared?[prepared.revision]:[])),...paymentDocumentStatements(env,code,id,'entry',prepared,time),...refundCompletionStatements(env,code,'EXISTS(SELECT 1 FROM booking_payment_entries WHERE booking_code=? AND request_id=?)',[code,id],time)]);
+ const result=await batch(env,[env.DB.prepare(`INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) SELECT booking_code,?,?,?,?,? FROM bookings b WHERE booking_code=? AND ${settlementRevisionSql()}=? AND (?='receipt' OR ?<=(${net}))${prepared?` AND ${confirmationSourceSQL}=?`:''}`).bind(id,kind,amount,str(d.note,300),time,code,d.expected_revision,kind,amount,...(prepared?[prepared.revision]:[])),...ledgerMetadataStatements(env,code,id,'entry',ledgerMetadata),...paymentDocumentStatements(env,code,id,'entry',prepared,time),...refundCompletionStatements(env,code,'EXISTS(SELECT 1 FROM booking_payment_entries WHERE booking_code=? AND request_id=?)',[code,id],time)]);
  const saved=await env.DB.prepare('SELECT id,kind,amount,note FROM booking_payment_entries WHERE booking_code=? AND request_id=?').bind(code,id).first();if(!saved)return err('수납 내역이 변경됐습니다. 다시 불러와 확인해 주세요.',409,'PAYMENT_CHANGED');
  if(saved.kind!==kind||saved.amount!==amount||saved.note!==str(d.note,300))return err('다른 기록에 사용된 요청번호입니다.',409,'PAYMENT_CONFLICT');
  if(!(result?.[0]?.meta?.changes??result?.[0]?.changes))return paymentResult(env,code,true);
  await log(env,'booking.payment.'+kind,code,'admin',{amount,request_id:id,note:str(d.note,300)});
  return paymentResult(env,code);
 }
-async function correctEntry(env,request,code,entryId,settlement){
+async function correctEntry(env,request,code,entryId,settlement,ledgerInput,ledgerMetadata){
  if(!Number.isSafeInteger(entryId)||entryId<1)return err('기록을 찾을 수 없습니다.',404,'NOT_FOUND');
  const entry=await env.DB.prepare('SELECT * FROM booking_payment_current WHERE booking_code=? AND id=?').bind(code,entryId).first();
  if(!entry)return err('이 예약의 수기 기록을 찾을 수 없습니다.',404,'NOT_FOUND');
- const d=await readJson(request),id=str(d.request_id,80),action=d.action,reason=str(d.reason,300);
+ const d=ledgerInput??await readJson(request),id=str(d.request_id,80),action=d.action,reason=str(d.reason,300);
  if(!/^[a-zA-Z0-9_-]{8,80}$/.test(id)||!['correct','void'].includes(action)||!reason)return err('정정·취소 종류와 사유를 입력해 주세요.');
  const kind=action==='void'?entry.kind:d.kind,amount=action==='void'?entry.amount:Number(d.amount),note=action==='void'?entry.note:str(d.note,300);
  if(!['receipt','refund'].includes(kind)||!Number.isSafeInteger(amount)||amount<=0||amount>1e9)return err('올바른 종류와 금액을 입력해 주세요.');
@@ -170,6 +184,7 @@ async function correctEntry(env,request,code,entryId,settlement){
   env.DB.prepare(`INSERT INTO booking_payment_revisions(booking_code,entry_id,request_id,previous_version,action,kind,amount,note,reason,created_at)
    SELECT b.booking_code,e.id,?,?,?,?,?,?,?,? FROM bookings b JOIN booking_payment_current e ON e.booking_code=b.booking_code
    WHERE b.booking_code=? AND e.id=? AND e.version=? AND ${settlementRevisionSql()}=?${prepared?` AND ${confirmationSourceSQL}=?`:''}`).bind(id,entry.version,action,kind,amount,note,reason,time,code,entryId,entry.version,d.expected_revision,...(prepared?[prepared.revision]:[])),
+  ...ledgerMetadataStatements(env,code,id,'revision',ledgerMetadata),
   ...paymentDocumentStatements(env,code,id,'revision',prepared,time),
   ...refundCompletionStatements(env,code,'EXISTS(SELECT 1 FROM booking_payment_revisions WHERE booking_code=? AND request_id=?)',[code,id],time)
  ]);
