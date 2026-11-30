@@ -56,10 +56,9 @@ test('checking a calendar for a booking still requires settled requests', async 
   await assert.rejects(host.openHost(entry), /calendar did not settle/);
 });
 
-test('accepts the previous and updated listing titles for each exact Gundae 2 calendar', async () => {
+test('accepts the previous and updated listing titles for the two active Gundae 2 calendars', async () => {
   const products = [
     [110429, '시간단위 대관'],
-    [110782, '낮올나잇 대관'],
     [110785, '올데이 전체대관'],
   ];
   const host = new SpacecloudUI({});
@@ -83,5 +82,20 @@ test('accepts the previous and updated listing titles for each exact Gundae 2 ca
     const heading = `건대파티룸 360평,500명 대형, 건대2호점 ${name}`;
     await host.initialize(loggedInPage(['81999', '140188'], { url, heading }));
     await assert.rejects(host.openHost(gundae2, { accessOnly: true }), /host_unavailable/);
+  }
+});
+
+test('rejects the retired Gundae 2 product before opening any calendar', async () => {
+  const host = new SpacecloudUI({});
+  const page = loggedInPage();
+  page.goto = () => assert.fail('retired product must never navigate');
+  await host.initialize(page);
+  const retired = {
+    ...entry, product: 110782,
+    host_url: 'https://partner.spacecloud.kr/reservation-calendar?product=110782&space=67179',
+    public_url: 'https://www.spacecloud.kr/space/67179',
+  };
+  for (const action of ['block', 'release']) {
+    await assert.rejects(host.openHost({ ...retired, action }), /host_unavailable/);
   }
 });

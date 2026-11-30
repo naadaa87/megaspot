@@ -27,7 +27,7 @@ test('worker has scoped authentication and reports only its working status',asyn
   await f.call({action:'status',phase:'ready'});
   const admin=await f.api('spacecloud-blocks');
   assert.deepEqual(admin.automation,{configured:true,login_available:false,status:'ready'});
-  assert.equal(admin.items.length,3);
+  assert.equal(admin.items.length,2);
   assert.doesNotMatch(JSON.stringify(admin),new RegExp(secret));
 });
 test('the new All Day card can be blocked and released manually without dispatching it to the worker',async t=>{
@@ -60,15 +60,15 @@ test('concurrent runs lease only one product and keep the prior administrator le
   await f.call(f.work(first,'check'));
   await f.finish(first);
   await f.call(f.work(first,'complete',{result:'verified'}),409);
-  await f.finish(await f.claim()); await f.finish(await f.claim());
+  await f.finish(await f.claim());
   assert.equal(await f.claim(),null);
-  assert.equal((await f.api('spacecloud-blocks')).items.filter(x=>x.action==='linked').length,3);
-  assert.equal(f.db.prepare("SELECT count(*) AS n FROM event_log WHERE kind='spacecloud.blocked'").get().n,3);
+  assert.equal((await f.api('spacecloud-blocks')).items.filter(x=>x.action==='linked').length,2);
+  assert.equal(f.db.prepare("SELECT count(*) AS n FROM event_log WHERE kind='spacecloud.blocked'").get().n,2);
 });
 test('a booking edit invalidates a pre-write check and queues the new slot before releasing prior holds',async t=>{
   const f=setup(t);
   const first=await f.claim();
-  await f.finish(first); await f.finish(await f.claim()); await f.finish(await f.claim());
+  await f.finish(first); await f.finish(await f.claim());
   f.db.prepare("UPDATE bookings SET start_h=18,end_h=23 WHERE booking_code='BK-TEST'").run();
   const replacing=await f.claim();
   assert.equal(replacing.entry.action,'block');
@@ -76,7 +76,7 @@ test('a booking edit invalidates a pre-write check and queues the new slot befor
   f.db.prepare("UPDATE bookings SET start_h=19,end_h=24 WHERE booking_code='BK-TEST'").run();
   await f.call(f.work(replacing,'check'),409);
   await f.call(f.work(replacing,'defer'));
-  for(let i=0;i<3;i++){
+  for(let i=0;i<2;i++){
     const job=await f.claim();
     assert.equal(job.entry.action,'block');
     assert.equal(job.entry.start,19);
@@ -92,7 +92,26 @@ test('a booking edit invalidates a pre-write check and queues the new slot befor
     assert.equal(job.entry.action,'release');
     await f.finish(job);remaining++;
   }
-  assert.equal(remaining,5);
+  assert.equal(remaining,3);
+});
+test('retiring the hidden product invalidates its old lease and preserves active claims',async t=>{
+  const f=setup(t);
+  const entry={id:'BK-TEST:110782:'+DAY+':10:17',code:'BK-TEST',product:110782,action:'release'};
+  const stale={entry,token:'retired-product-lease',expires:Date.now()+180000};
+  f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)')
+    .run('spacecloud_auto:lease',JSON.stringify(stale),DAY);
+  const checked=await f.call(f.work(stale,'check'),409);
+  assert.equal(checked.code,'LEASE_LOST');
+  await f.call(f.work(stale,'complete',{result:'verified'}),409);
+  const next=await f.claim();
+  assert.equal(next.entry.product,110429);
+  await f.call(f.work(stale,'complete',{result:'verified'}),409);
+  await f.finish(next);
+  const allDay=await f.claim();
+  assert.equal(allDay.entry.product,110785);
+  await f.finish(allDay);
+  assert.equal(await f.claim(),null);
+  assert.equal(f.db.prepare("SELECT count(*) AS n FROM settings WHERE key GLOB '*110782*'").get().n,0);
 });
 test('uncertain or expired writes remain visible for operator review without automatic duplicate creation',async t=>{
   const f=setup(t);
@@ -101,7 +120,6 @@ test('uncertain or expired writes remain visible for operator review without aut
   const next=await f.claim();
   assert.notEqual(next.entry.id,job.entry.id);
   await f.finish(next,{result:'review',reason:'conflict'});
-  await f.finish(await f.claim());
   assert.equal(await f.claim(),null);
   const list=(await f.api('spacecloud-blocks')).items;
   assert.equal(list.find(x=>x.id===job.entry.id).automation_review,'unknown_result');

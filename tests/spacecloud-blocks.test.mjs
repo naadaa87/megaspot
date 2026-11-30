@@ -15,15 +15,28 @@ test('confirmed bookings map to their own sale products and exclude marketplace 
   const f=fixture({booking:true,space:'megaspot-gundae-2'}); t.after(()=>f.db.close());
   f.db.prepare('UPDATE bookings SET start_h=22,end_h=26 WHERE booking_code=?').run('BK-TEST');
   let result=await f.api('spacecloud-blocks');
-  assert.equal(result.items.length,6);
-  assert.deepEqual([...new Set(result.items.map(x=>x.product))].sort(),[110429,110782,110785]);
+  assert.equal(result.items.length,4);
+  assert.deepEqual([...new Set(result.items.map(x=>x.product))].sort(),[110429,110785]);
   assert.deepEqual([...new Set(result.items.map(x=>x.date))],[DAY,NEXT]);
   assert.ok(result.items.every(x=>x.action==='block' && x.host_url.includes('space=67179')));
-  assert.equal(new Set(result.items.map(x=>x.marker)).size,6);
+  assert.equal(new Set(result.items.map(x=>x.marker)).size,4);
   assert.doesNotMatch(JSON.stringify(result),/검증 고객|1234-5678|amount|phone/);
   f.db.prepare('UPDATE inquiries SET data=json_set(data,\'$.channel\',\'spacecloud\') WHERE ref=?').run('MS-TEST');
   result=await f.api('spacecloud-blocks');
   assert.deepEqual(result.items,[]);
+});
+test('keeps retired product audit records without listing their releases',async t=>{
+  const f=fixture({booking:true,space:'megaspot-gundae-2'}); t.after(()=>f.db.close());
+  const entry={id:'BK-TEST:110782:'+DAY+':10:17',code:'BK-TEST',product:110782,date:DAY,start:10,end:17,state:'blocked'};
+  const key='spacecloud_block:'+entry.id;
+  f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)').run(key,JSON.stringify(entry),DAY);
+  const active=(await f.api('spacecloud-blocks')).items;
+  assert.deepEqual(active.map(x=>x.product),[110429,110785]);
+  for(const row of active)await f.api('spacecloud-blocks','POST',{id:row.id,action:'block'});
+  f.db.prepare("UPDATE bookings SET status='cancelled' WHERE booking_code='BK-TEST'").run();
+  assert.deepEqual((await f.api('spacecloud-blocks')).items.map(x=>[x.product,x.action]),[[110429,'release'],[110785,'release']]);
+  await f.api('spacecloud-blocks','POST',{id:entry.id,action:'release'},409);
+  assert.deepEqual(JSON.parse(f.db.prepare('SELECT value FROM settings WHERE key=?').get(key).value),entry);
 });
 test('Gundae 1 All Day is included only for confirmed segments that overlap 10:00–24:00',async t=>{
   const f=fixture({booking:true}); t.after(()=>f.db.close());
