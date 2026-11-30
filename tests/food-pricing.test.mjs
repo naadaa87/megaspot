@@ -122,7 +122,7 @@ test('catering targets identify an admin quote with a small package before an or
 
 test('changing a saved standalone buffet quote replaces only its buffet charge in both directions', () => {
   const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
-  const ctx = vm.createContext({ window: {}, E: {}, D: {}, spaceOk: id => id,
+  const ctx = vm.createContext({ window: {}, E: {}, D: {}, spaceOk: id => id, quoteSaving: false, quoteRevision: null,
     fillForm() {}, go() {}, setQuoteHistorical() {}, M: { toast() {} } });
   for (const file of ['food-services', 'data/catering', 'catering-calc']) {
     vm.runInContext(source('assets/js/' + file + '.js'), ctx);
@@ -131,6 +131,7 @@ test('changing a saved standalone buffet quote replaces only its buffet charge i
   ctx.won = ctx.CC.won;
   vm.runInContext('function invalidateQuote(reprice){ Q.quoteNo=""; if(reprice!==false) savedQuoteSnapshot=null; }', ctx);
   const admin = source('assets/js/pages/admin.js');
+  vm.runInContext(admin.slice(admin.indexOf('  function activeQuoteRevision('), admin.indexOf('  function quoteBookingState(')), ctx);
   vm.runInContext(admin.slice(admin.indexOf('  function ctToQuote(){'), admin.indexOf('  /* ---- 예약·문의 불러오기', admin.indexOf('  function ctToQuote(){'))), ctx);
 
   for (const [before, after, oldTotal, newTotal] of [[20, 30, 1924500, 2254500], [30, 20, 2254500, 1924500], [30, 34, 2254500, 2474500], [34, 30, 2474500, 2254500]]) {

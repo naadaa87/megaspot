@@ -1480,6 +1480,10 @@
     });
   }
   function activeQuoteRevision(){return quoteRevision?.draft===Q?quoteRevision:null;}
+  function canSaveQuoteMealRevision(draft){
+    var revision=activeQuoteRevision();
+    return draft===Q&&!Q.foodOnly&&!!revision?.ref&&!revision.outdated;
+  }
   function quoteBookingState(b){return JSON.stringify([b.booking_code,b.date,b.slot,b.status,b.settlement?.revision]);}
   function quoteFoodKinds(){return ['reception','catering','cocktail'];}
   function quoteFoodRow(extras,kind){
@@ -1576,9 +1580,10 @@
       data:{ settlement:quoteSettlement?window.MEGASPOT_SETTLEMENT.calculate(Object.assign({},quoteSettlement,{amount:R.total})):null,input:JSON.parse(JSON.stringify(Q)), space:Q.space, spaceName:spaceName(Q.space), version:q.version||(!savedQuoteSnapshot?D.version:''), date:q.date, colLabel:q.colLabel, holiday:q.day.holiday||'', range:q.range, people:q.people, purpose:PUR[Q.purpose]||'',
         lines:R.lines, subtotal:R.sub, discount:R.disc, discountLabel:R.discLabel, discountWhy:Q.discWhy, extras:R.extras, total:R.total, deposit:R.deposit, validUntil:R.validUntil, refund:R.refund, taxNote:quoteVatNote(), note:Q.note, phone:Q.phone, email:Q.email } };
   }
-  $('#q-save').addEventListener('click', function(){
-    if(quoteSaving)return;
-    quoteSaving=true;this.disabled=true;
+  $('#q-save').addEventListener('click', saveCurrentQuote);
+  function saveCurrentQuote(){
+    if(quoteSaving)return Promise.resolve();
+    quoteSaving=true;$('#q-save').disabled=true;
     return ensureCurrentQuote('save').then(function(ok){
       if(!ok)return;
       if(Q.foodOnly&&!$('#q-food-cancel-fee').reportValidity())return;
@@ -1604,7 +1609,13 @@
         loadRecentQuotes();refreshLists();
       });
     }).catch(function(e){if(!guard(e))note($('#q-msg'),e.message);}).finally(function(){quoteSaving=false;calc();});
-  });
+  }
+  function saveQuoteMealRevision(){
+    note($('#q-msg'),'견적을 저장하는 중입니다.');
+    return saveCurrentQuote().finally(function(){
+      if(!$('#view-quote').hidden&&!$('#q-msg').hidden)$('#q-msg').focus();
+    });
+  }
   // '김민지 · 성수 러닝크루' → ['김민지', '성수 러닝크루'] (가운뎃점·슬래시·쉼표로 나눔, '김민지(러닝크루)'처럼 괄호로 적어도 됨)
   function custParts(s){
     s=String(s||'').trim(); if(!s) return ['',''];
@@ -1851,7 +1862,7 @@
     var o=$('#ct-open-ref'); if(o) o.addEventListener('click', function(){ openInquiry(CT.ref); });
     var u=$('#ct-unlink'); if(u) u.addEventListener('click', function(){ CT.target=null; CT.ref=''; CT.oref=''; CT.order=null; CT.status='pending'; CT.loading=false; ctFill(); ctCalc(); ctPickCollapse(false); drawCtTargets(); });
     $('#ct-copy-menu').disabled=!!CT.loading; $('#ct-copy-order').disabled=!!CT.loading;
-    $('#ct-to-quote').textContent=foodOnly?'식음료 견적에 반영 →':CT.standaloneQuote?'이 견적에 변경 반영 →':'대관 견적에 넣기 →';
+    $('#ct-to-quote').textContent=canSaveQuoteMealRevision(CT.standaloneQuote)?'변경 적용 및 견적 저장':foodOnly?'식음료 견적에 반영 →':CT.standaloneQuote?'이 견적에 변경 반영 →':'대관 견적에 넣기 →';
     $('#ct-include-booking').checked=!!(CT.order&&CT.order.include_in_booking);ctSaveUi();
   }
   function ctRead(){
@@ -2020,6 +2031,7 @@
     ctApplyConfig(c);
   }
   function ctToQuote(){
+    if(quoteSaving)return;
     if(CT.status==='cancelled'){M.toast('취소된 출장뷔페는 견적에 추가할 수 없습니다. 상태를 복원해 주세요.');return;}
     if(!CR||CR.empty){ M.toast('코스나 바베큐·생맥주·소주를 먼저 골라 주세요.'); return; }
     if(CR.requiresConsultation){ M.toast(CR.warn[0]); return; }
@@ -2067,6 +2079,7 @@
     }
     invalidateQuote(!preserveSnapshot);
     fillForm(); go('quote');
+    if(canSaveQuoteMealRevision(CT.standaloneQuote))return saveQuoteMealRevision();
     M.toast('대관 견적의 추가 항목에 출장뷔페 '+won(CR.total)+'을(를) 넣었습니다.');
   }
   /* ---- 예약·문의 불러오기 · 이 건에 저장(대기·확정·취소) · 진행 현황 ----
@@ -2138,6 +2151,7 @@
   }
   function ctLinkHtml(){
     if(CT.standaloneQuote?.foodOnly)return '<span class="small muted">식음료 단독 견적의 출장뷔페 구성입니다.</span>';
+    if(canSaveQuoteMealRevision(CT.standaloneQuote))return '<span class="small muted">저장하면 수정한 견적이 연결된 문의와 예약에 반영됩니다.</span>';
     if(ctEditingQuoteDraft())return '<span class="small muted">‘이 견적에 변경 반영’을 누른 뒤 견적 화면에서 저장해 주세요.</span>';
     var t=CT.target;
     if(!t) return '<span class="small muted">연결된 예약·문의가 없습니다. 위 ① 목록에서 고르면 그 건 기준으로 계산하고 저장할 수 있습니다. 고르지 않고 계산만 해서 안내문을 복사해도 됩니다.</span>';
@@ -3377,7 +3391,9 @@
     if(quote.total==null){Q.note+=(Q.note?'\n':'')+'케이터링 상담 필요: '+quote.summary+' (금액 미정 · 합계 제외)';}
     else Q.extras.push(row);
     if(preserveSnapshot)savedQuoteSnapshot=Object.assign({},savedQuoteSnapshot,{extras:Q.extras,total:Math.max(0,Number(savedQuoteSnapshot.total)-previousReception+(Number(quote.total)||0))});
-    invalidateQuote(!preserveSnapshot);fillForm();go('quote');M.toast(quote.total==null?'케이터링 상담 구성을 견적에 연결했습니다. 미확정 금액은 합계에 포함하지 않습니다.':'케이터링 '+won(quote.total)+'을(를) 대관 견적에 넣었습니다. 견적 저장을 눌러 문의에도 반영해 주세요.');
+    invalidateQuote(!preserveSnapshot);fillForm();go('quote');
+    if(target.quoteDraft&&canSaveQuoteMealRevision(target.quoteDraft))return saveQuoteMealRevision().then(function(){return true;});
+    M.toast(quote.total==null?'케이터링 상담 구성을 견적에 연결했습니다. 미확정 금액은 합계에 포함하지 않습니다.':'케이터링 '+won(quote.total)+'을(를) 대관 견적에 넣었습니다. 견적 저장을 눌러 문의에도 반영해 주세요.');
     return Promise.resolve(true);
   }
   function foodToQuote(ref,kind,value,revision){
@@ -3385,7 +3401,7 @@
     setQuoteHistorical(false);Q.reception_revision=revision;Q[kind+'Excluded']=false;Q[kind+'Requested']=true;Q.extras=Q.extras.filter(function(x){return !window.MEGASPOT_FOOD_SERVICES.isRow(kind,x);});Q.extras.push(window.MEGASPOT_FOOD_SERVICES.extra(kind,value));invalidateQuote();fillForm();go('quote');return Promise.resolve(true);
   }
   window.MEGASPOT_ADMIN={ A:A, esc:esc, guard:guard, fail:fail, note:note, ago:ago, kd:kd, emptyMsg:emptyMsg, setCount:setCount, spaceName:spaceName,
-    openInquiry:openInquiry,setFoodQuoteItem:setFoodQuoteItem,foodToQuote:foodToQuote, receptionToQuote:receptionToQuote, quoteInquiryRef:function(){ return Q.ref||''; },
+    openInquiry:openInquiry,setFoodQuoteItem:setFoodQuoteItem,foodToQuote:foodToQuote, receptionToQuote:receptionToQuote, canSaveQuoteMealRevision:canSaveQuoteMealRevision, quoteInquiryRef:function(){ return Q.ref||''; },
     openDrawer:openDrawer, closeDrawer:closeDrawer, loadView:function(v){ if(LOAD[v]) return LOAD[v](); }, go:function(v){ go(v); }, register:function(view, fn){ var previous=LOAD[view];LOAD[view]=previous?function(){previous();fn();}:fn; },
     current:function(){ var v=location.hash.replace('#',''); return LOAD[v]?v:''; }, visible:function(){ return !app.hidden; } };
 })();

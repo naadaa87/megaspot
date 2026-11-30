@@ -105,7 +105,7 @@ test('admin calculator, customer prose, order prose and quote actions cannot tur
  const {calc}=browser(),code=source('assets/js/pages/admin.js');
  const actual=name=>{const start=code.indexOf('  function '+name+'('),end=code.indexOf('\n  function ',start+1);assert(start>=0);return code.slice(start,end);};
  const boxes={'#ct-result':{},'#ct-internal':{},'#ct-msg':{}},messages=[],Q={extras:[]};let writes=0;
- const ctx={CC:calc,CT:{course:'small',people:200,status:'pending',target:{ref:'MS-TEST'}},CR:null,Q,M:{toast(message){messages.push(message);}},esc:String,$:selector=>boxes[selector],ctRead(){},A(){writes++;},window:{}};
+ const ctx={CC:calc,CT:{course:'small',people:200,status:'pending',target:{ref:'MS-TEST'}},CR:null,Q,quoteSaving:false,M:{toast(message){messages.push(message);}},esc:String,$:selector=>boxes[selector],ctRead(){},A(){writes++;},window:{}};
  vm.createContext(ctx);
  for(const name of ['ctCalc','ctCustText','ctOrderText','ctToQuote','ctSave'])vm.runInContext(actual(name),ctx);
  ctx.ctCalc();assert.match(boxes['#ct-result'].innerHTML,/상담 후 견적 · 합계 미포함/);assert.doesNotMatch(boxes['#ct-result'].innerHTML,/0원|null명/);
