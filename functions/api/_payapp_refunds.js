@@ -9,10 +9,10 @@ const same = (event,fp) => event.fingerprint===fp;
 
 export async function recordPayappRefund(env,row,f,partial){
  let custom=false;try{custom=JSON.parse(row.data||'{}').kind==='admin_payment_link';}catch{}
- const receiptEvidence=row.booking_code||(custom?'admin_payment_link':null);
- // A verified partial refund proves the custom charge existed, even if an
+ const receiptEvidence=row.booking_code||(partial?row.payapp_no:null)||(custom?'admin_payment_link':null);
+ // A verified partial refund proves the original charge existed, even if an
  // earlier request-cancellation/rejection arrived before its approval.
- const receiptStates=custom&&partial?"('created','pending','cancelled','failed')":"('created','pending')";
+ const receiptStates=partial?"('created','pending','cancelled','failed')":"('created','pending')";
  const amount=Number(f.price),type=partial?'partial':'full',refundNo=partial?f.mul_no:row.payapp_no;
  const key=(partial?'part:':'full:')+refundNo,fp=fingerprint(row,type,refundNo,amount);
  const existing=await env.DB.prepare('SELECT fingerprint FROM payapp_refund_events WHERE event_key=?').bind(key).first();

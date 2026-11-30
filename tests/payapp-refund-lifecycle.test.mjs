@@ -4,6 +4,7 @@ import {payappFixture} from './helpers/payapp-refund-fixture.mjs';
 import {saveQuote,quoteInput} from './helpers/admin-fixture.mjs';
 import {onRequestGet} from '../functions/api/confirm.js';
 import {confirmToken} from '../functions/api/_confirm.js';
+import {revenueMovement} from '../functions/api/_revenue.js';
 const setup=t=>{const f=payappFixture();t.after(()=>f.db.close());return f;};
 const read=async f=>(await f.api('bookings/BK-TEST/settlement'));
 const part=(f,o,id,amount,state='70')=>f.form(o,state,{mul_no:id,orig_mul_no:o.mul_no,orig_price:String(o.price),price:String(amount)});
@@ -40,6 +41,33 @@ test('환불 반영 중 DB 오류는 통보 이력과 원장·예약을 함께 �
 });
 test('부분 환불이 승인보다 먼저 와도 기존 예약에 연결되고 늦은 승인이 수납을 중복하지 않음',async t=>{
  const f=setup(t),o=f.seed({status:'created',linked:false});await f.feedback(await part(f,o,'900010',200000));assert.equal(f.db.prepare('SELECT booking_code FROM orders WHERE oid=?').get(o.oid).booking_code,'BK-TEST');assert.equal((await read(f)).settlement.net,800000);await f.feedback(await f.form(o,'4'));assert.equal((await read(f)).settlement.net,800000);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM bookings').get().n,1);
+});
+test('요청 취소·실패 뒤 먼저 도착한 검증 부분환불은 잔여 수납을 보존하고 전액환불 후 되살리지 않음',async t=>{
+ for(const before of ['8','16','31','32','failed'])await t.test(before,async t=>{
+  const f=setup(t),o=f.seed({status:before==='failed'?'failed':'created',price:50000});
+  if(before!=='failed')await f.feedback(await f.form(o,before));
+  f.db.prepare('UPDATE orders SET paid_at=NULL WHERE oid=?').run(o.oid);
+  const body=await part(f,o,'901001',10000);await f.feedback(body);
+  const paid=f.db.prepare('SELECT status,paid_at,booking_code FROM orders WHERE oid=?').get(o.oid),s=(await read(f)).settlement;
+  assert.equal(paid.status,'paid');assert.ok(paid.paid_at);assert.equal(paid.booking_code,'BK-TEST');assert.equal(s.received,50000);assert.equal(s.refunded,10000);assert.equal(s.net,40000);assert.equal(s.balance,s.amount-40000);assert.equal(s.booking_status,'confirmed');
+  await f.feedback(await f.form(o,'4'));await f.feedback({...body,pay_state:'71'});await f.feedback(await f.form(o,'8'));
+  assert.equal(total(f,o),10000);assert.equal((await read(f)).settlement.net,40000);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM bookings').get().n,1);
+  await f.feedback(await f.form(o,'64'));await f.feedback(await f.form(o,'4'));await f.feedback(await part(f,o,'901002',5000));
+  assert.equal(total(f,o),50000);const full=(await read(f)).settlement;assert.equal(full.received,50000);assert.equal(full.refunded,50000);assert.equal(full.net,0);assert.equal(full.booking_status,'cancelled');assert.equal(f.db.prepare('SELECT status FROM orders WHERE oid=?').get(o.oid).status,'refunded');
+ });
+});
+test('예약 없는 일반 상품도 취소 뒤 부분환불 원거래로 수납·환불 장부에 남기고 예약은 생성하지 않음',async t=>{
+ const f=setup(t),o=f.seed({status:'created',price:50000,linked:false,inquiry_ref:null});
+ await f.feedback(await f.form(o,'8'));await f.feedback(await part(f,o,'901003',10000));
+ const row=f.db.prepare('SELECT status,paid_at,booking_code,inquiry_ref FROM orders WHERE oid=?').get(o.oid);assert.equal(row.status,'paid');assert.ok(row.paid_at);assert.equal(row.booking_code,null);assert.equal(row.inquiry_ref,null);
+ assert.equal((await revenueMovement(f.env,'paid:'+o.oid)).amount,50000);assert.equal((await revenueMovement(f.env,'refund:901003')).amount,10000);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM bookings').get().n,1);
+});
+test('취소된 예약은 늦은 부분환불로 재확정하지 않으며 위조·잘못된 금액은 주문을 복원하지 않음',async t=>{
+ const f=setup(t),o=f.seed({status:'created',price:50000});await f.feedback(await f.form(o,'8'));
+ const body=await part(f,o,'901004',10000);await f.feedback({...body,hash:'forged'},403);await f.feedback({...body,orig_price:'50001'},400);await f.feedback({...body,price:'50001'},400);
+ assert.equal(f.db.prepare('SELECT status FROM orders WHERE oid=?').get(o.oid).status,'cancelled');assert.equal(total(f,o),0);
+ f.db.prepare("UPDATE bookings SET status='cancelled'").run();f.db.prepare("UPDATE inquiries SET status='취소·환불'").run();await f.feedback(body);
+ const s=(await read(f)).settlement;assert.equal(s.net,40000);assert.equal(s.booking_status,'cancelled');assert.equal(s.balance,null);assert.equal(f.db.prepare('SELECT status FROM inquiries').get().status,'취소·환불');
 });
 test('추가 결제 승인도 이미 연결된 예약 또는 단일 문의 예약을 유지',async t=>{
  for(const linked of [true,false]){const f=payappFixture();try{const o=f.seed({status:'created',linked,slot:'pkg-day'});await f.feedback(await f.form(o,'4'));assert.equal(f.db.prepare('SELECT booking_code FROM orders WHERE oid=?').get(o.oid).booking_code,'BK-TEST');assert.equal(f.db.prepare('SELECT COUNT(*) n FROM bookings').get().n,1);assert.equal((await read(f)).settlement.net,1000000);}finally{f.db.close();}}
