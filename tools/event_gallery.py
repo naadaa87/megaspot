@@ -12,23 +12,22 @@ FOLDER_ASSET_DIR = '/assets/img/events/20261102-folder'
 RECENT_ASSET_DIR = '/assets/img/events/20261104-wine-setting'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
 DINNER_PHOTOS = [
-    ('메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
-    ('스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
-    ('메인 홀과 테이블 배치', '벽면 조명과 원목 테이블이 있는 행사장 전경'),
-    ('긴 테이블 디너 세팅', '긴 테이블 양쪽에 참석자들이 둘러앉은 모습'),
-    ('스크린 앞 기념 촬영', '메인 홀 스크린 앞 기념 촬영'),
-    ('마이크 진행', '스크린 앞에서 마이크로 행사를 진행하는 모습'),
-    ('진행자와 패널 좌석', '진행자와 패널을 위해 나란히 놓인 좌석'),
-    ('패널 토크', '패널 좌석과 마이크를 활용한 토크 현장'),
-    ('스크린 옆 패널 배치', '스크린 옆의 패널 좌석과 이동 동선'),
-    ('샹들리에 아래 촬영', '샹들리에와 홀 안쪽의 촬영 배경'),
-    ('뷔페 테이블 앞 촬영', '홀 안쪽에 마련한 뷔페 테이블'),
-    ('거울 앞 기념 촬영', '메인 홀의 조명과 장식 거울'),
-    ('뷔페와 통로', '뷔페 공간에서 메인 홀로 이어지는 통로'),
-    ('행사 준비 공간', '스크린 옆에 마련한 행사 준비 공간'),
-    ('벽면 장식과 테이블 준비', '메인 홀 벽면과 원목 테이블의 행사 준비 모습'),
-    ('창가에서 본 공간', '건물 창가의 좌석과 주변 풍경'),
-    ('입구 쪽 촬영 동선', '메인 홀 입구 쪽 통로와 벽면 좌석'),
+    (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
+    (2, '스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
+    (3, '메인 홀과 테이블 배치', '벽면 조명과 원목 테이블이 있는 행사장 전경'),
+    (4, '긴 테이블 디너 세팅', '긴 테이블 양쪽에 참석자들이 둘러앉은 모습'),
+    (5, '스크린 앞 기념 촬영', '메인 홀 스크린 앞 기념 촬영'),
+    (6, '마이크 진행', '스크린 앞에서 마이크로 행사를 진행하는 모습'),
+    (7, '진행자와 패널 좌석', '진행자와 패널을 위해 나란히 놓인 좌석'),
+    (8, '패널 토크', '패널 좌석과 마이크를 활용한 토크 현장'),
+    (9, '스크린 옆 패널 배치', '스크린 옆의 패널 좌석과 이동 동선'),
+    (10, '샹들리에 아래 촬영', '샹들리에와 홀 안쪽의 촬영 배경'),
+    (11, '뷔페 테이블 앞 촬영', '홀 안쪽에 마련한 뷔페 테이블'),
+    (12, '거울 앞 기념 촬영', '메인 홀의 조명과 장식 거울'),
+    (13, '뷔페와 통로', '뷔페 공간에서 메인 홀로 이어지는 통로'),
+    (14, '행사 준비 공간', '스크린 옆에 마련한 행사 준비 공간'),
+    (15, '벽면 장식과 테이블 준비', '메인 홀 벽면과 원목 테이블의 행사 준비 모습'),
+    (17, '입구 쪽 촬영 동선', '메인 홀 입구 쪽 통로와 벽면 좌석'),
 ]
 RECENT_PHOTOS = [
     ('와인잔과 테이블 세팅', '와인잔과 병이 준비된 긴 테이블과 행사 공간'),
@@ -105,7 +104,7 @@ def build_venue():
         cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>')
     dinner = [
         f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>'
-        for i,(title,alt) in enumerate(DINNER_PHOTOS,1)
+        for i,title,alt in DINNER_PHOTOS
     ]
     featured = (0, 2, 3)
     dinner_preview = ''.join(dinner[i] for i in featured)
