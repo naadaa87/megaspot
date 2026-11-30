@@ -47,7 +47,7 @@ PHOTOS = [(directory, i, title, alt)
           for i,(title,alt) in enumerate(group,1)]
 
 def event_gallery_section():
-    featured = [(RECENT_ASSET_DIR, 3), (RECENT_ASSET_DIR, 2), (FOLDER_ASSET_DIR, 2)]
+    featured = [(ASSET_DIR, 5), (FOLDER_ASSET_DIR, 4), (FOLDER_ASSET_DIR, 2)]
     by_key = {photo[:2]: photo for photo in PHOTOS}
     ordered = [by_key[key] for key in featured] + [photo for photo in PHOTOS if photo[:2] not in featured]
     cards=[]
@@ -58,7 +58,7 @@ def event_gallery_section():
     rest=''.join(cards[len(featured):])
     more=f'<details class="home-gallery-more"><summary>현장 사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
     return f'''<!-- EVENT_GALLERY_START -->
-<section class="section sec-white sec-line" id="event-gallery"><div class="container"><div class="section-head"><h2 class="h-l">실제 행사 현장</h2><p class="lead">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 확인하세요. 사진을 누르면 전체 {len(PHOTOS)}장을 크게 볼 수 있습니다.</p></div><div data-event-gallery><div class="home-event-preview">{preview}</div>{more}</div><p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p></div></section>
+<section class="section" id="event-gallery"><div class="container"><div class="section-head"><h2 class="h-l">실제 행사 현장</h2><p class="lead">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 확인하세요. 사진을 누르면 전체 {len(PHOTOS)}장을 크게 볼 수 있습니다.</p></div><div data-event-gallery><div class="home-event-preview">{preview}</div>{more}</div><p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p></div></section>
 <!-- EVENT_GALLERY_END -->'''
 
 def build_home():
