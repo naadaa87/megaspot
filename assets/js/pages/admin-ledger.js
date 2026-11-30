@@ -4,19 +4,19 @@
   var X=window.MEGASPOT_ADMIN, M=window.MEGASPOT; if(!X||!M) return;
   var main=document.querySelector('.adm-main'); if(!main) return;
   var esc=X.esc;
-  var TABS=[['todo','챙길 것'],['due','남은 금액 있음'],['overdue','기한 지난 미수'],['sync','기록 확인 필요'],['over','초과 수납'],['unbilled','금액 미정'],['paid','완납'],['all','전체']];
+  var TABS=[['todo','챙길 것'],['inquiry','미확정 문의'],['due','남은 금액 있음'],['overdue','기한 지난 미수'],['sync','기록 확인 필요'],['over','초과 수납'],['unbilled','금액 미정'],['paid','완납'],['all','전체']];
   var KIND_ORDER=['receipt','refund','deposit_in','deposit_out','charge','discount'], MONEY=['receipt','refund','deposit_in','deposit_out'];
   var METHOD_ORDER=['bank_corp','bank_personal','bank_unspecified','payapp','pos','cash','other'];
   var SHARED_KINDS=['receipt','refund'];
   function isSharedKind(kind){ return SHARED_KINDS.includes(kind); }
   function methodLabel(o,k){ return o.methods[k]||(!k||k==='unknown'?'미기록':k); }
   var V=document.createElement('section'); V.id='view-ledger'; V.className='adm-view lg-view'; V.hidden=true;
-  V.innerHTML='<header class="adm-head"><div><h1>수납 장부</h1><p class="small muted"><b>이용료 수납·환불은 예약현황과 같은 기록</b>을 사용합니다. 어느 화면에서 기록하든 매출에 한 번만 반영됩니다. 페이앱 입금·환불은 자동으로 표시됩니다.</p></div>'
+  V.innerHTML='<header class="adm-head"><div><h1>수납 장부</h1><p class="small muted"><b>문의·예약의 수납·환불을 한곳에서 확인</b>합니다. 확정 전 받은 예약금은 확정 뒤 같은 수납 내역으로 이어지며, 매출에 한 번만 반영됩니다.</p></div>'
     +'<div class="lg-head-acts"><button type="button" class="btn btn-light btn-sm" id="lg-refresh">새로고침</button></div></header>'
     +'<nav class="lg-modes" aria-label="수납 장부 보기"><button type="button" data-mode="book" class="on">고객별 장부</button><button type="button" data-mode="journal">수납 내역 · 일자·수단별</button></nav>'
     +'<div id="lg-book"><div class="lg-tiles" id="lg-tiles"></div>'
     +'<div class="lg-bar"><nav class="lg-tabs" id="lg-tabs" aria-label="장부 상태"></nav></div>'
-    +'<div class="lg-filters"><input class="input lg-search" id="lg-q" type="search" placeholder="이름·단체·연락처·예약번호·입금자"><select class="select" id="lg-space"><option value="">모든 공간</option><option value="megaspot-gundae">건대 1호</option><option value="megaspot-gundae-2">건대 2호</option><option value="food-only">식음료 단독</option></select>'
+    +'<div class="lg-filters"><input class="input lg-search" id="lg-q" type="search" aria-label="이름·단체·연락처·문의번호·예약번호 검색" placeholder="이름·단체·연락처·문의번호·예약번호"><select class="select" id="lg-space"><option value="">모든 공간</option><option value="megaspot-gundae">건대 1호</option><option value="megaspot-gundae-2">건대 2호</option><option value="food-only">식음료 단독</option></select>'
     +'<select class="select" id="lg-period"><option value="">이용일 · 최근 1년 ~ 6개월 뒤</option><option value="this">이용일 · 이번 달</option><option value="prev">이용일 · 지난달</option><option value="next">이용일 · 다음 달</option><option value="custom">이용일 · 직접 고르기</option></select>'
     +'<span class="lg-range" id="lg-range" hidden><input class="input" type="date" id="lg-from" aria-label="이용일 시작"> ~ <input class="input" type="date" id="lg-to" aria-label="이용일 끝"><button type="button" class="btn btn-light btn-sm" id="lg-range-go">보기</button></span></div>'
     +'<p class="small muted" id="lg-status" role="status"></p><div class="lg-list" id="lg-list"></div></div>'
@@ -27,7 +27,7 @@
   main.appendChild(V);
   var D=document.createElement('dialog'); D.id='lg-dialog'; D.className='lg-dialog'; D.setAttribute('aria-labelledby','lg-d-title');
   document.body.appendChild(D);
-  var q=function(s){ return V.querySelector(s); }, data=null, jdata=null, tab='todo', mode='book', range={from:'',to:''}, cur=null, edit=null, showVoid=false, form=null, loadedOnce=false, openRequest=0, notifyingBooking=false, saving=false;
+  var q=function(s){ return V.querySelector(s); }, data=null, jdata=null, tab='todo', mode='book', range={from:'',to:''}, cur=null, edit=null, showVoid=false, form=null, loadedOnce=false, openRequest=0, bookRequest=0, journalRequest=0, notifyingBooking=false, saving=false;
 
   // ---------- 작은 도구 ----------
   function won(n){ return n==null?'—':Number(n).toLocaleString('ko-KR')+'원'; }
@@ -52,35 +52,50 @@
 
   // ---------- 고객별 장부 ----------
   function load(){
+    var request=++bookRequest;
     q('#lg-status').textContent='불러오는 중…';
     var qs=range.from?'?from='+range.from+'&to='+range.to:'';
-    return X.A('/ledger'+qs).then(function(r){ data=r; loadedOnce=true; navCount(r.counts.todo||0); draw(); })
-      .catch(function(e){ if(!X.guard(e)) q('#lg-status').textContent='불러오지 못했습니다: '+(e&&e.message||''); });
+    return X.A('/ledger'+qs).then(function(r){ if(request!==bookRequest)return; data=r; loadedOnce=true; navCount(r.counts.todo||0); draw(); })
+      .catch(function(e){ if(request===bookRequest&&!X.guard(e)) q('#lg-status').textContent='불러오지 못했습니다: '+(e&&e.message||''); });
+  }
+  function inquiryRow(x){ return x.target_type==='inquiry'; }
+  function inquiryRef(x){ return x.inquiry_ref||(inquiryRow(x)?x.code:'')||''; }
+  function showInquiryReceipt(ref){
+    if(ref)window.dispatchEvent(new CustomEvent('admin-inquiry-settlement-open',{detail:{ref:ref}}));
   }
   function inTab(x){
-    if(tab==='todo') return x.todo; if(tab==='all') return true; if(tab==='sync') return x.sync; if(tab==='due') return x.balance>0; if(tab==='overdue') return x.overdue; return x.status===tab;
+    if(tab==='all')return true;
+    if(tab==='inquiry')return inquiryRow(x);
+    if(tab==='todo')return x.todo||inquiryRow(x);
+    if(inquiryRow(x))return false;
+    if(tab==='sync') return x.sync; if(tab==='due') return x.balance>0; if(tab==='overdue') return x.overdue; return x.status===tab;
   }
-  function urgency(x){ return x.status==='over'?0:x.overdue&&x.after?1:x.overdue?2:x.after?3:x.sync?4:x.balance>0?5:6; }
+  function urgency(x){ return x.status==='over'?0:x.overdue&&x.after?1:x.overdue?2:x.after?3:x.sync?4:inquiryRow(x)?5:x.balance>0?6:7; }
+  function sortDay(x){ return x.sort_date||x.date||x.last_receipt?.paid_on||''; }
   function draw(){
     var c=data.counts, t=data.totals;
     q('#lg-tiles').innerHTML=[
-      ['todo','챙길 것',c.todo||0,'기한 지난 미수·기록 확인 등',null],
+      ['todo','챙길 것',c.todo||0,'기한 지난 미수·미확정 문의 등',null],
       ['due','남은 금액 합계',c.due||0,'미수 '+(c.unpaid||0)+'건 · 일부 수납 '+(c.partial||0)+'건',t.outstanding],
       ['overdue','기한 지난 미수',c.overdue||0,'이용 후 미수 '+(c.after||0)+'건',t.overdue],
       ['sync','기록 확인 필요',c.sync||0,'예약 연결을 확인할 이전 기록 및 결제링크',null],
       ['month','이번 달 수납',data.month.count,data.month.month.replace('-','년 ')+'월 · 환불 뺀 금액',data.month.net]
     ].map(function(x){ return '<button type="button" class="lg-tile lg-t-'+x[0]+(tab===x[0]?' on':'')+'" data-tile="'+x[0]+'"><span>'+x[1]+'</span><b>'+x[2]+'<small>건</small></b><em>'+esc(x[3])+'</em>'+(x[4]!=null?'<i>'+won(x[4])+'</i>':'')+'</button>'; }).join('');
-    q('#lg-tabs').innerHTML=TABS.map(function(x){ var n=x[0]==='all'?c.all:(c[x[0]]||0); return '<button type="button" data-tab="'+x[0]+'" class="'+(tab===x[0]?'on':'')+'">'+esc(x[1])+' <b>'+n+'</b></button>'; }).join('');
+    var inquiries=c.pending??data.items.filter(inquiryRow).length;
+    q('#lg-tabs').innerHTML=TABS.map(function(x){ var n=x[0]==='inquiry'?inquiries:x[0]==='all'?c.all:(c[x[0]]||0); return '<button type="button" data-tab="'+x[0]+'" class="'+(tab===x[0]?'on':'')+'">'+esc(x[1])+' <b>'+n+'</b></button>'; }).join('');
     var kw=q('#lg-q').value.trim().toLowerCase().replace(/-/g,''), sp=q('#lg-space').value;
     var list=data.items.filter(inTab).filter(function(x){ return (!sp||x.space_id===sp)&&(!kw||[x.name,x.org,x.code,x.phone,x.inquiry_ref,x.memo].join(' ').toLowerCase().replace(/-/g,'').indexOf(kw)>=0); });
-    if(tab==='all'||tab==='paid') list.sort(function(a,b){ return a.date<b.date?1:a.date>b.date?-1:0; });
-    else list.sort(function(a,b){ return (urgency(a)-urgency(b))||(Math.abs(a.d)-Math.abs(b.d)); });
-    q('#lg-status').textContent='이용일 '+kd(data.from)+' ~ '+kd(data.to)+' · '+list.length+'건'+(data.truncated?' · 예약이 많아 3,000건까지만 불러왔습니다. 기간을 좁혀 주세요.':'');
-    q('#lg-list').innerHTML=list.length?list.map(row).join(''):'<div class="adm-card"><p class="small muted">'+(tab==='todo'?'지금 챙길 수납 건이 없습니다.':'이 조건에 맞는 예약이 없습니다.')+'</p></div>';
+    if(tab==='all'||tab==='paid'||tab==='inquiry') list.sort(function(a,b){ return sortDay(b).localeCompare(sortDay(a)); });
+    else list.sort(function(a,b){ return (urgency(a)-urgency(b))||(Math.abs(a.d??9999)-Math.abs(b.d??9999)); });
+    q('#lg-status').textContent='이용일 '+kd(data.from)+' ~ '+kd(data.to)+' · '+list.length+'건'
+      +(list.some(function(x){return inquiryRow(x)&&!x.date;})?' · 이용일 미정 문의는 거래일 기준':'')
+      +(data.truncated?' · 최대 3,000건까지 / 기간을 좁혀 주세요.':'');
+    q('#lg-list').innerHTML=list.length?list.map(row).join(''):'<div class="adm-card"><p class="small muted">'+(tab==='todo'?'지금 챙길 수납 건이 없습니다.':tab==='inquiry'?'이 조건에 맞는 미확정 문의의 수납·환불 기록이 없습니다.':'이 조건에 맞는 기록이 없습니다.')+'</p></div>';
   }
   function statusChip(x){ return '<span class="lg-st lg-st-'+esc(x.status)+'">'+esc(x.status_label)+'</span>'; }
   function adjusted(x){ return x.base_source==='ledger'||!!x.charge||!!x.discount; }
   function row(x){
+    if(inquiryRow(x))return pendingRow(x);
     var chips=[statusChip(x)];
     if(x.overdue) chips.push('<span class="lg-chip lg-red">납부 기한 '+esc(md(x.due_date))+' 지남</span>');
     else if(x.balance>0&&x.d>=0) chips.push('<span class="lg-chip">납부 기한 '+esc(md(x.due_date))+'</span>');
@@ -97,13 +112,23 @@
       +'<div class="lg-mid">'+chips.join('')+'</div>'
       +'<div class="lg-acts"><button type="button" class="btn btn-primary btn-sm" data-open="'+esc(x.code)+'" data-add="1">수납 기록</button><button type="button" class="btn btn-light btn-sm" data-open="'+esc(x.code)+'">장부 열기'+(x.entries?' · '+x.entries+'건':'')+'</button></div></article>';
   }
+  function pendingRow(x){
+    var ref=inquiryRef(x),dateText=x.date?kd(x.date)+(x.start_h!=null&&x.end_h!=null?' '+hm(x.start_h)+'~'+hm(x.end_h):''):'이용일 미정';
+    return '<article class="adm-card lg-row lg-row-inquiry" data-lg-inquiry="'+esc(ref)+'">'
+      +'<div class="lg-top"><span class="lg-d">문의</span><div class="lg-who"><b>'+esc(x.name)+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')+'</b>'
+      +'<p class="small muted">'+esc([dateText,x.space,ref].filter(Boolean).join(' · '))+(x.phone?' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'')+'</p></div>'
+      +'<dl class="lg-money"><div><dt>현재 수납액</dt><dd>'+won(x.received)+'</dd></div><div><dt>환불</dt><dd>'+won(x.refund||0)+'</dd></div><div class="lg-bal"><dt>예약 잔금</dt><dd>'+((x.booking_status==='cancelled')?'—':'확정 후 계산')+'</dd></div></dl></div>'
+      +'<div class="lg-mid"><span class="lg-chip lg-inquiry-tag">'+esc(x.booking_status_label||'미확정 문의')+'</span>'
+      +(x.last_receipt?'<span class="lg-chip">최근 수납 '+esc(md(x.last_receipt.paid_on))+' · '+esc(x.last_receipt.method_label||'수단 미기록')+'</span>':'')+'</div>'
+      +'<div class="lg-acts"><button type="button" class="btn btn-light btn-sm" data-lg-inquiry-receipt="'+esc(ref)+'">수납·환불 보기'+(x.entries?' · '+x.entries+'건':'')+'</button></div></article>';
+  }
 
   // ---------- 수납 내역 ----------
   function jload(){
-    var f=q('#lj-from').value, t=q('#lj-to').value;
+    var f=q('#lj-from').value, t=q('#lj-to').value,request=++journalRequest;
     q('#lj-status').textContent='불러오는 중…';
     return X.A('/ledger/entries?from='+encodeURIComponent(f)+'&to='+encodeURIComponent(t)+'&method='+encodeURIComponent(q('#lj-method').value)+'&kind='+encodeURIComponent(q('#lj-kind').value))
-      .then(function(r){ jdata=r; jfill(); jdraw(); }).catch(function(e){ if(!X.guard(e)) q('#lj-status').textContent='불러오지 못했습니다: '+(e&&e.message||''); });
+      .then(function(r){ if(request!==journalRequest)return; jdata=r; jfill(); jdraw(); }).catch(function(e){ if(request===journalRequest&&!X.guard(e)) q('#lj-status').textContent='불러오지 못했습니다: '+(e&&e.message||''); });
   }
   function jfill(){
     var o=opts();
@@ -122,18 +147,22 @@
       +'</tbody><tfoot><tr><th scope="row">합계</th><td>'+won(tot.receipt)+'</td><td>'+(tot.refund?'−'+won(tot.refund):'—')+'</td><td><b>'+won(tot.net)+'</b></td><td>'+(tot.deposit_in?won(tot.deposit_in):'—')+'</td><td>'+(tot.deposit_out?'−'+won(tot.deposit_out):'—')+'</td><td>'+tot.n+'</td></tr></tfoot></table></div>':'<p class="small muted">이 기간에 적은 수납 기록이 없습니다.</p>')
       +((r.by_kind.charge||r.by_kind.discount)?'<p class="small muted">같은 기간 추가 청구 '+won(r.by_kind.charge)+' · 할인·감액 '+won(r.by_kind.discount)+' (받을 돈에만 반영, 받은 돈 합계에는 들어가지 않습니다)</p>':'')+'</div>';
     q('#lj-list').innerHTML=r.entries.length?'<div class="adm-card"><div class="lg-table-wrap"><table class="lg-table lg-journal"><thead><tr><th>수납일자</th><th>고객</th><th>종류</th><th>수납방법</th><th class="r">금액</th><th>입금자·결제자</th><th>증빙 · 번호</th><th>메모</th></tr></thead><tbody>'
-      +r.entries.map(function(e){ var minus=e.kind==='refund'||e.kind==='deposit_out'||e.kind==='discount';
-        return '<tr'+(e.booking_code?' data-open="'+esc(e.booking_code)+'" tabindex="0"':'')+'><td>'+esc(md(e.paid_on))+(e.date_estimated?'<br><span class="tiny muted">기록일 기준</span>':'')+'</td><td><b>'+esc(e.name||e.booking_code)+'</b>'+(e.org?'<br><span class="muted">'+esc(e.org)+'</span>':'')+'<br><span class="tiny muted">'+esc(e.booking_code)+(e.booking_date?' · 이용 '+esc(md(e.booking_date)):'')+'</span></td>'
+      +r.entries.map(function(e){ var minus=e.kind==='refund'||e.kind==='deposit_out'||e.kind==='discount',pending=inquiryRow(e),ref=inquiryRef(e);
+        var customer=esc(e.name||e.booking_code||ref),id=esc(pending?ref:e.booking_code);
+        return '<tr'+(e.booking_code?' data-open="'+esc(e.booking_code)+'" tabindex="0"':'')+'><td>'+esc(md(e.paid_on))+(e.date_estimated?'<br><span class="tiny muted">기록일 기준</span>':'')+'</td>'
+          +'<td>'+(pending?'<button type="button" class="lg-link lg-journal-inquiry" data-lg-inquiry-receipt="'+esc(ref)+'"><b>'+customer+'</b></button>':'<b>'+customer+'</b>')
+          +(e.org?'<br><span class="muted">'+esc(e.org)+'</span>':'')+'<br><span class="tiny muted">'+id+(e.booking_date?' · 이용 '+esc(md(e.booking_date)):'')+'</span>'
+          +(pending?'<br><span class="lg-chip lg-inquiry-tag">예약 확정 전 문의</span>':'')+'</td>'
           +'<td><span class="lg-k lg-k-'+esc(e.kind)+'">'+esc(e.kind_label)+'</span>'+(e.item_label&&e.kind!=='deposit_in'&&e.kind!=='deposit_out'?'<br><span class="tiny muted">'+esc(e.item_label)+'</span>':'')+'</td><td>'+esc(e.method_label||(MONEY.includes(e.kind)?'미기록':'—'))+'</td>'
           +'<td class="r'+(minus?' lg-minus':'')+'">'+(minus?'−':'')+won(e.amount)+'</td><td>'+esc(e.payer||'')+'</td><td>'+esc(e.proof_label||'')+(e.ref_no?'<br><span class="tiny muted">'+esc(e.ref_no)+'</span>':'')+'</td><td>'+esc(e.memo||'')+(e.recorded_by?'<br><span class="tiny muted">담당 '+esc(e.recorded_by)+'</span>':'')+'</td></tr>'; }).join('')
       +'</tbody></table></div></div>':'';
   }
   function csv(){
     if(!jdata||!jdata.entries.length){ M.toast('내려받을 기록이 없습니다. 먼저 조회해 주세요.'); return; }
-    var head=['수납일자','종류','항목','수납방법','금액','부호 금액','고객명','단체','연락처','예약번호','이용일','공간','입금자·결제자','증빙','승인·거래번호','메모','담당자','기록 시각','수납일자 기준'];
+    var head=['수납일자','종류','항목','수납방법','금액','부호 금액','고객명','단체','연락처','예약번호','문의번호','이용일','공간','입금자·결제자','증빙','승인·거래번호','메모','담당자','기록 시각','수납일자 기준'];
     var cell=function(v){ v=v==null?'':typeof v==='string'&&/^(?:\s*[=+\-@]|[\t\r\n])/.test(v)?"'"+v:String(v); return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
     var lines=[head.join(',')].concat(jdata.entries.map(function(e){ var minus=e.kind==='refund'||e.kind==='deposit_out'||e.kind==='discount';
-      return [e.paid_on,e.kind_label,e.item_label,e.method_label,e.amount,(minus?-1:1)*e.amount,e.name,e.org,e.phone,e.booking_code,e.booking_date,e.space,e.payer,e.proof_label,e.ref_no,e.memo,e.recorded_by,kst(e.created_at),e.date_estimated?'기록일':'처리일'].map(cell).join(','); }));
+      return [e.paid_on,e.kind_label,e.item_label,e.method_label,e.amount,(minus?-1:1)*e.amount,e.name,e.org,e.phone,e.booking_code,inquiryRef(e),e.booking_date,e.space,e.payer,e.proof_label,e.ref_no,e.memo,e.recorded_by,kst(e.created_at),e.date_estimated?'기록일':'처리일'].map(cell).join(','); }));
     var blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='메가스팟_수납내역_'+jdata.from+'_'+jdata.to+'.csv'; document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
@@ -360,7 +389,8 @@
 
   // ---------- 화면 이벤트 ----------
   V.addEventListener('click',function(e){
-    var m=e.target.closest('[data-mode]'); if(m){ mode=m.dataset.mode; V.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('on',b===m); }); q('#lg-book').hidden=mode!=='book'; q('#lg-journal').hidden=mode!=='journal'; if(mode==='journal'){ jfill(); if(!jdata) jload(); } return; }
+    var i=e.target.closest('[data-lg-inquiry-receipt]'); if(i){ showInquiryReceipt(i.dataset.lgInquiryReceipt); return; }
+    var m=e.target.closest('[data-mode]'); if(m){ mode=m.dataset.mode; V.querySelectorAll('[data-mode]').forEach(function(b){ b.classList.toggle('on',b===m); }); q('#lg-book').hidden=mode!=='book'; q('#lg-journal').hidden=mode!=='journal'; if(mode==='journal'){ jfill(); jload(); } else load(); return; }
     var tl=e.target.closest('[data-tile]'); if(tl){ var k=tl.dataset.tile; if(k==='month'){ V.querySelector('[data-mode=journal]').click(); return; } tab=k; draw(); return; }
     var t=e.target.closest('[data-tab]'); if(t){ tab=t.dataset.tab; draw(); return; }
     var o=e.target.closest('[data-open]'); if(o){ form=null; open(o.dataset.open, !!o.dataset.add); return; }

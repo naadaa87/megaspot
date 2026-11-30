@@ -30,6 +30,7 @@
 .lg-quick{display:inline-flex;gap:4px;flex-wrap:wrap}
 .lg-list{display:grid;gap:10px;margin-top:8px}
 .lg-row{border-left:4px solid #E6E2DB;display:grid;gap:8px}
+.lg-row-inquiry{border-left-color:#6583CE}
 .lg-r-unpaid,.lg-r-partial{border-left-color:#E0A526}
 .lg-r-paid{border-left-color:#2E7D4F}
 .lg-r-over{border-left-color:#7B3FB5}
@@ -55,6 +56,7 @@
 .lg-chip.lg-amber{background:#FBF1D9;color:#7A5200}
 .lg-chip.lg-ok{background:#E6F3EB;color:#22663F}
 .lg-chip.lg-mute{background:#fff;border:1px solid #E6E2DB;color:#6B7178}
+.lg-chip.lg-inquiry-tag{background:#E9EFFC;color:#284A9C}
 .lg-st-unpaid{background:#FBE9E1;color:#A2471F}
 .lg-st-partial{background:#FBF1D9;color:#7A5200}
 .lg-st-paid{background:#E6F3EB;color:#22663F}
@@ -71,6 +73,8 @@
 .lg-table td.r,.lg-table th.r{text-align:right;white-space:nowrap}
 .lg-sum .lg-table td,.lg-sum .lg-table th{white-space:nowrap}
 .lg-journal tbody tr{cursor:pointer}
+.lg-journal tbody tr:not([data-open]){cursor:default}
+.lg-journal-inquiry{overflow-wrap:anywhere}
 .lg-journal tbody tr:hover{background:#F7F9FE}
 .lg-minus{color:#B3261E}
 .lg-k{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:800;background:#EEF1F4;color:#262B2E;white-space:nowrap}

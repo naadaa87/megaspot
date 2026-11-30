@@ -1,4 +1,4 @@
-// 관리자 수납 장부: 이용료 수납·환불은 예약 정산 기록을 그대로 읽고 씁니다.
+// 관리자 수납 장부: 이용료 수납·환불은 문의와 예약의 공통 정산 기록을 읽습니다.
 // 보증금과 장부에서 따로 조정한 청구 기준·금액은 매출에 섞지 않습니다.
 import { json, err, readJson, str, now, kstToday, SPACES } from './_lib.js';
 import { S, preserveLegacyPayments, settlementAdmin, settlementsFor } from './_settlement.js';
@@ -110,24 +110,69 @@ export async function ledgerSummaries(env, codes, settle = null) {
 }
 
 function bookingRow(b, today) {
-  return { code: b.booking_code, inquiry_ref: b.inquiry_ref || '', name: b.customer_name, org: b.org || '', phone: b.phone, space_id: b.space_id, space: SPACE_NAMES[b.space_id] || b.space_id,
+  return { target_type:'booking',code: b.booking_code, inquiry_ref: b.inquiry_ref || '', name: b.customer_name, org: b.org || '', phone: b.phone, space_id: b.space_id, space: SPACE_NAMES[b.space_id] || b.space_id,
     date: b.date, start_h: b.start_h, end_h: b.end_h, headcount: b.headcount, booking_status: b.status, booking_status_label: BOOKING_STATUS[b.status] || b.status, d: dday(b.date, today) };
 }
 const BOOKING_SELECT = `SELECT b.booking_code, b.space_id, b.inquiry_ref, b.customer_name, b.phone, b.date, b.start_h, b.end_h, b.headcount, b.status, b.created_at,
   CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.org') END AS org FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref`;
 
-// 고객별 장부 목록 (이용일 기간)
+// 미확정 문의의 수납일 기준 장부도 같은 원거래를 읽습니다. 이미 다른 예약에
+// 연결된 문의에 아직 귀속되지 않은 PG 거래가 있으면 자동 합산하지 않고 확인 대상으로 표시합니다.
+const jsonInquiry=alias=>`CASE WHEN json_valid(${alias}.data) THEN ${alias}.data END`;
+const inquiryDay=alias=>`COALESCE(date(${alias}.event_date),date(json_extract(${jsonInquiry(alias)},'$.date')))`;
+async function pendingLedger(env,from,to,today){
+  const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes({onlyInquiries:true})}, pending_totals AS (
+    SELECT booking_code,kind,amount,paid_on,ledger_method,metadata,
+      COUNT(*) OVER(PARTITION BY booking_code) AS entries,
+      SUM(CASE WHEN kind='receipt' THEN amount ELSE 0 END) OVER(PARTITION BY booking_code) AS received,
+      SUM(CASE WHEN kind='refund' THEN amount ELSE 0 END) OVER(PARTITION BY booking_code) AS refunded,
+      MAX(paid_on) OVER(PARTITION BY booking_code) AS last_activity,
+      ROW_NUMBER() OVER(PARTITION BY booking_code ORDER BY kind='receipt' DESC,paid_on DESC,created_at DESC,id DESC) AS rn
+    FROM ledger_dated
+  ), pending_page AS (
+    SELECT p.*,i.ref,i.name,i.phone,i.space_id,i.headcount,i.status,
+      COALESCE(${inquiryDay('i')},'') AS event_date,
+      COALESCE(${inquiryDay('i')},NULLIF(p.last_activity,''),date(i.created_at,'+9 hours')) AS sort_date,
+      json_extract(${jsonInquiry('i')},'$.org') AS org,
+      json_extract(${jsonInquiry('i')},'$.start_h') AS start_h,
+      json_extract(${jsonInquiry('i')},'$.end_h') AS end_h,
+      (EXISTS(SELECT 1 FROM inquiry_payment_owners ip WHERE ip.inquiry_ref=i.ref AND ip.booking_code IS NOT NULL)
+        OR EXISTS(SELECT 1 FROM bookings b WHERE b.inquiry_ref=i.ref AND b.status<>'cancelled')) AS linked
+    FROM pending_totals p JOIN inquiries i ON i.ref=substr(p.booking_code,9) WHERE p.rn=1
+  )
+  SELECT * FROM pending_page WHERE sort_date BETWEEN ? AND ?
+  ORDER BY sort_date DESC,start_h,ref LIMIT 3001`).bind(from,to).all();
+  return (results||[]).map(r=>{
+    const net=r.received-r.refunded,cancelled=['취소·환불','대기 취소','삭제됨'].includes(r.status);
+    const customMethod=r.ledger_method==='other'?safeJson(r.metadata)?.method_note||'':'';
+    return {...summarize({sums:{receipt:r.received,refund:r.refunded},systemNet:net}),
+      code:r.ref,inquiry_ref:r.ref,target_type:'inquiry',name:r.name,org:r.org||'',phone:r.phone||'',
+      space_id:r.space_id,space:SPACE_NAMES[r.space_id]||r.space_id||'',
+      date:r.event_date,sort_date:r.sort_date,d:r.event_date?dday(r.event_date,today):null,
+      start_h:r.start_h,end_h:r.end_h,headcount:r.headcount,booking_status:cancelled?'cancelled':'pending',
+      booking_status_label:r.linked?'예약 연결 확인':cancelled?'취소된 문의':'미확정 문의',
+      needs_booking_link:!!r.linked,entries:r.entries,booking_amount:null,base_source:'inquiry',
+      system_received:r.received,due_date:'',overdue:false,after:false,todo:true,
+      last_receipt:r.kind==='receipt'?{paid_on:r.paid_on,method:r.ledger_method,
+        method_label:customMethod||METHODS[r.ledger_method]||'',amount:r.amount}:null};
+  });
+}
+
+// 고객별 장부 목록 (이용일 기간. 이용일이 없는 문의만 최근 수납일 기준)
 export async function ledgerList(env, { from, to, today = kstToday() } = {}) {
   from = validDate(from) ? from : shiftDay(today, -365); to = validDate(to) ? to : shiftDay(today, 180);
   if (from > to) [from, to] = [to, from];
-  const { results } = await env.DB.prepare(BOOKING_SELECT + ' WHERE b.date BETWEEN ? AND ? ORDER BY b.date DESC, b.start_h, b.id LIMIT 3001').bind(from, to).all();
-  const rows = (results || []).slice(0, 3000), codes = rows.map(r => r.booking_code);
+  const [{results},pending]=await Promise.all([
+    env.DB.prepare(BOOKING_SELECT+' WHERE b.date BETWEEN ? AND ? ORDER BY b.date DESC,b.start_h,b.id LIMIT 3001').bind(from,to).all(),
+    pendingLedger(env,from,to,today)
+  ]);
+  const rows=(results||[]).slice(0,3000),codes=rows.map(r=>r.booking_code);
   const [sum, sched, journey] = await Promise.all([
     ledgerSummaries(env, codes),
     inList(env, 'SELECT booking_code, due_date FROM booking_payment_schedule WHERE booking_code IN (?)', codes),
     inList(env, 'SELECT booking_code, confirmed_at FROM booking_journey_state WHERE booking_code IN (?)', codes)
   ]);
-  const items = [];
+  const items = [...pending];
   for (const b of rows) {
     const l = sum[b.booking_code];
     // 취소된 예약은 돈이 오갔거나 받을 돈(취소 수수료)이 남은 것만 보여 줍니다
@@ -139,22 +184,26 @@ export async function ledgerList(env, { from, to, today = kstToday() } = {}) {
     x.todo = x.sync || x.status === 'over' || (x.balance > 0 && (x.overdue || x.d <= 15)) || (x.status === 'unbilled' && x.d >= 0 && x.d <= 20 && b.status !== 'cancelled');
     items.push(x);
   }
-  const count = f => items.filter(f).length, total = f => items.filter(f).reduce((a, x) => a + (x.balance || 0), 0);
-  const counts = { all: items.length, todo: count(x => x.todo), due: count(x => x.balance > 0), sync: count(x => x.sync), overdue: count(x => x.overdue), after: count(x => x.after) };
-  for (const k of Object.keys(STATUS)) counts[k] = count(x => x.status === k);
+  items.sort((a,b)=>(b.sort_date||b.date).localeCompare(a.sort_date||a.date)||(a.start_h??-1)-(b.start_h??-1));
+  const truncated=items.length>3000||(results||[]).length>3000||pending.length>3000;
+  if(items.length>3000)items.length=3000;
+  const count=f=>items.filter(f).length,total=f=>items.filter(f).reduce((a,x)=>a+(x.balance||0),0);
+  const counts={all:items.length,pending:count(x=>x.target_type==='inquiry'),todo:count(x=>x.todo),due:count(x=>x.balance>0),
+    sync:count(x=>x.sync),overdue:count(x=>x.overdue),after:count(x=>x.after)};
+  for(const k of Object.keys(STATUS))counts[k]=count(x=>x.target_type==='booking'&&x.status===k);
   const month = today.slice(0, 7);
-  const { results: monthRows } = await env.DB.prepare(`WITH ${ledgerMovementCtes()}
+  const { results: monthRows } = await env.DB.prepare(`WITH ${ledgerMovementCtes({inquiries:true})}
     SELECT kind,SUM(amount) AS total,COUNT(*) AS n FROM ledger_dated
     WHERE paid_on BETWEEN ? AND ? GROUP BY kind`).bind(month+'-01',today).all();
   const mr = monthRows || [], net = mr.reduce((a, r) => a + (r.kind === 'receipt' ? r.total : r.kind === 'refund' ? -r.total : 0), 0);
-  return { today, from, to, counts, truncated: (results || []).length > 3000,
+  return {today,from,to,counts,truncated,
     totals: { outstanding: total(x => x.balance > 0), overdue: total(x => x.overdue), after: total(x => x.after), unrecorded: items.filter(x => x.sync).reduce((a, x) => a + x.unrecorded, 0) },
     month: { month, net, count: mr.filter(r => r.kind === 'receipt').reduce((a, r) => a + r.n, 0) },
     items, options: options() };
 }
 const options = () => ({ methods: METHODS, kinds: KINDS, items: ITEMS, proofs: PROOFS, status: STATUS });
 
-// 수납 내역 (수납일자 기준, 모든 예약)
+// 수납 내역 (수납일자 기준, 예약 및 미확정 문의)
 export async function ledgerJournal(env, {from,to,method='',kind='',today=kstToday()}={}) {
   from=validDate(from)?from:today.slice(0,7)+'-01';
   to=validDate(to)?to:today;
@@ -162,7 +211,7 @@ export async function ledgerJournal(env, {from,to,method='',kind='',today=kstTod
   const where=['paid_on BETWEEN ? AND ?'], filters=[from,to];
   if(has(METHODS,method)||method==='unknown'){where.push('ledger_method=?');filters.push(method==='unknown'?'':method);}
   if(has(KINDS,kind)){where.push('kind=?');filters.push(kind);}
-  const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes()}, combined AS (
+  const {results}=await env.DB.prepare(`WITH ${ledgerMovementCtes({inquiries:true})}, combined AS (
     SELECT id,booking_code,kind,amount,note,created_at,updated_at,state,version,explicit_day,
       ledger_method,ref_no,editable,metadata,title,paid_on,1 AS shared
     FROM ledger_dated
@@ -174,12 +223,18 @@ export async function ledgerJournal(env, {from,to,method='',kind='',today=kstTod
   ), filtered AS (
     SELECT * FROM combined WHERE ${where.join(' AND ')} ORDER BY paid_on DESC,created_at DESC,id DESC LIMIT 3001
   )
-  SELECT e.*,b.customer_name,b.phone,b.date AS booking_date,b.space_id,
-    CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.org') END AS org
+  SELECT e.*,COALESCE(b.customer_name,p.name) AS customer_name,COALESCE(b.phone,p.phone) AS phone,
+    COALESCE(b.date,${inquiryDay('p')}) AS booking_date,COALESCE(b.space_id,p.space_id) AS space_id,
+    b.booking_code AS actual_booking_code,COALESCE(b.inquiry_ref,p.ref) AS inquiry_ref,
+    CASE WHEN p.ref IS NULL THEN 'booking' ELSE 'inquiry' END AS target_type,
+    COALESCE(json_extract(${jsonInquiry('i')},'$.org'),json_extract(${jsonInquiry('p')},'$.org')) AS org
   FROM filtered e LEFT JOIN bookings b ON b.booking_code=e.booking_code LEFT JOIN inquiries i ON i.ref=b.inquiry_ref
+  LEFT JOIN inquiries p ON e.booking_code LIKE 'inquiry:%' AND p.ref=substr(e.booking_code,9)
   ORDER BY e.paid_on DESC,e.created_at DESC,e.id DESC`).bind(...filters).all();
   const rows=(results||[]).slice(0,3000).map(r=>({
     ...(r.shared?sharedOut(r):entryOut({...safeJson(r.metadata),...r,id:Number(r.id.slice(6)),method:r.ledger_method,memo:r.note})),
+    booking_code:r.target_type==='inquiry'?'':r.actual_booking_code||r.booking_code,
+    inquiry_ref:r.inquiry_ref||'',target_type:r.target_type,
     name:r.customer_name||'',org:r.org||'',phone:r.phone||'',booking_date:r.booking_date||'',space:SPACE_NAMES[r.space_id]||r.space_id||''
   }));
   const byMethod=Object.fromEntries([...Object.keys(METHODS),''].map(key=>[key,{receipt:0,refund:0,deposit_in:0,deposit_out:0,net:0,n:0}]));
