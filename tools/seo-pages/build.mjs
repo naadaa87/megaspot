@@ -35,6 +35,7 @@ function shell() {
   if (hs < 0 || he < 0 || fs < 0 || fe < 0) throw new Error('about/index.html 에서 머리말·꼬리말을 찾지 못했습니다');
   return { header: about.slice(hs, he).trimEnd(), footer: about.slice(fs, fe + '</footer>'.length),
     siteCss: v(about, /\/assets\/css\/site\.css\?v=([^"]+)"/, 'site.css 버전'), mobile: v(about, /\/assets\/css\/mobile-viewport\.css\?v=([^"]+)"/, 'mobile-viewport 버전'),
+    mobileJs: v(about, /\/assets\/js\/mobile-viewport\.js\?v=([^"]+)"/, 'mobile-viewport.js 버전'),
     siteJs: v(about, /\/assets\/js\/site\.js\?v=([^"]+)"/, 'site.js 버전'), platformCss: v(planning, /\/assets\/css\/platform\.css\?v=([^"]+)"/, 'platform.css 버전'),
     naver: (about.match(/<meta name="naver-site-verification" content="[^"]*">/) || [''])[0] };
 }
@@ -93,7 +94,7 @@ ${S.naver}
 <link rel="stylesheet" href="/assets/css/platform.css?v=${S.platformCss}">
 <link rel="stylesheet" href="/assets/css/hub.css?v=${createHash('sha256').update(read('assets/css/hub.css')).digest('hex').slice(0,12)}">
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=${S.mobile}">
-<script src="/assets/js/mobile-viewport.js?v=${S.mobile}" defer></script>
+<script src="/assets/js/mobile-viewport.js?v=${S.mobileJs}" defer></script>
 <script type="application/ld+json">${ld({ '@context': 'https://schema.org', '@graph': o.graph })}</script>
 ${o.published ? `<meta property="article:published_time" content="${o.published}T09:00:00+09:00">\n<meta property="article:modified_time" content="${o.modified}T09:00:00+09:00">\n<meta property="article:author" content="메가스팟 운영팀">\n` : ''}${o.headExtra || ''}</head>
 <body class="${o.bodyClass}">

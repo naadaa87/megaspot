@@ -12,6 +12,10 @@
         var s=getComputedStyle(bar),b=bar.getBoundingClientRect();
         if(/fixed|sticky/.test(s.position)&&b.top<=top&&b.bottom>top)top=b.bottom+12;
       });
+      if(e.closest('[data-price="estimator"]')){
+        var summary=document.querySelector('.est-mini:not([hidden])');
+        if(summary&&getComputedStyle(summary).visibility==='visible')bottom=Math.min(bottom,summary.getBoundingClientRect().top-12);
+      }
       var delta=r.top<top?r.top-top:r.bottom>bottom?Math.min(r.top-top,r.bottom-bottom):0;
       if(Math.abs(delta)<1)return;
       // Consume scrolling in the dialog first, then in the document.

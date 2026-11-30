@@ -24,6 +24,7 @@ function shell() {
   if (hs < 0 || he < 0 || fs < 0 || fe < 0) throw new Error('about/index.html 에서 머리말·꼬리말을 찾지 못했습니다');
   return { header: about.slice(hs, he).trimEnd(), footer: about.slice(fs, fe + '</footer>'.length),
     siteCss: v(/\/assets\/css\/site\.css\?v=([^"]+)"/, 'site.css 버전'), mobile: v(/\/assets\/css\/mobile-viewport\.css\?v=([^"]+)"/, 'mobile-viewport 버전'),
+    mobileJs: v(/\/assets\/js\/mobile-viewport\.js\?v=([^"]+)"/, 'mobile-viewport.js 버전'),
     siteJs: v(/\/assets\/js\/site\.js\?v=([^"]+)"/, 'site.js 버전'),
     naver: (about.match(/<meta name="naver-site-verification" content="[^"]*">/) || [''])[0] };
 }
@@ -74,7 +75,7 @@ ${index ? S.naver + '\n' : ''}<link rel="icon" href="/assets/img/brand/favicon.s
 <link rel="stylesheet" href="/assets/css/site.css?v=${S.siteCss}">
 <link rel="stylesheet" href="/assets/css/kit.css?v=${ver('assets/css/kit.css')}">${(o.css || []).map(c => `\n<link rel="stylesheet" href="/assets/css/${c}.css?v=${ver(`assets/css/${c}.css`)}">`).join('')}
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=${S.mobile}">
-<script src="/assets/js/mobile-viewport.js?v=${S.mobile}" defer></script>
+<script src="/assets/js/mobile-viewport.js?v=${S.mobileJs}" defer></script>
 <script type="application/ld+json">${ld({ '@context': 'https://schema.org', '@graph': graph })}</script>
 </head>
 <body class="${o.bodyClass}">

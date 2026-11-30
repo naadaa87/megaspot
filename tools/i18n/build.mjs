@@ -211,8 +211,8 @@ ${alternates(page).map(([hl, href]) => `<link rel="alternate" hreflang="${hl}" h
 <link rel="stylesheet" href="/assets/css/site.css?v=${ver('assets/css/site.css')}">
 <link rel="stylesheet" href="/assets/css/i18n.css?v=${ver('assets/css/i18n.css')}">
 <script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-<link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=20261104landscape2">
-<script src="/assets/js/mobile-viewport.js?v=20261104landscape2" defer></script>
+<link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=${ver('assets/css/mobile-viewport.css')}">
+<script src="/assets/js/mobile-viewport.js?v=${ver('assets/js/mobile-viewport.js')}" defer></script>
 </head>`;
 }
 

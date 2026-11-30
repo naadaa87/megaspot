@@ -1,21 +1,256 @@
-/* One outer card per food service; the label itself has no nested box. */
-.plan-services>.cat-ask>label.chk,
-.plan-services>.plan-reception>label.chk,
-.plan-services>.cocktail-ask>label.chk:first-child{
-  display:flex;
-  align-items:flex-start;
-  width:100%;
-  border:0;
-  border-radius:0;
-  padding:0;
-  background:transparent;
-  color:inherit;
-  font-size:14.5px;
+/* Shared quote form on the inquiry and venue pages. */
+[data-price="estimator"] {
+  --quote-inset: clamp(16px, 3vw, 30px);
+  --quote-step-space: clamp(22px, 3vw, 30px);
 }
-.plan-services>.plan-reception>label.chk:has(input:checked),
-.plan-services>.cocktail-ask>label.chk:first-child:has(input:checked){background:transparent;color:inherit}
-.plan-services>.cat-ask>label.chk .muted,
-.plan-services>.plan-reception>label.chk small,
-.plan-services>.cocktail-ask>label.chk:first-child .muted{display:block;font-size:12.5px;font-weight:600}
+[data-price="estimator"] .rv .rv-form,
+[data-price="estimator"] .rv .rv-card {
+  padding: var(--quote-inset);
+  border-color: var(--concrete-2);
+}
+[data-price="estimator"] .rv .rv-card {
+  border-top-width: 1px;
+}
+[data-price="estimator"] .rv .rv-head {
+  padding: 0 0 18px;
+}
+[data-price="estimator"] .rv .rv-step {
+  min-width: 0;
+  padding-block: var(--quote-step-space);
+}
+[data-price="estimator"] .rv .rv-step h4 {
+  gap: 6px 9px;
+  margin-bottom: 14px;
+  font-size: 17px;
+}
+[data-price="estimator"] .rv-step h4 > span {
+  width: 24px;
+  height: 24px;
+}
+[data-price="estimator"] .rv-step h4 em {
+  line-height: 1.5;
+}
+[data-price="estimator"] .rv :is(.hint, .tiny) {
+  line-height: 1.65;
+}
+[data-price="estimator"] .rv-more {
+  margin-top: 0;
+  padding-inline: 0;
+  border: 0;
+  border-bottom: 1px solid var(--concrete-2);
+  border-radius: 0;
+}
+[data-price="estimator"] .rv-more summary {
+  min-height: 44px;
+}
+[data-price="estimator"] .plan-fields {
+  margin-top: 0;
+}
+[data-price="estimator"] .plan-fields .plan-visit {
+  margin-top: 0;
+  padding-bottom: 0;
+  border: 0;
+}
 
-.plan-food-menu{margin:12px 0}.plan-food-menu summary{font-size:14px;font-weight:600;cursor:pointer}.plan-food-menu-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:16px 0}.plan-food-menu-grid .chk{align-items:flex-start;font-size:13px}.plan-food-menu-grid input{flex-shrink:0;margin-top:3px}@media(max-width:600px){.plan-food-menu-grid{grid-template-columns:1fr}}
+/* Food and visit options share simple checkbox rows. */
+[data-price="estimator"] .plan-services > :is(.cat-ask, .plan-reception, .cocktail-ask) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--concrete-2);
+  border-radius: 0;
+  background: transparent;
+}
+[data-price="estimator"] .plan-services > .hint {
+  margin-bottom: 6px;
+}
+[data-price="estimator"] .plan-visit .visit-ask {
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+[data-price="estimator"] .plan-services > :is(.cat-ask, .plan-reception, .cocktail-ask) > label.chk,
+[data-price="estimator"] .plan-visit :is(.visit-ask-on, .plan-unknown-date) {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 10px 0;
+  background: transparent;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+[data-price="estimator"] .plan-services > :is(.cat-ask, .plan-reception, .cocktail-ask) > .chk > input,
+[data-price="estimator"] .plan-visit :is(.visit-ask-on, .plan-unknown-date) > input {
+  flex: 0 0 auto;
+  margin: 3px 2px 0 0;
+}
+[data-price="estimator"] .plan-fields .chk:has(input:focus-visible) {
+  outline: 2px solid var(--cobalt);
+  outline-offset: 3px;
+}
+[data-price="estimator"] .plan-services > :is(.cat-ask, .plan-reception, .cocktail-ask) > .chk :is(.muted, small) {
+  display: block;
+  margin-top: 3px;
+  color: var(--ink-3);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+[data-price="estimator"] .plan-services :is(.cat-ask-body, .cocktail-ask-body, [data-reception-body]) {
+  margin-top: 0;
+  padding-bottom: 16px;
+}
+[data-price="estimator"] .plan-visit .visit-ask-body {
+  margin-top: 4px;
+  padding-block: 10px 14px;
+  border-top: 1px solid var(--concrete-2);
+}
+[data-price="estimator"] .plan-visit > .hint {
+  margin-top: 4px;
+}
+
+/* Quiet secondary links leave the main action easy to scan. */
+[data-price="estimator"] .plan-service-links {
+  gap: 0 16px;
+  margin-top: 8px;
+}
+[data-price="estimator"] :is(.plan-service-links a, .plan-detail, .plan-step-link) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-block: 6px;
+  color: var(--cobalt-2);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+}
+[data-price="estimator"] :is(.plan-service-links a, .plan-detail, .plan-step-link):hover {
+  color: var(--ink);
+}
+[data-price="estimator"] .plan-step-link {
+  margin-top: 4px;
+}
+[data-price="estimator"] .plan-visit .plan-next {
+  margin-top: 18px;
+}
+[data-price="estimator"] .plan-costs dt small {
+  line-height: 1.55;
+}
+[data-price="estimator"] .plan-total {
+  flex-wrap: wrap;
+}
+[data-price="estimator"] .rv-quote-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+}
+[data-price="estimator"] .rv-quote-heading h3 {
+  font-size: 19px;
+}
+[data-price="estimator"] .rv-lines {
+  padding-inline: 0;
+  border: 0;
+}
+[data-price="estimator"] .rv-lines summary {
+  min-height: 44px;
+}
+
+.plan-food-menu {
+  margin: 12px 0;
+}
+.plan-food-menu summary {
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.plan-food-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 16px 0;
+}
+.plan-food-menu-grid .chk {
+  align-items: flex-start;
+  font-size: 13px;
+}
+.plan-food-menu-grid input {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+/* Intro and guidance belong to the same inquiry flow. */
+body.page-inquiry #reserve,
+body.page-inquiry #next {
+  padding-block-end: clamp(42px, 6vw, 78px);
+}
+body.page-inquiry .space-help summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--cobalt-2);
+  font-weight: 700;
+  list-style: none;
+  text-decoration: none;
+}
+body.page-inquiry .space-help summary::-webkit-details-marker {
+  display: none;
+}
+body.page-inquiry .space-help summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-bottom: 3px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+body.page-inquiry .space-help[open] summary::after {
+  margin-bottom: 0;
+  transform: rotate(225deg);
+}
+body.page-inquiry .space-help p {
+  margin-top: 0;
+}
+body.page-inquiry #next :is(.card, .kakao-box) {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+body.page-inquiry #next .grid > * + * {
+  border-top: 1px solid var(--concrete-2);
+}
+
+@media (min-width: 720px) {
+  body.page-inquiry #next .grid > * + * {
+    padding-inline-start: 16px;
+    border-top: 0;
+    border-inline-start: 1px solid var(--concrete-2);
+  }
+}
+@media (max-width: 999px) {
+  [data-price="estimator"] .rv .pick button {
+    min-height: 44px;
+  }
+}
+@media (max-width: 719px) {
+  [data-price="estimator"] .rv-step h4 em {
+    margin-inline-start: 33px;
+  }
+}
+@media (max-width: 600px) {
+  .plan-food-menu-grid {
+    grid-template-columns: 1fr;
+  }
+}

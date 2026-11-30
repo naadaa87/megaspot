@@ -495,8 +495,11 @@
       var footer=document.querySelector('.site-footer');setClass('bottom-footer-visible',!!(footer&&footer.getBoundingClientRect().top<innerHeight));
       document.querySelectorAll(selector).forEach(function(e){
         if(ro&&!observed.has(e)){observed.add(e);ro.observe(e);}
+        var quote=e.classList.contains('est-mini');
+        if((paused&&!quote)||!mobile||e.hidden)return;
         var s=getComputedStyle(e),r=e.getBoundingClientRect();
-        if(!paused&&mobile&&!e.hidden&&s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)>.1&&r.top<innerHeight&&r.bottom>=innerHeight-20&&r.bottom<=innerHeight+2)height=Math.max(height,Math.ceil(innerHeight-r.top));
+        if(s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)>.1&&r.top<innerHeight&&r.bottom<=innerHeight+2
+          &&(quote||r.bottom>=innerHeight-20))height=Math.max(height,Math.ceil(innerHeight-r.top));
       });
       var top=document.querySelector('.to-top'),covered=false;
       if(mobile&&top){var t=top.getBoundingClientRect();[[.5,.5],[.2,.2],[.8,.8]].forEach(function(point){var under=document.elementsFromPoint(t.left+t.width*point[0],t.top+t.height*point[1]).find(function(e){return !top.contains(e)&&e!==document.body&&e!==document.documentElement;});if(under&&under.closest('a,button,input,select,textarea,label'))covered=true;});}

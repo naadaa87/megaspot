@@ -19,6 +19,73 @@
   var CK = window.MEGASPOT_COCKTAIL_CALC || null;
   var PLAN = M.eventPlan;
   var DEFAULT_SPACE = E0.defaultSpace || 'megaspot-gundae';
+  var miniSummaryStops = new WeakMap();
+
+  function stopMiniSummary(el){
+    var stop = miniSummaryStops.get(el);
+    if (stop) stop();
+    miniSummaryStops.delete(el);
+  }
+
+  function bindMiniSummary(el, isCalculating){
+    var form = $('.rv-form', el), result = $('.rv-result', el), mini = $('.est-mini', el);
+    var mobile = window.matchMedia('(max-width:999px)'), viewport = window.visualViewport;
+    var root = document.documentElement, body = document.body, headerBars = $$('.site-header, .subnav');
+    var controller = new AbortController(), frame = 0;
+
+    function update(){
+      frame = 0;
+      if (!el.isConnected){ stopMiniSummary(el); return; }
+      var visible = false;
+      var height = viewport ? viewport.height : innerHeight;
+      if (isCalculating() && mobile.matches && height >= 280
+          && (!viewport || Math.abs(viewport.scale - 1) <= .05)
+          && !root.classList.contains('mobile-keyboard-open') && !body.classList.contains('menu-open')){
+        var top = viewport ? viewport.offsetTop : 0;
+        var bottom = Math.min(innerHeight, top + height);
+        headerBars.forEach(function(bar){
+          var bounds = bar.getBoundingClientRect();
+          if (bounds.top <= top + 1 && bounds.bottom > top) top = bounds.bottom;
+        });
+        var formBounds = form.getBoundingClientRect();
+        var total = $('.plan-total, .rv-total:not([hidden])', result);
+        var totalBounds = total && total.getBoundingClientRect();
+        var totalVisible = totalBounds && totalBounds.height > 0
+          && totalBounds.top >= top && totalBounds.bottom <= bottom - 24;
+        // Keep the summary while editing, until the actual inline total is readable.
+        visible = formBounds.top < bottom - 24 && formBounds.bottom > top && !totalVisible;
+        var inset = Math.ceil(Math.max(0, innerHeight - bottom)) + 'px';
+        if (mini.style.getPropertyValue('--quote-viewport-inset') !== inset) mini.style.setProperty('--quote-viewport-inset', inset);
+      }
+      var hidden = !visible;
+      if (mini.hidden !== hidden) mini.hidden = hidden;
+      if (body.classList.contains('est-mini-on') !== visible) body.classList.toggle('est-mini-on', visible);
+    }
+
+    function schedule(){
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    var listener = { passive: true, signal: controller.signal };
+    window.addEventListener('scroll', schedule, listener);
+    window.addEventListener('resize', schedule, listener);
+    window.addEventListener('pageshow', schedule, listener);
+    if (viewport){
+      viewport.addEventListener('resize', schedule, listener);
+      viewport.addEventListener('scroll', schedule, listener);
+    }
+    var flags = new MutationObserver(schedule);
+    flags.observe(root, {attributes:true, attributeFilter:['class']});
+    flags.observe(body, {attributes:true, attributeFilter:['class']});
+    var layout = window.ResizeObserver ? new ResizeObserver(schedule) : null;
+    if (layout){ layout.observe(form); layout.observe(result); }
+    miniSummaryStops.set(el, function(){
+      controller.abort();
+      flags.disconnect();
+      if (layout) layout.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    });
+    return schedule;
+  }
 
   /* 공간 하나의 요금 화면 묶음 — 1호·2호가 같은 코드를 쓰고 숫자·이름만 요금표(D)에서 읽습니다 */
   function buildUI(E){
@@ -246,6 +313,7 @@
   }
 
   function renderEstimator(el, cfg){
+    stopMiniSummary(el);
     cfg = cfg || {};
     var ON_INQUIRY = document.body.classList.contains('page-inquiry');
     var q0 = {}; try { q0 = Object.fromEntries(new URLSearchParams(location.search)); } catch (_) {}
@@ -309,25 +377,18 @@
       + (PLAN ? PLAN.fields() : '')
       + '</div>'
       // 결과 + 예약 신청
-      + '<div class="rv-side"><div class="rv-result" data-out="result"></div></div>'
-      + '<div class="est-mini" data-out="mini" hidden><span>예상 금액<small data-out="minisub"></small></span><b data-out="minitotal"></b><button type="button" class="btn btn-primary btn-sm" data-act="show">전체 견적 보기</button></div>'
+      + '<div class="rv-side"><div class="rv-result" data-out="result" tabindex="-1" role="region" aria-label="견적 내역"></div></div>'
+      + '<div class="est-mini" data-out="mini" hidden><div class="est-mini-summary"><span data-out="minilabel">예상 금액</span><b data-out="minitotal"></b><small data-out="minisub"></small></div><button type="button" class="btn btn-primary btn-sm" data-act="show">전체 견적 보기</button></div>'
       + '</div>';
 
     if(PLAN){var capacity=document.createElement('p');capacity.className='plan-attention hint';capacity.dataset.out='capacity';capacity.hidden=true;el.querySelector('.rv-head').after(capacity);}
     var f = function(n){ return el.querySelector('[name=' + n + ']'); };
     var out = function(n){ return el.querySelector('[data-out="' + n + '"]'); };
-    var last = null, phase = 'calc', member = null, done = null, sideVisible = false, submitting = false;
+    var last = null, phase = 'calc', member = null, done = null, submitting = false;
     var planFormDraft={};
     function saveForm(){ var fm=el.querySelector('.rv-apply'); if(fm) planFormDraft=PLAN?PLAN.capture(fm):planFormDraft; }
     function restoreForm(){ if(PLAN) PLAN.restore(el.querySelector('.rv-apply'),planFormDraft); }
-    // 모바일: 결과 카드가 화면에 보이면 아래 고정 요약 바를 숨깁니다
-    // 요약 바가 실제로 보일 때(작은 화면 + 계산기 영역 안)만 body에 표시해 전역 빠른 연락 바와 겹치지 않게 합니다
-    var rvVisible = false;
-    function syncMiniClass(){ var m = out('mini'); var on = m && !m.hidden && rvVisible && window.matchMedia('(max-width:999px)').matches; document.body.classList.toggle('est-mini-on', !!on); }
-    if ('IntersectionObserver' in window){
-      new IntersectionObserver(function(en){ sideVisible = en[0].isIntersecting; var m = out('mini'); if (m) m.hidden = phase === 'done' || sideVisible; syncMiniClass(); }, { threshold: 0.15 }).observe(el.querySelector('.rv-side'));
-      new IntersectionObserver(function(en){ rvVisible = en[0].isIntersecting; syncMiniClass(); }, { threshold: 0 }).observe(el.querySelector('.rv'));
-    }
+    var updateMiniSummary = bindMiniSummary(el, function(){ return phase === 'calc'; });
 
     function setHours(start, end){
       f('start').value = start;
@@ -437,14 +498,17 @@
       Object.keys(bands).forEach(function(b){ $$('.rate-table td.rc[data-band="' + b + '"][data-col="' + r.col + '"]').forEach(function(td){ td.classList.add('hl'); }); });
       if (phase === 'calc') paintResult(r);
       else if (phase === 'form') paintForm(r);
-      var mini = out('mini'); mini.hidden = phase === 'done' || sideVisible; out('minitotal').textContent = r.plan && r.plan.unknownDate ? '대관료 상담' : man(r.plan ? r.plan.total : r.total); out('minisub').textContent = E.kdate(r.date) + ' · ' + r.hours + '시간 · ' + r.people + '명';
-      syncMiniClass();
+      var unknownDate = r.plan && r.plan.unknownDate, total = r.plan ? r.plan.total : r.total;
+      out('minilabel').textContent = r.plan ? (r.plan.incomplete ? '계산 가능한 소계' : '전체 예상 금액') : '예상 금액';
+      out('minitotal').textContent = unknownDate && !total ? '대관료 상담' : man(total);
+      out('minisub').textContent = unknownDate ? '행사 일정 상담 후 결정' : E.kdate(r.date) + ' · ' + r.hours + '시간 · ' + r.people + '명';
+      updateMiniSummary();
       renderQuoteSheet(r, purLabel(r.purpose));
       checkAvailability(false);
     }
     function headBlock(r){
       var pl = purLabel(r.purpose), notes = r.warnings.map(function(w){ return '<li>' + esc(w) + '</li>'; }).join(''), tips = r.notes.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('');
-      return '<div class="row between"><div class="eyebrow">Estimate</div><span class="tiny muted">' + esc(D.version) + '</span></div>'
+      return '<div class="rv-quote-heading"><h3>견적 내역</h3><span class="tiny muted">' + esc(D.version) + '</span></div>'
         + '<div class="rv-total"><span>공간 대관료<small>' + esc(D.vatNote) + '</small></span><b>' + esc(man(r.total)) + '</b></div>'
         + '<p class="small muted">' + esc(r.plan&&r.plan.unknownDate?'행사 일정 상담 후 결정':E.kdateY(r.date)) + ' · ' + esc(r.colLabel + ' 요금') + ' · ' + esc(r.range) + ' · ' + r.people + '명' + (pl ? ' · ' + esc(pl) : '') + '</p>'
         + '<details class="rv-lines"><summary>금액 구성 보기 <span class="muted">총액 ' + esc(won(r.total)) + ' · ' + esc(D.deposit.label) + ' ' + esc(won(r.deposit)) + ' 별도</span></summary><table class="est-lines"><tbody>' + lineRows(r) + '</tbody></table>' + (notes ? '<ul class="est-warn">' + notes + '</ul>' : '') + (tips ? '<ul class="est-notes">' + tips + '</ul>' : '') + '</details>';
@@ -461,7 +525,10 @@
       out('body').innerHTML = (cq && !cq.empty ? '<p class="rv-cat-note"><span class="badge badge-direct">출장뷔페</span> ' + esc(CC.parts(cq)) + ' · 예상 ' + esc(won(cq.total)) + ' <small class="muted">부가세 포함 · 대관료와 별도 · 예약 신청서에 함께 담깁니다</small></p>' : '')
         + '<button type="button" class="btn btn-primary btn-lg rv-go" data-act="reserve">이 구성으로 예약 상담 <span class="arrow">→</span></button>'
         + '<div class="rv-sub"><button type="button" class="btn btn-light btn-sm" data-act="pdf">전체 견적서 저장</button><button type="button" class="btn btn-light btn-sm" data-act="share">견적 링크 공유</button>' + (KAKAO ? '<a class="btn btn-kakao btn-sm" data-act="kakao" href="' + esc(KAKAO) + '" target="_blank" rel="noopener">카카오톡으로 문의</a>' : '') + '</div>'
-        + '<p class="rv-docs tiny muted">품의 자료 한 번에: <button type="button" class="linkish" data-act="pdf">견적서 PDF</button>' + (SPACE_ID === 'megaspot-gundae' ? ' · <a href="/assets/docs/megaspot-gundae-floorplan-v01.pdf" target="_blank" rel="noopener">실측 평면도 PDF</a>' : '') + ' · <a href="/assets/docs/megaspot-catering-guide.pdf" target="_blank" rel="noopener">출장뷔페 안내 PDF</a> · <a href="/assets/docs/megaspot-drinks-guide.pdf" target="_blank" rel="noopener">음료 안내 PDF</a></p>'
+        + '<div class="rv-docs"><b>참고 자료</b><ul>'
+        + (SPACE_ID === 'megaspot-gundae' ? '<li><a href="/assets/docs/megaspot-gundae-floorplan-v01.pdf" target="_blank" rel="noopener">실측 평면도 PDF <span aria-hidden="true">↗</span></a></li>' : '')
+        + '<li><a href="/assets/docs/megaspot-catering-guide.pdf" target="_blank" rel="noopener">출장뷔페 안내 PDF <span aria-hidden="true">↗</span></a></li>'
+        + '<li><a href="/assets/docs/megaspot-drinks-guide.pdf" target="_blank" rel="noopener">음료 안내 PDF <span aria-hidden="true">↗</span></a></li></ul></div>'
         + '<p class="tiny muted mt-2">' + (ON_INQUIRY ? '' : '예약/견적 문의 화면에서 지금 고른 조건 그대로 이어서 신청합니다. ') + '예약 신청은 결제가 아닙니다. 담당자가 일정을 확인한 뒤 확정 금액과 결제 방법을 안내드리고, 결제가 끝나면 예약이 확정됩니다.</p>'
         + (D.specialNote ? '<p class="rv-special"><span class="badge badge-rust">추가 협찬 · 할인</span>' + esc(D.specialNote) + '</p>' : '');
       paintAvailability();
@@ -555,7 +622,7 @@
         + '<div class="rv-sub mt-3">' + (KAKAO ? '<a class="btn btn-kakao btn-sm" data-act="kakao" href="' + esc(KAKAO) + '" target="_blank" rel="noopener">카카오톡으로 보내기</a>' : '') + '<button type="button" class="btn btn-light btn-sm" data-act="copy">내용 복사</button><button type="button" class="btn btn-light btn-sm" data-act="pdf">견적서 PDF</button><button type="button" class="btn btn-light btn-sm" data-act="ics">내 캘린더에 저장</button>' + (done.member ? '<a class="btn btn-light btn-sm" href="/mypage/">마이페이지</a>' : '') + '<button type="button" class="btn btn-ghost btn-sm" data-act="again">새로 계산</button></div>'
         + '<pre class="dr-pre mt-3" data-out="summary" hidden>' + esc(text) + '</pre>'
         + '</div>';
-      out('mini').hidden = true; syncMiniClass(); paintAvailability();
+      updateMiniSummary(); paintAvailability();
       out('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function icsDownload(){
@@ -580,7 +647,12 @@
     el.addEventListener('click', function(e){
       var b = e.target.closest('[data-act]'); if (!b) return;
       var act = b.dataset.act;
-      if (act === 'show' || act === 'review'){ out('result').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (act === 'show' || act === 'review'){
+        var result = out('result');
+        result.focus({preventScroll:true});
+        result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
       if (act === 'calendar' && M.reservations){
         read(); M.reservations.open(Object.assign(scheduleChoice(), {onSelect:applySchedule}));return;
       }
@@ -594,8 +666,8 @@
       if (act === 'reserve' && b.disabled)return;
       // 예약 신청서는 예약/견적 문의 화면 한 곳에서만 받습니다 (2026-11-24). 공간·요금 화면에서는 고른 조건 그대로 넘겨 이어서 신청합니다.
       if (act === 'reserve' && !ON_INQUIRY){ handoff(); return; }
-      if (act === 'reserve'){ phase = 'form'; paintForm(last || calc()); if (window.matchMedia('(max-width:959px)').matches) el.querySelector('.rv-apply').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (act === 'back'){ saveForm(); phase = 'calc'; paintResult(last || calc()); out('result').scrollIntoView({behavior:'smooth',block:'start'}); return; }
+      if (act === 'reserve'){ phase = 'form'; paintForm(last || calc()); updateMiniSummary(); if (window.matchMedia('(max-width:959px)').matches) el.querySelector('.rv-apply').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (act === 'back'){ saveForm(); phase = 'calc'; paintResult(last || calc()); updateMiniSummary(); out('result').scrollIntoView({behavior:'smooth',block:'start'}); return; }
       if (act === 'ics'){ if (done) icsDownload(); return; }
       if (act === 'again'){ phase = 'calc'; done = null; paintResult(calc()); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (act === 'submit') return;
@@ -645,7 +717,7 @@
         if (o.regular !== undefined) f('regular').checked = !!o.regular;
         if ((o.options && o.options.length) || o.regular){ var dm = el.querySelector('.rv-more'); if (dm) dm.open = true; }
         calc(); },
-      reserve: function(){ phase = 'form'; paintForm(last || calc()); },
+      reserve: function(){ phase = 'form'; paintForm(last || calc()); updateMiniSummary(); },
       draft: function(){ saveForm(); return {state:st,form:planFormDraft,fields:PLAN?PLAN.capture(el.querySelector('.plan-fields')):{}}; },
       calc: calc, state: function(){ return st; }, last: function(){ return last; }
     };
@@ -740,6 +812,7 @@
   function rerender(el, spaceId){
     if (!el || !el.parentNode) return null;
     if(M.eventPlan && M.pricing.estimator && M.pricing.estimator.draft) M.eventPlan.keep(M.pricing.estimator.draft());
+    stopMiniSummary(el);
     var fresh = el.cloneNode(false); fresh.innerHTML = ''; fresh.dataset.space = spaceId; delete fresh.dataset.ready;
     el.parentNode.replaceChild(fresh, el); init(fresh.parentNode || document); return fresh;
   }
