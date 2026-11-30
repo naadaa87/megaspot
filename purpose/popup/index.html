@@ -39,7 +39,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap">
-<link rel="stylesheet" href="/assets/css/site.css?v=00e06637e173">
+<link rel="stylesheet" href="/assets/css/site.css?v=6d757623b4a3">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Service","@id":"https://megaspot.kr/purpose/popup/#service","name":"건대 팝업·마켓·전시 공간 — 메가스팟 건대 1호","serviceType":"팝업·마켓·전시 공간 대관","description":"팝업스토어, 플리마켓, 소규모 전시를 건대입구 190평 메가스팟 건대 1호에서. 창가와 벽면을 따라 부스를 두고 가운데를 관람 동선으로. 반입 동선·전력 확인 뒤 기간에 맞춰 별도 할인 안내.","url":"https://megaspot.kr/purpose/popup/","provider":{"@id":"https://megaspot.kr/#org"},"areaServed":["서울특별시","광진구","건대입구"],"availableChannel":{"@type":"ServiceChannel","serviceUrl":"https://megaspot.kr/inquiry/?purpose=popup","availableLanguage":"ko"},"offers":{"@type":"Offer","priceCurrency":"KRW","price":"340000","description":"1시간 총 34만 원부터 · 낮 패키지 7시간 60만 원부터 (부가세 포함)","url":"https://megaspot.kr/spaces/megaspot-gundae/pricing/"}},{"@type":"WebPage","@id":"https://megaspot.kr/purpose/popup/#webpage","url":"https://megaspot.kr/purpose/popup/","name":"건대 팝업스토어·마켓·전시 공간 | 메가스팟 건대 1호 190평","description":"팝업스토어, 플리마켓, 소규모 전시를 건대입구 190평 메가스팟 건대 1호에서. 창가와 벽면을 따라 부스를 두고 가운데를 관람 동선으로. 반입 동선·전력 확인 뒤 기간에 맞춰 별도 할인 안내.","inLanguage":"ko","isPartOf":{"@id":"https://megaspot.kr/#website"},"about":{"@id":"https://megaspot.kr/spaces/megaspot-gundae/#venue"},"primaryImageOfPage":"https://megaspot.kr/assets/img/brand/og-gundae.jpg","dateModified":"2026-10-27"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"며칠짜리 팝업도 되나요?","acceptedAnswer":{"@type":"Answer","text":"네. 팝업·전시·행사·촬영은 성격과 기간에 맞춰 별도 할인을 안내합니다. 설치일·운영일·철수일을 나눠 알려 주시면 기간 전체 금액을 제안드립니다."}},{"@type":"Question","name":"집기 반입은 어떻게 하나요?","acceptedAnswer":{"@type":"Answer","text":"엘리베이터 규격과 동선을 확인한 뒤 들여옵니다. 전날 반입이나 사전 짐 보관이 필요하면 상담 때 말씀해 주세요."}},{"@type":"Question","name":"전력은 충분한가요?","acceptedAnswer":{"@type":"Answer","text":"부스 수와 사용 장비를 알려 주시면 전력 사용 가능 범위와 콘센트 위치를 확인해 안내합니다."}}]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"홈","item":"https://megaspot.kr/"},{"@type":"ListItem","position":2,"name":"어떤 모임","item":"https://megaspot.kr/purpose/"},{"@type":"ListItem","position":3,"name":"팝업·마켓·전시","item":"https://megaspot.kr/purpose/popup/"}]}]}</script>
 
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=20261104landscape2">
@@ -53,7 +53,14 @@
     <nav class="nav gnb-nav" aria-label="주요 메뉴">
       <a class="nav-primary" href="/spaces/megaspot-gundae/">건대 1호점</a>
       <a class="nav-primary" href="/spaces/megaspot-gundae-2/">건대 2호점</a>
-      <a class="nav-primary" href="/catering/#food-compare">식음료 서비스</a>
+      <details class="nav-group nav-primary" data-gnb-disclosure>
+        <summary class="nav-top">식음료 서비스</summary>
+        <div class="nav-menu">
+          <a href="/catering/"><b>출장뷔페</b><small>코스·바베큐·생맥주</small></a>
+          <a href="/reception/"><b>출장 케이터링</b><small>맞춤 구성 · 식사·다과·핑거푸드</small></a>
+          <a href="/cocktail/"><b>출장 칵테일</b><small>100~400잔 패키지 · 바텐더</small></a>
+        </div>
+      </details>
       <a class="nav-primary" href="/#help">이용 안내</a>
     </nav>
     <div class="gnb-actions">
@@ -84,10 +91,15 @@
     <section class="gnb-menu-group" aria-labelledby="gnb-menu-food">
       <h2 class="gnb-menu-title" id="gnb-menu-food">식음료·행사</h2>
       <div class="gnb-menu-links">
+        <details class="gnb-menu-disclosure" data-gnb-disclosure>
+          <summary>식음료 서비스</summary>
+          <div class="gnb-menu-links">
+            <a href="/catering/">출장뷔페</a>
+            <a href="/reception/">출장 케이터링</a>
+            <a href="/cocktail/">출장 칵테일</a>
+          </div>
+        </details>
         <a href="/catering/#food-compare">식음료 서비스 비교</a>
-        <a href="/catering/">출장뷔페</a>
-        <a href="/reception/">출장 케이터링</a>
-        <a href="/cocktail/">출장 칵테일</a>
         <a href="/mc/">사회자·강사 섭외</a>
         <a href="/planning/">행사 준비 대행</a>
       </div>
@@ -353,7 +365,7 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/site.js?v=a98b6039177c"></script>
+<script src="/assets/js/site.js?v=4857e21d51aa"></script>
 
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>

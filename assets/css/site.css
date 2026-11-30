@@ -176,8 +176,8 @@ table{border-collapse:collapse;width:100%}
 .logo.lg .en{font-size:44px}.logo.lg .ko{font-size:13px;margin-top:6px}
 .logo.inv{color:var(--chalk)}.logo.inv .ko{color:#B9BEC4}
 .nav{display:none;align-items:center;gap:4px}
-.nav a{padding:10px 14px;border-radius:var(--radius);font-weight:600;font-size:15px;color:var(--ink-2)}
-.nav a:hover,.nav a[aria-current="page"]{color:var(--graphite);background:var(--concrete-3)}
+.nav a,.nav summary.nav-top{padding:10px 14px;border-radius:var(--radius);font-weight:600;font-size:15px;color:var(--ink-2)}
+.nav a:hover,.nav a[aria-current="page"],.nav summary.nav-top:hover,.nav-group[open] > summary.nav-top{color:var(--graphite);background:var(--concrete-3)}
 .nav a[aria-current="page"]{box-shadow:inset 0 -2px 0 var(--cobalt)}
 .header-cta{display:none;align-items:center;gap:10px}
 .menu-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:1px solid var(--concrete);border-radius:var(--radius);padding:10px;background:#fff}
@@ -2274,13 +2274,13 @@ body.rs-dragging,body.rs-dragging *{user-select:none;-webkit-user-select:none;cu
    ========================================================================== */
 /* ---------- 머리말 드롭다운 ---------- */
 .nav-group{position:relative;display:flex;align-items:center}
-.nav .nav-top::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 0 3px 7px;opacity:.55;transition:transform .15s}
-.nav-group:hover .nav-top::after,.nav-group:focus-within .nav-top::after{transform:rotate(-135deg);margin-bottom:-1px}
+.nav .nav-top::after,.gnb-menu-disclosure > summary::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 0 3px 7px;opacity:.55;transition:transform .15s}
+.nav-group:not(details):is(:hover,:focus-within) .nav-top::after,.nav-group[open] > .nav-top::after,.gnb-menu-disclosure[open] > summary::after{transform:rotate(-135deg);margin-bottom:-1px}
 .nav-group.has-current > .nav-top{color:var(--graphite);box-shadow:inset 0 -2px 0 var(--cobalt)}
 .nav-menu{position:absolute;top:100%;left:-6px;min-width:252px;padding:8px;background:#fff;border:1px solid var(--concrete);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);display:none;z-index:60}
 .nav-menu::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
 .nav-menu.nav-menu-end{left:auto;right:-6px}
-.nav-group:hover .nav-menu,.nav-group:focus-within .nav-menu{display:grid;gap:2px}
+.nav-group:not(details):is(:hover,:focus-within) .nav-menu,.nav-group[open] .nav-menu{display:grid;gap:2px}
 .nav-group.closed .nav-menu{display:none}
 .nav .nav-menu a{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:9px 12px;border-radius:var(--radius);font-size:14px;white-space:normal;box-shadow:none;color:var(--graphite)}
 .nav .nav-menu a b{font-weight:700}
@@ -3241,7 +3241,7 @@ body :is(.card,.space-card,.prod-card,.purpose-card,.gq-card,.food-compare a,.ho
 .site-header.gnb-header .gnb-nav { display: none; align-items: center; gap: 8px; }
 .gnb-actions { align-items: center; gap: 8px; }
 .gnb-actions { display: flex; }
-.gnb-nav a, .gnb-booking-link {
+.gnb-nav a, .gnb-nav summary.nav-top, .gnb-booking-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -3285,6 +3285,25 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   font-size: 15px;
   line-height: 1.4;
 }
+[data-gnb-disclosure] > summary { list-style: none; cursor: pointer; }
+[data-gnb-disclosure] > summary::-webkit-details-marker { display: none; }
+.gnb-nav summary.nav-top { white-space: nowrap; }
+.gnb-menu-disclosure { min-width: 0; grid-column: 1 / -1; }
+.gnb-menu-disclosure > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 6px 12px 6px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 15px;
+  font-weight: 700;
+}
+.gnb-menu-disclosure > summary:hover, .gnb-menu-disclosure[open] > summary {
+  color: var(--cobalt-2);
+  background: var(--cobalt-soft);
+}
+.gnb-menu-disclosure > .gnb-menu-links { margin: 4px 0 4px 8px; }
 .gnb-menu-links a small { color: var(--ink-2); font-size: 12px; }
 .gnb-menu-links a:hover, .gnb-menu-links a[aria-current="page"] {
   color: var(--cobalt-2);

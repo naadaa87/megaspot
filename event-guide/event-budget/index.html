@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap">
-<link rel="stylesheet" href="/assets/css/site.css?v=00e06637e173">
+<link rel="stylesheet" href="/assets/css/site.css?v=6d757623b4a3">
 <link rel="stylesheet" href="/assets/css/platform.css?v=6f87226399b0">
 <link rel="stylesheet" href="/assets/css/hub.css?v=d6cb97edcad5">
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=20261104landscape2">
@@ -52,7 +52,14 @@
     <nav class="nav gnb-nav" aria-label="주요 메뉴">
       <a class="nav-primary" href="/spaces/megaspot-gundae/">건대 1호점</a>
       <a class="nav-primary" href="/spaces/megaspot-gundae-2/">건대 2호점</a>
-      <a class="nav-primary" href="/catering/#food-compare">식음료 서비스</a>
+      <details class="nav-group nav-primary" data-gnb-disclosure>
+        <summary class="nav-top">식음료 서비스</summary>
+        <div class="nav-menu">
+          <a href="/catering/"><b>출장뷔페</b><small>코스·바베큐·생맥주</small></a>
+          <a href="/reception/"><b>출장 케이터링</b><small>맞춤 구성 · 식사·다과·핑거푸드</small></a>
+          <a href="/cocktail/"><b>출장 칵테일</b><small>100~400잔 패키지 · 바텐더</small></a>
+        </div>
+      </details>
       <a class="nav-primary" href="/#help">이용 안내</a>
     </nav>
     <div class="gnb-actions">
@@ -83,10 +90,15 @@
     <section class="gnb-menu-group" aria-labelledby="gnb-menu-food">
       <h2 class="gnb-menu-title" id="gnb-menu-food">식음료·행사</h2>
       <div class="gnb-menu-links">
+        <details class="gnb-menu-disclosure" data-gnb-disclosure>
+          <summary>식음료 서비스</summary>
+          <div class="gnb-menu-links">
+            <a href="/catering/">출장뷔페</a>
+            <a href="/reception/">출장 케이터링</a>
+            <a href="/cocktail/">출장 칵테일</a>
+          </div>
+        </details>
         <a href="/catering/#food-compare">식음료 서비스 비교</a>
-        <a href="/catering/">출장뷔페</a>
-        <a href="/reception/">출장 케이터링</a>
-        <a href="/cocktail/">출장 칵테일</a>
         <a href="/mc/">사회자·강사 섭외</a>
         <a href="/planning/">행사 준비 대행</a>
       </div>
@@ -321,7 +333,7 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/site.js?v=a98b6039177c"></script>
+<script src="/assets/js/site.js?v=4857e21d51aa"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>
 </html>

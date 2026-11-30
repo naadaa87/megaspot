@@ -180,7 +180,24 @@
       if(best){ best.setAttribute('aria-current','page'); var grp=best.closest('.nav-group, .mnav-sec'); if(grp) grp.classList.add('has-current'); }
     });
     // 드롭다운 메뉴: Esc 로 닫기 (마우스를 올리거나 Tab 으로 들어가면 열립니다)
-    $$('.nav-group').forEach(function(g){ g.addEventListener('keydown', function(e){ if(e.key==='Escape'){ var t=$('.nav-top',g); g.classList.add('closed'); if(t) t.focus(); } }); g.addEventListener('mouseleave', function(){ g.classList.remove('closed'); }); g.addEventListener('focusout', function(e){ if(!g.contains(e.relatedTarget)) g.classList.remove('closed'); }); });
+    $$('.nav-group:not(details)').forEach(function(g){ g.addEventListener('keydown', function(e){ if(e.key==='Escape'){ var t=$('.nav-top',g); g.classList.add('closed'); if(t) t.focus(); } }); g.addEventListener('mouseleave', function(){ g.classList.remove('closed'); }); g.addEventListener('focusout', function(e){ if(!g.contains(e.relatedTarget)) g.classList.remove('closed'); }); });
+    $$('[data-gnb-disclosure]').forEach(function(group){
+      group.addEventListener('keydown', function(e){
+        if(e.key!=='Escape'||!group.open) return;
+        group.open=false;
+        $('summary', group).focus();
+        e.stopPropagation();
+      });
+    });
+    var dropdown=$('.gnb-nav [data-gnb-disclosure]');
+    if(dropdown){
+      document.addEventListener('click', function(e){
+        if(dropdown.open&&!dropdown.contains(e.target)) dropdown.open=false;
+      });
+      dropdown.addEventListener('focusout', function(e){
+        if(e.relatedTarget&&!dropdown.contains(e.relatedTarget)) dropdown.open=false;
+      });
+    }
     // contact placeholders
     $$('[data-phone]').forEach(function(el){ var d=CONFIG.phone.replace(/-/g,''); el.textContent=INTL?'+82 '+CONFIG.phone.replace(/^0/,''):CONFIG.phone; if(el.tagName==='A') el.href='tel:'+(INTL?'+82'+d.replace(/^0/,''):d); });
     initLangSwitch();
