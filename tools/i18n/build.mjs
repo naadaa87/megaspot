@@ -273,7 +273,7 @@ const PHOTO = {
   p18: ['/assets/img/gundae/m/p18.webp', '/assets/img/gundae/p18.jpg', 960, 720], p23: ['/assets/img/gundae/m/p23.webp', '/assets/img/gundae/p23.jpg', 960, 719],
   r24: ['/assets/img/gundae2/m/r24.webp', '/assets/img/gundae2/r24.jpg', 1200, 900], r25: ['/assets/img/gundae2/m/r25.webp', '/assets/img/gundae2/r25.jpg', 1200, 900],
   r26: ['/assets/img/gundae2/m/r26.webp', '/assets/img/gundae2/r26.jpg', 1200, 900], r27: ['/assets/img/gundae2/m/r27.webp', '/assets/img/gundae2/r27.jpg', 1200, 900],
-  r32: ['/assets/img/gundae2/m/r32-bright-furniture-layout.webp', '/assets/img/gundae2/r32-bright-furniture-layout.jpg', 1200, 900],
+  r33: ['/assets/img/gundae2/m/r33-side-furniture-layout.webp', '/assets/img/gundae2/r33-side-furniture-layout.jpg', 1200, 900],
 };
 function gallery(T) {
   const n = Object.keys(T.photos).length, big = n === 5 || n === 9;
@@ -316,7 +316,7 @@ function homeMain(L, D, V) {
 <section class="section">
   <div class="container">
     <div class="i-head"><h2 class="i-h2">${esc(T.hallsTitle)}</h2><p class="lead">${esc(T.hallsLead)}</p></div>
-    <div class="i-halls">${hallCard('g1', 'gundae-1/', 'v08', V.max1)}${hallCard('g2', 'gundae-2/', 'r32', V.max2)}</div>
+    <div class="i-halls">${hallCard('g1', 'gundae-1/', 'v08', V.max1)}${hallCard('g2', 'gundae-2/', 'r33', V.max2)}</div>
     <p class="i-note mt-3">${esc(T.both)}</p>
   </div>
 </section>
