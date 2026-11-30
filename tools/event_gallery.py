@@ -17,6 +17,25 @@ FAN_MEETING_PHOTOS = [
     (10, '팬미팅 포스터', '솔로 데뷔 3주년 팬미팅 안내 포스터'),
     (11, '팬미팅 간식 구성', '테이블에 준비된 김밥과 간식'),
     (12, '풍선으로 꾸민 창가', '창가와 천장에 설치한 노란 풍선 장식'),
+    (13, '풍선과 포토존 준비', '창가와 바닥에 풍선으로 준비한 포토존'),
+    (14, '객석과 스크린 전경', '객석 옆 중앙 통로와 대형 스크린을 함께 본 전경'),
+    (15, '연단과 무대 조명', '연단과 보라색 조명이 켜진 무대 옆 좌석'),
+    (16, '객석에서 본 팬미팅', '객석 테이블 너머로 본 팬미팅 진행 모습'),
+    (17, '팬미팅 홀 전체', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
+]
+TABLE_LIGHTING_ASSET_DIR = '/assets/img/events/20261127-table-lighting'
+TABLE_LIGHTING_PHOTOS = [
+    (1, '창가 원형 테이블 조명', '천장과 창가가 보이는 원형 테이블 조명 배치'),
+    (2, '스크린 앞 원형 테이블', '대형 스크린 앞 원형 테이블과 테이블 조명'),
+    (3, '사각 테이블 조명', '테이블 조명이 있는 사각 테이블과 주변 원형 테이블'),
+    (4, '사각 테이블 좌석 배치', '기둥 사이 사각 테이블과 기본 의자의 배치'),
+    (5, '보라색 조명과 원형 테이블', '보라색 조명이 켜진 홀의 원형 테이블'),
+    (6, '중앙 통로와 기본 좌석', '중앙 통로 양쪽으로 놓인 흰색 사각 테이블과 기본 의자'),
+    (7, '스크린 정면 좌석 배치', '대형 스크린을 정면으로 바라보는 사각 테이블 배치'),
+    (8, '홀 측면에서 본 가구 배치', '벽면 통로에서 본 사각 테이블과 기본 의자'),
+    (9, '대형 스크린과 기본 가구', '기둥 사이로 보이는 대형 스크린과 흰색 기본 가구'),
+    (10, '연단 옆 홀 전경', '연단과 보라색 연출 조명 옆으로 이어지는 기본 가구 배치'),
+    (11, '강연 공간과 전체 좌석', '연단과 넓은 통로, 창가까지 이어지는 테이블 배치'),
 ]
 FAN_MEETING_SOURCES = [
     ('Kelly · 현장 사진', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'),
@@ -51,8 +70,8 @@ RECENT_PHOTOS = [
     ('행사 공간과 동선', '스크린과 테이블 사이의 넓은 이동 공간'),
     ('현장 준비 중인 공간', '와인잔과 테이블을 준비한 실제 행사 현장'),
 ]
-CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=28033f05798c">'
-HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=28033f05798c">'
+CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c30a807ed29e">'
+HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=c30a807ed29e">'
 SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=d53d552cf0ab"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
@@ -78,25 +97,42 @@ PHOTOS = [(directory, i, title, alt)
           for directory, group in [(RECENT_ASSET_DIR,RECENT_PHOTOS),(FOLDER_ASSET_DIR,FOLDER_PHOTOS),(ASSET_DIR,ORIGINAL_PHOTOS)]
           for i,(title,alt) in enumerate(group,1)]
 
-def fan_meeting_gallery():
+def event_photo_grid(asset_dir, photos, featured):
     cards = {
-        i: f'<figure class="event-photo"><a href="{FAN_MEETING_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{FAN_MEETING_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
-        for i, title, alt in FAN_MEETING_PHOTOS
+        i: f'<figure class="event-photo"><a href="{asset_dir}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{asset_dir}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
+        for i, title, alt in photos
     }
-    featured = (2, 8, 12)
     preview = ''.join(cards[i] for i in featured)
     more = ''.join(card for i, card in cards.items() if i not in featured)
+    return preview, more
+
+def fan_meeting_gallery():
+    featured = (17, 13, 14)
+    preview, more = event_photo_grid(FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
     return f'''<!-- FAN_MEETING_GALLERY_START -->
 <div class="mt-5" id="fan-meeting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅">
   <h3 class="h-m">라키 데뷔 3주년 팬미팅</h3>
-  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 2026년 11월 28일 · 사진 {len(cards)}장</p>
+  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 2026년 11월 28일 · 사진 {len(FAN_MEETING_PHOTOS)}장</p>
   <div class="event-photo-grid">{preview}</div>
-  <details class="mt-3"><summary class="btn btn-light">사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
-  <p class="event-photo-sources tiny muted mt-3">사진 출처 · {sources}</p>
+  <details class="mt-3"><summary class="btn btn-light">사진 {len(FAN_MEETING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
+  <p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>
 </div>
 <!-- FAN_MEETING_GALLERY_END -->'''
+
+def table_lighting_gallery():
+    featured = (11, 1, 5)
+    preview, more = event_photo_grid(TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, featured)
+    return f'''<!-- TABLE_LIGHTING_GALLERY_START -->
+<div class="mt-5" id="table-lighting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 기본 가구와 조명 배치">
+  <h3 class="h-m">기본 가구와 조명 배치</h3>
+  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 사진 {len(TABLE_LIGHTING_PHOTOS)}장</p>
+  <div class="event-photo-grid">{preview}</div>
+  <details class="mt-3"><summary class="btn btn-light">사진 {len(TABLE_LIGHTING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
+</div>
+<!-- TABLE_LIGHTING_GALLERY_END -->'''
+
 
 def event_gallery_section():
     featured = [(ASSET_DIR, 5), (FOLDER_ASSET_DIR, 4), (FOLDER_ASSET_DIR, 2)]
@@ -114,6 +150,7 @@ def event_gallery_section():
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
     {fan_meeting_gallery()}
+    {table_lighting_gallery()}
     <div class="mt-5" data-event-gallery>
       <h3 class="h-m">다른 행사 사진</h3>
       <p class="small muted mt-1 mb-3">홀 전체, 스크린, 뷔페가 행사에서 어떻게 쓰이는지 사진 {len(PHOTOS)}장으로 확인하세요.</p>
@@ -193,6 +230,12 @@ def build_second_venue():
         if controls_end not in page:
             raise ValueError('Second venue gallery insertion point missing')
         page = page.replace(controls_end, controls_end + '\n\n' + fan_meeting_gallery(), 1)
+    lighting_end = '<!-- FAN_MEETING_GALLERY_END -->'
+    if '<!-- TABLE_LIGHTING_GALLERY_START -->' in page:
+        page = re.sub(r'<!-- TABLE_LIGHTING_GALLERY_START -->.*?<!-- TABLE_LIGHTING_GALLERY_END -->',
+                      lambda _: table_lighting_gallery(), page, flags=re.S)
+    else:
+        page = page.replace(lighting_end, lighting_end + '\n\n' + table_lighting_gallery(), 1)
     if '/assets/css/event-gallery.css?' not in page:
         page = page.replace('</head>', CSS_LINK + '\n</head>')
     if '/assets/js/event-gallery.js?' not in page:
