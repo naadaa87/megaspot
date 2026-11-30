@@ -1243,7 +1243,7 @@
       if(rec.request_note||rec.note)rows.push(['요청·안내',[rec.request_note,rec.note].filter(Boolean).join(' · ')]);
       return rows;
     }
-    return window.MEGASPOT_FOOD_SERVICES.rows(Object.assign({},value,{kind:row.kind,amount:row.amount,included:true}),true)
+    return quoteFoodRows(Object.assign({},value,{kind:row.kind,amount:row.amount,included:true}),true)
       .filter(function(r){return r[0]!=='진행 상태'&&r[0]!==foodLabels[row.kind]+' 금액';});
   }
   function quoteVatNote(){ return Q.foodOnly?'부가세 10% 포함': R && R.extras.some(function(x){ return (x.kind==='reception'&&!(x.reception&&x.reception.vat_excluded))||(x.kind==='cocktail'&&!(x.cocktail&&x.cocktail.vat_excluded)); })?'공간·뷔페 부가세 포함 · 미확정 식음료 부가세 확인 필요':R&&R.extras.some(function(x){return x.kind==='cocktail';})?'부가세 포함 (칵테일 판매가 + 부가세 10% 반영)':D.vatNote; }
@@ -1595,6 +1595,12 @@
     if(!row.catering||!window.MEGASPOT_FOOD_SERVICES.isRow('catering',row)) return null;
     return Object.assign({},row.catering,{kind:'catering',amount:row.amount,included:true});
   }
+  var buffetPolicyLabels=['세팅','식사·철수','식기류'];
+  function quoteFoodRows(service,showAmount){
+    var rows=window.MEGASPOT_FOOD_SERVICES.rows(service,showAmount);
+    if(service.kind!=='catering'||Number(service.amount)>0)return rows;
+    return rows.filter(function(row){return !buffetPolicyLabels.includes(row[0]);});
+  }
   function foodCancellationLines(terms){
     if(!terms)return [];
     return [terms.cancellation?['전체 취소 조건',terms.cancellation]:null,
@@ -1650,8 +1656,8 @@
       var buffet=quoteBuffet(x);
       if(!buffet){ L.push(x.label+' '+amount); return; }
       L.push('출장뷔페 '+amount+' (부가세 포함)');
-      window.MEGASPOT_FOOD_SERVICES.rows(buffet,false).forEach(function(row){
-        if(row[0]==='코스 · 식사 인원'||row[0]==='추가 구성') L.push('  · '+row[0]+': '+row[1]);
+      quoteFoodRows(buffet,false).forEach(function(row){
+        if(row[0]==='코스 · 식사 인원'||row[0]==='추가 구성'||buffetPolicyLabels.includes(row[0])) L.push('  · '+row[0]+': '+row[1]);
       });
     });
     L.push('--------------------');
@@ -1698,7 +1704,7 @@
       var service=quoteBuffet(x)||(x.kind==='cocktail'&&x.cocktail?{...x.cocktail,kind:'cocktail',amount:x.amount,included:true}:null);
       var rec=x.kind==='reception'&&window.MEGASPOT_RECEPTION_CALC.forDocument(x.reception,x.amount),detail='';
       if(rec){detail=(rec.provider==='cafefriends'?'케이터링 ':'식사 ')+(rec.people?rec.people+'명':'인원 상담')+' · '+rec.formatName;if(rec.unitPrice!=null)detail+='\n1인 '+won(rec.unitPrice)+' × '+rec.people+'명 = '+won(rec.food);if(rec.fee!=null)detail+='\n'+rec.feeName+' '+won(rec.fee);if(rec.price_basis==='manual')detail+='\n직접 입력한 1인 금액 기준';if(rec.price_basis==='budget')detail+='\n예산 기준 예상 금액 · 메뉴·제공량 상담 후 확정';if(rec.menuNames&&rec.menuNames.length)detail+='\n희망 메뉴: '+rec.menuNames.join(', ');detail+=rec.vat_excluded===true?(rec.supply!=null&&rec.vat!=null?'\n공급가액 '+won(rec.supply)+' + 부가세 10% '+won(rec.vat)+' · 부가세 포함':'\n부가세 포함'):'\n이전 저장 금액 · 부가세 조건 확인 필요';}
-      if(service)detail=window.MEGASPOT_FOOD_SERVICES.rows(service,true).map(function(r){return r[0]+': '+r[1];}).join('\n');
+      if(service)detail=quoteFoodRows(service,true).map(function(r){return r[0]+': '+r[1];}).join('\n');
       rows+='<tr><td>'+esc(rec?'케이터링 · '+rec.courseName:service?(service.kind==='catering'?'출장뷔페':'출장 칵테일'):x.label)+'</td><td>'+esc(detail).replace(/\n/g,'<br>')+'</td><td>'+(x.amount<0?'−'+esc(won(-x.amount)):esc(won(x.amount)))+'</td></tr>';
     });
     if(Q.receptionRequested&&Q.reception_request&&Q.reception_request.total==null){var pending=Q.reception_request;rows+='<tr><td>케이터링 상담 구성</td><td>'+esc((pending.courseName||'맞춤 구성')+' · '+(pending.people?pending.people+'명':'인원 상담')+' · '+pending.formatName+(pending.menuNames&&pending.menuNames.length?'\n희망 메뉴: '+pending.menuNames.join(', '):'')+(pending.request_note?'\n요청: '+pending.request_note:'')).replace(/\n/g,'<br>')+'</td><td>상담 후 견적<br><small>합계 미포함</small></td></tr>';}
@@ -1763,10 +1769,13 @@
   // 가격·메뉴는 홈페이지와 같은 assets/js/data/catering.js(고객 안내 판매가, 부가세 별도)를 씁니다.
   // 발주처 연락처와 1인 수수료는 서버 settings 표(settings/catering)에만 저장해 홈페이지 파일에는 남기지 않습니다.
   var CC=window.MEGASPOT_CATERING_CALC||null, CD=CC?CC.data:null, CSET=null;
+  var CT_POLICY=window.MEGASPOT_FOOD_SERVICES.cateringPolicy;
+  var CT_GUIDE=[CT_POLICY.setup,CT_POLICY.meal+' '+CT_POLICY.clearing,CT_POLICY.tableware];
   function blankCT(){ return { ref:'', space:DEFAULT_SPACE, customer:'', phone:'', date:'', time:'', rent:'', people:60, course:'classic', bbq:'', beer:0, soju:0, fee:CD?CD.delivery.fee:100000, note:'', target:null, oref:'', order:null, status:'pending' }; }
   var CT=blankCT();
   var CT_CHECK=[
-    ['행사 날짜·대관 시간','세팅·수거도 대관 시간 안에서 합니다. 식사 시작 전에 세팅할 시간이 있는지 확인'],
+    ['세팅·식사·철수 시간',CT_GUIDE[0]+' '+CT_GUIDE[1]+' 메가스팟 대관 시 세팅부터 철수까지 대관 시간 안에 들어가는지 확인'],
+    ['기본 식기류',CT_POLICY.tableware],
     ['식사 인원','소규모 베이직·스페셜은 20~29명은 20인 코스 단가, 30~39명은 30인 코스 단가로 계산. 베이직~시그니처는 40인부터, VIP 스페셜은 50인부터'],
     ['예산·행사 성격 → 코스 추천','식사 위주면 베이직·클래식, 손님 대접이면 프리미엄 이상'],
     ['밥·국 선택 (택1 메뉴)','볶음밥/영양찰밥, 국 종류 등 코스 메뉴의 택1 항목'],
@@ -1784,7 +1793,8 @@
     return [
       ['가격이 얼마인가요?', '출장뷔페는 1인 '+won(lo)+'(베이직)부터 '+won(hi)+'(VIP 스페셜)까지 있습니다. 소규모 코스는 '+small.map(function(x){return x.name+' ('+CC.priceText(x)+')';}).join(', ')+'입니다. 20~29명은 20인 코스 단가, 30~39명은 30인 코스 단가에 실제 인원을 곱합니다. 금액은 부가세 별도이고, 주문 1건마다 출장·세팅비 '+fee+'이 더해집니다. 코스별 메뉴와 예상 금액은 megaspot.kr/catering/ 에서 바로 확인하실 수 있습니다.'],
       ['몇 명부터 되나요?', '출장뷔페는 20인부터 주문할 수 있습니다. 소규모 베이직·스페셜은 20~39명까지 실제 인원에 해당 구간 단가를 곱해 계산합니다. 40인부터는 베이직~시그니처 코스, 50인부터는 VIP 스페셜까지 고르실 수 있습니다. 20인보다 적은 모임은 외부 음식이나 배달 음식을 가져오셔도 괜찮습니다.'],
-      ['세팅은 언제 하나요?', '세팅과 수거도 대관 시간 안에서 진행합니다. 식사 시작 전에 뷔페를 차릴 시간이 필요해서, 대관 시작 시간을 식사 시간보다 앞으로 잡아 주시면 좋습니다. 코스와 인원에 맞춰 필요한 시간을 함께 안내드릴게요.'],
+      ['세팅과 식사는 몇 시간인가요?', CT_GUIDE[0]+' '+CT_GUIDE[1]+' 메가스팟을 대관할 때는 세팅부터 철수까지 대관 시간에 포함해 주세요.'],
+      ['식기류도 제공되나요?', CT_POLICY.tableware],
       ['메뉴를 바꿀 수 있나요?', '코스 안의 택1 메뉴(밥·국 등)는 고르실 수 있고, 계절과 식재료 수급에 따라 일부 메뉴는 같은 급의 다른 요리로 바뀔 수 있습니다. 알레르기나 피해야 할 재료가 있으면 미리 알려 주세요. 최대한 맞춰 준비하겠습니다.'],
       ['남은 음식 포장되나요?', '위생 문제로 남은 음식은 포장해 드리지 않는 것이 원칙입니다. 음식물 쓰레기와 그릇·집기는 수거할 때 함께 정리합니다.'],
       ['인원이 바뀌면요?', '최종 인원은 행사 전에 한 번 더 확인드리고, 바뀐 인원으로 금액을 다시 안내드립니다. 식재료 준비가 시작된 뒤에는 인원을 줄이거나 취소할 때 비용이 생길 수 있어요.'],
@@ -1843,6 +1853,7 @@
       +'<table class="q-table"><tbody>'+rows+'</tbody><tfoot><tr><td>공급가</td><td>'+esc(won(r.supply))+'</td></tr><tr><td>부가세 10%</td><td>'+esc(won(r.vat))+'</td></tr>'
       +'<tr class="sum"><td>합계 <small>부가세 포함</small></td><td>'+esc(won(r.total))+'</td></tr>'
       +(c?'<tr><td>1인당 <small>계산 기준 '+r.billPeople+'명</small></td><td>약 '+esc(won(Math.round(r.perPerson/100)*100))+'</td></tr>':'')+'</tfoot></table>'
+      +(c&&CT.status!=='cancelled'?'<section class="mt-2"><h3 class="h-s">출장뷔페 이용 안내</h3><ul class="q-notes">'+CT_GUIDE.map(function(line){return '<li>'+esc(line)+'</li>';}).join('')+'</ul></section>':'')
       +(r.warn.length?'<ul class="q-notes">'+r.warn.map(function(w){ return '<li>'+esc(w)+'</li>'; }).join('')+'</ul>':'')
       +(CT.fee!==CD.delivery.fee?'<p class="tiny muted mt-1">출장·세팅비를 기본값('+esc(won(CD.delivery.fee))+')에서 '+esc(won(CT.fee))+'(으)로 바꿨습니다.</p>':'');
     ctInternal();
@@ -1890,8 +1901,11 @@
     if(c && c.live && r.billPeople>=CC.liveMin(c)) L.push('· '+CC.liveMin(c)+'인 이상이라 즉석 코너('+c.live.replace(/ — .*/,'')+')가 함께 운영됩니다.');
     if(CT.note){ L.push(''); L.push('· 요청: '+CT.note); }
     L.push('');
-    if(c) L.push('코스 메뉴는 여기서 보실 수 있습니다: https://megaspot.kr/catering/#course-'+c.id);
-    L.push('세팅·수거도 대관 시간 안에서 진행되고, 공간 대관료는 별도입니다. 최종 인원은 행사 전에 한 번 더 확인드리겠습니다.');
+    if(c&&CT.status!=='cancelled'){
+      L.push(...CT_GUIDE,'','코스 메뉴는 아래에서 확인하실 수 있습니다.','https://megaspot.kr/catering/#course-'+c.id);
+    }
+    if(!CT.standaloneQuote?.foodOnly&&CT.target?.space_id!=='food-only') L.push('메가스팟을 대관할 때는 세팅부터 철수까지 대관 시간에 포함해 주세요. 공간 대관료는 별도입니다.');
+    L.push('최종 인원은 행사 전에 한 번 더 확인드리겠습니다.');
     return L.join('\n');
   }
   function ctMenuText(){
@@ -1916,6 +1930,7 @@
       var courseLine=v&&v.lines.find(function(x){return x.key==='course';}),tierPrice=courseLine?courseLine.vendor:null,unit=tierPrice===null?null:tierPrice/r.billPeople;
       L.push('· 코스: '+(codes[c.id]||c.name)+' '+r.billPeople+'명'+(c.kind==='flat'?' ('+(r.billPeople>c.tiers[1].people?'공급가 확인 필요':'정액 '+(tierPrice===null?'공급가 미입력':won(tierPrice)))+')':' (1인 '+(unit===null?'공급가 미입력':won(unit))+')'));
       if(CT.people && CT.people!==r.billPeople) L.push('  (실제 인원 '+CT.people+'명)');
+      if(CT.status!=='cancelled') CT_GUIDE.forEach(function(line){L.push('· '+line);});
     }
     if(c&&c.tierPeople) L.push('· 코스 기준: '+c.tierPeople+'인 메뉴 · 실제 제공 '+r.billPeople+'명');
     if(r.bbq) L.push('· 바베큐: '+r.bbq.size+' (실내형 완제품)');

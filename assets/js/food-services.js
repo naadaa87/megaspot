@@ -2,6 +2,12 @@
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.MEGASPOT_FOOD_SERVICES=factory();})(typeof window!=='undefined'?window:globalThis,function(){
   'use strict';
   var types=['catering','cocktail'];
+  var cateringPolicy={
+    setup:'식사 시작 2시간 전부터 행사 진행에 방해되지 않도록 순차적으로 세팅합니다.',
+    meal:'식사 시간은 시작부터 최대 3시간입니다.',
+    clearing:'식사가 끝나면 모든 식기류와 기물을 철수합니다.',
+    tableware:'접시, 그릇, 수저, 젓가락 등 식사에 필요한 모든 식기류를 기본으로 제공합니다.'
+  };
   function amount(kind,value){if(!value||value.status==='cancelled'||value.removed)return 0;return Math.max(0,Number(kind==='cocktail'?(value.vat_excluded===true?value.total:value.price):value.total)||0);}
   function key(kind,value){if(!value)return '';var fields=kind==='catering'?['course','people','bill_people','tier_people','bbq','beer','soju','fee','total','status','note','meal_time','removed']:['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','pricing_version','pricing_revision','menus','nonalcohol','note','status','removed'];return JSON.stringify(fields.map(function(k){var v=value[k];return k==='status'?(v||'pending'):k==='soju'?(Number(v)||0):v==null?'':v;}));}
   function isRow(kind,row){return row.kind===kind||(kind==='catering'&&/^출장뷔페 ·/.test(row.label||''));}
@@ -31,9 +37,12 @@
       var parts=[value.bbq_name?'바베큐 '+value.bbq_name:'',value.beer?'생맥주 '+value.beer+'통':'',value.soju?'소주 '+value.soju+'병':'',value.meal_time?'식사 '+value.meal_time:''].filter(Boolean);if(parts.length)out.push(['추가 구성',parts.join(' · ')]);
     }else{out.push(['패키지',value.cups+'잔']);var names=value.menu_names||(value.menus||[]).map(function(id){return typeof window!=='undefined'&&window.MEGASPOT_COCKTAIL_CALC?window.MEGASPOT_COCKTAIL_CALC.names[id]||id:id;});if(names.length)out.push(['희망 메뉴',names.join(', ')]);if(value.nonalcohol)out.push(['논알코올','논알코올 구성 상담']);}
     var cancelled=value.status==='cancelled'||value.removed;out.push(['진행 상태',cancelled?'취소 · 합계 제외':value.status==='confirmed'?'확정':'대기']);
+    if(!cancelled&&kind==='catering'&&(value.course||value.course_name)){
+      out.push(['세팅',cateringPolicy.setup],['식사·철수',cateringPolicy.meal+' '+cateringPolicy.clearing],['식기류',cateringPolicy.tableware]);
+    }
     if(!cancelled){var included=value.included?'확정 금액에 포함':'확정 금액과 별도 · 합계 미포함';if(show!==false){out.push([label+' 금액',(value.amount==null?'상담 후 견적':won(value.amount))+' · '+included+(kind==='cocktail'?(value.vat_excluded===true?' · 부가세 포함':' · 이전 저장 금액 · 부가세 조건 확인 필요'):' · 부가세 포함')]);if(kind==='cocktail'&&value.vat_excluded===true)out.push(['판매가 · 부가세','판매가 '+won(value.price)+(value.bartender_fee!=null?' + 바텐더 출장 및 제조 '+won(value.bartender_fee):'')+' (부가세 별도) + 부가세 '+won(value.vat)]);if(kind==='catering'&&value.supply!=null&&value.vat!=null)out.push(['산출 내역','공급가 '+won(value.supply)+(value.fee!=null?' (출장·세팅비 '+won(value.fee)+' 포함)':'')+' + 부가세 '+won(value.vat)]);}else out.push(['확정 범위',included]);}
     if(value.note)out.push(['요청·안내',value.note]);return out;
   }
   function documentRows(doc){var out=[];(doc.food_services||[]).forEach(function(value){rows(value,doc.show_amount).forEach(function(row){out.push([(value.kind==='catering'?'출장뷔페 ':'칵테일 ')+row[0],row[1]]);});});return out;}
-  return {publicCocktail:publicCocktail,types:types,amount:amount,key:key,isRow:isRow,extra:extra,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
+  return {publicCocktail:publicCocktail,types:types,cateringPolicy:cateringPolicy,amount:amount,key:key,isRow:isRow,extra:extra,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
 });

@@ -10,6 +10,7 @@ import {receptionAdmin} from '../functions/api/_reception.js';
 import {buildFoodPdf} from '../functions/api/_food_pdf.js';
 import {onRequestGet as cateringPublic} from '../functions/api/catering/pricing.js';
 import {onRequestGet as receptionPublic} from '../functions/api/reception/pricing.js';
+import F from '../assets/js/food-services.js';
 function change(config,id,price,cost){return {...config,rows:config.rows.map(r=>r.id===id?{...r,sale_price:price,...(cost===undefined?{}:{vendor_supply:cost})}:r)};}
 for(const service of ['catering','reception']){
  test(service+': private supplier editor, validation, persistence, conflicts and public price privacy',async()=>{
@@ -66,7 +67,8 @@ test('both small tiers retain flat prices and copy the Basic menu and supplier c
 
   const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   const ctx = vm.createContext({ window: {}, CT: { space: 'megaspot-gundae' }, CSET: settings.value,
-    ctVendorLines: () => null, spaceName: () => '건대 1호', spaceOk: id => id, M: { CONFIG: {} } });
+    CT_GUIDE: Object.values(F.cateringPolicy), ctVendorLines: () => null,
+    spaceName: () => '건대 1호', spaceOk: id => id, M: { CONFIG: {} } });
   for (const file of ['assets/js/data/catering.js', 'assets/js/catering-calc.js']) vm.runInContext(source(file), ctx);
   ctx.CC = ctx.window.MEGASPOT_CATERING_CALC;
   ctx.CD = ctx.CC.data;

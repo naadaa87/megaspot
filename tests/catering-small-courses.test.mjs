@@ -71,6 +71,7 @@ test('real administrator copies select the correct menu, tier and supplier amoun
  const pricing=await readFoodPricing(f.env,'catering'),settings=await f.api('settings/catering');
  const ctx=browser(publicFoodPricing(pricing));
  Object.assign(ctx,{CC:ctx.window.MEGASPOT_CATERING_CALC,CSET:settings.value,E:{kdateY:x=>x},spaceName:()=> '건대 1호',spaceOk:x=>x,M:{CONFIG:{}},custParts:x=>[x,'']});
+ ctx.CT_GUIDE=Object.values(F.cateringPolicy);
  ctx.CD=ctx.CC.data;ctx.won=ctx.CC.won;ctx.window.MEGASPOT_FOOD_ADMIN_PRICES={catering:pricing.rows};
  const admin=source('assets/js/pages/admin.js');
  for(const name of ['ctVendorLines','ctCustText','ctMenuText','ctOrderText']){
@@ -86,6 +87,7 @@ test('real administrator copies select the correct menu, tier and supplier amoun
   assert(menu.includes(course==='small-basic'?'소규모 베이직':'소규모 스페셜'));
   assert(menu.includes('식사 '+people+'명'));
   assert(customer.includes(ctx.won(ctx.CR.total)));
+  for(const rule of Object.values(F.cateringPolicy)){assert(customer.includes(rule));assert(order.includes(rule));}
   assert(customer.includes((people<30?20:30)+'인 코스 단가 × '+people+'명'));
   assert(order.includes((course==='small-basic'?'소수 베이직':'소수 스페셜')+' '+people+'명'));
   assert.doesNotMatch(order,/공급가 미입력|공급가 확인 필요/);
@@ -95,6 +97,18 @@ test('real administrator copies select the correct menu, tier and supplier amoun
    assert(menu.includes(people<30?'계절과일모둠3종':'계절과일모둠4종'));
    assert.equal(menu.includes('연어스테이크&크림소스'),people>=30);
   }
+ }
+});
+
+test('buffet service terms agree between public guidance and selected confirmations',()=>{
+ const publicPage=source('catering/index.html');
+ const confirmed={kind:'catering',course:'classic',people:60,status:'confirmed'};
+ const policyRows=value=>F.documentRows({food_services:[value],show_amount:false}).flat().join(' ');
+ for(const rule of Object.values(F.cateringPolicy)){
+  assert(publicPage.includes(rule));
+  assert(policyRows(confirmed).includes(rule));
+  assert(!policyRows({...confirmed,status:'cancelled'}).includes(rule));
+  assert(!policyRows({...confirmed,course:'',beer:1}).includes(rule));
  }
 });
 
