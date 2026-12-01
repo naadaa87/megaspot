@@ -160,7 +160,6 @@
 .venue-faq .acc .body { max-width: 68ch; }
 
 @media (max-width: 999px) {
-  .page-space:has(.venue-section-nav) .venue-contact-bar { display: none; }
   /* Keep only one bottom bar visible while switching into or out of the quote. */
   .page-space:has(.venue-section-nav) .quick-bar { transition: none; }
   .page-space:has(.venue-section-nav) .quick-bar.off,
@@ -186,20 +185,6 @@
   }
   .page-space:has(.venue-section-nav) .venue-hero-gallery .gallery > button:nth-child(n + 4) { display: none; }
 }
-@media (min-width: 1000px) {
-  .page-space:has(.venue-section-nav) {
-    --venue-contact-clearance: calc(var(--venue-contact-bottom) + 80px);
-  }
-  .page-space:has(.venue-section-nav) .venue-contact-bar {
-    grid-template-columns: minmax(0, 1fr);
-    width: max-content;
-    max-width: calc(100% - 48px);
-    padding: 8px;
-    margin: 0 auto;
-  }
-  .page-space:has(.venue-section-nav) .venue-contact-bar .btn { min-height: 48px; }
-}
-
 .venue-event-album {
   border-block-start: 1px solid var(--concrete-2);
 }

@@ -465,18 +465,6 @@
     $$('.meet-tabs a').forEach(function(a){ var also=(a.getAttribute('data-also')||'').split(/\s+/).filter(Boolean);
       if(a.pathname===location.pathname||also.indexOf(location.pathname)>=0) a.setAttribute('aria-current','page'); });
   }
-  function initVenueContact(){
-    var link=$('.venue-contact-bar a[href="#estimate"]'), target=$('#estimate');
-    if(!link||!target) return;
-    link.addEventListener('click',function(e){
-      if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey) return;
-      e.preventDefault();
-      if(location.hash!==link.hash) history.pushState(history.state,'',link.hash);
-      target.focus({preventScroll:true});
-      // Long smooth scrolls can stop early while gallery content is still being laid out.
-      target.scrollIntoView({behavior:'instant',block:'start'});
-    });
-  }
   function initQuickBar(){
     var skip=/^\/(admin|order|login|signup|mypage|confirm|my-booking)\//.test(location.pathname) || /^\/meetups\/(manage|new|view)\//.test(location.pathname) || /^\/spaces\/listing\//.test(location.pathname) || /^\/host\/register\//.test(location.pathname) || document.body.classList.contains('page-admin') || document.body.classList.contains('page-inquiry');
     if(!skip){
@@ -529,5 +517,5 @@
 
   function initToastRegion(){ if(!toastEl){ toastEl=document.createElement('div'); toastEl.className='toast'; toastEl.setAttribute('role','status'); toastEl.setAttribute('aria-live','polite'); document.body.appendChild(toastEl); } }
 
-  document.addEventListener('DOMContentLoaded', function(){ initHeader(); initAccount(); initSubnav(); initMeetTabs(); initVenueContact(); initQuickBar(); initBottomClearance(); initToastRegion(); initAds(); });
+  document.addEventListener('DOMContentLoaded', function(){ initHeader(); initAccount(); initSubnav(); initMeetTabs(); initQuickBar(); initBottomClearance(); initToastRegion(); initAds(); });
 })();
