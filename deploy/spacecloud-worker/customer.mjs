@@ -35,8 +35,8 @@ async function choose(page,entry,kind) {
     : '패키지로 예약하기';
   await (await visible(page.getByText(label,{exact:true}))).click();
 }
-function packagePeriod(name) {
-  const match=name.match(/(\d{1,2})(?::00)?\s*[~–-]\s*(\d{1,2})(?::00)?\s*시/);
+export function packagePeriod(name) {
+  const match=name.match(/(\d{1,2})(?::00)?\s*(?:시\s*)?[~–-]\s*(\d{1,2})(?::00)?\s*시/);
   if(!match)return null;
   const start=Number(match[1]),end=Number(match[2]);
   return start<24&&end<=24&&start!==end?[start,end<start?end+24:end]:null;
