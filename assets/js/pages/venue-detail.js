@@ -5,7 +5,7 @@
   if (!estimate) return;
 
   const quickLinks = '.gnb-date-link, .quick-bar .qb-main';
-  const sectionLinks = '.venue-section-nav a, .plan-service-links a';
+  const sectionLinks = '.venue-section-nav a';
   const quoteLabel = '날짜·견적 확인';
 
   function setQuoteLinks() {

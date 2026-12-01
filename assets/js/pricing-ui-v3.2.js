@@ -346,7 +346,6 @@
       + '<div class="rv"><div class="rv-form">'
       + '<div class="rv-head"><div><div class="eyebrow">Reserve</div><h3>예약/견적 문의</h3></div><p class="small muted">시간 · 날짜 · 인원만 고르면 금액이 바로 나옵니다. 그대로 예약을 신청하면 담당자가 일정을 확인하고 결제를 안내해 드립니다.</p></div>'
       + (retiredLink ? '<p class="plan-attention hint" role="status">종일 대관 할인 접수가 종료되었습니다. 현재 이용 가능한 시간이나 패키지를 선택해 주세요.</p>' : '')
-      + (PLAN?'<nav class="plan-service-links" aria-label="행사 준비 단계"><a href="#event-food">식음료 더하기 ↓</a><a href="#event-visit">답사 신청 ↓</a></nav>':'')
       // ① 시간
       + '<section class="rv-step"><h4><span>1</span>이용 시간</h4>'
       + '<div class="rv-time"><div class="f"><label for="' + pid + '-start">시작</label><select class="select" id="' + pid + '-start" name="start">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
