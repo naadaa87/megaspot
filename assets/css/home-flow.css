@@ -158,7 +158,6 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-gallery-venue-head { margin-bottom: clamp(20px, 3vw, 32px); }
 .home-gallery-venue-head p { margin-top: 8px; color: var(--ink-2); }
 @media (max-width: 420px) { .home-gallery-venue-head p { min-block-size: 2lh; } }
-.home-gallery-venue #fan-meeting-gallery { margin-top: 0; }
 
 .home-gallery-more { margin-top: 24px; border: 1px solid var(--concrete-2); border-radius: var(--radius-lg); background: var(--white); }
 .home-gallery-more > summary { min-height: 52px; padding: 16px 20px; cursor: pointer; color: var(--cobalt-2); font-weight: 700; }

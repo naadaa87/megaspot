@@ -3341,7 +3341,13 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 }
 
 @media (min-width: 1100px) {
-  .site-header.gnb-header .gnb-nav { display: flex; }
+  .site-header.gnb-header > .container {
+    display: grid;
+    grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr);
+  }
+  .gnb-header .logo { justify-self: start; }
+  .site-header.gnb-header .gnb-nav { display: flex; justify-self: center; }
+  .gnb-actions { justify-self: end; }
   .gnb-header .gnb-booking-link { display: inline-flex; padding-inline: 8px; }
   .site-header.gnb-header .lang-btn { padding: 0 10px; }
   .site-header.gnb-header .lang-btn span { display: inline; }
