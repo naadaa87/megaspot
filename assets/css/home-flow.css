@@ -124,6 +124,7 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-options-content > p a { color: var(--cobalt-2); font-weight: 700; }
 
 .page-home #event-gallery { padding-block: var(--home-section-space); }
+.page-home #event-gallery .section-head { margin-bottom: clamp(16px, 2vw, 24px); }
 .home-gallery-nav {
   display: inline-grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -153,9 +154,10 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
   background: var(--white);
   border-radius: var(--radius-lg);
 }
-.home-gallery-venue + .home-gallery-venue { margin-top: clamp(28px, 5vw, 64px); }
+.home-gallery-venue:not([hidden]) + .home-gallery-venue:not([hidden]) { margin-top: clamp(28px, 5vw, 64px); }
 .home-gallery-venue-head { margin-bottom: clamp(20px, 3vw, 32px); }
 .home-gallery-venue-head p { margin-top: 8px; color: var(--ink-2); }
+@media (max-width: 420px) { .home-gallery-venue-head p { min-block-size: 2lh; } }
 .home-gallery-venue #fan-meeting-gallery { margin-top: 0; }
 
 .home-gallery-more { margin-top: 24px; border: 1px solid var(--concrete-2); border-radius: var(--radius-lg); background: var(--white); }
