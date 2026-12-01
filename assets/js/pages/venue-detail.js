@@ -1,0 +1,52 @@
+(function () {
+  'use strict';
+
+  const estimate = document.getElementById('estimate');
+  if (!estimate) return;
+
+  const quickLinks = '.gnb-date-link, .quick-bar .qb-main';
+  const quoteLabel = '날짜·견적 확인';
+
+  function setQuoteLinks() {
+    document.querySelectorAll(quickLinks).forEach(link => {
+      link.setAttribute('href', '#estimate');
+      link.textContent = quoteLabel;
+    });
+  }
+
+  function linkedSection(hash) {
+    try { return document.getElementById(decodeURIComponent(hash.slice(1))); }
+    catch { return null; }
+  }
+
+  function reveal(section) {
+    let revealed = false;
+    for (let details = section?.closest('details'); details; details = details.parentElement.closest('details')) {
+      if (details.open) continue;
+      details.open = true;
+      revealed = true;
+    }
+    if (revealed) requestAnimationFrame(() => section.scrollIntoView({ block: 'start', behavior: 'instant' }));
+  }
+
+  function revealHash() { reveal(linkedSection(location.hash)); }
+
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a[href^="#"]');
+    if (!link) return;
+    if (link.matches(quickLinks)) {
+      event.preventDefault();
+      if (location.hash !== '#estimate') history.pushState(history.state, '', '#estimate');
+      estimate.focus({ preventScroll: true });
+      estimate.scrollIntoView({ block: 'start', behavior: 'instant' });
+    } else {
+      reveal(linkedSection(link.hash));
+    }
+  });
+
+  setQuoteLinks();
+  document.addEventListener('DOMContentLoaded', setQuoteLinks, { once: true });
+  window.addEventListener('hashchange', revealHash);
+  revealHash();
+})();

@@ -429,12 +429,12 @@ window.MEGASPOT_PRICING['megaspot-gundae-2'] = {
   askOptions: [
     { group: '식음료', label: '케이터링·출장뷔페', desc: '구성·세팅·식사·정리 일체 · 1호와 같은 메뉴·금액' },
     { group: '기타',   label: '사전 짐 보관',      desc: '보관 창고 안내' },
-    { group: '기타',   label: '사전 답사',          desc: '공사 진행 상황에 맞춰 일정 안내' },
+    { group: '기타',   label: '사전 답사',          desc: '희망 시간을 고르면 운영팀이 확인 후 확정' },
     { group: '기타',   label: '사진 기사',          desc: '행사 촬영' },
     { group: '기타',   label: '강사·MC 섭외',       desc: '행사 진행' }
   ],
 
-  /* ---------- 기본 제공 (무료) — 장비 구성은 공사가 끝난 뒤 확정 ---------- */
+  /* ---------- 기본 제공 (무료) ---------- */
   included: [
     { label: '200인치 레이저 빔프로젝터 2대', big: true },
     { label: '무선마이크 2대' }, { label: '4웨이 앰프·스피커' }, { label: '테이블·의자 350명분' },

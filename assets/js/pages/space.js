@@ -7,9 +7,8 @@
   (function(){
     var g=$('#gallery'); if(!g) return;
     var V=window.MEGASPOT_VIEWS||[], A=window.MEGASPOT_AERIALS||[], N=window.MEGASPOT_VISUAL_NOTE||{};
-    var SCN=' 행사 장면은 아래 <a href="#scenes" style="text-decoration:underline;color:var(--cobalt);font-weight:600">활용 장면</a>에서 볼 수 있습니다.';
     var sets={
-      views:  { label:'공간 전경', list:V, note:esc(N.views||'')+SCN },
+      views:  { label:'공간 전경', list:V, note:esc(N.views||'') },
       aerial: { label:'조감도', list:A, note:esc(N.aerial||'')+' <a href="#aerial" style="text-decoration:underline;color:var(--cobalt);font-weight:600">각도별로 보기</a>' }
     };
     var order=['views','aerial'].filter(function(k){ return sets[k].list.length; }), cur=order[0];
@@ -396,58 +395,11 @@
 
   /* ---------- 이용 안내 / 요금 / 접근 ---------- */
   (function(){
-    var flow=$('#flow'); if(flow) flow.innerHTML=S.booking.flow.map(function(f,i){ var d=['시간·날짜·인원을 골라 금액을 확인하고 이름·연락처만 적어 신청합니다. 접수번호가 바로 나오고, 카카오톡·전화로 알려 주셔도 됩니다.','신청한 날짜·시간이 비어 있는지 확인하고 빠르게 연락드립니다. 영업시간에는 보통 2시간 안에 첫 답을 드립니다.','공간료·인원 추가·옵션을 항목별로 나눈 확정 금액과 보증금·환불 기준, 결제 방법(카드·계좌이체)을 안내합니다.','결제가 끝나면 예약번호가 발급되고 날짜가 확정됩니다. 패키지 시간이면 온라인 이용권으로 바로 결제할 수도 있습니다.','확정 조건과 현장 준비 목록을 보내고, 이용 전 최종 인원·배치·음식·장비·반입을 다시 확인합니다.','입장·피난 동선, 화면·음향·장비 사용법을 안내하고 행사를 진행합니다. 예약한 시간 안에 준비·행사·정리를 마칩니다.','기본 정리와 파손·오염, 부착물 제거 여부를 확인한 뒤 보증금을 돌려 드리고, 완료된 예약에 후기 작성 권한을 드립니다.'][i]||''; return '<li class="step"><div class="n">'+(i+1)+'</div><h4>'+esc(f)+'</h4><p>'+esc(d)+'</p></li>'; }).join('');
     var chips=$('#slot-chips'); if(chips) chips.innerHTML=S.booking.slots.map(function(s){ return '<span class="tag">'+esc(s.label)+' '+esc(s.time)+'</span>'; }).join('');
     var rn=$('#response-note'); if(rn) rn.textContent=S.booking.response;
     var rules=$('#rules'); if(rules) rules.innerHTML=S.rules.map(function(r){ return '<div><dt>'+esc(r.k)+'</dt><dd>'+esc(r.d)+'</dd></div>'; }).join('');
     var ac=$('#access-list'); if(ac) ac.innerHTML=[['주소',S.address+(S.jibunAddress?' ('+S.jibunAddress.replace(/^서울 광진구 /,'')+')':'')],['대중교통',S.access.transit],['주차',S.access.parking],['엘리베이터',S.access.elevator],['현장 안내',S.access.note]].map(function(r){ return '<div><dt>'+r[0]+'</dt><dd>'+esc(r[1])+'</dd></div>'; }).join('');
     var cp=$('#copy-address'); if(cp) cp.addEventListener('click', function(){ (navigator.clipboard?navigator.clipboard.writeText(S.address):Promise.reject()).then(function(){ M.toast('주소를 복사했습니다.'); }).catch(function(){ M.toast(S.address); }); });
-  })();
-
-  /* ---------- 달력 (예약/견적 문의 화면과 연결) ---------- */
-  (function(){
-    var grid=$('#booking-grid'); if(!grid) return;
-    function layout(e){ grid.style.gridTemplateColumns=e.matches?'minmax(320px,1.1fr) minmax(0,.9fr)':'1fr'; } var mq=window.matchMedia('(min-width:900px)'); layout(mq); mq.addEventListener('change', layout);
-  })();
-  (function(){
-    var cal=$('#calendar'); if(!cal) return;
-    var today=new Date(); today.setHours(0,0,0,0);
-    var cur=new Date(today.getFullYear(), today.getMonth(), 1), selected=null, cache={};
-    var dayLabels={open:'가능',partial:'일부',hold:'확보',full:'마감'};
-    var dayDescriptions={open:'신청 가능',partial:'일부 시간 예약, 다른 시간 문의 가능',hold:'임시 확보 중',full:'마감'};
-    function load(y,m){
-      var key=y+'-'+M.pad2(m+1); if(cache[key]) return Promise.resolve(cache[key]);
-      var from=key+'-01', to=y+'-'+M.pad2(m+1)+'-'+M.pad2(new Date(y,m+1,0).getDate());
-      return M.api('/availability?space='+S.id+'&from='+from+'&to='+to).then(function(r){ cache[key]=r.days||{}; return cache[key]; });
-    }
-    function render(){
-      var y=cur.getFullYear(), m=cur.getMonth();
-      load(y,m).then(function(days){
-        var first=new Date(y,m,1).getDay(), n=new Date(y,m+1,0).getDate();
-        var h='<div class="cal-head"><button type="button" id="cal-prev" aria-label="이전 달">‹</button><b>'+y+'년 '+(m+1)+'월</b><button type="button" id="cal-next" aria-label="다음 달">›</button></div><div class="cal-grid">';
-        ['일','월','화','수','목','금','토'].forEach(function(d){ h+='<div class="dow">'+d+'</div>'; });
-        for(var i=0;i<first;i++) h+='<div class="cal-day pad"></div>';
-        for(var d=1; d<=n; d++){
-          var iso=y+'-'+M.pad2(m+1)+'-'+M.pad2(d), dt=new Date(y,m,d), info=days[iso]||{};
-          var state=dt<today ? 'past' : (Object.hasOwn(dayLabels,info.state) ? info.state : 'open');
-          var canPick=state!=='past' && state!=='preopen' && state!=='full';
-          var isSelected=canPick && selected===iso;
-          var description=state==='past' ? '지난 날짜' : state==='preopen' ? '오픈 전' : dayDescriptions[state];
-          var classes='cal-day '+(state==='preopen' ? 'past' : state)+(isSelected?' sel':'');
-          var control=canPick ? 'tabindex="0" aria-pressed="'+isSelected+'"' : 'tabindex="-1" aria-disabled="true"';
-          var status=dayLabels[state] ? '<span class="cal-day-status" aria-hidden="true">'+dayLabels[state]+'</span>' : '';
-          h+='<div class="'+classes+'" data-d="'+iso+'" role="button" '+control+' aria-label="'+M.fmtKDate(iso)+' '+description+'">'+d+status+'</div>';
-        }
-        h+='</div><div class="cal-legend"><span><i class="open"></i>신청 가능 (확인 뒤 확정)</span><span><i class="partial"></i>일부 시간 예약 (다른 시간 가능)</span><span><i class="hold"></i>임시 확보 중</span><span><i class="full"></i>마감</span><span><i class="sel"></i>선택한 날짜</span></div>';
-        h+='<p class="tiny muted mt-2">'+(M.demo.on||!Object.keys(days).length?'달력은 안내용이며 실시간 재고가 아닙니다. 희망일을 고르면 예약/견적 문의 화면에 들어가고, 확정 여부는 상담 때 안내합니다.':'표시 상태는 운영자가 갱신한 일정 기준이며 최종 확정은 금액 확인과 결제 뒤에 이뤄집니다.')+'</p>';
-        cal.innerHTML=h;
-        $('#cal-prev').addEventListener('click', function(){ cur=new Date(y,m-1,1); render(); });
-        $('#cal-next').addEventListener('click', function(){ cur=new Date(y,m+1,1); render(); });
-        $('#cal-prev').disabled = (y===today.getFullYear()&&m===today.getMonth());
-        cal.querySelectorAll('.cal-day.open,.cal-day.hold,.cal-day.partial').forEach(function(el){ function pick(){ var part=el.classList.contains('partial'); selected=el.dataset.d; var est=M.pricing&&M.pricing.estimator; if(est) est.setDate(selected); render(); M.toast(M.fmtKDate(selected)+'을(를) 예약/견적 문의 화면에 넣었습니다.'+(part?' 이 날은 일부 시간에 예약이 있어, 가능한 시간을 확인해 안내해 드립니다.':'')); var box=$('#estimate'); if(box) box.scrollIntoView({behavior:'smooth',block:'start'}); } el.addEventListener('click', pick); el.addEventListener('keydown', function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); pick(); } }); });
-      }).catch(function(){ cal.innerHTML='<p class="plan-attention">예약 현황을 불러오지 못했습니다. 잠시 후 다시 확인하거나 담당자에게 문의해 주세요.</p><button type="button" class="btn btn-light" id="calendar-retry">다시 불러오기</button>';$('#calendar-retry').addEventListener('click',render); });
-    }
-    M.checkApi().then(render);
   })();
 
   /* ---------- 후기 ---------- */

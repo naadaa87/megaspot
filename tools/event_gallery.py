@@ -115,44 +115,43 @@ def event_photo_grid(asset_dir, photos, featured, caption=''):
     more = ''.join(card for i, card in cards.items() if i not in featured)
     return preview, more
 
-def fan_meeting_gallery(heading_tag='h3'):
+def second_venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
+    preview, more = event_photo_grid(asset_dir, photos, featured)
+    cover = featured[0]
+    footer = f'\n  {extra}' if extra else ''
+    return f'''<!-- {marker}_GALLERY_START -->
+<details class="venue-event-album" id="{album_id}" data-event-gallery data-event-caption="{escape(caption)}">
+  <summary class="venue-event-album-toggle">
+    <img src="{asset_dir}/thumb-{cover:02}.webp" alt="" width="720" height="540" loading="lazy" decoding="async">
+    <span><strong>{escape(title)}</strong><small>{escape(note)} · 사진 {len(photos)}장</small></span>
+  </summary>
+  <div class="event-photo-grid">{preview}{more}</div>{footer}
+</details>
+<!-- {marker}_GALLERY_END -->'''
+
+
+def fan_meeting_gallery():
     featured = (17, 13, 14)
-    preview, more = event_photo_grid(FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
-    return f'''<!-- FAN_MEETING_GALLERY_START -->
-<div class="mt-5" id="fan-meeting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅">
-  <{heading_tag} class="h-m">라키 데뷔 3주년 팬미팅</{heading_tag}>
-  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 2026년 11월 28일 · 사진 {len(FAN_MEETING_PHOTOS)}장</p>
-  <div class="event-photo-grid">{preview}</div>
-  <details class="mt-3"><summary class="btn btn-light">사진 {len(FAN_MEETING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
-  <p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>
-</div>
-<!-- FAN_MEETING_GALLERY_END -->'''
+    return second_venue_album(
+        'FAN_MEETING', 'fan-meeting-gallery', '라키 데뷔 3주년 팬미팅', '행사 현장 · 2026년 11월 28일',
+        '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅', FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured,
+        f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>',
+    )
 
-def table_lighting_gallery(heading_tag='h3'):
-    featured = (11, 1, 5)
-    preview, more = event_photo_grid(TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, featured)
-    return f'''<!-- TABLE_LIGHTING_GALLERY_START -->
-<div class="mt-5" id="table-lighting-gallery" data-event-gallery data-event-caption="메가스팟 건대 2호 · 기본 가구와 조명 배치">
-  <{heading_tag} class="h-m">기본 가구와 조명 배치</{heading_tag}>
-  <p class="small muted mt-1 mb-3">메가스팟 건대 2호 · 사진 {len(TABLE_LIGHTING_PHOTOS)}장</p>
-  <div class="event-photo-grid">{preview}</div>
-  <details class="mt-3"><summary class="btn btn-light">사진 {len(TABLE_LIGHTING_PHOTOS)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{more}</div></details>
-</div>
-<!-- TABLE_LIGHTING_GALLERY_END -->'''
+def table_lighting_gallery():
+    return second_venue_album(
+        'TABLE_LIGHTING', 'table-lighting-gallery', '기본 가구와 조명 배치', '공간과 가구 배치 예시',
+        '메가스팟 건대 2호 · 기본 가구와 조명 배치', TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, (11, 1, 5),
+    )
 
 
-def navy_linen_gallery(heading_tag='h3'):
-    cards, _ = event_photo_grid(NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS,
-                                [number for number, _, _ in NAVY_LINEN_PHOTOS])
-    return f'''<!-- NAVY_LINEN_GALLERY_START -->
-<div class="mt-5" id="navy-linen-gallery" data-event-gallery data-event-caption="네이비 세팅 시안 · {NAVY_LINEN_NOTE}">
-  <{heading_tag} class="h-m">네이비 연회 세팅</{heading_tag}>
-  <p class="small muted mt-1 mb-3"><strong>{NAVY_LINEN_NOTE}</strong> · 메가스팟 건대 2호 배치 시안</p>
-  <div class="event-photo-grid navy-linen-grid">{cards}</div>
-</div>
-<!-- NAVY_LINEN_GALLERY_END -->'''
+def navy_linen_gallery():
+    return second_venue_album(
+        'NAVY_LINEN', 'navy-linen-gallery', '네이비 연회 세팅 시안', '테이블보·의자보·레이스 러너 별도 대여',
+        f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (1, 2),
+    )
 
 
 
