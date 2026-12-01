@@ -152,6 +152,29 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-gallery-venue-head p { margin-top: 8px; color: var(--ink-2); }
 @media (max-width: 420px) { .home-gallery-venue-head p { min-block-size: 2lh; } }
 
+.home-gallery-venue .event-photo {
+  position: relative;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+}
+.home-gallery-venue .event-photo > a { border-radius: inherit; }
+.home-gallery-venue .event-photo > figcaption {
+  --caption-fade: clamp(18px, 2vw, 26px);
+  position: absolute;
+  inset: auto 0 0;
+  display: block;
+  padding: var(--caption-fade) clamp(10px, 1.35vw, 16px) clamp(10px, 1.3vw, 16px);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: linear-gradient(180deg, transparent, rgb(0 0 0 / 65%) var(--caption-fade), rgb(0 0 0 / 85%));
+  color: var(--white);
+  font-size: clamp(13px, 1.3vw, 16px);
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
 .home-gallery-more { margin-top: 16px; }
 .home-gallery-more > summary { width: fit-content; min-height: 44px; padding: 10px 0; cursor: pointer; color: var(--cobalt-2); font-weight: 700; }
 .home-gallery-more > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
