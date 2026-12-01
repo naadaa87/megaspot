@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
-  <url><loc>https://megaspot.kr/</loc><lastmod>2026-11-23</lastmod><changefreq>weekly</changefreq><priority>1.0</priority>
+  <url><loc>https://megaspot.kr/</loc><lastmod>2026-12-01</lastmod><changefreq>weekly</changefreq><priority>1.0</priority>
     <image:image><image:loc>https://megaspot.kr/assets/img/views/m/v01.jpg</image:loc><image:title>메가스팟 건대 1호 메인 홀 — 연속창으로 낮빛이 드는 190평 홀과 긴 테이블</image:title></image:image>
     <image:image><image:loc>https://megaspot.kr/assets/img/scenes/m/s14.jpg</image:loc><image:title>메가스팟 건대 1호 저녁 리셉션 — 연속창 앞에서 서서 대화하는 참석자들</image:title></image:image>
     <image:image><image:loc>https://megaspot.kr/assets/img/views/m/v08.jpg</image:loc><image:title>메가스팟 건대 1호 — 샹들리에가 켜진 저녁의 홀</image:title></image:image>
@@ -74,8 +74,11 @@
   </url>
   <url><loc>https://megaspot.kr/meetups/start/</loc><lastmod>2026-11-24</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
   </url>
-  <url><loc>https://megaspot.kr/about/</loc><lastmod>2026-10-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
+  <url><loc>https://megaspot.kr/about/</loc><lastmod>2026-12-01</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
     <image:image><image:loc>https://megaspot.kr/assets/img/scenes/m/s04.jpg</image:loc><image:title>메가스팟 건대 1호 네트워킹 행사 — 접수 테이블과 서서 대화하는 참석자들</image:title></image:image>
+  </url>
+  <url><loc>https://megaspot.kr/brand/</loc><lastmod>2026-12-01</lastmod><changefreq>monthly</changefreq><priority>0.8</priority>
+    <image:image><image:loc>https://megaspot.kr/assets/img/scenes/m/s04.jpg</image:loc><image:title>메가스팟 브랜드 스토리 — 건대 1호 네트워킹 행사</image:title></image:image>
   </url>
   <url><loc>https://megaspot.kr/about/team/</loc><lastmod>2026-11-30</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
     <image:image><image:loc>https://megaspot.kr/assets/img/team/choi-sijun.jpg</image:loc><image:title>메가스팟 최시준 대표</image:title></image:image>
@@ -177,7 +180,7 @@
   <url><loc>https://megaspot.kr/play/wheel/</loc><lastmod>2026-11-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <!-- kit-pages:end -->
   <!-- faq:start · tools/faq/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
-  <url><loc>https://megaspot.kr/help/</loc><lastmod>2026-11-30</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://megaspot.kr/help/</loc><lastmod>2026-12-01</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <!-- faq:end -->
   <!-- i18n:start · tools/i18n/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
   <url><loc>https://megaspot.kr/en/</loc><lastmod>2026-11-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
