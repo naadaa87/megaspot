@@ -12,6 +12,10 @@
   }
   function target(){return {ref:state.target?state.target.ref:'',customer:$('#ar-customer').value.trim(),phone:$('#ar-phone').value.trim(),date:$('#ar-date').value,space:$('#ar-space').value,foodQuote:state.foodQuote,quoteDraft:state.quoteDraft};}
   function validTarget(){return !!state.target && $('#ar-ref').value.trim().toUpperCase()===state.target.ref && ['삭제됨','대기 취소','취소·환불'].indexOf(state.target.status)<0;}
+  function includedInQuote(){
+    var data=state.target?.data;
+    return !!(data&&(data.reception_in_quote||Number(data.included_reception_amount)>0));
+  }
   function error(e){if(!X.guard(e))X.note($('#ar-msg'),e.message||'처리하지 못했습니다.');}
   function busy(on){state.busy=on;$('#ar-form').querySelectorAll('input,select,textarea,button').forEach(function(el){el.disabled=on;});paint();}
   var choiceUI;
@@ -27,11 +31,15 @@
     var actionLabel=savesRevision?'변경 적용 및 견적 저장':state.foodQuote?'식음료 견적에 반영 →':state.quoteDraft?'이 견적에 변경 반영 →':'대관 견적에 넣기 →';
     var action=$('#ar-to-quote');
     if(action.textContent!==actionLabel)action.textContent=actionLabel;
-    action.classList.toggle('btn-primary',savesRevision);action.classList.toggle('btn-light',!savesRevision);
+    var quoteFirst=savesRevision||(validTarget()&&!includedInQuote()&&q.ok&&!cancelled);
+    action.classList.toggle('btn-primary',quoteFirst);action.classList.toggle('btn-light',!quoteFirst);
+    var saveButton=$('#ar-save'), saveLabel=includedInQuote()?'구성·금액 저장':'상담 구성만 저장';
+    if(saveButton.textContent!==saveLabel)saveButton.textContent=saveLabel;
+    saveButton.classList.toggle('btn-primary',!quoteFirst);saveButton.classList.toggle('btn-light',quoteFirst);
     var rec=C.selection(config());$('#ar-save').disabled=state.busy||!validTarget()||!rec||(!q.ok&&$('#ar-status').value==='confirmed');
     $('#ar-to-quote').disabled=state.busy||!rec||cancelled||!q.ok&&!validTarget();
     $('#ar-copy').disabled=!rec||cancelled;$('#ar-open').hidden=!state.target;
-    $('#ar-target').textContent=savesRevision?'저장하면 수정한 견적이 연결된 문의와 예약에 반영됩니다.':state.foodQuote?'식음료 단독 견적의 케이터링 구성입니다.':state.quoteDraft?'‘이 견적에 변경 반영’을 누른 뒤 견적 화면에서 저장해 주세요.':state.target?state.target.ref+' · '+(state.target.name||'')+' · '+X.spaceName(state.target.space_id)+(state.dirty?' · 변경 내용 미저장':'')+' — 고객·행사 정보 수정은 문의 상세에서 해 주세요.':'문의 없이 계산하거나, 문의를 불러와 그 건에 저장할 수 있습니다.';
+    $('#ar-target').textContent=savesRevision?'저장하면 수정한 견적이 연결된 문의와 예약에 반영됩니다.':state.foodQuote?'식음료 단독 견적의 케이터링 구성입니다.':state.quoteDraft?'‘이 견적에 변경 반영’을 누른 뒤 견적 화면에서 저장해 주세요.':state.target?state.target.ref+' · '+(state.target.name||'')+' · '+X.spaceName(state.target.space_id)+(state.dirty?' · 변경 내용 미저장':'')+(validTarget()&&!includedInQuote()?' · 견적 금액에 포함하려면 대관 견적에 넣고 견적을 저장해 주세요.':''):'문의 없이 계산하거나, 문의를 불러와 그 건에 저장할 수 있습니다.';
     var menuCourse=C.course($('#ar-course').value);$('#ar-menu').textContent=manual?'직접 입력한 1인 금액 기준입니다. 희망 메뉴를 선택하거나 요청란에 협의한 구성을 적어 주세요.':C.isBudget($('#ar-course').value)?'선택한 예산을 기준으로 메뉴를 상담합니다. 확정 메뉴 목록이 아닙니다.':(menuCourse?menuCourse.menus.join(' · '):'참고 코스를 선택하면 메뉴를 표시합니다.')+'\n\n'+C.data.activeCatalog.referenceNote;
     if(!q.ok){box.innerHTML='<h2>케이터링 구성 상담</h2><p role="status">'+esc(cancelled?'취소 · 합계 제외':rec?'상담 후 견적 · 미확정 금액은 합계 미포함':q.message)+'</p>'+(rec?'<p class="small mt-2">'+esc(rec.summary)+'</p>'+(rec.budget_per_person?'<p class="small">희망 1인 예산 '+C.won(rec.budget_per_person)+' (확정 가격 아님)</p>':''):'');return;}
     box.innerHTML='<h2>'+esc(q.formatName)+'</h2><div class="cc-total"><span>'+(cancelled?'취소 구성 · 합계 제외':esc(q.courseName)+' 예상 금액')+'<small>'+(C.isBudget(q.course)?'예산 기준 예상 금액 · ':'')+'부가세 10% 포함</small></span><b>'+C.won(q.total)+'</b></div>'
@@ -65,7 +73,7 @@
   $('#ar-form').addEventListener('change',function(e){if(e.target.id!=='ar-ref')state.dirty=true;paint();});
   $('#ar-save').addEventListener('click',function(){
     if(state.busy||!validTarget())return;var ref=state.target.ref,body=config();if(!quoteConfig().ok&&!(body.status!=='confirmed'&&C.selection(body)))return;
-    busy(true);X.A('/inquiries/'+encodeURIComponent(ref),{method:'PATCH',body:{reception:body,reception_revision:C.revision(state.target.data)}}).then(function(r){state.target.data=Object.assign({},state.target.data,{reception:r.reception,reception_revision:r.reception_revision});state.dirty=false;X.note($('#ar-msg'),'문의 '+ref+'에 케이터링을 저장했습니다. 문의 상세의 공간·식음료 요약에도 반영됩니다. 케이터링 구성이 바뀐 예약은 예약확정서를 다시 발급해 주세요.',true);M.toast('케이터링 구성을 저장했습니다.');}).catch(error).finally(function(){busy(false);});
+    busy(true);X.A('/inquiries/'+encodeURIComponent(ref),{method:'PATCH',body:{reception:body,reception_revision:C.revision(state.target.data)}}).then(function(r){state.target.data=Object.assign({},state.target.data,{reception:r.reception,reception_revision:r.reception_revision});state.dirty=false;X.note($('#ar-msg'),includedInQuote()?'문의 '+ref+'의 케이터링 구성과 금액을 저장했습니다. 연결 예약은 변경된 금액을 확인하고 확정서를 다시 발급해 주세요.':'문의 '+ref+'에 상담 구성을 저장했습니다. 금액도 반영하려면 대관 견적에 넣은 뒤 견적 저장을 눌러 주세요.',true);M.toast('케이터링 구성을 저장했습니다.');}).catch(error).finally(function(){busy(false);});
   });
   $('#ar-to-quote').addEventListener('click',function(){
     if(state.busy)return;var input=config(),rec=C.selection(input),q=quoteConfig();if(!rec||input.status==='cancelled')return;

@@ -46,3 +46,76 @@ test('상담 중인 구성을 포함한 견적을 저장한 뒤 조건을 정하
 test('취소 후 0원이 되는 견적도 0원을 유지하고 복원 시 정확히 재합산',async t=>{
  const f=setup(t);await saveQuote(f.api,{total:2145000,extras:[row()],input:quoteInput({discVal:100,extras:[row()]})});await f.api('inquiries/MS-TEST','PATCH',{reception:{course:'classic',people:50,format:'table',status:'cancelled'}});let it=await current(f);assert.equal(it.effective_amount,0);await saveQuote(f.api,{total:0,input:it.data.quote_input,extras:[]});assert.equal((await f.api('bookings')).items[0].amount,0);await f.api('inquiries/MS-TEST','PATCH',{reception:{course:'classic',people:50,format:'table',status:'confirmed'}});assert.equal((await current(f)).effective_amount,2145000);
 });
+
+for (const booking of [false, true]) {
+  test(`${booking ? '확정 예약' : '예약 대기'}의 상담용 케이터링을 통합 견적에 저장하면 문의·예약현황 금액이 갱신된다`, async t => {
+    const { api, data } = setup(t, booking);
+    const roomAmount = 6_872_000;
+    const cateringAmount = 5_390_000;
+    const total = 12_262_000;
+    const ref = 'MS-TEST';
+    const inquiryPath = 'inquiries/' + ref;
+    const reservationPath = 'reservations?from=' + data.date + '&to=' + data.date;
+    const status = booking ? '예약 확정' : '문의 접수';
+    const reservationStatus = booking ? 'confirmed' : status;
+    const base = quoteInput({
+      date: data.date, start: 10, end: 24, people: 140, roomAgreement: { base: roomAmount },
+      discType: 'none', discVal: 0, discWhy: ''
+    });
+    function save(input, amount) {
+      return api('quotes', 'POST', {
+        inquiry_ref: ref, customer: input.customer, event_date: data.date, total: amount, mark_sent: false,
+        data: {
+          input, lines: [{ label: '공간 이용료 (협의 금액)', amount: roomAmount }],
+          subtotal: roomAmount, discount: 0, extras: input.extras, total: amount
+        }
+      });
+    }
+
+    const original = await save(base, roomAmount);
+    await api(inquiryPath, 'PATCH', { total: roomAmount });
+    await api(inquiryPath, 'PATCH', {
+      reception: { course: 'cf-light', people: 180, format: 'table', status: 'pending', budget_per_person: 25_000 }
+    });
+
+    const before = await api(inquiryPath);
+    const listBefore = (await api('inquiries')).items.find(item => item.ref === ref);
+    const reservationBefore = (await api(reservationPath)).items.find(item => item.ref === ref);
+    assert.equal(before.item.data.reception.total, cateringAmount);
+    assert.equal(before.item.data.included_reception_amount, 0);
+    assert.equal(before.item.effective_amount, roomAmount);
+    const beforeSummary = O.build(before.item, { roomAmount, savedAmount: roomAmount, editable: true });
+    assert.equal(beforeSummary.total, total);
+    assert.match(O.render(beforeSummary), /data-food-quote="reception"/);
+    assert.doesNotMatch(O.customerText(beforeSummary), /현재 견적에 미반영/);
+    assert.equal(listBefore.effective_amount, roomAmount);
+    assert.equal(listBefore.status, status);
+    assert.equal(reservationBefore.amount, roomAmount);
+    assert.equal(reservationBefore.status, reservationStatus);
+
+    const revised = C.syncQuote(base, before.item.data, true);
+    const saved = await save(revised, total);
+
+    const after = await api(inquiryPath);
+    const listAfter = (await api('inquiries')).items.find(item => item.ref === ref);
+    const reservationAfter = (await api(reservationPath)).items.find(item => item.ref === ref);
+    assert.notEqual(saved.quote_no, original.quote_no);
+    assert.equal(after.item.effective_amount, total);
+    assert.equal(after.item.data.included_reception_amount, cateringAmount);
+    assert.equal(after.item.data.reception.status, 'pending');
+    const afterSummary = O.build(after.item, { roomAmount, savedAmount: total, editable: true });
+    assert.equal(afterSummary.total, total);
+    assert.doesNotMatch(O.render(afterSummary), /data-food-quote="reception"/);
+    assert.equal(listAfter.effective_amount, total);
+    assert.equal(listAfter.status, status);
+    assert.equal(reservationAfter.amount, total);
+    assert.equal(reservationAfter.status, reservationStatus);
+    assert.equal(reservationAfter.kind, booking ? 'booking' : 'pending');
+    const newQuote = after.quotes.find(quote => quote.quote_no === saved.quote_no);
+    assert.equal(newQuote.total, total);
+    assert.deepEqual(newQuote.data.extras.filter(item => item.kind === 'reception').map(item => item.amount), [cateringAmount]);
+    const oldQuote = after.quotes.find(quote => quote.quote_no === original.quote_no);
+    assert.equal(oldQuote.total, roomAmount);
+    assert.deepEqual(oldQuote.data.extras, []);
+  });
+}

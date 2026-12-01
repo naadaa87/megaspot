@@ -780,6 +780,14 @@
         M.toast(names[kind]+' 구성을 삭제했습니다.');window.dispatchEvent(new CustomEvent('admin-food-saved',{detail:{ref:it.ref}}));openInquiry(it.ref);refreshLists();
       }).catch(function(e){if(!guard(e))M.toast(e.message);$$('#dr-body [data-food-remove]').forEach(function(b){b.disabled=false;});});
     });});
+    var receptionQuote=$('#dr-body [data-food-quote="reception"]');
+    if(receptionQuote)receptionQuote.addEventListener('click',function(){
+      if(quoteSaving||!closeDrawer($('#adm-drawer')))return;
+      if(!quoteFromInquiry(it,sentQuote,false)){openDrawer('#adm-drawer');receptionQuote.focus();return;}
+      Q=window.MEGASPOT_RECEPTION_CALC.syncQuote(Q,d,true);
+      invalidateQuote();fillForm();$('#q-mark').checked=false;go('quote');
+      note($('#q-msg'),'케이터링을 이 문의의 견적에 넣었습니다. 합계를 확인한 뒤 견적 저장을 누르면 문의관리와 예약현황에 반영됩니다.',true);
+    });
     var planCopy=$('#dr-plan-copy');
     if(planCopy)planCopy.addEventListener('click',function(){
       var text=window.MEGASPOT_INQUIRY_OVERVIEW.customerText(inquiryOverviewModel(cur.item,cur.item.data||{}));
@@ -1407,7 +1415,7 @@
     });
   });
 
-  function quoteFromInquiry(it, lastQuote){
+  function quoteFromInquiry(it, lastQuote, includeConsultation){
     if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 이 문의를 불러올까요?')) return false;
     var d=it.data||{}, previous=d.quote_input||(lastQuote||((cur && cur.item && cur.item.ref===it.ref && (cur.quotes||[])[0])||{})).data?.input;
     setQuoteHistorical(false);Q=Object.assign(blankQ(),previous?JSON.parse(JSON.stringify(previous)):{}); savedQuoteSnapshot=null; savedQuoteCreatedAt=''; Q.quoteNo=''; Q.ref=it.ref; Q.space=spaceOk(it.space_id||d.space_id); useSpace(Q.space);
@@ -1427,8 +1435,11 @@
       Q.roomAgreement={base:adj&&Number(adj.total)===room&&Number(adj.base_total)>=room?Number(adj.base_total):room};
       if(!adj||Number(adj.total)!==room){Q.discType='none';Q.discVal=0;Q.discWhy='';}
     }
-    var RC=window.MEGASPOT_RECEPTION_CALC,rec=RC.fromInquiry(d),include=!Q.receptionExcluded&&((d.amount_mode==='auto'||d.amount_mode==='manual')?!!d.reception_in_quote:(!previous||d.reception_in_quote||Q.note.indexOf('케이터링 상담 필요: ')>=0||Q.extras.some(function(x){return x.kind==='reception';})));
-    Q=window.MEGASPOT_FOOD_SERVICES.syncQuote(RC.syncQuote(Q,d,include),d,!previous&&d.amount_mode!=='auto'&&d.amount_mode!=='manual');
+    var RC=window.MEGASPOT_RECEPTION_CALC,rec=RC.fromInquiry(d);
+    var separateRoomAmount=d.amount_mode==='auto'||d.amount_mode==='manual';
+    var includeNewFood=includeConsultation!==false&&!previous&&!separateRoomAmount;
+    var include=!Q.receptionExcluded&&(d.reception_in_quote||!separateRoomAmount&&(includeNewFood||Q.note.indexOf('케이터링 상담 필요: ')>=0||Q.extras.some(function(x){return x.kind==='reception';})));
+    Q=window.MEGASPOT_FOOD_SERVICES.syncQuote(RC.syncQuote(Q,d,include),d,includeNewFood);
     if(rec&&rec.requested_total!=null&&rec.total!=null&&rec.requested_total!==rec.total)Q.note+=(Q.note?'\n':'')+'케이터링 접수 당시 안내금액 '+won(rec.requested_total)+' · 현재 요금 기준 '+won(rec.total);
     fillForm(); $('#q-msg').hidden=true; quoteDirty=false; return true;
   }
