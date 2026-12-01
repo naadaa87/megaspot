@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import {fixture, DAY, NEXT} from './helpers/admin-fixture.mjs';
 import {spacecloudSegments} from '../functions/api/_spacecloud_blocks.js';
@@ -15,28 +16,42 @@ test('confirmed bookings map to their own sale products and exclude marketplace 
   const f=fixture({booking:true,space:'megaspot-gundae-2'}); t.after(()=>f.db.close());
   f.db.prepare('UPDATE bookings SET start_h=22,end_h=26 WHERE booking_code=?').run('BK-TEST');
   let result=await f.api('spacecloud-blocks');
-  assert.equal(result.items.length,4);
-  assert.deepEqual([...new Set(result.items.map(x=>x.product))].sort(),[110429,110785]);
-  assert.deepEqual([...new Set(result.items.map(x=>x.date))],[DAY,NEXT]);
+  assert.deepEqual(result.items.map(x=>[x.product,x.date,x.start,x.end]),[
+    [110429,DAY,22,24],[110782,DAY,22,24],[110785,DAY,22,24],
+    [110429,NEXT,0,2],[110782,NEXT,0,2],[110785,NEXT,0,2],
+  ]);
   assert.ok(result.items.every(x=>x.action==='block' && x.host_url.includes('space=67179')));
-  assert.equal(new Set(result.items.map(x=>x.marker)).size,4);
+  assert.equal(new Set(result.items.map(x=>x.marker)).size,6);
   assert.doesNotMatch(JSON.stringify(result),/검증 고객|1234-5678|amount|phone/);
   f.db.prepare('UPDATE inquiries SET data=json_set(data,\'$.channel\',\'spacecloud\') WHERE ref=?').run('MS-TEST');
   result=await f.api('spacecloud-blocks');
   assert.deepEqual(result.items,[]);
 });
-test('keeps retired product audit records without listing their releases',async t=>{
+test('reuses previous split-package coverage and releases only the owned record after cancellation',async t=>{
   const f=fixture({booking:true,space:'megaspot-gundae-2'}); t.after(()=>f.db.close());
-  const entry={id:'BK-TEST:110782:'+DAY+':10:17',code:'BK-TEST',product:110782,date:DAY,start:10,end:17,state:'blocked'};
-  const key='spacecloud_block:'+entry.id;
-  f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)').run(key,JSON.stringify(entry),DAY);
-  const active=(await f.api('spacecloud-blocks')).items;
-  assert.deepEqual(active.map(x=>x.product),[110429,110785]);
-  for(const row of active)await f.api('spacecloud-blocks','POST',{id:row.id,action:'block'});
+  f.db.prepare('UPDATE bookings SET start_h=22,end_h=26 WHERE booking_code=?').run('BK-TEST');
+  const host_url='https://partner.spacecloud.kr/reservation-calendar?product=110782&space=67179';
+  const markerFor=id=>'MSWEB-'+createHash('sha256').update(id).digest('hex').slice(0,16).toUpperCase();
+  const priorRecords=[
+    {id:`BK-TEST:110782:${DAY}:22:24`,date:DAY,start:22,end:24,state:'blocked'},
+    {id:`BK-TEST:110782:${NEXT}:0:2`,date:NEXT,start:0,end:2,state:'covered'},
+  ];
+  const insertRecord=f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)');
+  for(const record of priorRecords){
+    insertRecord.run('spacecloud_block:'+record.id,JSON.stringify({
+      ...record,code:'BK-TEST',product:110782,marker:markerFor(record.id),host_url,
+      public_url:'https://www.spacecloud.kr/space/67179',
+    }),DAY);
+  }
+  const splitItems=async()=>(await f.api('spacecloud-blocks')).items.filter(x=>x.product===110782);
+  assert.deepEqual((await splitItems()).map(x=>[x.id,x.action,x.marker]),[
+    [priorRecords[0].id,'linked',markerFor(priorRecords[0].id)],
+    [priorRecords[1].id,'covered',markerFor(priorRecords[1].id)],
+  ]);
   f.db.prepare("UPDATE bookings SET status='cancelled' WHERE booking_code='BK-TEST'").run();
-  assert.deepEqual((await f.api('spacecloud-blocks')).items.map(x=>[x.product,x.action]),[[110429,'release'],[110785,'release']]);
-  await f.api('spacecloud-blocks','POST',{id:entry.id,action:'release'},409);
-  assert.deepEqual(JSON.parse(f.db.prepare('SELECT value FROM settings WHERE key=?').get(key).value),entry);
+  assert.deepEqual((await splitItems()).map(x=>[x.id,x.action,x.marker,x.host_url]),[
+    [priorRecords[0].id,'release',markerFor(priorRecords[0].id),host_url],
+  ]);
 });
 test('Gundae 1 All Day is included only for confirmed segments that overlap 10:00–24:00',async t=>{
   const f=fixture({booking:true}); t.after(()=>f.db.close());

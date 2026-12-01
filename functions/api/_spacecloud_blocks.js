@@ -3,7 +3,6 @@ import { bookingHourSql } from './_booking_availability.js';
 import { err, isDate, json, kstToday, log, now, readJson, sha256, SPACES } from './_lib.js';
 
 const gundaeAllDayProduct = 140187;
-const retiredGundae2SplitProduct = 110782;
 const products = {
   'megaspot-gundae': { space: 81999, items: [
     [140188, '메가스팟 시간단위'],
@@ -11,6 +10,7 @@ const products = {
   ] },
   'megaspot-gundae-2': { space: 67179, items: [
     [110429, '건대2호점 시간단위 대관'],
+    [110782, '건대2호점 낮올나잇 대관'],
     [110785, '건대2호점 올데이 전체대관'],
   ] },
 };
@@ -22,10 +22,6 @@ const addDay = (date, offset) => new Date(Date.parse(date + 'T00:00:00Z') + offs
 const endsAt = (date, hour) => Date.parse(date + 'T00:00:00+09:00') + hour * 3600000;
 const clock = hour => String(hour).padStart(2, '0') + ':00';
 const channel = "COALESCE(CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.channel') END,'')";
-
-export function isRetiredSpacecloudProduct(product) {
-  return Number(product) === retiredGundae2SplitProduct;
-}
 
 export function requiresManualSpacecloudBlock(product) {
   // This product stays manual until the worker can verify its public calendar.
@@ -66,8 +62,6 @@ export async function spacecloudWorklist(env, instant) {
   const blocked = new Map();
   for (const record of tracked.results || []) {
     const entry = JSON.parse(record.value);
-    // Preserve historical records without turning an excluded product into a release.
-    if (isRetiredSpacecloudProduct(entry.product)) continue;
     if (endsAt(entry.date, entry.end) > instant) blocked.set(entry.id, {...entry, checked_at: record.updated_at});
   }
   const wanted = new Map();

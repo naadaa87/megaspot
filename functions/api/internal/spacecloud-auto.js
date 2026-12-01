@@ -1,7 +1,7 @@
 import { err, hasDb, json, log, now, randomToken, readJson } from '../_lib.js';
 import {
   spacecloudLeaseKey as leaseKey, spacecloudReviewPrefix as reviewPrefix,
-  spacecloudStatusKey as statusKey, isRetiredSpacecloudProduct, requiresManualSpacecloudBlock, spacecloudRecord, spacecloudWorklist
+  spacecloudStatusKey as statusKey, requiresManualSpacecloudBlock, spacecloudRecord, spacecloudWorklist
 } from '../_spacecloud_blocks.js';
 
 // The bearer token only allows scheduling work on the current confirmed-booking worklist.
@@ -30,11 +30,8 @@ function noteReview(env,lease,reason) {
 }
 async function claim(env,instant) {
   const old=await getLease(env);
-  if(old){
-    if(isRetiredSpacecloudProduct(old.entry?.product))await clearLease(env,old).run();
-    else if(old.expires>instant)return null;
-    else await env.DB.batch([noteReview(env,old,'unknown_result'),clearLease(env,old)]);
-  }
+  if(old?.expires>instant)return null;
+  if(old)await env.DB.batch([noteReview(env,old,'unknown_result'),clearLease(env,old)]);
   const {items}=await spacecloudWorklist(env,instant);
   const pending=items.filter(x=>['block','release'].includes(x.action)&&!x.automation_review&&!x.automatic_processing
     &&!requiresManualSpacecloudBlock(x.product));
@@ -64,8 +61,7 @@ export async function onRequest({env,request}) {
   if(body?.action==='claim')return json({ok:true,job:await claim(env,instant)});
   if(!['check','complete','defer'].includes(body?.action))return err('지원하지 않는 작업입니다.');
   const lease=await getLease(env);
-  if(!lease||lease.token!==body.token||lease.entry.id!==body.id||lease.expires<=instant||isRetiredSpacecloudProduct(lease.entry.product))
-    return err('자동 작업이 만료됐습니다.',409,'LEASE_LOST');
+  if(!lease||lease.token!==body.token||lease.entry.id!==body.id||lease.expires<=instant)return err('자동 작업이 만료됐습니다.',409,'LEASE_LOST');
   const entry=lease.entry;
   if(body.action==='defer'){
     await clearLease(env,lease).run();
