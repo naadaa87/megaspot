@@ -58,8 +58,22 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
   padding-top: 12px;
   border-top: 1px solid var(--concrete-2);
 }
-.home-venue-details { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--cobalt-2); font-size: 15px; font-weight: 800; }
-.home-venue-link:hover .home-venue-details, .home-venue-link:focus-visible .home-venue-details { text-decoration: underline; text-underline-offset: 4px; }
+.home-venue-details {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--radius);
+  color: var(--cobalt-2);
+  font-size: 15px;
+  font-weight: 800;
+}
+.home-venue-link:hover .home-venue-details,
+.home-venue-link:focus-visible .home-venue-details {
+  background: var(--cobalt-soft);
+  text-decoration: none;
+}
 .home-venue-note { margin-top: 16px; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
 
 .page-home .date-first-sec { padding-block: 0 var(--home-section-space); background: transparent; }
