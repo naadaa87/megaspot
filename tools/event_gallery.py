@@ -106,10 +106,10 @@ PHOTOS = [(directory, i, title, alt)
 
 def event_photo_grid(asset_dir, photos, featured, caption=''):
     caption_attr = f' data-event-caption="{escape(caption)}"' if caption else ''
-    cards = {
-        i: f'<figure class="event-photo"><a href="{asset_dir}/photo-{i:02}.webp" data-event-photo{caption_attr} data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{asset_dir}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
-        for i, title, alt in photos
-    }
+    cards = {}
+    for i, title, alt in photos:
+        version = '-retouched' if (asset_dir, i) == (TABLE_LIGHTING_ASSET_DIR, 8) else ''
+        cards[i] = f'<figure class="event-photo"><a href="{asset_dir}/photo-{i:02}{version}.webp" data-event-photo{caption_attr} data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{asset_dir}/thumb-{i:02}{version}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
     preview = ''.join(cards[i] for i in featured)
     more = ''.join(card for i, card in cards.items() if i not in featured)
     return preview, more
