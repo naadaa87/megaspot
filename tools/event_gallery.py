@@ -1,6 +1,7 @@
 """Build the published event galleries for the homepage and both venues."""
-from pathlib import Path
+from hashlib import sha256
 from html import escape
+from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,8 +78,8 @@ RECENT_PHOTOS = [
     ('행사 공간과 동선', '스크린과 테이블 사이의 넓은 이동 공간'),
     ('현장 준비 중인 공간', '와인잔과 테이블을 준비한 실제 행사 현장'),
 ]
-CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
-HOME_CSS_LINK = '<link rel="stylesheet" href="/assets/css/event-gallery.css?v=468a7d75b5c8">'
+CSS_VERSION = sha256((ROOT / 'assets/css/event-gallery.css').read_bytes()).hexdigest()[:12]
+CSS_LINK = f'<link rel="stylesheet" href="/assets/css/event-gallery.css?v={CSS_VERSION}">'
 SCRIPT_LINK = '<script src="/assets/js/event-gallery.js?v=83aebdd3328e"></script>'
 ORIGINAL_PHOTOS = [
     ('테이블에 둘러앉은 모임', '긴 테이블에 둘러앉아 식사와 대화를 나누는 행사 현장'),
@@ -248,9 +249,9 @@ def build_home():
         marker='<!-- ===== 활용 장면 ===== -->'
         if marker not in page:raise ValueError('Home-page insertion point missing')
         page=page.replace(marker,section+'\n\n'+marker,1)
-    page=re.sub(r'<link rel="stylesheet" href="/assets/css/event-gallery.css\?v=[^"]+">',lambda _:HOME_CSS_LINK,page)
+    page=re.sub(r'<link rel="stylesheet" href="/assets/css/event-gallery.css\?v=[^"]+">',lambda _:CSS_LINK,page)
     page=re.sub(r'<script src="/assets/js/event-gallery.js\?v=[^"]+"></script>',lambda _:SCRIPT_LINK,page)
-    if HOME_CSS_LINK not in page:page=page.replace('</head>',HOME_CSS_LINK+'\n</head>')
+    if CSS_LINK not in page:page=page.replace('</head>',CSS_LINK+'\n</head>')
     if SCRIPT_LINK not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
     path.write_text(page)
 
@@ -258,9 +259,9 @@ def build_venue():
     path=ROOT/'spaces/megaspot-gundae/index.html';page=path.read_text()
     cards=[]
     for i,(title,alt) in enumerate(RECENT_PHOTOS,1):
-        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>')
+        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>')
     dinner = [
-        f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"><span class="event-photo-zoom" aria-hidden="true">크게 보기 ↗</span></a><figcaption>{title}</figcaption></figure>'
+        f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
         for i,title,alt in DINNER_PHOTOS
     ]
     featured = (0, 2, 3)
