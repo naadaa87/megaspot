@@ -87,7 +87,7 @@ export default {
       facts: [
         ['{m2_1} m²', 'Gundae 1 · {py1} pyeong · up to {max1} guests'],
         ['{m2_2} m²', 'Gundae 2 · {py2} pyeong · up to {max2} guests'],
-        ['{from}', 'From, for 1 hour on a Mon–Thu morning, {base} guests included'],
+        ['Around {park} parking spaces', 'Paid parking in the building'],
         ['05:00 – 07:00', 'Bookable from 5 a.m. until 7 a.m. the next day'],
       ],
       hallsTitle: 'Two halls on the same floor',

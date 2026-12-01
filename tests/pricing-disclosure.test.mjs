@@ -44,10 +44,17 @@ test('두 호점은 50명을 포함하고 시간 단가와 기본료를 함께 �
   }
  }
  const home=read('index.html');
+ assert.match(home,/id="df-form"/);
+ assert.doesNotMatch(home,/1시간 총 (?:34만 원|340,000원)|₩340,000|"price":"340000"/);
+ for(const id of ['megaspot-gundae','megaspot-gundae-2']){
+  const summary=read('spaces/'+id+'/index.html').match(/<section class="sp-sum-sec"[\s\S]*?<\/section>/)[0];
+  assert.match(summary,/<dt>추천 행사<\/dt>/);
+  assert.doesNotMatch(summary,/<dt>요금<\/dt>|<nav\b|34만 원/);
+ }
  for(const id of ['gundae','gundae2']){
   const card=home.match(new RegExp('<article class="home-venue-card" id="'+id+'">[\\s\\S]*?<\/article>'))[0];
-  assert.match(card,/<strong>1시간 총 34만 원부터<\/strong>/);
-  assert.match(card,/기준 인원 50명/);
+  assert.match(card,/사진·시설 보기/);
+  assert.doesNotMatch(card,/1시간 총 34만 원부터/);
  }
 });
 

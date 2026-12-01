@@ -57,7 +57,7 @@ function vars(L, D) {
   const { p1, p2, s1, s2 } = D, m = L.money, opt = id => p1.options.find(o => o.id === id).price;
   return {
     fee: m(p1.surcharge.amount), extra: m(p1.people.extra), base: p1.people.base, nth: L.nth(p1.people.base + 1), deposit: m(p1.deposit.amount),
-    from: m(p1.hourly.wd.morning + p1.surcharge.amount), max1: p1.people.max, max2: p2.people.max,
+    max1: p1.people.max, max2: p2.people.max,
     m2_1: L.num(s1.area.m2), m2_2: L.num(s2.area.m2), py1: s1.area.pyeong, py2: s2.area.pyeong, park: s1.parking.spaces,
     cleaning: m(opt('cleaning')), disposable: m(opt('disposable')), banner: m(opt('banner')), xbanner: m(opt('xbanner')),
     park1h: m(TICKETS['1h'].price), parkDay: m(TICKETS.daily.price), email: EMAIL,

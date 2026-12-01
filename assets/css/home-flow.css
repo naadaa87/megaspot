@@ -54,17 +54,10 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-venue-spec span { color: var(--ink-3); }
 .home-venue-content > p { margin-bottom: 4px; color: var(--ink-2); font-size: 15px; }
 .home-venue-bottom {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--concrete-2);
 }
-.home-venue-rate { display: grid; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
-.home-venue-rate strong { color: var(--ink); font-size: 15px; }
 .home-venue-details { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--cobalt-2); font-size: 15px; font-weight: 800; }
 .home-venue-link:hover .home-venue-details, .home-venue-link:focus-visible .home-venue-details { text-decoration: underline; text-underline-offset: 4px; }
 .home-venue-note { margin-top: 16px; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
