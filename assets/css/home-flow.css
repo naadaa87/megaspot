@@ -74,6 +74,9 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
   background: var(--cobalt-soft);
   text-decoration: none;
 }
+@media (hover: none) {
+  .home-venue-details { background: var(--cobalt-soft); }
+}
 .home-venue-note { margin-top: 16px; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
 
 .page-home .date-first-sec { padding-block: 0 var(--home-section-space); background: transparent; }
