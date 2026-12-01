@@ -2955,29 +2955,36 @@ body:not(.page-admin) .seller-card .def{margin-top:24px;padding-top:18px}
 .journey-entry{display:flex;flex-wrap:wrap;gap:10px;margin-block:20px}
 .venue-contact-bar .venue-contact-desktop{display:none}
 @media(min-width:1000px){
-  body:has(.venue-contact-bar){padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  body:has(.venue-contact-bar){
+    --venue-contact-bottom:calc(16px + env(safe-area-inset-bottom));
+    --venue-contact-clearance:calc(var(--venue-contact-bottom) + 104px);
+    padding-bottom:var(--venue-contact-clearance);
+  }
   .venue-hero-main{grid-template-columns:minmax(0,1fr)}
   .venue-hero-cta,.venue-contact-bar .venue-contact-mobile{display:none}
   .venue-contact-bar .venue-contact-desktop{display:inline-flex}
   .journey-entry.venue-contact-bar{
     position:fixed;
     inset-inline:0;
-    bottom:calc(16px + env(safe-area-inset-bottom));
+    bottom:var(--venue-contact-bottom);
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.35fr);
     z-index:45;
-    width:max-content;
-    max-width:calc(100% - 32px);
+    width:min(1040px,calc(100% - 48px));
     margin:0 auto;
-    padding:8px;
-    gap:8px;
-    justify-content:center;
+    padding:16px;
+    gap:12px;
     background:var(--white);
     border:1px solid var(--concrete-2);
     border-radius:var(--radius-lg);
     box-shadow:var(--shadow-lg);
   }
-  .venue-contact-bar .btn{min-height:44px;padding-inline:16px;font-size:14px}
+  .venue-contact-bar .btn{min-height:56px;padding-inline:16px;font-size:16px}
   body.menu-open .venue-contact-bar{visibility:hidden}
-  body:has(.venue-contact-bar) .toast{bottom:calc(86px + env(safe-area-inset-bottom))}
+  body:has(.venue-contact-bar) :is(.toast,.to-top){bottom:var(--venue-contact-clearance)}
+  body:has(.venue-contact-bar) .rv-side:not(:has(.rv-apply)){
+    max-height:calc(100dvh - var(--header-h) - 78px - var(--venue-contact-clearance));
+  }
 }
 @media print{.venue-contact-bar{display:none!important}}
 .food-mobile-summary{display:none}.qp-plan{margin:20px 0}.qp-plan .hint{font-size:11px}
