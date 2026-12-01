@@ -8,6 +8,13 @@
   // 고객 화면의 회사 표기는 주식회사 지유공간개발로 통일 (2026-12-01). 예전 기본값(블랭크)으로 저장된 설정은 서버가 읽을 때 새 기본값으로 바꿔 읽습니다.
   // 이미 만든 계약서는 만들 때 저장한 운영자 정보를 그대로 보여 줍니다.
   var OLD_OPERATOR = { name: '주식회사 블랭크 (메가스팟)', company: '주식회사 블랭크', bizno: '161-86-03494', address: '서울특별시 강남구 영동대로 602, 6층 제트71' };
+  // 계약자(운영자) 고르기 (2026-12-01) — 계약서마다 지유공간개발 또는 블랭크를 고릅니다. 연락처·이메일은 계약서 설정 값을 씁니다.
+  var COMPANIES = [
+    ['jiyu', { name: OPERATOR.name, company: OPERATOR.company, rep: '대표 최시준', rep_name: '최시준', bizno: OPERATOR.bizno, address: OPERATOR.address }],
+    ['blank', { name: OLD_OPERATOR.name, company: OLD_OPERATOR.company, rep: '대표 최시준', rep_name: '최시준', bizno: OLD_OPERATOR.bizno, address: OLD_OPERATOR.address }]
+  ];
+  function operatorKey(op) { op = op || {}; for (var i = 0; i < COMPANIES.length; i++) if (op.bizno === COMPANIES[i][1].bizno) return COMPANIES[i][0]; return ''; }
+  function companyOf(key) { for (var i = 0; i < COMPANIES.length; i++) if (COMPANIES[i][0] === key) return COMPANIES[i][1]; return null; }
   // 대관료 입금 계좌는 실제 통장 명의 그대로 둡니다 (functions/api/_business.js RENTAL_BANK 와 같음)
   var BANK = { bank: '하나은행', number: '298-910064-39104', holder: '주식회사 블랭크' };
   var SPACES = { 'megaspot-gundae': '메가스팟 건대 1호점', 'megaspot-gundae-2': '메가스팟 건대 2호점' };
@@ -129,6 +136,6 @@
       (o.draft ? '<p class="cdoc-evidence">서명 전 문서입니다.</p>' : '') + '</section>';
     return h + '</article>';
   }
-  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, OLD_OPERATOR: OLD_OPERATOR, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
+  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, OLD_OPERATOR: OLD_OPERATOR, COMPANIES: COMPANIES, operatorKey: operatorKey, companyOf: companyOf, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
     INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, won: won, html: html };
 });

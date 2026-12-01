@@ -247,3 +247,20 @@ test('잔금 결제일을 따로 적고 이용 후 결제도 계약서에 나온
   assert.equal(CD.balanceText({ ...c.fee, balance_when: 'day' }, c.date), '700,000원 (결제일 2026. 12. 26., 이용 당일 결제)');
   assert.equal(CD.balanceText({ space: 100, deposit: 100, balance_date: '2026-12-26' }, c.date), '해당 없음 (전액 결제)');
 });
+
+// 계약자(운영자) 고르기 (2026-12-01) — 지유공간개발·블랭크 중 계약서마다 선택, 고르지 않으면 설정값, 고칠 때 바꿀 수 있음
+test('계약자를 지유공간개발 또는 블랭크로 고른다', async t => {
+  const f = fixture(t); f.booking('BK-OPKEY');
+  const data = { renter: { name: '홍길동' }, space: 'megaspot-gundae', date: day(20), start: '18:00', end: '22:00', booking_code: 'BK-OPKEY', fee: { space: 1000000 } };
+  const a = await f.call('admin/save', { method: 'POST', admin: true, body: { data, operator_key: 'blank' } });
+  assert.equal(a.status, 200);
+  let det = (await f.call('admin/detail?id=' + a.json.id, { admin: true })).json.contract.data;
+  assert.deepEqual([det.operator.company, det.operator.bizno, det.operator.phone], ['주식회사 블랭크', '161-86-03494', '010-2384-9580']);
+  assert.match(CD.html(det), /주식회사 블랭크\(이하 &#39;운영자&#39;\)/);
+  await f.call('admin/save', { method: 'POST', admin: true, body: { id: a.json.id, data, operator_key: 'jiyu' } });
+  det = (await f.call('admin/detail?id=' + a.json.id, { admin: true })).json.contract.data;
+  assert.deepEqual([det.operator.company, det.operator.bizno], ['주식회사 지유공간개발', '757-86-04159']);
+  await f.call('admin/save', { method: 'POST', admin: true, body: { id: a.json.id, data: { ...data, special: 'x' } } });
+  assert.equal((await f.call('admin/detail?id=' + a.json.id, { admin: true })).json.contract.data.operator.company, '주식회사 지유공간개발');
+  assert.equal(CD.operatorKey({ bizno: '161-86-03494' }), 'blank'); assert.equal(CD.operatorKey({ bizno: 'x' }), '');
+});

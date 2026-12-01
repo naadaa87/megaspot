@@ -178,11 +178,13 @@ async function save(request, env) {
     const dup = await env.DB.prepare("SELECT id FROM rental_contracts WHERE booking_code = ? AND status <> 'void' AND id <> ? LIMIT 1").bind(c.booking_code, id || '').first();
     if (dup) return err('이 예약에는 이미 계약서(' + dup.id + ')가 있습니다. 그 계약서를 고치거나 취소한 뒤 새로 만들어 주세요.', 409, 'DUPLICATE');
   }
-  const full = { ...c, operator: settings.operator };
+  // 계약자(운영자): 관리자가 고른 회사(지유공간개발·블랭크). 고르지 않으면 계약서 설정의 운영자 (2026-12-01)
+  const pick = CD.companyOf(str(d.operator_key, 10)), chosen = pick ? { ...settings.operator, ...pick } : null;
+  const full = { ...c, operator: chosen || settings.operator };
   if (id) {
     const row = validId(id) && await byId(env, id); if (!row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
     if (row.status !== 'ready') return err(row.status === 'signed' ? '서명을 마친 계약서는 고칠 수 없습니다. 바꿀 내용이 있으면 취소하고 새로 만들어 주세요.' : '취소한 계약서는 고칠 수 없습니다.', 409, 'LOCKED');
-    full.operator = parse(row.data).operator || settings.operator;
+    full.operator = chosen || parse(row.data).operator || settings.operator;
     await env.DB.prepare('UPDATE rental_contracts SET data = ?, booking_code = ?, event_date = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(full), c.booking_code || null, c.date, ts, id).run();
     await log(env, 'contract.updated', c.booking_code || id, 'admin', { id });
     return json({ ok: true, id, link: await linkOf(env, await byId(env, id)) });

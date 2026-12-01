@@ -106,11 +106,12 @@
   /* ---------- 계약서 쓰기·고치기 ---------- */
   function form(id, d, inquiryRef) {
     var body = drawer(id ? '계약서 고치기 · ' + id : '새 계약서'); S.cur = id || '';
-    var r = d.renter || {}, fe = d.fee || {}, bank = fe.bank || C.BANK;
+    var r = d.renter || {}, fe = d.fee || {}, bank = fe.bank || C.BANK, opKey = d.operator ? C.operatorKey(d.operator) : 'jiyu';   // 예전에 직접 적은 운영자면 아무것도 고르지 않은 채로 두어 그대로 유지
     var inp = function (name, label, val, attrs, cls) { return '<label class="' + (cls || '') + '">' + label + '<input class="input" name="' + name + '" value="' + esc(val == null ? '' : val) + '" ' + (attrs || '') + '></label>'; };
     var num = function (name, label, val, unit) { return '<label>' + label + '<span class="act-unit"><input class="input" name="' + name + '" inputmode="numeric" value="' + esc(val ? Number(val).toLocaleString('ko-KR') : '') + '" data-money><em>' + (unit || '원') + '</em></span></label>'; };
     var checks = function (name, list, on) { return '<div class="act-checks">' + list.map(function (x) { return '<label><input type="checkbox" name="' + name + '" value="' + x[0] + '"' + ((on || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>'; };
     body.innerHTML = '<form class="act-form" data-cf novalidate>' +
+      '<div class="adm-card"><h3>계약자 (운영자) <small class="muted">계약서의 운영자 칸·첫 문장·서명란에 들어갑니다</small></h3><div class="act-checks">' + C.COMPANIES.map(function (x) { return '<label><input type="radio" name="operator_key" value="' + x[0] + '"' + (opKey === x[0] ? ' checked' : '') + '> ' + esc(x[1].company) + ' <small class="muted">' + esc(x[1].bizno) + '</small></label>'; }).join('') + '</div></div>' +
       '<div class="adm-card"><h3>1. 대관자 <small class="muted">대관자가 확인할 때 고칠 수 있습니다</small></h3><div class="act-2">' +
       inp('r_name', '상호·성명 <span class="req">*</span>', r.name, 'maxlength="60"') + inp('r_rep', '대표자·담당자', r.rep, 'maxlength="40"') + inp('r_bizno', '사업자등록번호', r.bizno, 'maxlength="20"') + inp('r_phone', '연락처', r.phone, 'maxlength="20" type="tel"') +
       inp('r_email', '이메일', r.email, 'maxlength="80" type="email"') + inp('r_address', '주소', r.address, 'maxlength="120"') + '</div></div>' +
@@ -170,7 +171,7 @@
       if (!v.space) { errEl.textContent = '대관 공간을 골라 주세요.'; return; }
       if (!v.date || !v.start || !v.end) { errEl.textContent = '이용일과 이용 시간을 적어 주세요.'; return; }
       errEl.textContent = ''; btn.disabled = true;
-      A('save', { id: id || undefined, data: v, inquiry_ref: inquiryRef || undefined }).then(function (j) {
+      A('save', { id: id || undefined, data: v, operator_key: ((fm.querySelector('input[name=operator_key]:checked') || {}).value) || undefined, inquiry_ref: inquiryRef || undefined }).then(function (j) {
         M.toast(id ? '계약서를 고쳤습니다.' : '계약서를 만들었습니다. 이제 대관자에게 보내 주세요.'); load(); open(j.id);
       }, function (er) { btn.disabled = false; errEl.textContent = er.message; if (X.guard(er)) return; });
     });
@@ -189,7 +190,7 @@
     var c = d.contract, data = c.data, r = data.renter || {}, t = c.totals, link = abs(d.link), k = d.kakao;
     var msg = (r.rep || r.name || '') + '님, 메가스팟 공간대관 계약서를 보내드립니다.\n' + (C.SPACES[data.space] || '') + ' · ' + (C.dateText(data.date) || '') + '\n아래 링크에서 내용과 대관자 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료 후 같은 화면에서 계약서 PDF·이미지를 내려받을 수 있습니다.\n' + link;
     var head = '<div class="adm-card act-sum"><div><span class="st ' + (ST[c.status] || '') + '">' + esc(c.status_label) + '</span><h3>' + esc(r.name || '-') + (r.rep && r.rep !== r.name ? ' · ' + esc(r.rep) : '') + '</h3>' +
-      '<p class="small muted">' + esc(C.SPACES[data.space] || '') + ' · ' + esc(C.dateText(data.date)) + ' ' + esc(data.start + '~' + data.end) + (data.booking_code ? ' · 예약 ' + esc(data.booking_code) : '') + (c.inquiry_ref ? ' · 문의 ' + esc(c.inquiry_ref) : '') + '</p></div>' +
+      '<p class="small muted">' + esc(C.SPACES[data.space] || '') + ' · ' + esc(C.dateText(data.date)) + ' ' + esc(data.start + '~' + data.end) + (data.booking_code ? ' · 예약 ' + esc(data.booking_code) : '') + (c.inquiry_ref ? ' · 문의 ' + esc(c.inquiry_ref) : '') + (data.operator && data.operator.company ? ' · 계약자 ' + esc(data.operator.company) : '') + '</p></div>' +
       '<div class="act-sum-amt"><b>' + esc(won(t.total)) + '</b><span>예약금 ' + esc(won(data.fee.deposit)) + ' · 잔금 ' + esc(t.paid_full ? '없음' : won(t.balance)) + (!t.paid_full && data.fee.balance_date ? ' (' + data.fee.balance_date.slice(5).replace('-', '/') + (C.balanceWhen(data.fee, data.date) === '이용 후' ? ' · 이용 후' : '') + ')' : '') + '</span></div></div>';
     var stateLine = c.status === 'signed' ? '<div class="adm-card act-signed"><h3>계약 완료</h3><dl><div><dt>확인한 분</dt><dd>' + esc(c.signed.signer) + '</dd></div><div><dt>확인 시각</dt><dd>' + esc(c.signed.at) + '</dd></div><div><dt>접속 IP</dt><dd>' + esc(c.signed_ip || '-') + '</dd></div><div><dt>문서 확인값</dt><dd><code>' + esc(String(c.signed.hash).slice(0, 32)) + '</code></dd></div></dl>' +
         '<div class="act-acts"><a class="btn btn-dark btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener">계약서 보기·PDF 내려받기 ↗</a><button type="button" class="btn btn-light btn-sm" data-copy="' + esc(link) + '">링크 복사</button><button type="button" class="btn btn-light btn-sm act-danger" data-void>계약 취소 처리</button></div></div>'
