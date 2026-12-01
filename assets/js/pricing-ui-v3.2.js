@@ -29,6 +29,7 @@
 
   function bindMiniSummary(el, isCalculating){
     var form = $('.rv-form', el), result = $('.rv-result', el), mini = $('.est-mini', el);
+    var venueDetail = el.closest('.venue-booking-section');
     var mobile = window.matchMedia('(max-width:999px)'), viewport = window.visualViewport;
     var root = document.documentElement, body = document.body, headerBars = $$('.site-header, .subnav');
     var controller = new AbortController(), frame = 0;
@@ -52,8 +53,11 @@
         var totalBounds = total && total.getBoundingClientRect();
         var totalVisible = totalBounds && totalBounds.height > 0
           && totalBounds.top >= top && totalBounds.bottom <= bottom - 24;
-        // Keep the summary while editing, until the actual inline total is readable.
-        visible = formBounds.top < bottom - 24 && formBounds.bottom > top && !totalVisible;
+        var formInView = formBounds.top < bottom - 24 && formBounds.bottom > top;
+        // On venue pages the itemized result can start before its total fits on screen.
+        var beforeInlineTotal = !!venueDetail && !!totalBounds && totalBounds.height > 0
+          && totalBounds.top >= top && result.getBoundingClientRect().top < bottom - 24;
+        visible = !totalVisible && (formInView || beforeInlineTotal);
         var inset = Math.ceil(Math.max(0, innerHeight - bottom)) + 'px';
         if (mini.style.getPropertyValue('--quote-viewport-inset') !== inset) mini.style.setProperty('--quote-viewport-inset', inset);
       }

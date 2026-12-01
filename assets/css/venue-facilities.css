@@ -56,10 +56,7 @@
 .page-space #main:has(> .venue-section-nav) .sp-sum { padding: 0; border: 0; }
 .page-space #main:has(> .venue-section-nav) .sp-sum-facts { gap: 12px clamp(16px, 3vw, 30px); }
 .page-space #main:has(> .venue-section-nav) .sp-sum-facts > div { padding: 0; border: 0; }
-.page-space #main:has(> .venue-section-nav) > :is(section[id], details[id]),
-.page-space #main:has(> .venue-section-nav) :is(.venue-anchor, #gallery, #estimator-input),
-.page-space #main:has(> .venue-section-nav) .venue-advanced section[id],
-.page-space #main:has(> .venue-section-nav) .venue-event-collection [data-event-gallery][id] {
+.page-space #main:has(> .venue-section-nav) :is([id], [data-price="estimator"], .rv-result, .rv-apply) {
   scroll-margin-top: calc(var(--header-h) + env(safe-area-inset-top) + var(--venue-section-nav-height) + 16px);
 }
 .page-space .venue-anchor { display: block; block-size: 0; }
@@ -164,6 +161,14 @@
 
 @media (max-width: 999px) {
   .page-space:has(.venue-section-nav) .venue-contact-bar { display: none; }
+  /* Keep only one bottom bar visible while switching into or out of the quote. */
+  .page-space:has(.venue-section-nav) .quick-bar { transition: none; }
+  .page-space:has(.venue-section-nav) .quick-bar.off,
+  .page-space.est-mini-on:has(.venue-section-nav) .quick-bar,
+  .page-space.bottom-input-active:has(.venue-section-nav) .est-mini {
+    visibility: hidden;
+    pointer-events: none;
+  }
 }
 @media (max-width: 599px) {
   .venue-reservation-steps { grid-template-columns: minmax(0, 1fr); }

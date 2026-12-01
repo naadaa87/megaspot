@@ -5,6 +5,7 @@
   if (!estimate) return;
 
   const quickLinks = '.gnb-date-link, .quick-bar .qb-main';
+  const sectionLinks = '.venue-section-nav a, .plan-service-links a';
   const quoteLabel = '날짜·견적 확인';
 
   function setQuoteLinks() {
@@ -35,13 +36,18 @@
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('a[href^="#"]');
     if (!link) return;
-    if (link.matches(quickLinks)) {
+    const hash = link.matches(quickLinks) ? '#estimate' : link.hash;
+    const section = linkedSection(hash);
+    if (!section) return;
+    if (link.matches(quickLinks + ', ' + sectionLinks)) {
       event.preventDefault();
-      if (location.hash !== '#estimate') history.pushState(history.state, '', '#estimate');
-      estimate.focus({ preventScroll: true });
-      estimate.scrollIntoView({ block: 'start', behavior: 'instant' });
+      if (location.hash !== hash) history.pushState(history.state, '', hash);
+      if (!section.hasAttribute('tabindex')) section.tabIndex = -1;
+      section.focus({ preventScroll: true });
+      // Long smooth scrolls can stop early while gallery content is being rendered.
+      section.scrollIntoView({ block: 'start', behavior: 'instant' });
     } else {
-      reveal(linkedSection(link.hash));
+      reveal(section);
     }
   });
 
