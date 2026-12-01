@@ -10,6 +10,8 @@
   var SPACE_ADDRESS = '서울특별시 광진구 화양동 10-1 한아름건물 2층';
   var OPTIONS = [['manager', '현장 매니저'], ['cleaning', '뒷정리·청소'], ['disposable', '1회용 세트'], ['banner', '현수막·X배너'], ['catering', '출장뷔페·케이터링'], ['etc', '기타']];
   var METHODS = [['card', '카드'], ['transfer', '계좌이체'], ['corp_card', '법인카드'], ['tax_invoice', '세금계산서 발행']];
+  // 잔금 결제 시점 (2026-12-01) — 잔금 결제일을 따로 적을 때 함께 표시. 이용일 뒤 결제도 고를 수 있습니다.
+  var BALANCE_WHEN = [['before', '이용일 전'], ['day', '이용 당일'], ['after', '이용 후']];
   var EXTRA_PERSON = 10000, SECURITY = 150000;
   var INTRO = "주식회사 블랭크(이하 '운영자')와 아래 대관자(이하 '대관자')는 메가스팟 공간 이용에 관하여 다음과 같이 계약을 맺는다. 빈칸은 예약 확정 내용과 견적서에 맞춰 채운다.";
   // { t: 제목, p: [문단], li: [목록], refund: true(환불표) } — {security} 는 보증금 금액으로 바뀝니다
@@ -44,6 +46,24 @@
   }
   function dateText(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? +m[1] + '년 ' + +m[2] + '월 ' + +m[3] + '일 (' + WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + '요일)' : ''; }
   function dotDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? m[1] + '. ' + m[2] + '. ' + m[3] + '.' : ''; }
+  // 잔금 줄: 결제일·시점을 따로 정했으면 그대로, 아니면 예전처럼 '이용일 n일 전까지'
+  function balanceWhen(f, useDate) {
+    f = f || {}; var w = f.balance_when;
+    if (!w && f.balance_date && useDate) w = f.balance_date < useDate ? 'before' : f.balance_date > useDate ? 'after' : 'day';
+    for (var i = 0; i < BALANCE_WHEN.length; i++) if (BALANCE_WHEN[i][0] === w) return BALANCE_WHEN[i][1];
+    return '';
+  }
+  function balanceText(f, useDate, t) {
+    f = f || {}; t = t || totals(f);
+    if (t.paid_full) return '해당 없음 (전액 결제)';
+    if (f.balance_date || f.balance_when) {
+      var parts = [], when = balanceWhen(f, useDate);
+      if (f.balance_date) parts.push('결제일 ' + dotDate(f.balance_date));
+      if (when) parts.push(when + ' 결제');
+      return won(t.balance) + ' (' + parts.join(', ') + ')';
+    }
+    return won(t.balance) + ' (이용일 ' + (f.balance_days ? n(f.balance_days) : '　　') + '일 전까지, 전액 결제 시 해당 없음)';
+  }
   function won(v) { return n(v).toLocaleString('ko-KR') + '원'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nl(s) { return esc(s).replace(/\n/g, '<br>'); }
@@ -81,7 +101,7 @@
       row('할인·협찬', '−' + won(f.discount)) +
       row('대관료 합계', '<b>' + won(t.total) + ' (부가세 포함)</b>') +
       row('예약금', won(f.deposit) + ' (결제일 ' + (f.deposit_date ? esc(dotDate(f.deposit_date)) : '　　.　　.　　') + ')') +
-      row('잔금', t.paid_full ? '해당 없음 (전액 결제)' : won(t.balance) + ' (이용일 ' + (f.balance_days ? n(f.balance_days) : '　　') + '일 전까지, 전액 결제 시 해당 없음)') +
+      row('잔금', esc(balanceText(f, c.date, t)) + (!t.paid_full && f.balance_note ? '<br><small>' + esc(f.balance_note) + '</small>' : '')) +
       row('이용 보증금', won(security) + ' (대관료와 별도, 이용 후 반환)') +
       row('결제 방법', METHODS.map(function (x) { return cb(methods.indexOf(x[0]) >= 0, x[1]); }).join('<span class="cdoc-gap"></span>')) +
       row('입금 계좌', esc(bank.bank) + ' ' + esc(bank.number) + ' (예금주: ' + esc(bank.holder) + ')') + '</tbody></table><p class="cdoc-note">세부 금액은 함께 보낸 견적서를 따른다.</p></section>';
@@ -105,6 +125,6 @@
       (o.draft ? '<p class="cdoc-evidence">서명 전 문서입니다.</p>' : '') + '</section>';
     return h + '</article>';
   }
-  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
-    INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, hours: hours, dateText: dateText, won: won, html: html };
+  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
+    INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, won: won, html: html };
 });

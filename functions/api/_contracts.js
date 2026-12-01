@@ -71,6 +71,10 @@ export function cleanOptionItems(v) {
 export function cleanContract(d) {
   d = d && typeof d === 'object' ? d : {}; const f = d.fee && typeof d.fee === 'object' ? d.fee : {};
   const items = cleanOptionItems(f.option_items);
+  // 잔금 결제일·시점·메모 (2026-12-01) — 이용일 뒤 결제도 받음. 비어 있으면 저장하지 않아 기존 계약서와 같은 모양
+  const bDate = isDate(str(f.balance_date, 10)) ? str(f.balance_date, 10) : '';
+  const bWhen = CD.BALANCE_WHEN.some(x => x[0] === f.balance_when) ? f.balance_when : '';
+  const bNote = line(f.balance_note, 60);
   return {
     renter: cleanRenter(d.renter),
     space: Object.prototype.hasOwnProperty.call(CD.SPACES, d.space) ? d.space : '',
@@ -81,7 +85,7 @@ export function cleanContract(d) {
       base_people: clampInt(f.base_people, 0, 5000, 0), extra_people: clampInt(f.extra_people, 0, 5000, 0),
       options_amount: items.length ? items.reduce((a, x) => a + x.amount, 0) : money(f.options_amount), ...(items.length ? { option_items: items } : {}), options: subset(f.options, CD.OPTIONS), options_etc: line(f.options_etc, 40),
       discount: money(f.discount), deposit: money(f.deposit), deposit_date: isDate(str(f.deposit_date, 10)) ? str(f.deposit_date, 10) : '',
-      balance_days: clampInt(f.balance_days, 0, 90, 0), security: f.security == null || f.security === '' ? CD.SECURITY : money(f.security),
+      balance_days: clampInt(f.balance_days, 0, 90, 0), ...(bDate ? { balance_date: bDate } : {}), ...(bWhen ? { balance_when: bWhen } : {}), ...(bNote ? { balance_note: bNote } : {}), security: f.security == null || f.security === '' ? CD.SECURITY : money(f.security),
       methods: subset(f.methods, CD.METHODS), bank: cleanBank(f.bank)
     },
     special: text(d.special, 1000, 30)

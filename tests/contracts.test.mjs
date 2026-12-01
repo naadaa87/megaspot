@@ -224,3 +224,18 @@ test('화면 연결: 계약서 페이지·관리자 메뉴·개인정보처리�
   assert.match(read('privacy/index.html'), /id="contract"/); assert.match(read('terms/index.html'), /제8조의4 \(공간대관 계약서와 전자 서명\)/);
   assert.match(read('robots.txt'), /Disallow: \/contract\//); assert.match(read('_headers'), /\/contract\/\*\n {2}X-Robots-Tag: noindex/);
 });
+
+// 잔금 결제일·시점·메모 (2026-12-01) — 이용일 뒤 결제도 적을 수 있고, 비워 두면 예전 문구·데이터 모양 그대로
+test('잔금 결제일을 따로 적고 이용 후 결제도 계약서에 나온다', () => {
+  const base = { renter: { name: '홍길동' }, space: 'megaspot-gundae', date: '2026-12-20', start: '18:00', end: '22:00', fee: { space: 1000000, deposit: 300000, balance_days: 15 } };
+  const old = cleanContract(base);
+  assert.ok(!('balance_date' in old.fee) && !('balance_when' in old.fee) && !('balance_note' in old.fee));
+  assert.match(CD.html(old), /700,000원 \(이용일 15일 전까지/);
+  const c = cleanContract({ ...base, fee: { ...base.fee, balance_date: '2026-12-26', balance_when: 'nope', balance_note: '행사 후 세금계산서 발행 뒤 입금' } });
+  assert.deepEqual([c.fee.balance_date, c.fee.balance_when, c.fee.balance_note], ['2026-12-26', undefined, '행사 후 세금계산서 발행 뒤 입금']);
+  const h = CD.html(c);
+  assert.match(h, /700,000원 \(결제일 2026\. 12\. 26\., 이용 후 결제\)/);
+  assert.match(h, /행사 후 세금계산서 발행 뒤 입금/);
+  assert.equal(CD.balanceText({ ...c.fee, balance_when: 'day' }, c.date), '700,000원 (결제일 2026. 12. 26., 이용 당일 결제)');
+  assert.equal(CD.balanceText({ space: 100, deposit: 100, balance_date: '2026-12-26' }, c.date), '해당 없음 (전액 결제)');
+});

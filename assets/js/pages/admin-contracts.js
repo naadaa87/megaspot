@@ -125,6 +125,10 @@
       '<p class="small" style="margin:10px 0 4px">부가 옵션</p>' + checks('f_options', C.OPTIONS, fe.options) + inp('f_options_etc', '기타 옵션 내용', fe.options_etc, 'maxlength="40"') +
       '<p class="small" style="margin:12px 0 4px">부가 옵션 항목과 금액 <span class="muted">여러 개 추가할 수 있고, 합계가 부가 옵션 금액이 됩니다</span></p><div class="act-opt-items" data-optitems>' + optRows(fe).map(optRow).join('') + '</div><button type="button" class="btn btn-light btn-sm" data-optadd>+ 항목 추가</button>' +
       '<div class="act-3">' + num('f_deposit', '예약금', fe.deposit) + inp('f_deposit_date', '예약금 결제일', fe.deposit_date, 'type="date"') + num('f_balance_days', '잔금 기한 (이용일 며칠 전)', fe.balance_days, '일 전') + '</div>' +
+      '<div class="act-3">' + inp('f_balance_date', '잔금 결제일 <small class="muted">이용일 뒤도 가능</small>', fe.balance_date, 'type="date"') +
+      '<label>잔금 결제 시점<select class="input" name="f_balance_when"><option value="">결제일 보고 자동</option>' + C.BALANCE_WHEN.map(function (x) { return '<option value="' + x[0] + '"' + (fe.balance_when === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
+      inp('f_balance_note', '잔금 메모', fe.balance_note, 'maxlength="60" placeholder="예: 행사 후 세금계산서 발행 뒤 입금"') + '</div>' +
+      '<p class="small muted" style="margin:0 0 6px">잔금 결제일이나 시점을 적으면 계약서에 그대로 나오고, 비워 두면 \'이용일 n일 전까지\'로 나옵니다.</p>' +
       '<div class="act-total" data-total></div>' +
       '<p class="small" style="margin:10px 0 4px">결제 방법</p>' + checks('f_methods', C.METHODS, fe.methods) +
       '<div class="act-3">' + inp('b_bank', '입금 은행', bank.bank, 'maxlength="20"') + inp('b_number', '계좌번호', bank.number, 'maxlength="30"') + inp('b_holder', '예금주', bank.holder, 'maxlength="40"') + '</div></div>' +
@@ -138,13 +142,13 @@
       return { renter: { name: v.r_name.value.trim(), rep: v.r_rep.value.trim(), bizno: v.r_bizno.value.trim(), phone: v.r_phone.value.trim(), email: v.r_email.value.trim(), address: v.r_address.value.trim() },
         space: (fm.querySelector('input[name=space]:checked') || {}).value || '', date: v.date.value, start: v.start.value, end: v.end.value, event: v.event.value.trim(), headcount: m('headcount'), booking_code: v.booking_code.value.trim().toUpperCase(),
         fee: { space: m('f_space'), type: v.f_type.value, pkg: v.f_pkg.value.trim(), base_people: m('f_base'), extra_people: m('f_extra'), option_items: optItems(), options_amount: optItems().reduce(function (a, x) { return a + x.amount; }, 0), discount: m('f_discount'), security: m('f_security'),
-          options: all('f_options'), options_etc: v.f_options_etc.value.trim(), deposit: m('f_deposit'), deposit_date: v.f_deposit_date.value, balance_days: m('f_balance_days'), methods: all('f_methods'),
+          options: all('f_options'), options_etc: v.f_options_etc.value.trim(), deposit: m('f_deposit'), deposit_date: v.f_deposit_date.value, balance_days: m('f_balance_days'), balance_date: v.f_balance_date.value, balance_when: v.f_balance_when.value, balance_note: v.f_balance_note.value.trim(), methods: all('f_methods'),
           bank: { bank: v.b_bank.value.trim(), number: v.b_number.value.trim(), holder: v.b_holder.value.trim() } }, special: v.special.value };
     };
     var calc = function () {
       var v = val(), t = C.totals(v.fee), h = C.hours(v.start, v.end);
       $('[data-extra]', fm).textContent = won(t.extra_amount); $('[data-optsum]', fm).textContent = won(v.fee.options_amount);
-      $('[data-total]', fm).innerHTML = '<span>대관료 합계 <b>' + won(t.total) + '</b> <small>(부가세 포함)</small></span><span>잔금 <b>' + (t.paid_full ? '해당 없음' : won(t.balance)) + '</b></span><span>보증금 <b>' + won(v.fee.security) + '</b> <small>별도</small></span>';
+      $('[data-total]', fm).innerHTML = '<span>대관료 합계 <b>' + won(t.total) + '</b> <small>(부가세 포함)</small></span><span>잔금 <b>' + (t.paid_full ? '해당 없음' : won(t.balance)) + '</b>' + (!t.paid_full && (v.fee.balance_date || v.fee.balance_when) ? ' <small>' + esc(C.balanceText(v.fee, v.date, t).replace(/^[^(]*\(|\)$/g, '')) + '</small>' : '') + '</span><span>보증금 <b>' + won(v.fee.security) + '</b> <small>별도</small></span>';
       $('[data-hours]', fm).textContent = h != null ? '총 ' + h + '시간' + (v.end && v.start && v.end <= v.start ? ' (끝 시각은 다음 날)' : '') : '';
       fm.elements.f_pkg.disabled = v.fee.type !== 'package';
     };
@@ -185,7 +189,7 @@
     var msg = (r.rep || r.name || '') + '님, 메가스팟 공간대관 계약서를 보내드립니다.\n' + (C.SPACES[data.space] || '') + ' · ' + (C.dateText(data.date) || '') + '\n아래 링크에서 내용과 대관자 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료 후 같은 화면에서 계약서 PDF·이미지를 내려받을 수 있습니다.\n' + link;
     var head = '<div class="adm-card act-sum"><div><span class="st ' + (ST[c.status] || '') + '">' + esc(c.status_label) + '</span><h3>' + esc(r.name || '-') + (r.rep && r.rep !== r.name ? ' · ' + esc(r.rep) : '') + '</h3>' +
       '<p class="small muted">' + esc(C.SPACES[data.space] || '') + ' · ' + esc(C.dateText(data.date)) + ' ' + esc(data.start + '~' + data.end) + (data.booking_code ? ' · 예약 ' + esc(data.booking_code) : '') + (c.inquiry_ref ? ' · 문의 ' + esc(c.inquiry_ref) : '') + '</p></div>' +
-      '<div class="act-sum-amt"><b>' + esc(won(t.total)) + '</b><span>예약금 ' + esc(won(data.fee.deposit)) + ' · 잔금 ' + esc(t.paid_full ? '없음' : won(t.balance)) + '</span></div></div>';
+      '<div class="act-sum-amt"><b>' + esc(won(t.total)) + '</b><span>예약금 ' + esc(won(data.fee.deposit)) + ' · 잔금 ' + esc(t.paid_full ? '없음' : won(t.balance)) + (!t.paid_full && data.fee.balance_date ? ' (' + data.fee.balance_date.slice(5).replace('-', '/') + (C.balanceWhen(data.fee, data.date) === '이용 후' ? ' · 이용 후' : '') + ')' : '') + '</span></div></div>';
     var stateLine = c.status === 'signed' ? '<div class="adm-card act-signed"><h3>계약 완료</h3><dl><div><dt>확인한 분</dt><dd>' + esc(c.signed.signer) + '</dd></div><div><dt>확인 시각</dt><dd>' + esc(c.signed.at) + '</dd></div><div><dt>접속 IP</dt><dd>' + esc(c.signed_ip || '-') + '</dd></div><div><dt>문서 확인값</dt><dd><code>' + esc(String(c.signed.hash).slice(0, 32)) + '</code></dd></div></dl>' +
         '<div class="act-acts"><a class="btn btn-dark btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener">계약서 보기·PDF 내려받기 ↗</a><button type="button" class="btn btn-light btn-sm" data-copy="' + esc(link) + '">링크 복사</button><button type="button" class="btn btn-light btn-sm act-danger" data-void>계약 취소 처리</button></div></div>'
       : c.status === 'void' ? '<div class="adm-card"><p class="small">취소한 계약서입니다. 링크를 열면 ‘취소된 계약서’로 보입니다.</p></div>'
