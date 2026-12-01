@@ -18,6 +18,9 @@
   min-width: 0;
   padding-block: var(--quote-step-space);
 }
+.venue-booking-section [data-price="estimator"] .rv-form > .rv-step:first-of-type {
+  padding-block-start: 0;
+}
 [data-price="estimator"] .rv .rv-step h4 {
   gap: 6px 9px;
   margin-bottom: 14px;
@@ -247,6 +250,11 @@ body.page-inquiry #next .grid > * + * {
 @media (max-width: 719px) {
   [data-price="estimator"] .rv-step h4 em {
     margin-inline-start: 33px;
+  }
+}
+@media (max-width: 599px) {
+  .page-inquiry [data-price="estimator"] .rv-form > .rv-step:first-of-type {
+    padding-block-start: 0;
   }
 }
 @media (max-width: 600px) {
