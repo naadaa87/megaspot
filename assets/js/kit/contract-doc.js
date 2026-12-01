@@ -4,7 +4,11 @@
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.MEGASPOT_CONTRACT = factory(); })(typeof window !== 'undefined' ? window : globalThis, function () {
   'use strict';
   var TERMS_VERSION = '2026-11-24';
-  var OPERATOR = { name: '주식회사 블랭크 (메가스팟)', company: '주식회사 블랭크', rep: '대표 최시준', rep_name: '최시준', bizno: '161-86-03494', address: '서울특별시 강남구 영동대로 602, 6층 제트71', phone: '010-2384-9580', email: 'spaceblank0100@gmail.com' };
+  var OPERATOR = { name: '주식회사 지유공간개발 (메가스팟)', company: '주식회사 지유공간개발', rep: '대표 최시준', rep_name: '최시준', bizno: '757-86-04159', address: '경기도 화성시 병점구 경기대로 1014, 6층 603호 1023번', phone: '010-2384-9580', email: 'spaceblank0100@gmail.com' };
+  // 고객 화면의 회사 표기는 주식회사 지유공간개발로 통일 (2026-12-01). 예전 기본값(블랭크)으로 저장된 설정은 서버가 읽을 때 새 기본값으로 바꿔 읽습니다.
+  // 이미 만든 계약서는 만들 때 저장한 운영자 정보를 그대로 보여 줍니다.
+  var OLD_OPERATOR = { name: '주식회사 블랭크 (메가스팟)', company: '주식회사 블랭크', bizno: '161-86-03494', address: '서울특별시 강남구 영동대로 602, 6층 제트71' };
+  // 대관료 입금 계좌는 실제 통장 명의 그대로 둡니다 (functions/api/_business.js RENTAL_BANK 와 같음)
   var BANK = { bank: '하나은행', number: '298-910064-39104', holder: '주식회사 블랭크' };
   var SPACES = { 'megaspot-gundae': '메가스팟 건대 1호점', 'megaspot-gundae-2': '메가스팟 건대 2호점' };
   var SPACE_ADDRESS = '서울특별시 광진구 화양동 10-1 한아름건물 2층';
@@ -13,7 +17,7 @@
   // 잔금 결제 시점 (2026-12-01) — 잔금 결제일을 따로 적을 때 함께 표시. 이용일 뒤 결제도 고를 수 있습니다.
   var BALANCE_WHEN = [['before', '이용일 전'], ['day', '이용 당일'], ['after', '이용 후']];
   var EXTRA_PERSON = 10000, SECURITY = 150000;
-  var INTRO = "주식회사 블랭크(이하 '운영자')와 아래 대관자(이하 '대관자')는 메가스팟 공간 이용에 관하여 다음과 같이 계약을 맺는다. 빈칸은 예약 확정 내용과 견적서에 맞춰 채운다.";
+  var INTRO = "{company}(이하 '운영자')와 아래 대관자(이하 '대관자')는 메가스팟 공간 이용에 관하여 다음과 같이 계약을 맺는다. 빈칸은 예약 확정 내용과 견적서에 맞춰 채운다.";
   // { t: 제목, p: [문단], li: [목록], refund: true(환불표) } — {security} 는 보증금 금액으로 바뀝니다
   var CLAUSES = [
     { t: '제1조 (계약의 성립)', p: ['이 계약은 대관자가 대관료를 결제하고 운영자가 예약을 확정한 때 성립한다. 예약 신청이나 문의만으로는 날짜가 확보되지 않는다.'] },
@@ -79,7 +83,7 @@
     var row = function (k, v) { return '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>'; };
     var h = '<article class="cdoc" lang="ko">';
     h += '<header class="cdoc-head"><div class="cdoc-brand">MEGASPOT</div><h1>메가스팟 공간대관 계약서</h1>' + (c.id ? '<p class="cdoc-no">계약 번호 ' + esc(c.id) + '</p>' : '') + '</header>';
-    h += '<p class="cdoc-intro">' + esc(INTRO) + '</p>';
+    h += '<p class="cdoc-intro">' + esc(INTRO.replace('{company}', op.company || OPERATOR.company)) + '</p>';
     // 1. 계약 당사자
     h += '<section class="cdoc-sec"><h2>1. 계약 당사자</h2><table class="cdoc-tbl cdoc-party"><thead><tr><th scope="col">구분</th><th scope="col">운영자</th><th scope="col">대관자</th></tr></thead><tbody>' +
       [['상호·성명', op.name, r.name], ['대표자·담당자', op.rep, r.rep], ['사업자등록번호', op.bizno, r.bizno || '(법인·단체인 경우)'], ['주소', op.address, r.address], ['연락처', op.phone, r.phone], ['이메일', op.email, r.email]]
@@ -125,6 +129,6 @@
       (o.draft ? '<p class="cdoc-evidence">서명 전 문서입니다.</p>' : '') + '</section>';
     return h + '</article>';
   }
-  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
+  return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, OLD_OPERATOR: OLD_OPERATOR, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
     INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, won: won, html: html };
 });

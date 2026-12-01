@@ -73,7 +73,7 @@ test('만들기·고치기: 필수 확인, 예약 1건에 진행 중 계약서 1
   assert.equal((await f.call('admin/save', { method: 'POST', admin: true, body: { data } })).json.code, 'DUPLICATE');
   const det = await f.call('admin/detail?id=' + c.json.id, { admin: true });
   assert.equal(det.json.contract.totals.total, 2400000 + 50000 - 100000);
-  assert.equal(det.json.contract.data.operator.company, '주식회사 블랭크');
+  assert.equal(det.json.contract.data.operator.company, '주식회사 지유공간개발');
   assert.deepEqual(det.json.recipients.map(x => x.phone), ['01012345678']);
   const up = await f.call('admin/save', { method: 'POST', admin: true, body: { id: c.json.id, data: { ...data, special: '현수막은 오전에 설치' } } });
   assert.equal(up.status, 200);
@@ -194,9 +194,17 @@ test('카카오톡: 승인·시험 전에는 막고, 예약·문의·계약서 �
 test('설정·도장 · 보관 기간 · 본문 모듈', async t => {
   const f = fixture(t);
   let s = await f.call('admin/settings', { admin: true });
-  assert.equal(s.json.operator.bizno, '161-86-03494'); assert.equal(s.json.bank.number, '298-910064-39104'); assert.equal(s.json.seal, '');
+  assert.equal(s.json.operator.bizno, '757-86-04159'); assert.equal(s.json.bank.number, '298-910064-39104'); assert.equal(s.json.seal, '');
   s = await f.call('admin/settings', { method: 'POST', admin: true, body: { operator: { name: '주식회사 블랭크 (메가스팟)', address: '서울 새 주소' }, bank: { bank: '국민은행', number: '1-2-3', holder: '주식회사 블랭크' }, balance_days: 10, methods: ['card', 'x'] } });
   assert.deepEqual([s.json.operator.address, s.json.bank.bank, s.json.balance_days, s.json.methods.join()], ['서울 새 주소', '국민은행', 10, 'card']);
+  // 예전 기본값(블랭크)으로 저장된 운영자 칸은 지유공간개발로 읽고, 직접 고친 칸(주소)은 그대로 (2026-12-01)
+  assert.deepEqual([s.json.operator.name, s.json.operator.company, s.json.operator.bizno], ['주식회사 지유공간개발 (메가스팟)', '주식회사 지유공간개발', '757-86-04159']);
+  f.db.prepare("UPDATE settings SET value = ? WHERE key = (SELECT key FROM settings WHERE value LIKE '%operator%' LIMIT 1)").run(JSON.stringify({ operator: { ...CD.OLD_OPERATOR, phone: '010-0000-0000' } }));
+  s = await f.call('admin/settings', { admin: true });
+  assert.deepEqual([s.json.operator.company, s.json.operator.bizno, s.json.operator.address, s.json.operator.phone], ['주식회사 지유공간개발', '757-86-04159', CD.OPERATOR.address, '010-0000-0000']);
+  // 이미 만든 계약서는 만들 때 저장한 운영자로 머리 문장까지 그대로
+  assert.match(CD.html({ operator: CD.OLD_OPERATOR }), /주식회사 블랭크\(이하 &#39;운영자&#39;\)/);
+  assert.match(CD.html({}), /주식회사 지유공간개발\(이하 &#39;운영자&#39;\)/);
   assert.equal((await f.call('admin/seal', { method: 'POST', admin: true, body: { image: 'data:image/jpeg;base64,AAAA' } })).status, 400);
   assert.equal((await f.call('admin/seal', { method: 'POST', admin: true, body: { image: PNG } })).json.seal, PNG);
   // 보관 기간

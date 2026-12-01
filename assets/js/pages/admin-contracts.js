@@ -125,6 +125,7 @@
       '<p class="small" style="margin:10px 0 4px">부가 옵션</p>' + checks('f_options', C.OPTIONS, fe.options) + inp('f_options_etc', '기타 옵션 내용', fe.options_etc, 'maxlength="40"') +
       '<p class="small" style="margin:12px 0 4px">부가 옵션 항목과 금액 <span class="muted">여러 개 추가할 수 있고, 합계가 부가 옵션 금액이 됩니다</span></p><div class="act-opt-items" data-optitems>' + optRows(fe).map(optRow).join('') + '</div><button type="button" class="btn btn-light btn-sm" data-optadd>+ 항목 추가</button>' +
       '<div class="act-3">' + num('f_deposit', '예약금', fe.deposit) + inp('f_deposit_date', '예약금 결제일', fe.deposit_date, 'type="date"') + num('f_balance_days', '잔금 기한 (이용일 며칠 전)', fe.balance_days, '일 전') + '</div>' +
+      '<p class="small" style="margin:14px 0 4px"><b>잔금 결제일 · 결제 시점</b> <span class="muted">이용일 뒤에 잔금을 받는 경우도 여기에 적어 주세요</span></p>' +
       '<div class="act-3">' + inp('f_balance_date', '잔금 결제일 <small class="muted">이용일 뒤도 가능</small>', fe.balance_date, 'type="date"') +
       '<label>잔금 결제 시점<select class="input" name="f_balance_when"><option value="">결제일 보고 자동</option>' + C.BALANCE_WHEN.map(function (x) { return '<option value="' + x[0] + '"' + (fe.balance_when === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select></label>' +
       inp('f_balance_note', '잔금 메모', fe.balance_note, 'maxlength="60" placeholder="예: 행사 후 세금계산서 발행 뒤 입금"') + '</div>' +

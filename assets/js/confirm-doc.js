@@ -194,7 +194,7 @@
     if (qr) { ctx.drawImage(qr, R - 22 - 72, by + 14, 72, 72); text('휴대폰 카메라로 비추면', R - 22 - 72 - 12, by + 38, { sz: 10.5, w: 600, c: C.ink3, align: 'right' }); text('카카오톡 채팅이 열립니다', R - 22 - 72 - 12, by + 54, { sz: 10.5, w: 600, c: C.ink3, align: 'right' }); }
     text((doc.doc_type==='cancellation'?'취소 정산서':'확정서')+' 다시 보기: megaspot.kr/confirm  (예약번호 + 휴대폰 뒷 4자리)', L, H - 64, { sz: 11, w: 600, c: C.ink2 });
     text(doc.food_event?(doc.doc_type==='cancellation'?'식음료 예약 취소·환불 정산 안내입니다.':'메가스팟 출장 식음료 서비스의 예약 확정을 안내하는 문서입니다. 결제 증빙은 별도로 발급됩니다.'):doc.doc_type==='cancellation'?'취소 수수료·환불 정산 안내입니다. 공간 이용을 확정하지 않으며, 세금계산서·현금영수증 등 결제 증빙은 별도입니다.':'이 확정서는 ' + ((doc.space && doc.space.name) || '메가스팟 건대 1호') + ' 예약이 확정되었음을 알려 드리는 문서이며, 세금계산서·현금영수증 등 결제 증빙은 따로 발급됩니다.', L, H - 46, { sz: 10, c: C.ink3 });
-    text('주식회사 블랭크 · 대표 최시준 · 사업자등록번호 161-86-03494 · megaspot.kr', L, H - 30, { sz: 10, c: C.ink3 });
+    text('주식회사 지유공간개발 · 대표 최시준 · 사업자등록번호 757-86-04159 · megaspot.kr', L, H - 30, { sz: 10, c: C.ink3 });
     text((index+1)+' / '+pages.length,R,H-64,{sz:11,c:C.ink3,align:'right'});
     });
     canvas.width=W*S;canvas.height=H*S*pages.length;var output=canvas.getContext('2d');pages.forEach(function(cv,index){output.drawImage(cv,0,index*H*S);});canvas.dataset.pages=String(pages.length);

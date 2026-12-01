@@ -28,7 +28,9 @@ const parse = raw => { try { const o = JSON.parse(raw || '{}'); return o && type
 async function getSetting(env, key) { const r = await env.DB.prepare('SELECT value FROM settings WHERE key = ?').bind(key).first(); return r ? r.value : null; }
 const putSetting = (env, key, value) => env.DB.prepare('INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at').bind(key, value, now()).run();
 function cleanOperator(o) {
-  o = o || {}; const d = CD.OPERATOR;
+  o = o || {}; const d = CD.OPERATOR, old = CD.OLD_OPERATOR;
+  // 예전 기본값(주식회사 블랭크)과 같은 칸은 지금 기본값(주식회사 지유공간개발)으로 읽습니다 (2026-12-01)
+  o = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, old[k] && String(v || '').trim() === old[k] ? d[k] : v]));
   return { name: line(o.name, 60) || d.name, company: line(o.company, 40) || d.company, rep: line(o.rep, 40) || d.rep, rep_name: line(o.rep_name, 20) || d.rep_name,
     bizno: line(o.bizno, 20) || d.bizno, address: line(o.address, 120) || d.address, phone: line(o.phone, 20) || d.phone, email: line(o.email, 80) || d.email };
 }
