@@ -3,17 +3,16 @@
   var M=window.MEGASPOT, $=M.$, $$=M.$$, esc=M.esc;
   var S=window.MEGASPOT_GET_SPACE('megaspot-gundae'); if(!S) return;
   var P=window.MEGASPOT_GUNDAE_PLAN, F=window.MEGASPOT_FACILITIES;
-  /* ---------- 갤러리: 공간 전경 · 공간 사진 · 조감도 ---------- */
+  /* ---------- 갤러리: 공간 전경 · 조감도 ---------- */
   (function(){
     var g=$('#gallery'); if(!g) return;
     var V=window.MEGASPOT_VIEWS||[], A=window.MEGASPOT_AERIALS||[], N=window.MEGASPOT_VISUAL_NOTE||{};
     var SCN=' 행사 장면은 아래 <a href="#scenes" style="text-decoration:underline;color:var(--cobalt);font-weight:600">활용 장면</a>에서 볼 수 있습니다.';
     var sets={
       views:  { label:'공간 전경', list:V, note:esc(N.views||'')+SCN },
-      photos: { label:'공간 사진', list:S.photos, note:'스크린·진행부스·준비 공간과 비품 사진 '+S.photos.length+'장입니다.'+SCN },
       aerial: { label:'조감도', list:A, note:esc(N.aerial||'')+' <a href="#aerial" style="text-decoration:underline;color:var(--cobalt);font-weight:600">각도별로 보기</a>' }
     };
-    var order=['views','photos','aerial'].filter(function(k){ return sets[k].list.length; }), cur=order[0];
+    var order=['views','aerial'].filter(function(k){ return sets[k].list.length; }), cur=order[0];
     var tabs=$('#media-tabs'), note=$('#media-note');
     if(tabs) tabs.innerHTML=order.map(function(k){ return '<button type="button" role="tab" data-set="'+k+'">'+esc(sets[k].label)+'<span class="n">'+sets[k].list.length+'</span></button>'; }).join('');
     function items(k){ return M.sceneItems(sets[k].list); }
