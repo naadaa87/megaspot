@@ -149,6 +149,39 @@ function fullDayError() { return err('종일 대관은 할인 적용일의 00:00
 function hl(h) { return (h >= 24 ? '다음 날 ' : '') + String(h % 24).padStart(2, '0') + ':00'; }
 function amountOk(v) { const n = num(v); return n !== null && n >= 0 && n <= 1e9 ? Math.round(n) : null; }
 function inquiryAmountOk(v) { const n = num(v); return Number.isSafeInteger(n) && n >= 0 ? n : null; }
+const venueFoodKinds = ['catering', 'reception', 'cocktail'];
+async function venueRoomPricing(env, ref, data, currentAmount, roomAmount) {
+  const pricing = {};
+  let legacyBuffet = 0;
+  // Older saved quotes may carry the buffet amount without an inclusion field on the inquiry.
+  if (data.included_catering_amount == null && currentAmount != null && F.amount('catering', data.catering) > 0) {
+    const quote = await env.DB.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=? ORDER BY id DESC LIMIT 1').bind(ref).first();
+    const extras = quote?.total === currentAmount ? safe(quote.data).extras : null;
+    if (Array.isArray(extras)) {
+      const included = extras.filter(row => row && F.isRow('catering', row)).reduce((sum, row) => sum + (inquiryAmountOk(row.amount) ?? 0), 0);
+      if (included === F.amount('catering', data.catering)) legacyBuffet = included;
+    }
+  }
+  let foodTotal = 0;
+  for (const kind of venueFoodKinds) {
+    const key = 'included_' + kind + '_amount', flag = kind + '_in_quote', service = data[kind];
+    const included = service?.removed || service?.status === 'cancelled'
+      ? 0 : inquiryAmountOk(data[key]) ?? (kind === 'catering' ? legacyBuffet : 0);
+    pricing[key] = included;
+    pricing[flag] = !!data[flag] || included > 0;
+    foodTotal += included;
+  }
+  const total = roomAmount == null ? null : roomAmount + foodTotal;
+  return total == null || Number.isSafeInteger(total) ? {...pricing, total} : null;
+}
+async function saveInquiryPricingEdit(env, statements) {
+  try { await batch(env, statements); }
+  catch (error) {
+    if (!/NOT NULL constraint failed: inquiries\.data/i.test(String(error?.message || error))) throw error;
+    return err('다른 화면에서 문의가 변경됐습니다. 최신 금액과 식음료 구성을 확인한 뒤 다시 저장해 주세요.', 409, 'INQUIRY_CHANGED');
+  }
+}
+
 const CH_LABEL = { web: '홈페이지', naver: '네이버', spacecloud: '스페이스클라우드', sns: 'SNS', kakao: '카카오톡', phone: '전화', email: '이메일', visit: '방문', other: '기타' };
 function chText(ch, note) { return (CH_LABEL[ch] || '기타') + (note ? ' · ' + note : ''); }
 const SLOT_OF = { '10-17': 'pkg-day', '10-24': 'pkg-allday', '18-31': 'pkg-allnight' };
@@ -775,7 +808,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (await foodInquiry(env,ref)) return err('식음료 문의 상세에서 수정해 주세요.',409);
       if (d.edit) {
         // 문의 내용 수정 (고객 정보·행사 조건·금액). 고객이 보낸 원문 요약은 그대로 두고, 관리자 등록 건만 요약을 다시 만듭니다.
-        const row = await env.DB.prepare('SELECT space_id, name, phone, email, event_date, headcount, data, memo FROM inquiries WHERE ref = ?').bind(ref).first();
+        const row = await env.DB.prepare(`SELECT space_id, name, phone, email, event_date, headcount, data, memo, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(ref).first();
         if (!row) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
         const data = safe(row.data);
         // 공간 변경(1호 ↔ 2호)은 아직 확정 예약이 없는 문의만 — 확정된 예약의 공간은 예약 관리에서 다룹니다
@@ -821,14 +854,20 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (fullDayValid) { data.pkg = pkg; data.slot = 'custom'; }
         else if (data.pkg === 'full-day') data.pkg = '';
         const mode = ['auto', 'manual', 'none'].includes(d.amount_mode) ? d.amount_mode : 'keep';
-        if (mode === 'auto' || mode === 'manual') {
-          const t = inquiryAmountOk(d.total); if (t === null) return err('금액을 확인해 주세요.');
-          if (data.estimate && data.source !== 'admin' && !data.estimate_admin && !data.estimate_customer) data.estimate_customer = data.estimate;
-          if(d.estimate!==undefined)rememberPreviousEstimate(data,data,str(d.estimate,3000));
-          Object.assign(data, { total: t, amount_override: true, amount_mode: mode, amount_note: str(d.amount_note, 200), included_catering_amount: 0, catering_in_quote: false, included_reception_amount: 0, reception_in_quote: false, included_cocktail_amount:0,cocktail_in_quote:false,price_adjustment: d.price_adjustment || null });
-          if (d.estimate !== undefined) { data.estimate = str(d.estimate, 3000); data.estimate_admin = true; data.pkg = str(d.pkg, 20); }
-        } else if (mode === 'none') {
-          Object.assign(data, { total: null, amount_override: true, amount_mode: '', amount_note: '', included_catering_amount: 0, catering_in_quote: false, included_reception_amount: 0, reception_in_quote: false, included_cocktail_amount:0,cocktail_in_quote:false,price_adjustment: null });
+        if (mode !== 'keep') {
+          const roomAmount = mode === 'none' ? null : inquiryAmountOk(d.total);
+          if (mode !== 'none' && roomAmount === null) return err('공간 금액을 확인해 주세요.');
+          const pricing = await venueRoomPricing(env, ref, data, row.effective_amount, roomAmount);
+          if (!pricing) return err('공간·식음료 합계 금액을 확인해 주세요.');
+          Object.assign(data, pricing, {amount_override:true, amount_mode:mode === 'none' ? '' : mode,
+            amount_note:mode === 'none' ? '' : str(d.amount_note, 200), price_adjustment:mode === 'none' ? null : d.price_adjustment || null});
+          if (mode !== 'none') {
+            if (data.estimate && data.source !== 'admin' && !data.estimate_admin && !data.estimate_customer) data.estimate_customer = data.estimate;
+            if (d.estimate !== undefined) {
+              rememberPreviousEstimate(data, data, str(d.estimate, 3000));
+              data.estimate = str(d.estimate, 3000); data.estimate_admin = true; data.pkg = str(d.pkg, 20);
+            }
+          }
         }
         if (data.source === 'admin') data.summary = adminSummary(data);
         data.edited_at = now();
@@ -838,8 +877,9 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const sync = await linkedBookingChanges(env, ref, { space_id: newSpace, name, phone, phone2, date, start_h: data.start_h ?? null, end_h: data.end_h ?? null, headcount, memo, document_changed: changed.some(key => key==='목적'||key==='옵션'||key==='기타옵션'),
           ...(mode === 'keep' ? {} : { amount: data.total }) });
         if (sync.error) return sync.error;
-        await batch(env, [env.DB.prepare('UPDATE inquiries SET space_id = ?, name = ?, phone = ?, email = ?, event_date = ?, headcount = ?, data = ?, memo = ?, updated_at = ? WHERE ref = ?')
-          .bind(newSpace, name, phone, email, date || null, headcount, JSON.stringify(data), memo, now(), ref), ...sync.statements]);
+        const conflict = await saveInquiryPricingEdit(env, [env.DB.prepare('UPDATE inquiries SET space_id = ?, name = ?, phone = ?, email = ?, event_date = ?, headcount = ?, data = CASE WHEN data IS ? THEN ? ELSE NULL END, memo = ?, updated_at = ? WHERE ref = ?')
+          .bind(newSpace, name, phone, email, date || null, headcount, row.data, JSON.stringify(data), memo, now(), ref), ...sync.statements]);
+        if (conflict) return conflict;
         await log(env, 'inquiry.edited', ref, 'admin', { changed });
         return json({ ok: true, changed, confirm_doc_invalidated: sync.invalidated });
       }
@@ -856,11 +896,23 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (d.status !== undefined) { if (!STATUSES.includes(d.status)) return err('상태 값이 올바르지 않습니다.'); sets.push('status = ?'); b.push(d.status); }
       if (d.memo !== undefined) { sets.push('memo = ?'); b.push(str(d.memo, 2000)); }
       const jp = [], jb = [];   // data(JSON) 안의 값은 json_set 하나로 모아 바꿉니다(같은 칸을 두 번 SET 하면 앞의 것이 무시됨)
+      let roomEdit = null, pricingData;
       if (d.total !== undefined) {
-        const t = d.total === '' || d.total === null ? null : inquiryAmountOk(d.total);
-        if (d.total !== '' && d.total !== null && t === null) return err('금액을 확인해 주세요.');
-        jp.push("'$.total', ?", "'$.amount_override', 1", "'$.amount_mode', ?", "'$.amount_note', ?", "'$.included_catering_amount', 0", "'$.catering_in_quote', json('false')", "'$.included_reception_amount', 0", "'$.reception_in_quote', json('false')", "'$.included_cocktail_amount', 0", "'$.cocktail_in_quote', json('false')", "'$.price_adjustment', null"); jb.push(t, t === null ? '' : 'manual', str(d.amount_note, 200));
-        statusStatements.push(env.DB.prepare("UPDATE bookings SET amount = ?, confirm_doc = CASE WHEN amount IS NOT ? THEN NULL ELSE confirm_doc END, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(t, t, now(), ref));
+        const blank = d.total === '' || d.total === null, roomAmount = blank ? null : inquiryAmountOk(d.total);
+        if (!blank && roomAmount === null) return err('공간 금액을 확인해 주세요.');
+        const row = await env.DB.prepare(`SELECT data, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref=?`).bind(ref).first();
+        if (!row) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
+        const pricing = await venueRoomPricing(env, ref, safe(row.data), row.effective_amount, roomAmount);
+        if (!pricing) return err('공간·식음료 합계 금액을 확인해 주세요.');
+        roomEdit = pricing;
+        pricingData = row.data;
+        jp.push("'$.total', ?", "'$.amount_override', 1", "'$.amount_mode', ?", "'$.amount_note', ?", "'$.price_adjustment', null");
+        jb.push(pricing.total, blank ? '' : 'manual', str(d.amount_note, 200));
+        for (const kind of venueFoodKinds) {
+          jp.push("'$.included_"+kind+"_amount', ?", "'$."+kind+"_in_quote', json(?)");
+          jb.push(pricing['included_'+kind+'_amount'], JSON.stringify(pricing[kind+'_in_quote']));
+        }
+        statusStatements.push(env.DB.prepare("UPDATE bookings SET amount = ?, confirm_doc = CASE WHEN amount IS NOT ? THEN NULL ELSE confirm_doc END, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(pricing.total, pricing.total, now(), ref));
       }
       if (d.channel !== undefined) {
         if (!CHANNELS.includes(d.channel)) return err('문의 경로를 확인해 주세요.');
@@ -871,6 +923,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if(d.total!==undefined||d.reception!==undefined||(d.catering!==undefined&&d.cocktail!==undefined))return err('공간 금액과 식음료 구성은 각각 저장해 주세요.');
         const item=await env.DB.prepare(`SELECT status,data, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref=?`).bind(ref).first();if(!item)return err('문의를 찾을 수 없습니다.',404,'NOT_FOUND');
         if([DELETED,'대기 취소','취소·환불'].includes(item.status))return err('취소·삭제된 문의는 복원한 뒤 저장해 주세요.');
+        pricingData = item.data;
         const old=safe(item.data);if(receptionConflict(d.reception_revision,old))return err('식음료 구성이 변경됐습니다. 문의를 다시 불러와 주세요.',409,'RECEPTION_CHANGED');
         const cocktailRates=kind==='cocktail'?publicCocktailPricing(await readCocktailPricing(env)):null;
         const requestedTime = {meal_time:old.food_request?.[kind]?.time};
@@ -891,6 +944,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const item = await env.DB.prepare(`SELECT status, data, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(ref).first();
         if (!item) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
         if ([DELETED, '대기 취소', '취소·환불'].includes(item.status)) return err('취소·삭제된 문의는 복원한 뒤 저장해 주세요.');
+        pricingData = item.data;
         const old = safe(item.data), included = Number(old.included_reception_amount) || 0;
         const requestedTime = {meal_time:old.food_request?.reception?.time};
         if (!foodTimeFields(d.reception,old.reception,requestedTime)) return err(FOOD_TIME_ERROR);
@@ -916,11 +970,19 @@ export async function onRequest({ request, env, params, waitUntil }) {
           if(calculation){jp.push("'$.estimate', ?", "'$.estimate_admin', json('true')", "'$.estimate_quote_no', ?");jb.push(calculation,old.quote_no);}
         }
       }
-      if (jp.length) { sets.push("data = json_set(COALESCE(data, '{}'), " + jp.join(', ') + ')'); b.push(...jb); }
+      if (jp.length) {
+        const patch = "json_set(COALESCE(data, '{}'), " + jp.join(', ') + ')';
+        if (pricingData !== undefined) { sets.push("data = CASE WHEN data IS ? THEN " + patch + " ELSE NULL END"); b.push(pricingData, ...jb); }
+        else { sets.push("data = " + patch); b.push(...jb); }
+      }
       if (!sets.length) return err('변경할 내용이 없습니다.');
       sets.push('updated_at = ?'); b.push(now(), ref);
       if (d.memo !== undefined) statusStatements.push(env.DB.prepare("UPDATE bookings SET memo = ?, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(str(d.memo, 2000), now(), ref));
-      await batch(env, [env.DB.prepare('UPDATE inquiries SET ' + sets.join(', ') + ' WHERE ref = ?').bind(...b), ...statusStatements]);
+      const statements = [env.DB.prepare('UPDATE inquiries SET ' + sets.join(', ') + ' WHERE ref = ?').bind(...b), ...statusStatements];
+      if (pricingData !== undefined) {
+        const conflict = await saveInquiryPricingEdit(env, statements);
+        if (conflict) return conflict;
+      } else await batch(env, statements);
       await log(env, 'inquiry.updated', ref, 'admin', d);
       for (const code of reconfirmed) await confirmedGuide(env, code, waitUntil);
       if(d.status==='이용 완료'&&typeof waitUntil==='function')waitUntil(transactionNoticeTick(env).catch(()=>{}));

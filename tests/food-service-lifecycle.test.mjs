@@ -66,7 +66,7 @@ test('문의 목록은 별도로 저장한 출장뷔페의 최신 예상 합계�
  const vm=await import('node:vm');
  const source=readFileSync(new URL('../assets/js/pages/admin.js',import.meta.url),'utf8');
  const context=vm.createContext({window:{MEGASPOT_INQUIRY_OVERVIEW:O},won:value=>value.toLocaleString('ko-KR')+'원',esc:String});
- for(const name of ['currentAmount','inquiryRoomAmount','inquiryListAmount']){
+ for(const name of ['currentAmount','inquiryRoomAmount','inquiryIncludedFoodAmount','inquiryListAmount']){
   const start=source.indexOf('  function '+name+'(');
   vm.runInContext(source.slice(start,source.indexOf('\n  function ',start+1)),context);
  }

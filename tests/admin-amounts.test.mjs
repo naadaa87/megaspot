@@ -72,6 +72,98 @@ for (const mode of ['manual', 'auto', 'none', 'keep']) {
     await checkViews(api, mode === 'keep' ? 500000 : mode === 'none' ? null : 900000);
   });
 }
+const room = 1150000, buffet = 3118500, roomAndBuffet = room + buffet;
+async function fixtureWithIncludedBuffet(t) {
+  const f = fixture({ amount: room, quote: null }); t.after(() => f.db.close());
+  await f.api('catering/orders', 'POST', {
+    inquiry_ref: 'MS-TEST', status: 'confirmed', meal_time: '18:00',
+    config: { course: 'classic', people: 55, beer: 2, soju: 10 }
+  });
+  return f;
+}
+for (const mode of ['direct', 'manual', 'auto']) {
+  test(`공간 금액만 저장해도 확정한 출장뷔페와 수납 정산 유지: ${mode}`, async t => {
+    const { db, api } = await fixtureWithIncludedBuffet(t);
+    const received = roomAndBuffet;
+    await api('inquiries/MS-TEST', 'PATCH', { cocktail: { cups: 100, status: 'pending' } });
+    const initial = await api('inquiries/MS-TEST');
+    const savedQuote = initial.quotes[0];
+    assert.equal(savedQuote.total, received);
+    assert.equal(initial.item.data.included_catering_amount, buffet);
+    assert.equal(initial.item.data.catering_in_quote, true);
+    assert.ok(initial.item.data.cocktail.total > 0, '별도 상담 구성도 가격을 가지고 있음');
+    db.prepare('INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,created_at) VALUES(?,?,?,?,?)')
+      .run('BK-TEST', 'full-venue-food-receipt', 'receipt', received, date);
+
+    const newRoom = mode === 'direct' ? room : room + 150000;
+    if (mode === 'direct') {
+      const docPath = 'bookings/BK-TEST/confirm-doc';
+      const before = await api(docPath);
+      const issued = await api(docPath, 'PUT', {
+        doc: { show_amount: true },
+        reception_revision: before.inquiry.reception_revision, settlement_revision: before.settlement.revision
+      });
+      await api('inquiries/MS-TEST', 'PATCH', { total: newRoom });
+      const confirmation = await api(docPath);
+      assert.equal(confirmation.doc.issued_at, issued.doc.issued_at, '총액이 같으면 기존 확정서 유지');
+      assert.equal(confirmation.doc.amount, received);
+    } else await api('inquiries/MS-TEST', 'PATCH', {
+      edit: true, name: '테스트', phone: '010-1234-5678', date, start_h: 16, end_h: 21,
+      headcount: 60, amount_mode: mode, total: newRoom
+    });
+
+    const expected = newRoom + buffet;
+    await checkViews(api, expected);
+    const current = await api('inquiries/MS-TEST');
+    assert.equal(current.item.data.included_catering_amount, buffet);
+    assert.equal(current.item.data.catering_in_quote, true);
+    assert.deepEqual(current.item.data.catering, initial.item.data.catering);
+    assert.deepEqual(current.item.data.cocktail, initial.item.data.cocktail);
+    assert.ok(!current.item.data.included_cocktail_amount);
+    assert.deepEqual(current.quotes.find(quote => quote.quote_no === savedQuote.quote_no), savedQuote);
+    const { settlement } = (await api('bookings')).items[0];
+    assert.deepEqual(
+      { net: settlement.net, balance: settlement.balance, refund: settlement.refund_due },
+      { net: received, balance: newRoom - room, refund: 0 }
+    );
+    assert.deepEqual(
+      db.prepare('SELECT kind,amount FROM booking_payment_entries WHERE booking_code=?').all('BK-TEST').map(row => ({...row})),
+      [{ kind: 'receipt', amount: received }]
+    );
+  });
+}
+test('공간 금액을 미정으로 두었다 다시 저장해도 식음료 포함 상태 유지', async t => {
+  const { api } = await fixtureWithIncludedBuffet(t);
+  await api('inquiries/MS-TEST', 'PATCH', { total: '' });
+  const unpriced = await api('inquiries/MS-TEST');
+  assert.equal(unpriced.item.effective_amount, null);
+  assert.equal(unpriced.item.data.included_catering_amount, buffet);
+  assert.equal((await api('bookings')).items[0].settlement.refund_due, null);
+
+  await api('inquiries/MS-TEST', 'PATCH', { total: 0 });
+  const priced = await api('inquiries/MS-TEST');
+  assert.equal(priced.item.effective_amount, buffet);
+  assert.equal(priced.item.data.included_catering_amount, buffet);
+});
+for (const [label, stateSql, expectedFood] of [
+  ['포함 기록이 없고 현재 금액이 최신 저장 견적과 일치',
+    "json_remove(data, '$.included_catering_amount', '$.catering_in_quote')", buffet],
+  ['별도 식음료임을 명시한 0원',
+    "json_set(data, '$.included_catering_amount', 0, '$.catering_in_quote', json('false'), '$.amount_mode', 'manual')", 0],
+  ['포함 기록이 없고 현재 금액이 최신 저장 견적과 다름',
+    "json_set(json_remove(data, '$.included_catering_amount', '$.catering_in_quote'), '$.total', 1150000, '$.amount_mode', 'manual')", 0],
+]) {
+  test(`기존 출장뷔페 견적에서 합산 근거를 확인: ${label}`, async t => {
+    const { db, api } = await fixtureWithIncludedBuffet(t);
+    db.exec('UPDATE inquiries SET data = '+stateSql);
+
+    await api('inquiries/MS-TEST', 'PATCH', { total: room });
+    const current = await api('inquiries/MS-TEST');
+    assert.equal(current.item.effective_amount, room + expectedFood);
+    assert.equal(Number(current.item.data.included_catering_amount)||0, expectedFood);
+    assert.equal(current.quotes[0].total, roomAndBuffet);
+  });
+}
 test('미확정 문의도 기존 견적보다 수정 금액을 우선', async t => {
   const { db, api } = fixture({ status: '견적 발송', booking: false }); t.after(() => db.close());
   await api('inquiries/MS-TEST', 'PATCH', { total: 700000 });

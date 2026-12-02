@@ -798,8 +798,16 @@
         }
         M.toast('상태를 "'+v+'"(으)로 바꿨습니다. 연결 예약에도 반영했습니다.'); refreshLists();
       }).catch(function(e){ select.value=it.status; if(!guard(e)) M.toast(e.message); }).finally(function(){ select.disabled=false; }); });
-    $('#dr-amt-save').addEventListener('click', function(){ var v=$('#dr-amt').value.trim(), n=$('#dr-amt-note').value.trim();
-      A('/inquiries/'+it.ref,{method:'PATCH', body:{total:v===''?'':Number(v), amount_note:n}}).then(function(){ d.total=v===''?null:Number(v); d.amount_override=true; d.included_catering_amount=0; d.catering_in_quote=false; d.included_reception_amount=0; d.reception_in_quote=false;d.included_cocktail_amount=0;d.cocktail_in_quote=false; d.price_adjustment=null; drawerDirty['adm-drawer']=false; it.effective_amount=d.total; d.amount_mode=v===''?'':'manual'; d.amount_note=n; M.toast(v===''?'금액을 비웠습니다.':'금액을 '+won(Number(v))+'(으)로 저장했습니다.'); renderDetail(); refreshLists(); }).catch(function(e){ if(!guard(e)) M.toast(e.message); }); });
+    $('#dr-amt-save').addEventListener('click', function(){
+      var button=this, value=$('#dr-amt').value.trim(), amountNote=$('#dr-amt-note').value.trim();
+      button.disabled=true;
+      A('/inquiries/'+encodeURIComponent(it.ref),{method:'PATCH',body:{total:value===''?null:Number(value),amount_note:amountNote}}).then(function(result){
+        if(button.isConnected&&!$('#adm-drawer').hidden){drawerDirty['adm-drawer']=false;openInquiry(it.ref);}
+        refreshLists();
+        if(!$('#view-calendar').hidden)loadCalendar();
+        M.toast(result.total==null?'공간 금액을 미정으로 저장했습니다.':'공간 금액을 저장했습니다. 현재 예약·견적 합계 '+won(result.total));
+      }).catch(function(e){if(!guard(e))M.toast(e.message);}).finally(function(){button.disabled=false;});
+    });
     var dva=$('#dr-visit-add'); if(dva) dva.addEventListener('click', function(){ var w=d.visit_wish||{}; openVisit({ inquiry_ref:it.ref, name:d.name||it.name||'', phone:d.phone||it.phone||'', space_id:spaceOk(it.space_id||d.space_id), date:w.date||'', time:w.time||'', people:w.people||'' }); });
     $$('#dr-body [data-dvid]').forEach(function(b){ b.addEventListener('click', function(){ var v=(cur.visits||[]).filter(function(x){ return String(x.id)===b.dataset.dvid; })[0]; if(v) openVisit(v); }); });
     var calculationCopy=$('#dr-calculation-copy');
@@ -873,15 +881,25 @@
     });
   }
   function inquiryRoomAmount(it,d,lastQuote){
-    var amount=currentAmount(it,lastQuote);
-    if(amount==null)return null;
-    var included=Number(d.included_catering_amount)||0;
+    var total=currentAmount(it,lastQuote);
+    return total==null?null:Math.max(0,total-inquiryIncludedFoodAmount(it,d,lastQuote));
+  }
+  function inquiryIncludedFoodAmount(it,d,lastQuote){
+    var total=currentAmount(it,lastQuote), included=0;
     var quoteTotal=lastQuote?lastQuote.total:it.quote_total;
-    // Older quotes can include catering without recording its included amount on the inquiry.
-    if(d.included_catering_amount==null&&amount===quoteTotal){
-      included=lastQuote?((lastQuote.data||{}).extras||[]).filter(function(x){return x.kind==='catering'||/^출장뷔페 ·/.test(x.label||'');}).reduce(function(sum,x){return sum+Math.max(0,+x.amount||0);},0):Number(it.legacy_quote_catering_amount)||0;
-    }
-    return Math.max(0,amount-included-(Number(d.included_reception_amount)||0)-(Number(d.included_cocktail_amount)||0));
+    ['catering','reception','cocktail'].forEach(function(kind){
+      var service=d[kind], amount=d['included_'+kind+'_amount'];
+      if(service?.status==='cancelled'||service?.removed)return;
+      // Older saved quotes could omit the buffet inclusion field.
+      if(kind==='catering'&&amount==null&&total!=null&&total===quoteTotal&&Number(service?.total)>0){
+        var legacy=lastQuote?((lastQuote.data||{}).extras||[]).filter(function(row){
+          return row&&(row.kind==='catering'||/^출장뷔페 ·/.test(row.label||''));
+        }).reduce(function(sum,row){return sum+Math.max(0,Number(row.amount)||0);},0):Number(it.legacy_quote_catering_amount)||0;
+        if(legacy===Number(service.total))amount=legacy;
+      }
+      if(Number.isSafeInteger(Number(amount))&&Number(amount)>0)included+=Number(amount);
+    });
+    return included;
   }
   function inquiryListAmount(it,d){
     var amount=currentAmount(it),overview=window.MEGASPOT_INQUIRY_OVERVIEW;
@@ -911,13 +929,13 @@
   }
   function amountSection(it, d){
     var lastQ=(cur.quotes||[])[0], amount=currentAmount(it,lastQ), src='';
-    var roomAmount=inquiryRoomAmount(it,d,lastQ);
+    var roomAmount=inquiryRoomAmount(it,d,lastQ), foodAmount=inquiryIncludedFoodAmount(it,d,lastQ);
     if(amount!=null) src=d.amount_override?'운영자 설정 금액':(amount!==d.total?'예약·견적 금액':(d.source==='admin'?(d.amount_mode==='auto'?'요금표 계산':'직접 입력'):(d.amount_mode==='manual'?'운영자 수정':(d.amount_mode==='auto'?'요금표 계산 (운영자)':'고객이 확인한 예상 금액'))));
     return '<div class="dr-sec dr-amount"><h3>현재 견적 금액 관리</h3>'
       +'<div class="dr-amt-now">'+(amount!=null?'<b>'+esc(won(amount))+'</b><span class="small muted">'+esc(src)+(d.amount_note?' · '+esc(d.amount_note):'')+'</span>':'<span class="muted">아직 정하지 않았습니다.</span>')+'</div>'
       +(lastQ?'<div class="small mt-1">저장한 최신 견적 <b>'+esc(won(lastQ.total))+'</b> ('+esc(lastQ.quote_no)+')</div>':'')
       +'<div class="dr-amt-edit"><input class="input" type="number" min="0" step="1000" id="dr-amt" value="'+(roomAmount!=null?roomAmount:'')+'" placeholder="공간 금액(원)" aria-label="공간 금액(원)"><input class="input" id="dr-amt-note" maxlength="200" value="'+esc(d.amount_note||'')+'" placeholder="메모 (예: 10% 할인 확정)" aria-label="금액 메모"><button class="btn btn-light btn-sm" type="button" id="dr-amt-save">공간 금액 저장</button></div>'
-      +'<p class="tiny muted">'+(d.included_catering_amount||d.included_reception_amount||d.included_cocktail_amount?'현재 금액에는 견적에 추가한 식음료가 포함됩니다. ':'')+'여기서 직접 입력하면 공간 금액으로 저장되며 식음료는 상단 요약에서 별도로 합산합니다. 할인·추가 항목을 유지하려면 \'이 문의로 견적 계산\'에서 고쳐 저장하세요. 확정 예약의 금액을 바꾸면 확정서를 다시 발급해 주세요.</p></div>';
+      +'<p class="tiny muted">'+(foodAmount?'이미 포함된 식음료 '+esc(won(foodAmount))+'은 공간 금액을 바꿔도 예약·견적 합계에 유지됩니다. ':'입력한 금액은 공간 이용료로 저장됩니다. ')+(amount!=null?'확정 예약의 금액이 달라지면 확정서를 다시 발급해 주세요.':'')+'</p></div>';
   }
   window.addEventListener('admin-settlement-saved',function(e){
     refreshLists();
@@ -1039,11 +1057,15 @@
     var h=$('#nw-total-hint'); if(!h) return; h.textContent=NW.last?'요금표 계산 금액: '+won(NW.last.total):'';
     var mode=nwMode(); $('#nw-keep-reprice').hidden=mode!=='keep'; $('#nw-reprice').disabled=!NW.last;
     var base=mode==='auto'?(NW.last?NW.last.total:null):mode==='manual'&&$('#nw-total').value!==''?Number($('#nw-total').value):null;
-    var adjusted=base==null?null:nwAdjusted(base), ex=nwExtrasSum(); $('#nw-discount-result').textContent=adjusted?'할인 '+won(adjusted.discount)+' · 저장할 공간 금액 '+won(adjusted.total)+(ex?' + 기타 옵션 '+won(ex)+' = '+won(adjusted.total+ex):''):'';
+    var adjusted=base==null?null:nwAdjusted(base), extras=nwExtrasSum(), food=NW.includedFood||0;
+    $('#nw-discount-result').textContent=adjusted?[
+      '할인 '+won(adjusted.discount),'공간 금액 '+won(adjusted.total+extras),
+      food?'포함 식음료 '+won(food)+' · 예약·견적 합계 '+won(adjusted.total+extras+food):''
+    ].filter(Boolean).join(' · '):'';
   }
   function nwSyncMode(){ var m=nwMode(); $('#nw-auto').hidden=m!=='auto'&&m!=='keep'; $('#nw-manual').hidden=m!=='manual'; $('#nw-discount').hidden=m==='keep'||m==='none'; if(m==='manual' && !$('#nw-total').value && NW.last){ $('#nw-total').value=NW.last.total; } nwHint(); }
   function nwModeUi(edit, copy){
-    NW.edit=edit||null; NW.repriceAdjustment=null; NW.packageId='';
+    NW.edit=edit||null; NW.repriceAdjustment=null; NW.packageId=''; NW.includedFood=0;
     NW.copy=copy||null;
     $('#nw-keep-wrap').hidden=!edit; $('#nw-current-amount').hidden=!edit; $('#nw-booking-note').hidden=true;
     $('#nw-date').required=!!copy;
@@ -1091,13 +1113,15 @@
     if(f.regular){ f.regular.checked=!!d.regular; if(d.regular) anyOpt=true; }
     nwExtrasSet(d.option_extras||[]); if((d.option_extras||[]).length) anyOpt=true;
     $('#nw-opts-box').open=anyOpt; nwFoodSet(d.food_request);
-    var current=currentAmount(it,(cur && cur.item && cur.item.ref===it.ref ? (cur.quotes||[])[0] : null));
+    var lastQuote=cur?.item?.ref===it.ref?(cur.quotes||[])[0]:null, current=currentAmount(it,lastQuote);
+    NW.includedFood=copy?0:inquiryIncludedFoodAmount(it,d,lastQuote);
     var mode=copy?(current==null?'none':'manual'):'keep';
     f.querySelector('input[name=amount_mode][value='+mode+']').checked=true;
-    var oxAmt=Number(d.option_extras_amount)||0;   // 기타 옵션은 저장할 때 다시 더하므로 금액 칸에서는 뺍니다
-    f.total.value=current==null?'':(copy?Math.max(0,current-oxAmt):Math.max(0,current-(Number(d.included_catering_amount)||0)-(Number(d.included_reception_amount)||0)-(Number(d.included_cocktail_amount)||0)-oxAmt)); f.amount_note.value=d.amount_note||'';
+    var extras=Number(d.option_extras_amount)||0;
+    f.total.value=current==null?'':Math.max(0,current-NW.includedFood-extras);
+    f.amount_note.value=d.amount_note||'';
     var adj=d.price_adjustment||{}; NW.repriceAdjustment=adj;
-    $('#nw-current-amount').textContent='현재 금액: '+(current==null?'미정':won(current))+(adj.discount?' · 적용된 할인 '+won(adj.discount)+(adj.reason?' ('+adj.reason+')':''):'')+' — 현재 금액 유지를 선택하면 할인·추가 항목을 그대로 보존합니다.';
+    $('#nw-current-amount').textContent='현재 예약·견적 합계 '+(current==null?'미정':won(current))+(NW.includedFood?' · 포함 식음료 '+won(NW.includedFood):'')+(adj.discount?' · 적용된 할인 '+won(adj.discount)+(adj.reason?' ('+adj.reason+')':''):'');
     $('#nw-booking-note').hidden=!(cur && cur.item && cur.item.ref===it.ref && (cur.bookings||[]).some(function(b){ return b.status!=='cancelled'; }));
     f.message.value=d.message||''; f.memo.value=it.memo||'';
     nwCalc(); nwSyncMode(); openDrawer('#adm-new'); setTimeout(function(){ (copy?f.date:f.name).focus(); }, 50);
@@ -1147,7 +1171,7 @@
     var btn=f.querySelector('button[type=submit]'); btn.disabled=true;
     if(edit){
       d.edit=true;
-      A('/inquiries/'+encodeURIComponent(edit),{method:'PATCH', body:d}).then(function(r){ closeDrawer($('#adm-new'),true); var ch=r.changed||[]; M.toast((ch.length?'수정했습니다: '+ch.join(', '):'저장했습니다. (바뀐 항목 없음)')+(r.confirm_doc_invalidated?' · 예약확정서를 다시 발급해 주세요.':'')); refreshLists(); openInquiry(edit); })
+      A('/inquiries/'+encodeURIComponent(edit),{method:'PATCH', body:d}).then(function(r){ closeDrawer($('#adm-new'),true); var ch=r.changed||[]; M.toast((ch.length?'수정했습니다: '+ch.join(', '):'저장했습니다. (바뀐 항목 없음)')+(r.confirm_doc_invalidated?' · 예약확정서를 다시 발급해 주세요.':'')); refreshLists(); if(!$('#view-calendar').hidden)loadCalendar(); openInquiry(edit); })
       .catch(function(x){ if(!guard(x)) note($('#nw-msg'), x.message); }).finally(function(){ btn.disabled=false; });
       return;
     }

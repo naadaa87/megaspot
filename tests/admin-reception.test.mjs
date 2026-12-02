@@ -4,10 +4,9 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {fixture, saveQuote} from './helpers/admin-fixture.mjs';
 import C from '../assets/js/reception-calc.js';
+import overview from '../assets/js/inquiry-overview.js';
 import {receptionAdmin} from '../functions/api/_reception.js';
 const source=readFileSync(new URL('../assets/js/pages/admin.js',import.meta.url),'utf8');
-const context=vm.createContext({module:{exports:{}}});vm.runInContext(readFileSync(new URL('../assets/js/inquiry-overview.js',import.meta.url),'utf8'),context);
-const overview=context.module.exports;
 function state(t,options){const f=fixture(options);t.after(()=>f.db.close());return f;}
 function extra(people=50,format='table'){const q=C.quote(people,format);return {kind:'reception',label:'도시락·핑거푸드 케이터링 · 테스트',amount:q.total,reception:{course:'classic',people,format}};}
 
@@ -32,7 +31,16 @@ test('저장 후 인원 변경·취소·복원은 연결 예약 금액에도 한
 });
 test('잘못된 구성·인원·코스는 저장하지 않음',async t=>{const {api}=state(t);for(const reception of [{people:0,format:'table'},{people:301,format:'table',status:'confirmed'},{people:50,format:'x'},{people:50,format:'table',course:'vip'}])await api('inquiries/MS-TEST','PATCH',{reception},400);assert.equal((await api('inquiries/MS-TEST')).item.data.reception,undefined);});
 test('견적 추가 항목의 금액 변조·중복은 거절함',async t=>{const {api}=state(t);for(const extras of [[{...extra(),amount:1}],[extra(),extra()]])await api('quotes','POST',{inquiry_ref:'MS-TEST',total:5000000,data:{extras}},400);assert.equal((await api('inquiries/MS-TEST')).quotes.length,0);});
-test('공간 금액 직접 수정 후에는 이전 케이터링 포함액을 차감하지 않음',async t=>{const {api}=state(t);await saveQuote(api,{total:2645000,extras:[extra()]});await api('inquiries/MS-TEST','PATCH',{total:600000});const it=(await api('inquiries/MS-TEST')).item;assert.equal(it.data.included_reception_amount,0);assert.equal(overview.build(it,{roomAmount:it.effective_amount}).total,2745000);});
+test('공간 금액 직접 수정 후에도 포함 케이터링을 예약 금액에 한 번만 더함',async t=>{
+  const {api}=state(t);
+  const catering=extra();
+  await saveQuote(api,{total:500000+catering.amount,extras:[catering]});
+  await api('inquiries/MS-TEST','PATCH',{total:600000});
+  const it=(await api('inquiries/MS-TEST')).item;
+  assert.equal(it.data.included_reception_amount,catering.amount);
+  assert.equal(it.effective_amount,600000+catering.amount);
+  assert.equal(overview.build(it,{roomAmount:it.effective_amount-it.data.included_reception_amount}).total,it.effective_amount);
+});
 test('옛 문의 원문이 있어도 저장한 최신 테이블 구성은 한 번만 표시',()=>{const model=overview.build({data:{reception:receptionAdmin({people:50,format:'table'}),message:C.inquiryText(50,'table')}},{roomAmount:500000});assert.equal(model.rows.length,2);assert.equal(model.total,2645000);});
 
 for(const [course,name,unit] of [['light','라이트',25000],['classic','클래식',35000],['premium','프리미엄',45000],['signature','시그니처',55000]]){
