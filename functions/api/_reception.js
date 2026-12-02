@@ -26,7 +26,7 @@ export function receptionExtra(extras,data,previous,original) {
   const rows = (Array.isArray(extras) ? extras : []).filter(x => x.kind === 'reception');
   if (!rows.length) return { amount: 0, reception: null };
   if (rows.length !== 1) return { error: '테이블·박스 케이터링은 견적에 한 번만 추가해 주세요.' };
-  const raw=rows[0].reception,saved=previous?.reception,preserve=saved&&raw&&['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(k=>String(raw[k]??(k==='vat_excluded'?false:''))===String(saved[k]??(k==='vat_excluded'?false:'')))&&Number(rows[0].amount)===Number(saved.total);
+  const raw=rows[0].reception,saved=previous?.reception??original,preserve=saved&&raw&&['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(k=>String(raw[k]??(k==='vat_excluded'?false:''))===String(saved[k]??(k==='vat_excluded'?false:'')))&&Number(rows[0].amount)===Number(saved.total);
   const time = foodTimeFields(raw,saved,original);
   if (!time) return {error: FOOD_TIME_ERROR};
   const reception = preserve?{...saved,...C.forDocument(saved),...time}:receptionAdmin(raw,data,saved,original);

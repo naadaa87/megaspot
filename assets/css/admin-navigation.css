@@ -133,6 +133,9 @@
 .adm-service-popover[hidden],.adm-food-tooltip[hidden]{display:none!important}
 .asp-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.asp-head strong{font-size:15px}.asp-head .btn{flex-shrink:0;min-height:36px}
 .asp-customer{margin:8px 0;font-size:13px;overflow-wrap:anywhere}.asp-options{display:flex;gap:8px;margin:12px 0}.asp-options .btn{flex:1;min-width:0;min-height:44px;padding:8px 6px;white-space:normal;font-size:13px}.asp-options .is-current{border-color:var(--cobalt);background:var(--cobalt-soft);color:var(--cobalt)}.asp-message{margin:8px 0 0;color:#924323;overflow-wrap:anywhere}.asp-message:empty{display:none}
+.asp-time-form{display:grid;gap:6px;margin:12px 0;padding:10px 0;border-block:1px solid #e1e3e6}
+.asp-time-form label{font-size:13px;font-weight:700}.asp-time-row{display:flex;align-items:stretch;gap:8px}
+.asp-time-row .select{flex:1;min-width:0;min-height:44px}.asp-time-row .btn{flex-shrink:0;min-height:44px}
 #view-calendar .cal-food-dot{flex:0 0 24px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:var(--radius-sm,6px);background:transparent;cursor:pointer}
 #view-calendar .cal-food-dot>span,.cal-food-legend>span{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d92c35;box-shadow:0 0 0 2px #fff;flex-shrink:0}
 .cal-food-legend{display:inline-flex;align-items:center;gap:6px}.adm-food-tooltip{width:min(280px,calc(100vw - 24px));font-size:13px}.adm-food-tooltip>strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}.adm-food-tooltip>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:4px 0}.adm-food-tooltip .cat-st{max-width:100%;white-space:normal}

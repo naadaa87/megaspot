@@ -21,7 +21,7 @@ export function updateFood(data,kind,value){
 export function foodExtras(extras,previous,prices,revision,cateringData,original={}){
  const rows=Array.isArray(extras)?extras:[],result={amount:0,selections:{},included:{}};
  for(const kind of F.types){const found=rows.filter(x=>F.isRow(kind,x));if(found.length>1)return {error:'같은 식음료 항목은 견적에 한 번만 추가해 주세요.'};const row=found[0];if(!row){result.included[kind]=0;continue;}
-  const raw=row[kind]||previous?.[kind],saved=previous?.[kind],prior=original[kind];
+  const raw=row[kind]||previous?.[kind],saved=previous?.[kind]??original[kind],prior=original[kind];
   const time=foodTimeFields(raw,saved,prior);if(!time)return {error:FOOD_TIME_ERROR};
   const preserve=saved&&raw&&F.key(kind,{...raw,meal_time:saved.meal_time})===F.key(kind,saved)&&Number(row.amount)===F.amount(kind,saved);
   const normalized=preserve?(kind==='cocktail'?F.publicCocktail(saved):{...saved}):raw?(row[kind]?

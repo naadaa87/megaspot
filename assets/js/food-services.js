@@ -46,5 +46,5 @@
     if(value.note)out.push(['요청·안내',value.note]);return out;
   }
   function documentRows(doc){var out=[];(doc.food_services||[]).forEach(function(value){rows(value,doc.show_amount).forEach(function(row){out.push([(value.kind==='catering'?'출장뷔페 ':'칵테일 ')+row[0],row[1]]);});});return out;}
-  return {publicCocktail:publicCocktail,types:types,cateringPolicy:cateringPolicy,amount:amount,key:key,isRow:isRow,extra:extra,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
+  return {publicCocktail:publicCocktail,types:types,cateringPolicy:cateringPolicy,amount:amount,key:key,isRow:isRow,extra:extra,state:state,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
 });

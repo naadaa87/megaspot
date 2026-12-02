@@ -47,7 +47,7 @@ import { depositMethodSql } from '../_deposit_payment_methods.js';
 import {paymentScheduleAdmin} from '../_booking_payment_schedule.js';
 import { portalAdmin } from '../_booking_portal.js';
 import { cateringAdmin } from '../_catering.js';
-import { FOOD_TIME_ERROR, foodTimeFields } from '../_food_time.js';
+import { FOOD_TIME_ERROR, foodTimeFields, preserveTimeOnlyPrice } from '../_food_time.js';
 import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, withBuffetSettlement } from '../_confirm.js';
 import { inquiryAmountSql, bookingAmountSql, amountOverrideSql } from '../_amounts.js';
 import {F,foodExtras,updateFood,syncFoodInput,cocktailAdmin,stripFoodItems,confirmationFoodData,foodDocuments} from '../_food_services.js';
@@ -873,7 +873,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if(!foodTimeFields(d[kind],old[kind],requestedTime))return err(FOOD_TIME_ERROR);
         let value=kind==='cocktail'?cocktailAdmin(d[kind],cocktailRates.prices,cocktailRates.revision,old[kind],requestedTime):cateringAdmin(d[kind],foodPricingData('catering',await readFoodPricing(env,'catering')),old[kind],requestedTime);if(d[kind]!==null&&!value)return err('식음료 구성을 확인해 주세요.');
         if(kind==='catering'&&value){value.status=d[kind].status||old.catering?.status||'pending';if(!['pending','confirmed','cancelled'].includes(value.status))return err('출장뷔페 상태를 확인해 주세요.');value.order_ref=old.catering?.order_ref||'';value.meal_time??='';}
-        if(!value)value={...(old[kind]||{}),status:'cancelled',removed:true};
+        if(value)value=preserveTimeOnlyPrice(kind,value,old[kind]);
+        else value={...(old[kind]||{}),status:'cancelled',removed:true};
         const base={...old};if((Number(old['included_'+kind+'_amount'])>0||old[kind+'_in_quote'])&&item.effective_amount!=null)base.total=item.effective_amount;
         const result=updateFood(base,kind,value);for(const key of [kind,'total','amount_override','included_'+kind+'_amount','reception_revision','quote_input'])if(result.data[key]!==undefined){jp.push("'$."+key+"',json(?)");jb.push(JSON.stringify(result.data[key]));}
         if(old[kind+'_in_quote']||Number(old['included_'+kind+'_amount'])>0)statusStatements.push(env.DB.prepare("UPDATE bookings SET amount=?,updated_at=? WHERE inquiry_ref=? AND status<>'cancelled'").bind(result.data.total,now(),ref));
@@ -889,7 +890,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const old = safe(item.data), included = Number(old.included_reception_amount) || 0;
         const requestedTime = {meal_time:old.food_request?.reception?.time};
         if (!foodTimeFields(d.reception,old.reception,requestedTime)) return err(FOOD_TIME_ERROR);
-        const reception = d.reception===null ? {...(old.reception||{}),status:'cancelled',removed:true} : receptionAdmin(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')),old.reception,requestedTime);
+        const reception = d.reception===null ? {...(old.reception||{}),status:'cancelled',removed:true} : preserveTimeOnlyPrice('reception',receptionAdmin(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')),old.reception,requestedTime),old.reception);
         if (!reception) return err('코스·제공 방식·인원과 가격 설정을 확인해 주세요. 맞춤 구성은 상담 후 확정합니다.');
         jp.push("'$.reception', json(?)"); jb.push(JSON.stringify(reception));
         if(receptionConflict(d.reception_revision,old))return err('케이터링 구성이 다른 화면에서 변경됐습니다. 문의를 다시 불러와 주세요.',409,'RECEPTION_CHANGED');
@@ -1114,14 +1115,22 @@ export async function onRequest({ request, env, params, waitUntil }) {
         ORDER BY i.event_date ASC, i.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, f, t, offset).all();
       const items = [];
       const jarr = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.slice(0, 4) : []; } catch { return []; } };
-      for (const b of (bks || []).slice(0, 1000)) items.push({ family: jarr(b.family), kind: 'booking', code: b.booking_code, space_id: b.space_id || '', ref: b.inquiry_ref, name: b.customer_name, phone: b.phone, phone2:b.phone2||'', date: b.date, slot: b.slot,
+      for (const b of (bks || []).slice(0, 1000)) {
+        const buffet = orderBrief(b.cat_ord), foodOnly = b.space_id === FOOD_SPACE;
+        const services = reservationServices(b.service_data,buffet,foodOnly);
+        items.push({ family: jarr(b.family), kind: 'booking', code: b.booking_code, space_id: b.space_id || '', ref: b.inquiry_ref, name: b.customer_name, phone: b.phone, phone2:b.phone2||'', date: b.date, slot: b.slot,
         start_h: b.start_h ?? b.inq_start ?? null, end_h: b.end_h ?? b.inq_end ?? null, headcount: b.headcount, memo: b.operation_memo, status: b.status, purpose: b.purpose || '', channel: b.order_oid ? 'online' : (b.channel || (b.inquiry_ref ? 'web' : '')), channel_note: b.channel_note || '',
         amount: b.effective_amount, deposit_paid: b.deposit_paid, deposit_refunded: b.deposit_refunded, deposit_method: b.deposit_method,
-        food_event: foodEvent(b.food_event), confirm_issued: b.confirm_issued || '', amount_src: b.amount_override ? 'adjusted' : (b.amount != null ? 'booking' : (b.order_price != null && b.order_status !== 'failed' ? 'order' : (b.quote_total != null ? 'quote' : (b.inq_total != null ? 'estimate' : '')))), order: b.order_oid || '', services: reservationServices(b.service_data,orderBrief(b.cat_ord),b.space_id===FOOD_SPACE), catering: orderBrief(b.cat_ord), catering_req: b.cat_req || '' });
-      for (const p of (pend || []).slice(0, 1000)) items.push({ family: jarr(p.family), kind: 'pending', code: '', ref: p.ref, space_id: p.space_id || '', name: p.name, phone: p.phone, date: p.event_date, slot: p.slot, pkg: p.pkg, start_h: p.start_h ?? null, end_h: p.end_h ?? null,
+        food_event: foodEvent(b.food_event), confirm_issued: b.confirm_issued || '', amount_src: b.amount_override ? 'adjusted' : (b.amount != null ? 'booking' : (b.order_price != null && b.order_status !== 'failed' ? 'order' : (b.quote_total != null ? 'quote' : (b.inq_total != null ? 'estimate' : '')))), order: b.order_oid || '', services, catering: foodOnly&&!services.some(service=>service.kind==='catering')?null:buffet, catering_req: b.cat_req || '' });
+      }
+      for (const p of (pend || []).slice(0, 1000)) {
+        const buffet = orderBrief(p.cat_ord), foodOnly = p.space_id === FOOD_SPACE;
+        const services = reservationServices(p.service_data,buffet,foodOnly);
+        items.push({ family: jarr(p.family), kind: 'pending', code: '', ref: p.ref, space_id: p.space_id || '', name: p.name, phone: p.phone, date: p.event_date, slot: p.slot, pkg: p.pkg, start_h: p.start_h ?? null, end_h: p.end_h ?? null,
         t_start: p.t_start || '', t_end: p.t_end || '', headcount: p.headcount, memo: p.memo || '', status: p.status, reserve: !!p.reserve, purpose: p.purpose || '', channel: p.channel || 'web', channel_note: p.channel_note || '', inquiry_type: p.inquiry_type || 'event', wait_rank: p.wait_rank == null ? null : Number(p.wait_rank), created_at: p.created_at, wait_restored_at: p.wait_restored_at || '',
         food_event: foodEvent(p.food_event), ...(p.space_id===FOOD_SPACE ? {food_quote_ready:p.quote_total>0} : {}), wait: p.wait_no==null?null:{no:p.wait_no,total:p.wait_total,date:p.event_date,space_id:p.wait_space_id},
-        amount: p.effective_amount, deposit_paid: p.deposit_paid, amount_src: p.amount_override ? 'adjusted' : (p.quote_total != null ? 'quote' : (p.inq_total != null ? 'estimate' : '')), services: reservationServices(p.service_data,orderBrief(p.cat_ord)), catering: orderBrief(p.cat_ord), catering_req: p.cat_req || '' });
+        amount: p.effective_amount, deposit_paid: p.deposit_paid, amount_src: p.amount_override ? 'adjusted' : (p.quote_total != null ? 'quote' : (p.inq_total != null ? 'estimate' : '')), services, catering: foodOnly&&!services.some(service=>service.kind==='catering')?null:buffet, catering_req: p.cat_req || '' });
+      }
       const guides=await guideSummary(env,items.filter(x=>x.kind==='booking').map(x=>x.code));
       for(const item of items) if(item.kind==='booking') item.guide_status=guides[item.code] || '';
       const settlements=await settlementsFor(env,items.filter(x=>x.kind==='booking').map(x=>x.code));

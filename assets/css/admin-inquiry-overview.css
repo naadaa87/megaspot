@@ -36,4 +36,6 @@
 .dr-plan-saved b{display:block;font-size:20px}
 .dr-plan-saved small{display:block;color:var(--ink-3);margin-top:6px}
 .dr-plan [data-food-remove]{min-height:44px;white-space:normal}
-@media(max-width:479px){.dr-plan-desc [data-food-remove]{grid-column:1/-1;justify-self:start}}
+.dr-plan-service-actions{display:flex;flex-wrap:wrap;gap:4px 8px}
+.dr-plan-service-actions .btn{min-height:44px;white-space:normal}
+@media(max-width:479px){.dr-plan-service-actions{grid-column:1/-1}}

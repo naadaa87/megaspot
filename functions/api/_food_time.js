@@ -12,3 +12,23 @@ export function foodTimeFields(value, previous, original) {
       !(typeof time === 'string' && (time === previous?.meal_time || time === original?.meal_time))) return null;
   return {meal_time: time};
 }
+
+// Compare the editable composition, ignoring price fields populated by the current rate table.
+export function preserveTimeOnlyPrice(kind, value, previous) {
+  if (!previous || !value || previous.removed || value.meal_time === undefined ||
+      (previous.meal_time || '') === value.meal_time) return value;
+  const fields = {
+    catering:['course','people','bbq','beer','soju','fee'],
+    reception:['course','people','format','unit_price','menu_ids','request_note','budget_per_person'],
+    cocktail:['cups','menus','nonalcohol'],
+  };
+  const comparable = (entry, key) => {
+    if (key === 'status') return entry.status || 'pending';
+    if (key === 'budget_per_person' && /^cf-budget-/.test(entry.course || '')) return '';
+    if (key === 'nonalcohol') return String(!!entry.nonalcohol);
+    if (key === 'soju' || key === 'beer') return String(Number(entry[key]) || 0);
+    return String(entry[key] ?? '');
+  };
+  if (!fields[kind].concat('status','note').every(key => comparable(value,key) === comparable(previous,key))) return value;
+  return {...previous, meal_time:value.meal_time};
+}

@@ -36,7 +36,7 @@
     }
     var rec=reception(d),receptionNeedsQuote=!!(opts.editable&&d.reception&&rec&&!rec.cancelled&&rec.amount>0&&!d.reception_in_quote&&!(Number(d.included_reception_amount)>0));
     if(rec){
-      rec.kind='reception';
+      rec.kind='reception';rec.timeEditable=!!d.reception;
       if(!rec.cancelled&&d.reception?.meal_time){
         var start='식사 시작 시간 '+d.reception.meal_time;
         rec.note=start+'\n'+rec.note;
@@ -50,7 +50,7 @@
       rows.push({kind:'cocktail',title:'출장 칵테일',detail:[ck.cups?ck.cups+'잔 패키지':'패키지 상담 후 결정',menus.length?'희망 메뉴: '+menus.join(', '):'',ck.nonalcohol?'논알코올 구성 상담':'',ck.note?'요청: '+ck.note:''].filter(Boolean).join('\n'),amount:amount(ck.vat_excluded===true?ck.total:ck.price),cancelled:ck.status==='cancelled',note:(ck.status!=='cancelled'&&ck.meal_time?'칵테일 제공 시작 시간 '+ck.meal_time+'\n':'')+(ck.vat_excluded===true?'판매가 '+Number(ck.price).toLocaleString('ko-KR')+'원 + 부가세 '+Number(ck.vat).toLocaleString('ko-KR')+'원 포함 · 출장·운영 조건 확인 필요':'이전 저장 금액 · 부가세·출장·운영 조건 확인 전'),uncertain:true});
     }
     var active=rows.filter(function(r){return !r.cancelled;}),total=active.reduce(function(sum,r){return sum+(r.amount===null?0:r.amount);},0);
-    return {conditions:opts.conditions||'',rows:rows,total:total,hasAmount:active.some(function(r){return r.amount!==null;}),incomplete:active.some(function(r){return r.amount===null||r.uncertain;}),pending:active.filter(function(r){return r.amount===null;}).map(function(r){return r.title;}),hasCatering:!!(c&&!c.removed),editable:!!opts.editable,savedAmount:amount(opts.savedAmount),receptionNeedsQuote:receptionNeedsQuote};
+    return {conditions:opts.conditions||'',rows:rows,total:total,hasAmount:active.some(function(r){return r.amount!==null;}),incomplete:active.some(function(r){return r.amount===null||r.uncertain;}),pending:active.filter(function(r){return r.amount===null;}).map(function(r){return r.title;}),hasCatering:!!(c&&!c.removed),editable:!!opts.editable,inquiryRef:opts.inquiryRef||'',savedAmount:amount(opts.savedAmount),receptionNeedsQuote:receptionNeedsQuote};
   }
   function customerText(m){
     var lines=['[메가스팟 공간·식음료 예상 견적]','안녕하세요, 메가스팟입니다. 문의하신 구성의 예상 견적을 안내드립니다.'];
@@ -67,10 +67,16 @@
     lines.push('※ 반환 보증금은 별도이며 위 합계에 포함되지 않습니다.','일정과 제공 가능 여부를 확인한 후 최종 견적을 안내드립니다.');
     return lines.join('\n');
   }
+  function serviceActions(row, model){
+    if(!model.editable||!row.kind)return '';
+    var time=model.inquiryRef&&!row.cancelled&&row.timeEditable!==false
+      ?'<button type="button" class="btn btn-light btn-sm" data-service-target="inquiry/'+esc(model.inquiryRef)+'/'+row.kind+'" aria-haspopup="dialog" aria-expanded="false" aria-label="'+esc(row.title)+' 시작 시간 변경">시작 시간 변경</button>':'';
+    return '<div class="dr-plan-service-actions">'+time+'<button type="button" class="btn btn-light btn-sm" data-food-remove="'+row.kind+'" aria-label="'+esc(row.title)+' 삭제">이 구성 삭제</button></div>';
+  }
   function render(m){
     return '<section class="dr-sec dr-plan" aria-label="공간·식음료 견적 요약"><div class="dr-plan-heading"><h3>공간·식음료 견적 요약</h3></div>'
       +(m.savedAmount!==null?'<p class="dr-plan-saved">현재 저장 견적·예약 기준 <b>'+esc(money(m.savedAmount))+'</b>'+(m.savedAmount!==m.total?'<small>아래 예상 합계에는 현재 견적에 미반영된 상담 구성도 포함될 수 있습니다.</small>':'')+'</p>':'')
-      +'<div class="dr-plan-rows">'+m.rows.map(function(r){return '<div class="dr-plan-row'+(r.cancelled?' is-cancelled':'')+'"><div class="dr-plan-desc"><h4>'+esc(r.title)+(r.cancelled?' <span>취소 · 합계 제외</span>':'')+'</h4><p>'+esc(r.detail)+'</p><small>'+esc(r.note)+'</small>'+(m.editable&&r.kind?'<button type="button" class="btn btn-light btn-sm" data-food-remove="'+r.kind+'" aria-label="'+esc(r.title)+' 삭제">이 구성 삭제</button>':'')+'</div><b class="dr-plan-price">'+esc(r.amount===null?'상담 후 안내':money(r.amount))+'</b></div>';}).join('')+'</div>'
+      +'<div class="dr-plan-rows">'+m.rows.map(function(r){return '<div class="dr-plan-row'+(r.cancelled?' is-cancelled':'')+'"><div class="dr-plan-desc"><h4>'+esc(r.title)+(r.cancelled?' <span>취소 · 합계 제외</span>':'')+'</h4><p>'+esc(r.detail)+'</p><small>'+esc(r.note)+'</small>'+serviceActions(r,m)+'</div><b class="dr-plan-price">'+esc(r.amount===null?'상담 후 안내':money(r.amount))+'</b></div>';}).join('')+'</div>'
       +(m.rows.length===1?'<p class="dr-plan-empty">선택한 식음료가 없습니다.</p>':'')
       +'<div class="dr-plan-total"><span>'+(m.incomplete?'계산 가능한 소계':'전체 예상 견적')+'</span><strong>'+(m.hasAmount?esc(money(m.total)):'상담 후 안내')+'</strong></div>'
       +'<p class="dr-plan-note">'+(m.pending.length?esc(m.pending.join(' · '))+' 금액은 미정이며 소계에 포함되지 않았습니다. ':'')+(m.incomplete?'미확정 부가세·출장·운영 조건은 상담 후 최종 확인합니다. ':'')+'반환 보증금은 합계에서 제외됩니다. 공간 금액을 수정하면 합계에도 반영됩니다.</p>'

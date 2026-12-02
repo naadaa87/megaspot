@@ -149,7 +149,7 @@ test('recent standalone quotes can switch course and tier, save a new snapshot a
  ctx.go=()=>{};
  for(const file of ['data/catering','catering-calc'])vm.runInContext(source('assets/js/'+file+'.js'),ctx);
  ctx.CC=ctx.window.MEGASPOT_CATERING_CALC;
- const code=source('assets/js/pages/admin.js'),start=code.indexOf('  function ctToQuote(){');
+ const code=source('assets/js/pages/admin.js'),start=code.indexOf('  function ctMatchesSaved(');
  vm.runInContext(code.slice(start,code.indexOf('  /* ---- 예약·문의 불러오기',start)),ctx);
  for(const [course,people] of [['small-basic',29],['small-basic',30],['small-special',34],['small-special',23]]){
   ctx.loadSavedQuote(old,'');

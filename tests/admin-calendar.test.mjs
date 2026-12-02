@@ -10,6 +10,7 @@ function calendar() {
     $: selector => nodes[selector] ||= { innerHTML: '', textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } },
     A: path => new Promise((resolve, reject) => requests.push({ path, resolve, reject })),
     AList: path => new Promise((resolve, reject) => requests.push({ path, resolve, reject })),
+    foodLabels:{catering:'출장뷔페',reception:'케이터링',cocktail:'출장 칵테일'},
     paymentBadge:()=>'',M: { pad2: n => String(n).padStart(2, '0') }, E: null,
     reservationFilterMatch:()=>true,reservationMonth:()=>'',todayIso: () => '2026-10-23', guard: () => false, esc: String
   });
@@ -74,7 +75,7 @@ test('확정 예약은 초록색으로 표시하고 별도 종일 마감과 구�
   const one = 'megaspot-gundae', two = 'megaspot-gundae-2';
   context.calMonth = '2026-12';
   context.drawCalendar([{ date: '2026-12-11', space_id: two, state: 'full' }], [
-    { date: '2026-12-11', space_id: one, status: 'confirmed', start_h: 10, end_h: 18, inquiry_ref: 'MS-ONE', customer_name: '확정 고객' },
+    { date: '2026-12-11', space_id: one, status: 'confirmed', start_h: 10, end_h: 18, inquiry_ref: 'MS-ONE', customer_name: '확정 고객', services: [{kind:'catering',status:'confirmed',meal_time:'11:30'}] },
     { date: '2026-12-12', space_id: one, status: 'confirmed', start_h: 8, end_h: 24, customer_name: '확정 고객' },
     { date: '2026-12-12', space_id: two, status: 'cancelled', start_h: 10, end_h: 18 },
     { date: '2026-12-12', space_id: two, status: 'payment_review', start_h: 10, end_h: 18 },
@@ -84,6 +85,7 @@ test('확정 예약은 초록색으로 표시하고 별도 종일 마감과 구�
   const day = date => html.match(new RegExp('data-day="' + date + '">([^]*?)</div>'))?.[1];
   assert.match(day('2026-12-11'), /ev full cal-booked" title="2호 · 종일 마감"/);
   assert.match(day('2026-12-11'), /ev bk cal-booked" data-ref="MS-ONE" title="1호 · 예약 확정 · 10:00–18:00/);
+  assert.match(day('2026-12-11'), /class="cal-food-summary">출장뷔페 11:30/);
   assert.ok(day('2026-12-11').indexOf('MS-ONE')<day('2026-12-11').indexOf('2호 · 종일 마감'),'먼저 입력된 2호 마감보다 1호 예약을 앞 그룹에 표시');
   assert.match(day('2026-12-12'), /1호 · 예약 확정 · 08:00–다음 날 00:00/);
   assert.doesNotMatch(day('2026-12-12'), /ev full|2호 확정/);

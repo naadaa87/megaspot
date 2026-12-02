@@ -5,7 +5,7 @@ export function reservationServices(raw, buffetOrder, foodOnly = false) {
   try { data = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { data = null; }
   data = data || {};
   return ['catering', 'reception', 'cocktail'].flatMap(kind => {
-    const value = kind === 'catering' && buffetOrder ? buffetOrder : data[kind];
+    const value = kind === 'catering' && buffetOrder && !foodOnly ? buffetOrder : data[kind];
     if (!value || typeof value !== 'object' || Array.isArray(value) || value.removed || !Object.keys(value).length) return [];
     const status = ['confirmed', 'cancelled'].includes(value.status) ? value.status : 'pending';
     const course = value.courseName || value.course_name || '';

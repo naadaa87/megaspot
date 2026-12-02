@@ -619,6 +619,12 @@
           var value=data[kind];
           return value?kv(foodLabels[kind],esc([value.summary||value.courseName||value.course_name||'구성 저장됨',value.status!=='cancelled'?window.MEGASPOT_FOOD_TIME.label(kind)+' '+(value.meal_time||'미정'):''].filter(Boolean).join(' · '))):'';
         }).join('')+
+        (it&&editable?serviceChips({kind:booking?'booking':'pending',code:booking?.booking_code,ref:it.ref,status:it.status,services:Object.keys(foodLabels).filter(function(kind){
+          return data[kind]&&!data[kind].removed;
+        }).map(function(kind){
+          var service=data[kind];
+          return {kind:kind,status:service.status||'pending',meal_time:service.meal_time};
+        })}):'')+
         (!booking?changeQuote:'')+
         (rows.length?rows.map(usedQuote).join(''):'<p class="small muted">저장한 견적이 없습니다.</p>')+
         (it&&editable&&booking&&!quote?'<button type="button" class="btn btn-light btn-sm" id="fi-new-quote">이 문의로 견적 만들기</button>':'')+'</div>'+
@@ -856,7 +862,7 @@
   }
   function inquiryOverviewModel(it,d){
     var overview=window.MEGASPOT_INQUIRY_OVERVIEW,names=window.MEGASPOT_COCKTAIL_CALC;
-    return overview.build(it,{editable:['삭제됨','대기 취소','취소·환불'].indexOf(it.status)<0,savedAmount:currentAmount(it,(cur.quotes||[])[0]),roomAmount:inquiryRoomAmount(it,d,(cur.quotes||[])[0]),spaceName:d.listing&&d.listing.name?d.listing.name:spaceName(it.space_id||d.space_id||DEFAULT_SPACE),conditions:[d.date?kd(d.date):'행사일 미정',timeText(d,' – '),d.headcount?d.headcount+'명':'',optText(d.options)].filter(Boolean).join(' · '),roomNote:d.amount_override||d.amount_mode==='manual'?'운영자 수정 금액 · 식음료 별도':'현재 공간 금액 기준 · 식음료 별도',cocktailNames:names?names.names:{}});
+    return overview.build(it,{editable:['삭제됨','대기 취소','취소·환불'].indexOf(it.status)<0,inquiryRef:it.ref,savedAmount:currentAmount(it,(cur.quotes||[])[0]),roomAmount:inquiryRoomAmount(it,d,(cur.quotes||[])[0]),spaceName:d.listing&&d.listing.name?d.listing.name:spaceName(it.space_id||d.space_id||DEFAULT_SPACE),conditions:[d.date?kd(d.date):'행사일 미정',timeText(d,' – '),d.headcount?d.headcount+'명':'',optText(d.options)].filter(Boolean).join(' · '),roomNote:d.amount_override||d.amount_mode==='manual'?'운영자 수정 금액 · 식음료 별도':'현재 공간 금액 기준 · 식음료 별도',cocktailNames:names?names.names:{}});
   }
   function amountSection(it, d){
     var lastQ=(cur.quotes||[])[0], amount=currentAmount(it,lastQ), src='';
@@ -875,7 +881,13 @@
       ((cur.bookings||[]).some(function(b){return b.booking_code===e.detail.code;})||cur.item.ref===e.detail.ref))openInquiry(cur.item.ref);
   });
   window.addEventListener('admin-payment-status-saved',function(e){if(!e.detail.receipt_added){refreshLists();if(!$('#view-calendar').hidden)loadCalendar();}});
-  window.addEventListener('admin-service-status-saved',function(){refreshLists();if(!$('#view-calendar').hidden)loadCalendar();});
+  window.addEventListener('admin-service-status-saved',function(e){
+    refreshLists();if(!$('#view-calendar').hidden)loadCalendar();
+    var ref=e.detail?.inquiry_ref;
+    if(ref&&cur?.item?.ref===ref&&!$('#adm-drawer').hidden&&!drawerDirty['adm-drawer'])openInquiry(ref);
+    var code=CDS?.booking?.code;
+    if(code&&(e.detail?.target?.split('/')[1]===code||e.detail?.booking_codes?.includes(code)))cdRefreshPayment(code);
+  });
   window.addEventListener('admin-deposit-method-saved',refreshLists);
   function refreshLists(){ if(!$('#view-visits').hidden) loadVisits(); if(!$('#view-inq').hidden) loadInq(); if(!$('#view-dash').hidden) loadDash(); if(!$('#view-resv').hidden) loadResv(); if(!$('#view-bookings').hidden) loadBookings(); }
   var LOGK={'inquiry.created':'접수','reserve.created':'예약 신청 접수','inquiry.updated':'상태·메모·금액 변경','inquiry.edited':'내용 수정','quote.saved':'견적 저장','booking.created':'예약 등록','inquiry.confirmed':'예약 확정 처리','inquiry.deleted':'삭제','inquiry.restored':'삭제 문의 복원','waitlist.updated':'대기 순번 변경','waitlist.cancelled':'대기 취소','waitlist.restored':'대기 복원','booking.updated':'예약 상태 변경','order.created':'주문 생성','order.paid':'결제 완료','order.updated':'주문 변경','visit.created':'현장답사 등록','catering.created':'출장뷔페 저장','catering.updated':'출장뷔페 변경','catering.status':'출장뷔페 상태 변경','catering.deleted':'출장뷔페 삭제','visit.updated':'현장답사 변경','visit.deleted':'현장답사 삭제'};
@@ -1861,7 +1873,7 @@
       ['결제는 어떻게 하나요?', '대관료와 출장뷔페 금액을 항목별로 나눈 견적을 보내드리고, 안내드린 방법으로 결제해 주시면 주문이 확정됩니다. 세금계산서가 필요하면 사업자 정보를 알려 주세요.']
     ];
   }
-  window.addEventListener('food-pricing-updated',function(e){if(e.detail.service!=='catering')return;var oldFee=CT.fee;if(!CT.order&&(!oldFee||oldFee===100000))CT.fee=CD.delivery.fee;ctFill();ctCalc();$('#ct-check').dataset.done='';ctStatic();});
+  window.addEventListener('food-pricing-updated',function(e){if(e.detail.service!=='catering')return;var oldFee=CT.fee;if(!CT.order&&!CT.savedCatering&&(!oldFee||oldFee===100000))CT.fee=CD.delivery.fee;ctFill();ctCalc();$('#ct-check').dataset.done='';ctStatic();});
   function ctMarkup(){ return CSET?(+CSET.markup||0):null; }
   function loadCatering(){
     if(!CC){ $('#ct-result').innerHTML='<div class="empty">출장뷔페 자료(catering.js)를 불러오지 못했습니다.</div>'; return; }
@@ -1903,6 +1915,11 @@
   var CR=null;
   function ctCalc(){
     if(!CC||CT.loading) return; ctRead(); CR=CC.quote(CT); var r=CR, c=r.course;
+    if(CT.savedCatering&&ctMatchesSaved(CT.savedCatering,CT.status)){
+      $('#ct-result').innerHTML='<h2>저장된 출장뷔페 금액</h2><div class="q-cond">'+esc([CT.date?kd(CT.date):'',CT.time?CT.time+' 식사 시작':'식사 시간 미정'].filter(Boolean).join(' · '))+'</div><strong>'+esc(won(CT.savedCatering.total))+'</strong><p class="tiny muted">부가세 포함 · 시간만 변경하면 이 금액을 유지합니다.</p>';
+      $('#ct-internal').innerHTML='<p class="small muted">저장된 출장뷔페 구성입니다.</p>';
+      return;
+    }
     if(r.requiresConsultation){ $('#ct-result').innerHTML='<h2>상담 후 견적 · 합계 미포함</h2><p class="q-notes" role="status">'+esc(r.warn[0])+'</p>'; $('#ct-internal').innerHTML='<p class="small muted">인원에 맞는 코스를 정한 뒤 판매가·공급가·발주 금액을 계산합니다.</p>'; return; }
     if(r.empty){ $('#ct-result').innerHTML='<h2>고객 안내 금액</h2><div class="empty small">코스나 바베큐·생맥주·소주를 고르면 금액이 나옵니다.</div>'; $('#ct-internal').innerHTML='<div class="empty small">—</div>'; return; }
     var rows=r.lines.map(function(l){ return '<tr><td>'+esc(l.label)+'</td><td>'+esc(won(l.amount))+'</td></tr>'; }).join('');
@@ -1938,6 +1955,16 @@
   function ctInternal(){var box=$('#ct-internal'),v=ctVendorLines();if(!v){box.innerHTML='<p class="small muted">공급가 가격표를 불러오는 중…</p>';return;}
     box.innerHTML='<table class="q-table ct-int"><thead><tr><td>항목</td><td>판매가</td><td>공급가</td><td>마진</td></tr></thead><tbody>'+v.lines.map(function(x){return '<tr><td>'+esc(x.label)+'</td><td>'+won(x.amount)+'</td><td>'+(x.vendor===null?'미입력':won(x.vendor))+'</td><td>'+(x.cut===null?'—':won(x.cut))+'</td></tr>';}).join('')+'</tbody>'+(!v.unknown?'<tfoot><tr><td>부가세 별도 합계</td><td>'+won(CR.supply)+'</td><td>'+won(v.vSup)+'</td><td>'+won(v.cut)+'</td></tr></tfoot>':'')+'</table><p class="tiny muted mt-1">위 공급가·판매가 관리에서 저장한 항목별 가격으로 계산합니다. 공급가 미입력 항목이 있으면 발주 합계를 확정하지 않습니다.</p>';}
   function ctCustText(){
+    if(CT.savedCatering&&ctMatchesSaved(CT.savedCatering,CT.status)){
+      var saved=CT.savedCatering, service={...saved,kind:'catering',amount:saved.total,included:true,meal_time:CT.time};
+      var lines=['[메가스팟 출장뷔페 견적 안내]'];
+      if(CT.date)lines.push('· 행사일: '+E.kdateY(CT.date));
+      quoteFoodRows(service,true).forEach(function(row){
+        if(row[0]!=='출장뷔페 금액')lines.push('· '+row[0]+': '+row[1]);
+      });
+      lines.push('· 합계: '+won(saved.total)+' (부가세 포함)');
+      return lines.join('\n');
+    }
     if(CR&&CR.requiresConsultation)return CC.summary(CR);
     var r=CR, c=r.course, cp=custParts(CT.customer), L=[];
     L.push('[메가스팟 출장뷔페 견적 안내]');
@@ -2044,19 +2071,35 @@
       ctApplyConfig(catering);
       if(catering.fee!=null)CT.fee=catering.fee;
       CT.time=catering.meal_time||'';
-      if(Q.ref){CT.status=catering.status||'pending';CT.oref=catering.order_ref||'';}
+      CT.status=catering.status||'pending';CT.oref=catering.order_ref||'';
     }
+    if(catering)ctRememberSaved(catering);
     go('catering');
   }
   function ctFromInquiry(it, order, bookings){
     var d=it.data||{}, c=d.catering||{}, bk=(bookings||[]).filter(function(b){ return b.status!=='cancelled'; })[0];
-    CT=blankCT(); CT.ref=it.ref; CT.space=spaceOk(it.space_id||d.space_id); CT.customer=d.name||it.name||''; CT.phone=d.phone||it.phone||''; CT.date=d.date||it.event_date||'';
+    CT=blankCT(); CT.ref=it.ref; CT.space=spaceOk(it.space_id||d.space_id); CT.status=c.status||'pending'; CT.customer=d.name||it.name||''; CT.phone=d.phone||it.phone||''; CT.date=d.date||it.event_date||'';
     var fr=(d.food_request||{}).catering||{};
     CT.time=c.meal_time??fr.time??''; CT.rent=timeText(d,'–'); CT.people=c.people||parseInt(fr.people,10)||parseInt(d.headcount||it.headcount,10)||60;
     CT.target={ kind:bk?'booking':'inquiry', key:bk?'B:'+bk.booking_code:'I:'+it.ref, code:bk?bk.booking_code:'', ref:it.ref, name:CT.customer, phone:CT.phone, date:bk&&bk.date?bk.date:CT.date, space_id:CT.space,
       start_h:d.start_h, end_h:d.end_h, t_start:d.t_start, t_end:d.t_end, slot:d.slot, headcount:it.headcount||d.headcount, status:bk?bk.status:it.status, reserve:!!d.reserve,reception_revision:window.MEGASPOT_RECEPTION_CALC.revision(d), order:order?{ ref:order.ref, status:order.status, total:order.total, summary:order.summary }:null };
     if(order){ ctApplyOrder(order); return; }
     ctApplyConfig(c);
+    ctRememberSaved(c);
+  }
+  function ctMatchesSaved(saved,status){
+    if(!saved||!(Number(saved.total)>0)||(saved.status||'pending')!==status)return false;
+    return ['course','people','bbq','beer','soju','fee','note'].every(function(key){
+      var fallback=['beer','soju'].includes(key)?0:'';
+      return String(saved[key]??fallback)===String(CT[key]??fallback);
+    });
+  }
+  function ctOnlyTimeChanged(saved,status){
+    return ctMatchesSaved(saved,status)&&(saved.meal_time||'')!==CT.time;
+  }
+  function ctRememberSaved(value){
+    CT.savedCatering=value&&Number(value.total)>0?{...value}:null;
+    CT.savedContact=[CT.date,CT.customer,CT.phone,CT.space].join('|');
   }
   function ctToQuote(){
     if(quoteSaving)return;
@@ -2074,6 +2117,11 @@
     }
     var label='출장뷔페 · '+CC.parts(CR)+' (부가세 포함)';
     var row={kind:'catering',label:label,amount:CR.total,catering:{course:CT.course,people:CT.people,bbq:CT.bbq,beer:CT.beer,soju:CT.soju,fee:CT.fee,note:CT.note,status:CT.status||'pending',order_ref:CT.oref||'',meal_time:CT.time||'',course_name:CR.course&&CR.course.name,bill_people:CR.billPeople,tier_people:CR.course&&CR.course.tierPeople||null,bbq_name:CR.bbq&&CR.bbq.size,summary:CC.parts(CR),total:CR.total,supply:CR.supply,vat:CR.vat}};
+    var savedRow=CT.standaloneQuote&&Q.extras.find(function(x){return window.MEGASPOT_FOOD_SERVICES.isRow('catering',x);});
+    var original=savedRow?.catering||CT.savedCatering;
+    if(original&&ctMatchesSaved(original,CT.status)){
+      row={...row,...savedRow,kind:'catering',amount:original.total,catering:{...original,meal_time:CT.time}};
+    }
     if(CT.standaloneQuote?.foodOnly){
       if(setFoodQuoteItem(CT.standaloneQuote,row)){CT.standaloneQuote=null;ctFill();}
       return;
@@ -2102,13 +2150,13 @@
     if(preserveSnapshot){
       savedQuoteSnapshot=Object.assign({},savedQuoteSnapshot,{
         extras:Q.extras,
-        total:Math.max(0,Number(savedQuoteSnapshot.total)-previousCatering+CR.total)
+        total:Math.max(0,Number(savedQuoteSnapshot.total)-previousCatering+row.amount)
       });
     }
     invalidateQuote(!preserveSnapshot);
     fillForm(); go('quote');
     if(canSaveQuoteMealRevision(CT.standaloneQuote))return saveQuoteMealRevision();
-    M.toast('대관 견적의 추가 항목에 출장뷔페 '+won(CR.total)+'을(를) 넣었습니다.');
+    M.toast('대관 견적의 추가 항목에 출장뷔페 '+won(row.amount)+'을(를) 넣었습니다.');
   }
   /* ---- 예약·문의 불러오기 · 이 건에 저장(대기·확정·취소) · 진행 현황 ----
      저장하면 서버의 catering_orders 표에 예약·문의 하나당 한 건으로 남고, 문의와 연결된 건은 문의의 출장뷔페 정보에도 같은 상태가 들어갑니다. */
@@ -2138,11 +2186,12 @@
         +'<span class="ct-tg-c">'+cat+'</span></button>';
     }).join('');
   }
-  function ctApplyConfig(c){ if(c.course!==undefined) CT.course=c.course||''; if(c.people) CT.people=+c.people; if(c.bbq) CT.bbq=c.bbq; if(c.beer) CT.beer=+c.beer; if(c.soju!==undefined) CT.soju=+c.soju||0; if(c.fee!=null && c.by==='admin') CT.fee=c.fee; if(c.note) CT.note=c.note; }
+  function ctApplyConfig(c){ if(c.course!==undefined) CT.course=c.course||''; if(c.people) CT.people=+c.people; if(c.bbq) CT.bbq=c.bbq; if(c.beer) CT.beer=+c.beer; if(c.soju!==undefined) CT.soju=+c.soju||0; if(c.fee!=null&&(c.by==='admin'||CT.target))CT.fee=c.fee; if(c.note) CT.note=c.note; }
   function ctApplyOrder(o){
     if(CT.target)CT.target.reception_revision=o.reception_revision;CT.oref=o.ref; CT.order=o; CT.status=o.status||'pending'; CT.course=o.course||''; if(o.people) CT.people=+o.people; CT.bbq=o.bbq||''; CT.beer=+o.beer||0; CT.soju=+o.soju||0; if(o.fee!=null) CT.fee=o.fee; CT.note=o.note||''; CT.time=o.meal_time||'';
     if(o.date) CT.date=o.date; if(o.customer) CT.customer=o.customer; if(o.phone) CT.phone=o.phone; if(o.space_id) CT.space=o.space_id;
     if(CT.target) CT.target.order={ ref:o.ref, status:o.status, total:o.total, summary:o.summary };
+    ctRememberSaved(o);
   }
   function ctAfterPick(){ ctFill(); ctCalc(); ctPickCollapse(true); drawCtTargets(); $('#ct-form').scrollIntoView({behavior:'smooth', block:'start'}); }
   function ctSelect(x){
@@ -2160,7 +2209,13 @@
     A(endpoint).then(function(r){
       if(CT!==selected||!CT.loading) return;
       if(x.order) ctApplyOrder(r.item);
-      else ctApplyConfig((r.item.data||{}).catering||{});
+      else {
+        var data=r.item.data||{}, buffet=data.catering||{};
+        CT.time=buffet.meal_time??data.food_request?.catering?.time??'';
+        CT.status=buffet.status||'pending';
+        CT.target.reception_revision=Number(data.reception_revision)||0;
+        ctApplyConfig(buffet);ctRememberSaved(buffet);
+      }
       CT.loading=false;
       ctAfterPick();
     }).catch(function(e){
@@ -2202,9 +2257,27 @@
   function ctSave(){
     ctCalc(); var t=CT.target, msg=$('#ct-msg'); msg.hidden=true;
     if(!t) return M.toast('먼저 위 ① 목록에서 예약이나 문의를 골라 주세요.');
+    var ck=$('#ct-save-box input[name=ct-status]:checked'), status=ck?ck.value:'pending', b=$('#ct-save');
+    var included=!!CT.savedCatering?.include_in_booking||status==='confirmed';
+    if(CT.savedCatering&&ctOnlyTimeChanged(CT.savedCatering,status)&&CT.savedContact===[CT.date,CT.customer,CT.phone,CT.space].join('|')&&
+      (t.ref||$('#ct-include-booking').checked===included)){
+      var selected=CT, mealTime=CT.time, target=(t.code?'booking/'+t.code:'inquiry/'+t.ref)+'/catering';
+      b.disabled=true;
+      return A('/reservation-services/'+target,{method:'PUT',body:{meal_time:mealTime,expected_revision:t.reception_revision||0}}).then(function(result){
+        if(CT===selected){
+          CT.target.reception_revision=result.revision;
+          CT.savedCatering={...CT.savedCatering,meal_time:result.meal_time};
+          if(CT.order)CT.order={...CT.order,meal_time:result.meal_time,reception_revision:result.revision};
+          ctFill();ctCalc();
+        }
+        window.dispatchEvent(new CustomEvent('admin-service-status-saved',{detail:{...result,target,time_only:true}}));
+        loadCtOrders();loadCtTargets();
+        M.toast('출장뷔페 식사 시작 시간을 저장했습니다.'+(result.confirm_doc_invalidated?' 예약확정서를 다시 발급해 주세요.':''));
+      }).catch(function(error){if(!guard(error))note(msg,error.message);}).finally(function(){b.disabled=!CT.target;});
+    }
     if(!CR||CR.empty) return M.toast('코스나 바베큐·생맥주·소주를 먼저 골라 주세요.');
     if(CR.requiresConsultation) return M.toast(CR.warn[0]);
-    var ck=$('#ct-save-box input[name=ct-status]:checked'), b=$('#ct-save'); b.disabled=true;
+    b.disabled=true;
     var body={ inquiry_ref:t.ref||'', booking_code:t.code||'', status:ck?ck.value:'pending', meal_time:CT.time, date:CT.date, customer:CT.customer, phone:CT.phone, space_id:CT.space,
       reception_revision:t.reception_revision, include_in_booking:t.code&&!t.ref?$('#ct-include-booking').checked:undefined, config:{ course:CT.course, people:CT.people, bbq:CT.bbq, beer:CT.beer, soju:CT.soju, fee:CT.fee, note:CT.note } };
     A('/catering/orders',{method:'POST', body:body}).then(function(r){
@@ -2363,7 +2436,7 @@
   function serviceChips(item){
     var names={catering:'출장뷔페',reception:'케이터링',cocktail:'칵테일'},states={confirmed:'이용 확정',pending:'상담 중',cancelled:'취소'};
     var type=item.kind==='pending'?'inquiry':'booking',ref=type==='inquiry'?item.ref:(item.code||item.booking_code),editable=!!ref&&!['cancelled','대기 취소','취소·환불','삭제됨'].includes(item.status);
-    var chips=(item.services||[]).filter(function(s){return names[s.kind]&&states[s.status];}).map(function(s){var text=esc(names[s.kind]+(s.people?' '+s.people+'명':'')+(s.meal_time&&s.status!=='cancelled'?' · '+s.meal_time+' 시작':'')+' · '+states[s.status]);return editable?'<button type="button" class="cat-st cat-'+s.status+' adm-service-edit" data-service-target="'+esc(type+'/'+ref+'/'+s.kind)+'" aria-haspopup="dialog" aria-expanded="false" aria-label="'+text+' — 상태 변경">'+text+'</button>':'<span class="cat-st cat-'+s.status+'">'+text+'</span>';});
+    var chips=(item.services||[]).filter(function(s){return names[s.kind]&&states[s.status];}).map(function(s){var text=esc(names[s.kind]+(s.people?' '+s.people+'명':'')+(s.meal_time&&s.status!=='cancelled'?' · '+s.meal_time+' 시작':'')+' · '+states[s.status]);return editable?'<button type="button" class="cat-st cat-'+s.status+' adm-service-edit" data-service-target="'+esc(type+'/'+ref+'/'+s.kind)+'" aria-haspopup="dialog" aria-expanded="false" aria-label="'+text+' — 식음료 관리">'+text+'</button>':'<span class="cat-st cat-'+s.status+'">'+text+'</span>';});
     return chips.length?'<div class="adm-service-chips" aria-label="식음료 진행 상태">'+chips.join('')+'</div>':'';
   }
   function calendarServiceDot(item){
@@ -3042,9 +3115,16 @@
 
     function foodCalendarSummary(item){
       var services=(item.services||[]).filter(function(x){return x.status!=='cancelled';}).map(function(x){
-        return [foodLabels[x.kind],x.course,x.people?x.people+'명':''].filter(Boolean).join(' ');
+        return [foodLabels[x.kind],x.course,x.people?x.people+'명':'',x.meal_time?x.meal_time+' 시작':''].filter(Boolean).join(' ');
       });
       return [item.headcount?'행사 '+item.headcount+'명':''].concat(services).filter(Boolean).join(' · ');
+    }
+    function calendarFoodStarts(item){
+      var services=item.services||Object.keys(foodLabels).map(function(kind){return {kind:kind,...item.data?.[kind]};});
+      var starts=services.filter(function(service){return foodLabels[service.kind]&&service.meal_time&&service.status!=='cancelled'&&!service.removed;}).map(function(service){
+        return foodLabels[service.kind]+' '+service.meal_time;
+      });
+      return starts.length?'<span class="cal-food-summary">'+esc(starts.join(' · '))+'</span>':'';
     }
     function calendarSettlementRows(item,detailed){
       var settlement=item.settlement,cancelled=item.status==='cancelled';
@@ -3096,7 +3176,7 @@
       var details=foodCalendarSummary(item),cancelled=item.status==='cancelled';
       return '<i class="ev cal-food-event'+(cancelled?' cancelled':'')+'"'+ref+' title="'+esc([status,time,location,details].filter(Boolean).join(' · '))+'">'+
         calendarEventHeading(item,status,time)+'<span class="cal-event-details">'+esc(person)+'<br>'+esc(location)+
-        (onlyFood&&details?'<span class="cal-food-summary">'+esc(details)+'</span>':'')+'</span>'+
+        (onlyFood&&details?'<span class="cal-food-summary">'+esc(details)+'</span>':calendarFoodStarts(item))+'</span>'+
         calendarSettlement(item,onlyFood)+paymentBadge(item,true)+'</i>';
     }
     var label=function(x){ return room(x)+' · '; };
@@ -3116,7 +3196,7 @@
         var known=Number.isInteger(b.start_h)&&Number.isInteger(b.end_h)&&b.start_h>=0&&b.end_h<=48&&b.start_h<b.end_h;
         var time=known?hour(b.start_h)+'–'+hour(b.end_h):'시간 확인 필요';
         add(b.date,'<i class="ev bk cal-booked"'+ref+' title="'+esc(label(b)+'예약 확정 · '+time+' · '+person)+'">'+calendarEventHeading(b,room(b)+' 확정',time)+
-          '<span class="cal-event-details">'+esc(person)+'</span>'+calendarSettlement(b)+paymentBadge(b,true)+'</i>',b);
+          '<span class="cal-event-details">'+esc(person)+calendarFoodStarts(b)+'</span>'+calendarSettlement(b)+paymentBadge(b,true)+'</i>',b);
         return;
       }
       var status=b.status==='cancelled'?'취소':b.status==='payment_review'?'결제 확인':'이용 완료';
@@ -3128,7 +3208,7 @@
       if(!d)return;
       if(i.space_id==='food-only'){add(d,foodCalendarItem(i,i.name||'',ref),i);return;}
       add(d,'<i class="ev inq"'+ref+'>'+calendarEventHeading(i,label(i)+i.status)+
-        '<span class="cal-event-details">'+esc(i.name||'')+'</span>'+paymentBadge(i,true)+'</i>',i);
+        '<span class="cal-event-details">'+esc(i.name||'')+calendarFoodStarts(i)+'</span>'+paymentBadge(i,true)+'</i>',i);
     });
     var h='<div class="dw">일</div><div class="dw">월</div><div class="dw">화</div><div class="dw">수</div><div class="dw">목</div><div class="dw">금</div><div class="dw">토</div>';
     for(var cell=0; cell<42; cell++){
