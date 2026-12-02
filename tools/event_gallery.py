@@ -44,10 +44,10 @@ FAN_MEETING_SOURCES = [
     ('Kelly · 팬미팅 사진', 'https://x.com/Kelly_Minhyuk/status/2126778903700410537'),
     ('Tweety · 현장 사진', 'https://x.com/tweety_R_/status/2126668868458615146'),
 ]
-NAVY_LINEN_ASSET_DIR = '/assets/img/events/20261130-navy-linen'
+NAVY_LINEN_ASSET_DIR = '/assets/img/events/20261202-navy-linen-daylight'
 NAVY_LINEN_PHOTOS = [
-    (1, '네이비 세팅 정면 시안', '네이비 테이블보와 의자보, 아이보리 리본, 흰색 레이스 러너를 적용한 홀 정면'),
-    (2, '네이비 세팅 측면 시안', '네이비 의자보와 레이스 러너를 적용한 홀 측면'),
+    (1, '네이비 세팅 정면 시안', '낮의 자연광이 들어오는 홀 정면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
+    (2, '네이비 세팅 측면 시안', '낮의 자연광이 들어오는 홀 측면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
 ]
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'

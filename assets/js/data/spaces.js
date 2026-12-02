@@ -193,7 +193,8 @@ window.MEGASPOT_SPACES = [
     purposeFit: { seminar:'적합', workshop:'적합', networking:'적합', community:'조건 확인', class:'조건 확인', culture:'조건 확인', party:'적합', popup:'적합', shooting:'조건 확인' },
     features: ['screen','sound','kitchen','parking','elevator','wifi','booth','stage'],
     themes: ['bright'],
-    cover: 'r33-side-furniture-layout-retouched',
+    cover: 'r34-navy-banquet-daylight',
+    coverNote: '네이비 세팅 시안 · 별도 대여',
     highlights: [
       { k:'400평', v:'초대형 개방형 홀', d:'1호(190평)의 두 배가 넘는 한 층 한 호실. 기둥 외에 시야를 막는 벽이 없습니다' },
       { k:'최대 500명', v:'기준 50명 포함', d:'공간료에 50명이 들어 있고 51명째부터 1명당 1만 원. 배치별 착석 인원은 상담으로 안내' },
@@ -203,7 +204,7 @@ window.MEGASPOT_SPACES = [
       { k:'주차 120여 대', v:'건물 주차장 · 엘리베이터', d:'주차권은 1시간 4,000원, 일일권 30,000원' }
     ],
     photos: [
-      { id:'r33-side-furniture-layout-retouched', title:'홀 측면에서 본 가구 배치', cap:'벽면 통로에서 본 2호점 전경입니다. 스크린과 흰색 사각 테이블, 기본 의자 배치를 확인할 수 있습니다.', zone:'hall', tag:'기본 가구 배치 예시', isBasicFurniture:true },
+      { id:'r34-navy-banquet-daylight', title:'네이비 연회 세팅 시안', cap:'2호점 홀 측면 사진을 바탕으로 낮 분위기와 연회 세팅을 표현한 AI 시안입니다. 테이블보·의자보·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'네이비 세팅 시안', isIllustration:true },
       { id:'r24', title:'비워 둔 메인 홀 전체', cap:'가구를 배치하지 않은 메인 홀의 공간 전경입니다. 기둥과 창, 바닥 구획을 살펴볼 수 있습니다.', zone:'hall', tag:'공간 전경' },
       { id:'r25', title:'창가에서 본 메인 홀', cap:'연속창 쪽에서 홀 안쪽을 바라본 공간 전경입니다. 행사에 필요한 활동 면적과 동선을 확인해보세요.', zone:'windows', tag:'공간 전경' },
       { id:'r26', title:'입구 쪽에서 본 홀', cap:'입구 쪽에서 바라본 메인 홀과 벽면의 공간 전경입니다. 장비 설치 위치와 배치는 예약 전 상담으로 확인해주세요.', zone:'hall', tag:'공간 전경' },

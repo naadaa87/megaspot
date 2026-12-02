@@ -144,7 +144,7 @@ function directCard(SP, id) {
   const s = SP.list.find(x => x.id === id); if (!s) throw new Error('직영 공간이 없습니다: ' + id);
   const c = DIRECT_COPY[id], tier = s.capacity.max >= 100 || s.area.pyeong >= 100 ? 'mega' : 'large';
   return `<a class="space-card" href="/spaces/${s.slug}/" data-direct="${esc(id)}" data-area="${s.area.pyeong}" data-cap="${s.capacity.max}">`
-    + `<div class="ph"><img src="${thumb(s.cover)}" alt="${esc(s.name)} 대표 이미지" loading="lazy" width="640" height="480"><span class="badge badge-direct">직영 · 메가스팟 운영</span></div>`
+    + `<div class="ph"><img src="${thumb(s.cover)}" alt="${esc(s.name)} ${esc(s.coverNote || '대표 이미지')}" loading="lazy" width="640" height="480"><span class="badge badge-direct">직영 · 메가스팟 운영</span>${s.coverNote ? `<span class="ph-note">${esc(s.coverNote)}</span>` : ''}</div>`
     + `<div class="bd"><div class="row between"><h3>${esc(s.name)}</h3><span class="pf-tier t-${tier}">${tier === 'mega' ? '초대형' : '대형'}</span></div>`
     + `<div class="loc">${esc(c.loc)}</div><p class="mt-1 small muted">${esc(c.text)}</p>`
     + `<div class="specs"><span><b>${s.area.pyeong}</b>평</span><span>최대 <b>${s.capacity.max}</b>명</span>${s.parking && s.parking.spaces ? `<span>주차 최대 <b>${s.parking.spaces}</b>대</span>` : ''}</div>`

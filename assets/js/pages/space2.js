@@ -4,14 +4,14 @@
   var S=window.MEGASPOT_GET_SPACE('megaspot-gundae-2'); if(!S) return;
   var photoById={}; S.photos.forEach(function(p){ photoById[p.id]=p; });
   function photoTag(p){ return p&&p.tag||'공간 이미지'; }
-  function photoCaption(p){ return p&&p.isBasicFurniture ? p.cap : ((p&&p.cap)||'')+' '+S.photoNote; }
+  function photoCaption(p){ return p&&(p.isBasicFurniture||p.isIllustration) ? p.cap : ((p&&p.cap)||'')+' '+S.photoNote; }
 
 
-  /* ---------- 갤러리: 공간 전경·배치 예시 ---------- */
+  /* ---------- 갤러리: 공간 전경·세팅 시안 ---------- */
   (function(){
     var g=$('#gallery'); if(!g) return;
     var list=S.photos, summary=$('#media-tabs');
-    if(summary) summary.textContent='공간 전경·가구 배치 예시 '+list.length+'장';
+    if(summary) summary.textContent='공간 전경·세팅 시안 '+list.length+'장';
     var items=list.map(function(p){ return { src:M.imgSrc(p.id,'m'), title:p.title, cap:photoCaption(p), tag:photoTag(p) }; });
     var show=list.slice(0,7);
     g.innerHTML=show.map(function(p,i){
