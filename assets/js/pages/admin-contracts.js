@@ -134,6 +134,8 @@
     var body = drawer(id ? '계약서 고치기 · ' + id : '새 계약서'); S.cur = id || '';
     var r = d.renter || {}, fe = d.fee || {}, bank = fe.bank || C.BANK, opKey = d.operator ? C.operatorKey(d.operator) : 'jiyu';   // 예전에 직접 적은 운영자면 아무것도 고르지 않은 채로 두어 그대로 유지
     var fromSource = !id && (d.booking_code || inquiryRef);
+    var required = '<span class="act-required-badge" aria-hidden="true">필수</span>';
+    var requiredWhenDue = '<span class="act-required-badge" data-required-when-due hidden>필수</span>';
     var field = function (label, control, cls) {
       return '<label class="act-field' + (cls ? ' ' + cls : '') + '"><span class="act-field-caption">' + label + '</span>' + control + '</label>';
     };
@@ -147,10 +149,10 @@
     body.innerHTML = '<form class="act-form" id="act-contract-form" data-cf novalidate>' +
       '<div class="adm-card"><h3>계약자 (운영자) <small class="muted">계약서의 운영자 칸·첫 문장·서명란에 들어갑니다</small></h3><div class="act-checks">' + C.COMPANIES.map(function (x) { return '<label><input type="radio" name="operator_key" value="' + x[0] + '"' + (opKey === x[0] ? ' checked' : '') + '> ' + esc(x[1].company) + ' <small class="muted">' + esc(x[1].bizno) + '</small></label>'; }).join('') + '</div></div>' +
       '<div class="adm-card"><h3>1. 대관자 <small class="muted">대관자가 확인할 때 고칠 수 있습니다</small></h3><div class="act-2">' +
-      inp('r_name', '상호·성명 <span class="req" aria-hidden="true">*</span>', r.name, 'maxlength="60" required') + inp('r_rep', '대표자·담당자', r.rep, 'maxlength="40"') + inp('r_bizno', '사업자등록번호', r.bizno, 'maxlength="20"') + inp('r_phone', '연락처', r.phone, 'maxlength="20" type="tel"') +
+      inp('r_name', '상호·성명 ' + required, r.name, 'maxlength="60" required') + inp('r_rep', '대표자·담당자', r.rep, 'maxlength="40"') + inp('r_bizno', '사업자등록번호', r.bizno, 'maxlength="20"') + inp('r_phone', '연락처', r.phone, 'maxlength="20" type="tel"') +
       inp('r_email', '이메일', r.email, 'maxlength="80" type="email"') + inp('r_address', '주소', r.address, 'maxlength="120"') + '</div></div>' +
-      '<div class="adm-card"><h3>2. 대관 내용</h3><div class="act-checks">' + Object.keys(C.SPACES).map(function (k) { return '<label><input type="radio" name="space" value="' + k + '"' + (d.space === k ? ' checked' : '') + '> ' + esc(C.SPACES[k]) + '</label>'; }).join('') + '</div>' +
-      '<div class="act-3 act-schedule">' + inp('date', '이용일 <span class="req" aria-hidden="true">*</span>', d.date, 'type="date" required', 'act-date') + inp('start', '시작 <span class="req" aria-hidden="true">*</span>', d.start, 'type="time" step="1800" required') + inp('end', '끝 <span class="req" aria-hidden="true">*</span>', d.end, 'type="time" step="1800" required') + '</div>' +
+      '<div class="adm-card"><h3>2. 대관 내용</h3><fieldset class="act-required-group" data-required-venue><legend>대관 공간 <span class="act-required-badge">필수</span></legend><div class="act-checks">' + Object.keys(C.SPACES).map(function (k) { return '<label><input type="radio" name="space" value="' + k + '" required' + (d.space === k ? ' checked' : '') + '> ' + esc(C.SPACES[k]) + '</label>'; }).join('') + '</div></fieldset>' +
+      '<div class="act-3 act-schedule">' + inp('date', '이용일 ' + required, d.date, 'type="date" required', 'act-date') + inp('start', '시작 ' + required, d.start, 'type="time" step="1800" required') + inp('end', '끝 ' + required, d.end, 'type="time" step="1800" required') + '</div>' +
       '<div class="act-3">' + inp('event', '행사명·목적', d.event, 'maxlength="80"', 'span2') + inp('headcount', '계약 인원', d.headcount || '', 'inputmode="numeric" maxlength="5"') + '</div>' +
       inp('booking_code', '예약번호', d.booking_code, 'maxlength="20" autocapitalize="characters"') + '<p class="small muted" data-hours></p></div>' +
       '<div class="adm-card"><h3>3. 대관료와 결제</h3>' +
@@ -163,24 +165,27 @@
       '<div class="act-opt-head"><h4>부가 옵션 항목</h4><p class="small muted">부가세 포함 금액과 산출 내역이 계약서에 표시됩니다.</p></div>' +
       '<div class="act-opt-items" data-optitems>' + optRows(fe).map(optRow).join('') + '</div>' +
       '<div class="act-opt-actions"><button type="button" class="btn btn-light btn-sm" data-optadd>+ 항목 추가</button><span class="tiny muted" data-optlimit role="status" hidden>최대 ' + MAX_OPTION_ITEMS + '개까지 추가할 수 있습니다.</span></div>' +
-      '<div class="act-3">' + num('f_deposit', '예약금', fe.deposit) + inp('f_deposit_date', '예약금 결제일', fe.deposit_date, 'type="date"') + num('f_balance_days', '잔금 기한 (이용일 며칠 전)', fe.balance_days, '일 전') + '</div>' +
-      '<p class="small" style="margin:14px 0 4px"><b>잔금 결제일 · 결제 시점</b> <span class="muted">이용일 뒤에 잔금을 받는 경우도 여기에 적어 주세요</span></p>' +
-      '<div class="act-3">' + inp('f_balance_date', '잔금 결제일 <small class="muted">이용일 뒤도 가능</small>', fe.balance_date, 'type="date"') +
+      '<div class="act-2">' + num('f_deposit', '예약금', fe.deposit) + inp('f_deposit_date', '예약금 결제일', fe.deposit_date, 'type="date"') + '</div>' +
+      '<fieldset class="act-required-group" data-required-balance aria-describedby="act-balance-help"><legend>잔금 결제일·기한 ' + requiredWhenDue + '</legend>' +
+      '<p class="act-required-note" id="act-balance-help">잔금이 있으면 결제일, 결제 시점, 이용일 기준 기한 중 하나를 정해 주세요. 이용 후 날짜도 지정할 수 있습니다.</p>' +
+      '<div class="act-3">' + inp('f_balance_date', '잔금 결제일', fe.balance_date, 'type="date"') +
       field('잔금 결제 시점', '<select class="select" name="f_balance_when"><option value="">결제일 보고 자동</option>' + C.BALANCE_WHEN.map(function (x) { return '<option value="' + x[0] + '"' + (fe.balance_when === x[0] ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; }).join('') + '</select>') +
-      inp('f_balance_note', '잔금 메모', fe.balance_note, 'maxlength="60" placeholder="예: 행사 후 세금계산서 발행 뒤 입금"') + '</div>' +
-      '<p class="small muted" style="margin:0 0 6px">잔금 결제일이나 시점을 적으면 계약서에 그대로 나오고, 비워 두면 \'이용일 n일 전까지\'로 나옵니다.</p>' +
+      num('f_balance_days', '이용일 기준 기한', fe.balance_days, '일 전') + '</div>' +
+      inp('f_balance_note', '잔금 메모', fe.balance_note, 'maxlength="60" placeholder="예: 행사 후 세금계산서 발행 뒤 입금"') + '</fieldset>' +
       '<div class="act-total" data-total></div>' +
-      '<p class="small" style="margin:10px 0 4px">결제 방법</p>' + checks('f_methods', C.METHODS, fe.methods) +
+      '<fieldset class="act-required-group" data-required-payment aria-describedby="act-payment-help"><legend>결제 방법 ' + requiredWhenDue + '</legend>' +
+      '<p class="act-required-note" id="act-payment-help">잔금이 있으면 한 가지 이상 선택해 주세요.</p>' + checks('f_methods', C.METHODS, fe.methods) + '</fieldset>' +
       '<div class="act-3">' + inp('b_bank', '입금 은행', bank.bank, 'maxlength="20"') + inp('b_number', '계좌번호', bank.number, 'maxlength="30"') + inp('b_holder', '예금주', bank.holder, 'maxlength="40"') + '</div></div>' +
       '<div class="adm-card"><h3 id="act-special-title">5. 특약 사항</h3><textarea class="input" aria-labelledby="act-special-title" name="special" rows="3" maxlength="1000" placeholder="없으면 비워 두세요. 특약은 계약 조항보다 우선합니다.">' + esc(d.special || '') + '</textarea>' +
       '<p class="small muted">4. 계약 조항과 6. 서명란은 정해진 양식이 그대로 들어갑니다. 계약일은 대관자가 확인한 날로 적힙니다.</p></div></form>';
-    footer.innerHTML = '<p class="small act-err" data-err role="alert"></p><div class="act-footer-actions" role="group" aria-label="계약서 작성">' +
+    footer.innerHTML = '<p class="small act-err" id="act-form-error" data-err role="alert"></p><div class="act-footer-actions" role="group" aria-label="계약서 작성">' +
       (id ? '<button class="btn btn-light" type="button" data-back>취소</button>' : '') +
       '<button class="btn btn-primary" type="submit" form="act-contract-form" data-act-submit>' + (id ? '고친 내용 저장' : '계약서 만들기') + '</button></div>';
     footer.hidden = false;
     dr.classList.add('act-drawer-editing');
     footer.onclick = function (e) { if (e.target.closest('[data-back]')) open(id); };
     var fm = $('[data-cf]', body), optList = $('[data-optitems]', fm), optAdd = $('[data-optadd]', fm), optLimit = $('[data-optlimit]', fm);
+    var dueBadges = $$('[data-required-when-due]', fm), errEl = $('[data-err]', footer), btn = $('[data-act-submit]', footer), activeProblem;
     var spaceList = $('[data-spaceitems]', fm);
     var inputMoney = function (el) { return Number(el.value.replace(/[^\d]/g, '')) || 0; };
     var itemsTotal = function (items) { return items.reduce(function (sum, item) { return sum + item.amount; }, 0); };
@@ -218,10 +223,50 @@
           options: all('f_options'), options_etc: v.f_options_etc.value.trim(), deposit: m('f_deposit'), deposit_date: v.f_deposit_date.value, balance_days: m('f_balance_days'), balance_date: v.f_balance_date.value, balance_when: v.f_balance_when.value, balance_note: v.f_balance_note.value.trim(), methods: all('f_methods'),
           bank: { bank: v.b_bank.value.trim(), number: v.b_number.value.trim(), holder: v.b_holder.value.trim() } }, special: v.special.value };
     };
+    var hasDueTerm = function (fee) {
+      return fee.balance_date || fee.balance_when || (fee.balance_days >= 1 && fee.balance_days <= 90);
+    };
+    var invalid = function (v, totals) {
+      var fields = fm.elements;
+      if (!v.renter.name) return { field: fields.r_name, message: '대관자 상호·성명을 적어 주세요.' };
+      if (!v.space) return { field: $('[name=space]', fm), message: '대관 공간을 골라 주세요.' };
+      if (!v.date) return { field: fields.date, message: '이용일을 적어 주세요.' };
+      if (!v.start) return { field: fields.start, message: '시작 시각을 적어 주세요.' };
+      if (!v.end) return { field: fields.end, message: '종료 시각을 적어 주세요.' };
+      if (totals.balance > 0 && !hasDueTerm(v.fee)) {
+        if (v.fee.balance_days > 90) return { field: fields.f_balance_days, message: '이용일 기준 기한은 1~90일 사이로 적어 주세요.' };
+        return { field: fields.f_balance_date, message: '잔금 결제일, 결제 시점, 이용일 기준 기한 중 하나를 정해 주세요.' };
+      }
+      if (totals.balance > 0 && !v.fee.methods.length) {
+        return { field: $('[name=f_methods]', fm), message: '결제 방법을 한 가지 이상 선택해 주세요.' };
+      }
+      return null;
+    };
+    var showProblem = function (problem) {
+      var groupFor = function (field) { return field.closest('.act-required-group') || field.closest('.act-field'); };
+      if (activeProblem) {
+        activeProblem.field.removeAttribute('aria-invalid');
+        activeProblem.field.removeAttribute('aria-errormessage');
+        groupFor(activeProblem.field).classList.remove('act-field-invalid');
+      }
+      activeProblem = problem;
+      errEl.textContent = problem ? problem.message : '';
+      if (problem) {
+        problem.field.setAttribute('aria-invalid', 'true');
+        problem.field.setAttribute('aria-errormessage', errEl.id);
+        groupFor(problem.field).classList.add('act-field-invalid');
+      }
+    };
     var calc = function () {
       var v = val(), t = C.totals(v.fee), h = C.hours(v.start, v.end);
+      var dueLabel = v.fee.balance_date || v.fee.balance_when ? C.balanceText(v.fee, v.date, t).replace(/^[^(]*\(|\)$/g, '') : '이용일 ' + v.fee.balance_days + '일 전까지';
       $('[data-extra]', fm).textContent = won(t.extra_amount); $('[data-optsum]', fm).textContent = won(v.fee.options_amount);
-      $('[data-total]', fm).innerHTML = '<span>대관료 합계 <b>' + won(t.total) + '</b> <small>(부가세 포함)</small></span><span>잔금 <b>' + (t.paid_full ? '해당 없음' : won(t.balance)) + '</b>' + (!t.paid_full && (v.fee.balance_date || v.fee.balance_when) ? ' <small>' + esc(C.balanceText(v.fee, v.date, t).replace(/^[^(]*\(|\)$/g, '')) + '</small>' : '') + '</span><span>보증금 <b>' + won(v.fee.security) + '</b> <small>별도</small></span>';
+      $('[data-total]', fm).innerHTML = '<span>대관료 합계 <b>' + won(t.total) + '</b> <small>(부가세 포함)</small></span><span>잔금 <b>' + (t.paid_full ? '해당 없음' : won(t.balance)) + '</b>' + (t.balance > 0 && hasDueTerm(v.fee) ? ' <small>' + esc(dueLabel) + '</small>' : '') + '</span><span>보증금 <b>' + won(v.fee.security) + '</b> <small>별도</small></span>';
+      dueBadges.forEach(function (badge) { badge.hidden = t.balance <= 0; });
+      if (activeProblem) {
+        var problem = invalid(v, t);
+        if (!problem || problem.field !== activeProblem.field || problem.message !== activeProblem.message) showProblem(null);
+      }
       $('[data-hours]', fm).textContent = h != null ? '총 ' + h + '시간' + (v.end && v.start && v.end <= v.start ? ' (끝 시각은 다음 날)' : '') : '';
       fm.elements.f_pkg.disabled = v.fee.type !== 'package';
     };
@@ -260,14 +305,10 @@
     };
     fm.addEventListener('submit', function (e) {
       e.preventDefault();
-      var v = val(), errEl = $('[data-err]', footer), btn = $('[data-act-submit]', footer);
       if (btn.disabled) return;
-      if (!v.renter.name) { errEl.textContent = '대관자 상호·성명을 적어 주세요.'; fm.elements.r_name.focus(); return; }
-      if (!v.space) { errEl.textContent = '대관 공간을 골라 주세요.'; fm.querySelector('[name=space]').focus(); return; }
-      if (!v.date || !v.start || !v.end) {
-        errEl.textContent = '이용일과 이용 시간을 적어 주세요.';
-        fm.elements[!v.date ? 'date' : !v.start ? 'start' : 'end'].focus(); return;
-      }
+      var v = val(), problem = invalid(v, C.totals(v.fee));
+      showProblem(problem);
+      if (problem) { problem.field.focus(); return; }
       if (v.fee.option_items.length > MAX_OPTION_ITEMS) { errEl.textContent = '부가 옵션 항목을 ' + MAX_OPTION_ITEMS + '개 이하로 정리해 주세요.'; return; }
       errEl.textContent = ''; btn.disabled = true;
       A('save', { id: id || undefined, data: v, operator_key: ((fm.querySelector('input[name=operator_key]:checked') || {}).value) || undefined, inquiry_ref: inquiryRef || undefined }).then(function (j) {
