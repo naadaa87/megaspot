@@ -45,5 +45,13 @@
 .cdoc-items li span:first-child::before{content:'· '}
 .cdoc-items li span:last-child{white-space:nowrap;text-align:right}
 
+.cdoc h3.cdoc-estimate-title{margin-top:14px;break-after:avoid}
+.cdoc-estimate th:last-child,.cdoc-estimate td:last-child{width:1%;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdoc-estimate-detail{margin-top:2px;color:#484F57;line-height:1.5}
+.cdoc-estimate tfoot{background:#EEF2FC}
+
 /* 견적서용 공통 인쇄 규칙이 고객 계약서의 본문까지 감추지 않도록 합니다. */
-@media print{body.page-contract > #main{display:block!important}}
+@media print{
+  body.page-contract > #main{display:block!important}
+  .cdoc-estimate tfoot{display:table-row-group}
+}

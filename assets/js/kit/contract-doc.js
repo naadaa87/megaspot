@@ -78,6 +78,23 @@
   function won(v) { return n(v).toLocaleString('ko-KR') + '원'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nl(s) { return esc(s).replace(/\n/g, '<br>'); }
+  function estimateHtml(fee, t) {
+    var space = fee.space_items || [], options = fee.option_items || [];
+    if (!space.length && !options.some(function (item) { return item.detail; })) return '';
+    var rows = space.length ? space.slice() : [{ label: '공간 이용료', amount: fee.space }];
+    if (fee.base_people || t.extra_amount) rows.push({ label: '추가 인원', amount: t.extra_amount,
+      detail: (fee.base_people ? n(fee.base_people).toLocaleString('ko-KR') + '명 기본 포함 · ' : '') +
+        '초과 ' + n(fee.extra_people).toLocaleString('ko-KR') + '명 × ' + won(EXTRA_PERSON) });
+    if (options.length) rows = rows.concat(options);
+    else if (fee.options_amount) rows.push({ label: '부가 옵션', amount: fee.options_amount });
+    if (fee.discount) rows.push({ label: '할인·협찬', amount: -n(fee.discount) });
+    return '<h3 class="cdoc-estimate-title">세부 견적</h3><table class="cdoc-tbl cdoc-estimate"><thead><tr><th scope="col">항목 및 산출 내역</th><th scope="col">금액</th></tr></thead><tbody>' +
+      rows.map(function (item) {
+        return '<tr class="cdoc-estimate-row"><td><b>' + esc(item.label) + '</b>' +
+          (item.detail ? '<div class="cdoc-estimate-detail">' + nl(item.detail) + '</div>' : '') +
+          '</td><td>' + (item.amount < 0 ? '−' : '') + won(Math.abs(item.amount || 0)) + '</td></tr>';
+      }).join('') + '</tbody><tfoot><tr><td><b>합계 (부가세 포함)</b></td><td><b>' + won(t.total) + '</b></td></tr></tfoot></table>';
+  }
   function blank(v, w) { return v ? esc(v) : '<span class="cdoc-blank" style="min-width:' + (w || 6) + 'em"></span>'; }
   function cb(on, label) { return '<span class="cdoc-cb' + (on ? ' on' : '') + '" aria-hidden="true"></span><span class="cdoc-cbl">' + (on ? '<span class="sr-only">선택: </span>' : '') + esc(label) + '</span>'; }
 
@@ -87,6 +104,7 @@
     c = c || {}; o = o || {};
     var r = c.renter || {}, f = c.fee || {}, t = totals(f), op = Object.assign({}, OPERATOR, c.operator || {}), bank = Object.assign({}, BANK, f.bank || {});
     var hrs = hours(c.start, c.end), opts = f.options || [], methods = f.methods || [], security = f.security == null ? SECURITY : n(f.security);
+    var estimate = estimateHtml(f, t);
     var row = function (k, v) { return '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>'; };
     var h = '<article class="cdoc" lang="ko">';
     h += '<header class="cdoc-head"><div class="cdoc-brand">MEGASPOT</div><h1>메가스팟 공간대관 계약서</h1>' + (c.id ? '<p class="cdoc-no">계약 번호 ' + esc(c.id) + '</p>' : '') + '</header>';
@@ -108,14 +126,15 @@
     h += '<section class="cdoc-sec"><h2>3. 대관료와 결제</h2><table class="cdoc-tbl cdoc-kv"><tbody>' +
       row('공간 이용료', won(f.space) + ' (' + cb(f.type !== 'package', '시간제') + '<span class="cdoc-gap"></span>' + cb(f.type === 'package', '패키지' + (f.type === 'package' && f.pkg ? ': ' + f.pkg : '')) + ')') +
       row('추가 인원', '기본 포함 ' + (f.base_people ? n(f.base_people).toLocaleString('ko-KR') : '　　') + '명 초과 ' + n(f.extra_people) + '명 × 10,000원 = ' + won(t.extra_amount)) +
-      row('부가 옵션', won(f.options_amount) + ((f.option_items || []).length ? '<ul class="cdoc-items">' + f.option_items.map(function (x) { return '<li><span>' + esc(x.label) + '</span><span>' + won(x.amount) + '</span></li>'; }).join('') + '</ul>' : '') + '<div class="cdoc-cbs">' + OPTIONS.map(function (x) { return '<span>' + cb(opts.indexOf(x[0]) >= 0, x[0] === 'etc' && f.options_etc ? '기타: ' + f.options_etc : x[1]) + '</span>'; }).join('') + '</div>') +
+      row('부가 옵션', won(f.options_amount) + (!estimate && (f.option_items || []).length ? '<ul class="cdoc-items">' + f.option_items.map(function (x) { return '<li><span>' + esc(x.label) + '</span><span>' + won(x.amount) + '</span></li>'; }).join('') + '</ul>' : '') + '<div class="cdoc-cbs">' + OPTIONS.map(function (x) { return '<span>' + cb(opts.indexOf(x[0]) >= 0, x[0] === 'etc' && f.options_etc ? '기타: ' + f.options_etc : x[1]) + '</span>'; }).join('') + '</div>') +
       row('할인·협찬', '−' + won(f.discount)) +
       row('대관료 합계', '<b>' + won(t.total) + ' (부가세 포함)</b>') +
       row('예약금', won(f.deposit) + ' (결제일 ' + (f.deposit_date ? esc(dotDate(f.deposit_date)) : '　　.　　.　　') + ')') +
       row('잔금', esc(balanceText(f, c.date, t)) + (!t.paid_full && f.balance_note ? '<br><small>' + esc(f.balance_note) + '</small>' : '')) +
       row('이용 보증금', won(security) + ' (대관료와 별도, 이용 후 반환)') +
       row('결제 방법', METHODS.map(function (x) { return cb(methods.indexOf(x[0]) >= 0, x[1]); }).join('<span class="cdoc-gap"></span>')) +
-      row('입금 계좌', esc(bank.bank) + ' ' + esc(bank.number) + ' (예금주: ' + esc(bank.holder) + ')') + '</tbody></table><p class="cdoc-note">세부 금액은 함께 보낸 견적서를 따른다.</p></section>';
+      row('입금 계좌', esc(bank.bank) + ' ' + esc(bank.number) + ' (예금주: ' + esc(bank.holder) + ')') + '</tbody></table>' +
+      (estimate || '<p class="cdoc-note">세부 금액은 함께 보낸 견적서를 따른다.</p>') + '</section>';
     // 4. 계약 조항
     h += '<section class="cdoc-sec cdoc-terms"><h2>4. 계약 조항</h2>' + CLAUSES.map(function (cl) {
       var x = '<div class="cdoc-clause"><h3>' + esc(cl.t) + '</h3>' + cl.p.map(function (p) { return '<p>' + esc(p.replace('{security}', security.toLocaleString('ko-KR'))) + '</p>'; }).join('');
@@ -125,7 +144,7 @@
       return x + '</div>';
     }).join('') + '</section>';
     // 5. 특약
-    h += '<section class="cdoc-sec"><h2>5. 특약 사항</h2><div class="cdoc-special">' + (c.special ? nl(c.special) : '<span class="cdoc-muted">없음</span>') + '</div><p class="cdoc-note">특약 사항은 위 조항보다 우선한다.<br>첨부: 견적서 1부</p></section>';
+    h += '<section class="cdoc-sec"><h2>5. 특약 사항</h2><div class="cdoc-special">' + (c.special ? nl(c.special) : '<span class="cdoc-muted">없음</span>') + '</div><p class="cdoc-note">특약 사항은 위 조항보다 우선한다.' + (estimate ? '' : '<br>첨부: 견적서 1부') + '</p></section>';
     // 6. 서명
     var cd = o.contract_date || (o.signed_at ? String(o.signed_at).slice(0, 10) : '');
     h += '<section class="cdoc-sec cdoc-sign"><h2>6. 서명</h2><p>' + esc(SIGN_TEXT) + '</p><p class="cdoc-date"><b>계약일　' + (cd ? esc(dateText(cd).replace(/ \(.+\)$/, '')) : '20　　년　　월　　일') + '</b></p>' +

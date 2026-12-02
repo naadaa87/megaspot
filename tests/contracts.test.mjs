@@ -62,11 +62,13 @@ test('불러오기: 예약·문의·예약확정서에서 대관자·이용일·
   assert.equal((await f.call('admin/sources?q=3333', { admin: true })).json.inquiries[0].ref, 'MS-2611-BBBB');
 });
 
-test('저장한 대관료·식음료·할인을 자동으로 나누고 관리자가 수정한 계약 금액을 고객에게 표시한다', async t => {
+test('저장한 대관·식음료 산출 내역을 계약서에 불러오고 고객에게 최신 계약을 표시한다', async t => {
   const f = fixture(t), ref = 'MS-2611-AAAA', date = day(20), space = 'megaspot-gundae-2';
-  const catering = { course_name: '베이직', people: 45, meal_time: '19:00', total: 2200000 };
-  const reception = { courseName: '라이트', formatName: '테이블 세팅 케이터링', people: 45, total: 1512500 };
-  const cocktail = { cups: 100, total: 770000, vat_excluded: true };
+  const catering = { course_name: '베이직', people: 45, meal_time: '19:00', total: 2200000, supply: 2000000, vat: 200000, fee: 200000,
+    lines: [{ key: 'course', unitPrice: 40000, amount: 1800000 }, { key: 'delivery', amount: 200000 }], note: '발주 내부 메모' };
+  const reception = { courseName: '라이트', formatName: '테이블 세팅 케이터링', people: 45, total: 1512500, food: 1125000,
+    feeName: '출장세팅비', fee: 250000, unitPrice: 25000, supply: 1375000, vat: 137500, vat_excluded: true };
+  const cocktail = { cups: 100, price: 500000, unit: 5000, bartender_fee: 200000, subtotal: 700000, vat: 70000, total: 770000, vat_excluded: true };
   const extras = [
     { label: '출장뷔페 · 베이직 45명', amount: catering.total, kind: 'catering', catering },
     { label: '케이터링 · 라이트 45명', amount: reception.total, kind: 'reception', reception },
@@ -75,9 +77,10 @@ test('저장한 대관료·식음료·할인을 자동으로 나누고 관리자
     { label: '현장 조율 할인', amount: -20000 }
   ];
   const lines = [
-    { label: '공간료 · 시간제', amount: 1200000 },
+    { label: '공간료 · 저녁', desc: '18:00–20:00 · 2시간 × 350,000원', amount: 700000 },
+    { label: '공간료 · 심야', desc: '20:00–22:00 · 2시간 × 250,000원', amount: 500000 },
     { label: '인원', desc: '120명 (기준 100명 포함 · 추가 20명 × 10,000원)', amount: 200000 },
-    { label: '청소 지원', amount: 200000 }
+    { label: '청소 지원', desc: '1회 · 200,000원 / 1회', amount: 200000 }
   ];
   const total = 6042500, quoteNo = 'Q-CONTRACT';
   const input = { space, date, extras };
@@ -91,6 +94,7 @@ test('저장한 대관료·식음료·할인을 자동으로 나누고 관리자
   ledger.run('BK-ITEMS', 'test-refund', 'refund', 100000, '2026-11-04 03:00:00');
   const { data } = (await f.call('admin/prefill?booking_code=BK-ITEMS', { admin: true })).json;
   assert.equal(data.fee.space, 1200000);
+  assert.deepEqual(data.fee.space_items, lines.slice(0, 2).map(({ label, amount, desc }) => ({ label, amount, detail: desc })));
   assert.equal(data.fee.discount, 120000);
   for (const [name, amount] of [['출장뷔페', catering.total], ['케이터링', reception.total], ['칵테일', cocktail.total], ['추가 장비', 80000], ['청소 지원', 200000]]) {
     assert.deepEqual(data.fee.option_items.filter(item => item.label.includes(name)).map(item => item.amount), [amount]);
@@ -98,18 +102,47 @@ test('저장한 대관료·식음료·할인을 자동으로 나누고 관리자
   assert.equal(CD.totals(data.fee).total, total);
   assert.equal(data.fee.deposit, 700000);
   assert.equal(CD.totals(data.fee).balance, total - 700000);
+  const detail = name => data.fee.option_items.find(item => item.label.includes(name)).detail;
+  assert.match(detail('출장뷔페'), /1인당 40,000원 × 45명 = 1,800,000원/);
+  assert.match(detail('출장뷔페'), /출장·세팅비 200,000원\n공급가액 2,000,000원\n부가세 200,000원/);
+  assert.match(detail('케이터링'), /1인당 25,000원 × 45명/);
+  assert.match(detail('케이터링'), /출장세팅비 250,000원\n공급가액 1,375,000원\n부가세 137,500원/);
+  assert.match(detail('칵테일'), /1잔당 5,000원 × 100잔/);
+  assert.match(detail('칵테일'), /바텐더 출장·제조비 200,000원\n공급가액 700,000원\n부가세 70,000원/);
+  assert.equal(detail('청소 지원'), '1회 · 200,000원 / 1회');
+  assert.doesNotMatch(JSON.stringify(data), /발주 내부 메모/);
+  assert.equal(cleanContract({ ...data, fee: { ...data.fee, space: 1300000 } }).fee.space_items, undefined);
 
   const change = 50000;
-  const rows = data.fee.option_items.map(item => item.label.includes('출장뷔페') ? { label: '출장뷔페 · 행사 맞춤 메뉴', amount: item.amount + change } : item);
+  const manual = '출장 포함 협의 금액\n요청 메뉴 <한식> 구성';
+  const rows = data.fee.option_items.map(item => item.label.includes('출장뷔페') ? { label: '출장뷔페 · 행사 맞춤 메뉴', amount: item.amount + change, detail: manual } : item);
   const saved = await f.call('admin/save', { method: 'POST', admin: true, body: { data: { ...data, fee: { ...data.fee, option_items: rows } }, inquiry_ref: ref } });
   assert.equal(saved.status, 200);
   const { id, k } = f.link(saved.json.link);
-  const viewed = (await f.call(`view?id=${id}&k=${k}`)).json.contract;
+  const viewPath = `view?id=${id}&k=${k}`;
+  const { contract: viewed, revision } = (await f.call(viewPath)).json;
   assert.equal(viewed.totals.total, total + change);
-  assert.match(CD.html(viewed.data), /출장뷔페 · 행사 맞춤 메뉴/);
+  assert.deepEqual(viewed.data.fee.option_items, rows);
+  const html = CD.html(viewed.data);
+  assert.match(html, /세부 견적/);
+  assert.match(html, /18:00–20:00 · 2시간 × 350,000원/);
+  assert.match(html, /초과 20명 × 10,000원/);
+  assert.match(html, /출장뷔페 · 행사 맞춤 메뉴/);
+  assert.match(html, /출장 포함 협의 금액<br>요청 메뉴 &lt;한식&gt; 구성/);
+  assert.match(html, /부가세 137,500원/);
+  assert.doesNotMatch(html, /첨부: 견적서 1부|1인당 40,000원/);
   assert.equal(f.db.prepare('SELECT amount FROM bookings WHERE booking_code=?').get('BK-ITEMS').amount, total);
   assert.equal((await f.call('admin/prefill?booking_code=BK-ITEMS', { admin: true })).json.existing, id);
   assert.equal((await f.call('admin/detail?id=' + id, { admin: true })).json.contract.totals.total, total + change);
+
+  const edited = { ...viewed.data, fee: { ...viewed.data.fee, option_items: rows.map(item => ({ ...item, detail: item.detail === manual ? '출장 포함 최종 협의 금액' : item.detail })) } };
+  assert.equal((await f.call('admin/save', { method: 'POST', admin: true, body: { id, data: edited } })).status, 200);
+  assert.equal((await sign(f, { id, k, revision })).json.code, 'CHANGED');
+  const current = (await f.call(viewPath)).json;
+  assert.notEqual(current.revision, revision);
+  const signed = await sign(f, { id, k, revision: current.revision });
+  assert.equal(signed.json.contract.status, 'signed');
+  assert.match(CD.html(signed.json.contract.data), /출장 포함 최종 협의 금액/);
 });
 
 test('예약에서 취소한 식음료와 상담 중 금액을 계약 항목에 다시 넣지 않는다', async t => {

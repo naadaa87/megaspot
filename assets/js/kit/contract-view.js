@@ -107,10 +107,14 @@
     if (renter.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(renter.email)) return say('이메일 주소를 확인해 주세요.', K.$('#ct-email'));
     if (!f.agree.checked) return say('계약서 내용을 확인하고 동의 칸에 체크해 주세요.', f.agree);
     say(''); btn.disabled = true; btn.textContent = '계약을 저장하는 중…';
-    api('sign', { id: id, k: key, renter: renter, signer: renter.rep, agree: true, signature: pad && !pad.isEmpty() ? pad.toDataURL() : '' }).then(function (j) {
+    api('sign', { id: id, k: key, revision: S.revision, renter: renter, signer: renter.rep, agree: true, signature: pad && !pad.isEmpty() ? pad.toDataURL() : '' }).then(function (j) {
       S.contract = j.contract; render(); window.scrollTo({ top: 0, behavior: 'auto' });
       K.toast('계약이 완료되었습니다. 계약서를 PDF나 이미지로 내려받아 보관해 주세요.');
-    }, function (er) { btn.disabled = false; btn.textContent = '확인하고 계약 완료'; say(er.message); });
+    }, function (er) {
+      btn.disabled = false; btn.textContent = '확인하고 계약 완료';
+      if (er.code === 'CHANGED') { f.agree.checked = false; step(); }
+      say(er.message);
+    });
   }
 
   // ---------- 계약서 PDF · 이미지 ----------

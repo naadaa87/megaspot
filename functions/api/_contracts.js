@@ -12,6 +12,7 @@ import { line, text, hhmm, shiftDate } from './_invites.js';
 import { makeKakao } from './_custom_alimtalk.js';
 import CD from '../../assets/js/kit/contract-doc.js';
 import F from '../../assets/js/food-services.js';
+import Overview from '../../assets/js/inquiry-overview.js';
 
 export const CONTRACT_SETTINGS = 'rental_contract';
 const SEAL_KEY = 'rental_contract:seal';
@@ -91,13 +92,26 @@ export function cleanRenter(r) {
   return { name: line(r.name, 60), rep: line(r.rep, 40), bizno: line(r.bizno, 20), address: line(r.address, 120), phone: line(r.phone, 20), email: line(r.email, 80) };
 }
 // 부가 옵션 항목 (여러 줄 · 2026-11-25). 항목이 있으면 그 합계가 부가 옵션 금액입니다.
-const MAX_OPTION_ITEMS = 20;
-export function cleanOptionItems(v) {
-  return (Array.isArray(v) ? v : []).slice(0, MAX_OPTION_ITEMS).map(x => ({ label: line(x && x.label, 80), amount: money(x && x.amount) })).filter(x => x.label || x.amount).map(x => ({ label: x.label || '부가 옵션', amount: x.amount }));
+const MAX_FEE_ITEMS = 20;
+function cleanFeeItems(values, defaultLabel) {
+  return (Array.isArray(values) ? values : []).slice(0, MAX_FEE_ITEMS).map(item => {
+    const label = line(item?.label, 80), amount = money(item?.amount);
+    const detail = typeof item?.detail === 'string' ? text(item.detail, 600, 10) : '';
+    return {label,amount,...(detail?{detail}:{})};
+  }).filter(item=>item.label || item.amount).map(item=>({...item,label:item.label || defaultLabel}));
+}
+export function cleanOptionItems(values) {
+  return cleanFeeItems(values,'부가 옵션');
+}
+function cleanSpaceItems(values, space) {
+  if (!Array.isArray(values) || values.length > MAX_FEE_ITEMS) return [];
+  const items = cleanFeeItems(values,'공간 이용료').filter(item=>item.amount>0);
+  return items.reduce((sum,item)=>sum+item.amount,0)===space ? items : [];
 }
 export function cleanContract(d) {
   d = d && typeof d === 'object' ? d : {}; const f = d.fee && typeof d.fee === 'object' ? d.fee : {};
   const items = cleanOptionItems(f.option_items);
+  const space = money(f.space), spaceItems = cleanSpaceItems(f.space_items,space);
   // 잔금 결제일·시점·메모 (2026-12-01) — 이용일 뒤 결제도 받음. 비어 있으면 저장하지 않아 기존 계약서와 같은 모양
   const bDate = isDate(str(f.balance_date, 10)) ? str(f.balance_date, 10) : '';
   const bWhen = CD.BALANCE_WHEN.some(x => x[0] === f.balance_when) ? f.balance_when : '';
@@ -108,7 +122,7 @@ export function cleanContract(d) {
     date: isDate(str(d.date, 10)) ? str(d.date, 10) : '', start: hhmm(d.start), end: hhmm(d.end),
     event: line(d.event, 80), headcount: clampInt(d.headcount, 0, 5000, 0), booking_code: line(d.booking_code, 20).toUpperCase(),
     fee: {
-      space: money(f.space), type: f.type === 'package' ? 'package' : 'hourly', pkg: line(f.pkg, 40),
+      space, ...(spaceItems.length?{space_items:spaceItems}:{}), type: f.type === 'package' ? 'package' : 'hourly', pkg: line(f.pkg, 40),
       base_people: clampInt(f.base_people, 0, 5000, 0), extra_people: clampInt(f.extra_people, 0, 5000, 0),
       options_amount: items.length ? items.reduce((a, x) => a + x.amount, 0) : money(f.options_amount), ...(items.length ? { option_items: items } : {}), options: subset(f.options, CD.OPTIONS), options_etc: line(f.options_etc, 40),
       discount: money(f.discount), deposit: money(f.deposit), deposit_date: isDate(str(f.deposit_date, 10)) ? str(f.deposit_date, 10) : '',
@@ -144,6 +158,21 @@ const savedAmount = value => (typeof value === 'number' || typeof value === 'str
   Number.isSafeInteger(Number(value)) ? Number(value) : null;
 const feeAmount = value => { const amount = savedAmount(value); return amount != null && amount >= 0 ? amount : null; };
 
+// These are the public calculation fields used by the inquiry estimate. Keep
+// quotes, contact details, notes and supplier costs out of the contract import.
+const FOOD_DETAIL_FIELDS = {
+  catering:['course','course_name','people','bill_people','tier_people','bbq','bbq_name','beer','soju','fee','supply','vat','total','lines','meal_time'],
+  reception:['courseName','people','formatName','food','fee','feeName','unitPrice','unit_price','supply','vat','total','vat_excluded','meal_time'],
+  cocktail:['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','unit','meal_time']
+};
+function foodCalculation(kind, value, amount) {
+  if (feeAmount(value?.total) !== amount) return '';
+  const publicValue = Object.fromEntries(FOOD_DETAIL_FIELDS[kind].filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
+  const row = Overview.build({data:{[kind]:publicValue}},{includeRoom:false}).rows[0];
+  if (row?.amount !== amount || row.breakdown?.tax !== '부가세 포함') return '';
+  return text(row.breakdown.lines.filter(Boolean).join('\n'),600,10);
+}
+
 function foodOption(kind, value, amount) {
   const people = feeAmount(kind === 'catering' ? value?.people || value?.bill_people : value?.people);
   const cups = feeAmount(value?.cups);
@@ -153,15 +182,16 @@ function foodOption(kind, value, amount) {
     kind === 'reception' ? line(value?.formatName, 24) : '',
     /^\d{2}:\d{2}$/.test(value?.meal_time || '') ? value.meal_time : ''
   ].filter(Boolean).join(' · ');
-  return {kind, label, amount};
+  const detail = foodCalculation(kind,value,amount);
+  return {kind, label, amount, ...(detail?{detail}:{})};
 }
 
 function optionSummary(rows) {
   let visible = rows;
-  if (rows.length > MAX_OPTION_ITEMS) {
+  if (rows.length > MAX_FEE_ITEMS) {
     const food = rows.filter(row=>row.kind);
     const misc = rows.filter(row=>!row.kind);
-    const free = MAX_OPTION_ITEMS-food.length-1;
+    const free = MAX_FEE_ITEMS-food.length-1;
     visible = [...food,...misc.slice(0,free),{label:'기타 옵션 합계',amount:sumRows(misc.slice(free))}];
   }
   const items = cleanOptionItems(visible);
@@ -185,6 +215,37 @@ function billedPeople(row) {
     extraPeople * unit === row.amount ? {base_people:basePeople,extra_people:extraPeople} : null;
 }
 
+const savedNumber = value => Number(value.replace(/,/g,''));
+const timeToken = '(?:다음 날 )?\\d{1,2}(?::[0-5]\\d|시)';
+const timeRange = timeToken+'\\s*[~–-]\\s*'+timeToken;
+const hourlyDetail = new RegExp('^'+timeRange+' · (\\d+(?:\\.\\d+)?)시간 × ([\\d,]+)원$');
+const packageDetail = new RegExp('^'+timeRange+' · (\\d+)시간(?: \\(시간 요금 ([\\d,]+)원 → (\\d+)% 할인\\))?$');
+const negotiatedDetail = new RegExp('^'+timeRange+'(?: \\(\\d+(?:\\.\\d+)?시간\\))? · [\\d,]+명$');
+function savedLineDetail(row) {
+  const desc = line(row.desc,200);
+  const hourly = hourlyDetail.exec(desc);
+  if (hourly) return Number(hourly[1])*savedNumber(hourly[2])===row.amount ? desc : '';
+  const pack = packageDetail.exec(desc);
+  if (pack && /패키지|종일 대관/.test(row.label || '')) {
+    const normal = pack[2] ? savedNumber(pack[2]) : null;
+    return normal === null || normal > row.amount && Math.round((1-row.amount/normal)*100)===Number(pack[3]) ? desc : '';
+  }
+  if (/^공간 이용료 \(협의 금액\)$/.test(row.label || '') && negotiatedDetail.test(desc)) return desc;
+  if (/^(?:성수기 포함 인원 가산|기본 인원 가산액)/.test(row.label || '')) {
+    return /기준 [\d,]+명 포함 · 1건당$/.exec(desc)?.[0] || '';
+  }
+  const heads = /^(?:[\d,]+명 \()?(?:기준|기본) [\d,]+명 포함 · (?:추가|초과) ([\d,]+)명 × ([\d,]+)원\)?$/.exec(desc);
+  if (heads && /^(?:인원(?: 추가)?|추가 인원)$/.test(row.label || '')) {
+    return savedNumber(heads[1])*savedNumber(heads[2])===row.amount ? desc : '';
+  }
+  const option = /^([\d,]+)[명회장개](?: × ([\d,]+)시간)? · ([\d,]+)원 \/ 1(?:인 · 1시간|인당|인|명|회|장|개)$/.exec(desc);
+  return option && savedNumber(option[1])*(option[2]?savedNumber(option[2]):1)*savedNumber(option[3])===row.amount ? desc : '';
+}
+function quoteFeeItem(row) {
+  const detail = savedLineDetail(row);
+  return {label:row.label,amount:row.amount,...(detail?{detail}:{})};
+}
+
 function knownQuoteFees(saved, inq, gross) {
   if (!saved || inq.amount_override && ['manual','auto'].includes(inq.amount_mode)) return null;
   const quote = parse(saved.data);
@@ -198,7 +259,7 @@ function knownQuoteFees(saved, inq, gross) {
     Math.max(0,sumRows(lines)+sumRows(drafted)-discount)===gross ? drafted : original;
   if (Math.max(0,sumRows(lines)+sumRows(extras)-discount)!==gross) return null;
   let space = 0, additionalDiscount = 0, people = null, pkg = '';
-  const options = [], paidFood = new Set();
+  const options = [], spaceRows = [], paidFood = new Set();
   for (const row of [...lines,...extras]) {
     const kind = foodKind(row), extraPeople = !kind && lines.includes(row) ? billedPeople(row) : null;
     if (kind) {
@@ -215,14 +276,17 @@ function knownQuoteFees(saved, inq, gross) {
       people = extraPeople;
     } else if (row.amount > 0 && lines.includes(row) && /^(?:공간료|공간 이용료|대관료|대관 요금|시간 요금|성수기 포함 인원 가산|기본 인원 가산액)(?:\s|[·:(]|$)/.test(row.label || '')) {
       space += row.amount;
+      spaceRows.push(quoteFeeItem(row));
       if (/패키지|종일 대관/.test(row.label || '')) pkg = line(row.label.replace(/^공간료\s*·\s*/,''),40);
     } else if (row.amount > 0) {
-      options.push({label:row.label || '부가 옵션',amount:row.amount});
+      options.push(quoteFeeItem(row));
     }
   }
   if (FOOD_KINDS.some(kind => !paidFood.has(kind) && feeAmount(inq['included_'+kind+'_amount']) > 0 &&
     inq[kind+'_in_quote'] !== false && (!inq[kind] || hasFood(inq[kind])))) return null;
-  const fee = {space,...(people || {base_people:0,extra_people:0}),...optionSummary(options),discount:discount+additionalDiscount};
+  const spaceItems = cleanSpaceItems(spaceRows,space);
+  const fee = {space,...(spaceItems.length?{space_items:spaceItems}:{}),
+    ...(people || {base_people:0,extra_people:0}),...optionSummary(options),discount:discount+additionalDiscount};
   if (CD.totals(fee).total !== gross) return null;
   return {fee, addedFood:paidFood.size>0, pkg};
 }
@@ -244,7 +308,8 @@ function includedFood(inq, doc, buffet, gross) {
 function fallbackFees(inq, doc, buffet, gross) {
   const food = includedFood(inq,doc,buffet,gross);
   const hasNewRoomOverride = inq.amount_mode === 'manual' && inq.amount_override && !inq.price_adjustment;
-  const extras = hasNewRoomOverride ? [] : cleanOptionItems(inq.option_extras).filter(row=>row.amount>0);
+  const extras = hasNewRoomOverride ? [] : cleanOptionItems(inq.option_extras).filter(row=>row.amount>0)
+    .map(({label,amount})=>({label,amount}));
   const known = [...extras,...food], knownAmount = sumRows(known);
   const options = knownAmount <= gross ? known : sumRows(food) <= gross ? food : [];
   const optionsAmount = sumRows(options), adjustment = inq.price_adjustment;

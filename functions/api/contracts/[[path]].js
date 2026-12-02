@@ -1,7 +1,7 @@
 // 공간대관 계약서 API (2026-11-24) — 설명은 functions/api/_contracts.js
 //  고객 (링크 열쇠 필요)
 //  GET  /api/contracts/view?id=&k=              계약서 · 서명 상태 · 운영자 도장 · 모임 초대장(예약이 있으면)
-//  POST /api/contracts/sign   { id, k, renter, signer?, agree, signature? }   대관자 정보 확인 → '확인'으로 계약 완료 (한 번만)
+//  POST /api/contracts/sign   { id, k, revision, renter, signer?, agree, signature? }   대관자 정보 확인 → '확인'으로 계약 완료 (한 번만)
 //                              서명 그림은 선택입니다. 없으면 서명한 분 이름(기본: 대표자·담당자)이 전자 서명으로 들어갑니다.
 //  POST /api/contracts/invite { id, k, data }   계약서 화면에서 모임 초대장 만들기 (확정 예약만, 예약 1건에 1장)
 //  관리자 (/api/contracts/admin/*)
@@ -24,6 +24,10 @@ import CD from '../../../assets/js/kit/contract-doc.js';
 const tooManyErr = () => err('짧은 시간에 너무 많은 요청이 들어왔습니다. 잠시 후 다시 시도해 주세요.', 429, 'TOO_MANY');
 async function limited(env, key, n, min) { try { if (await tooMany(env, key, n, min)) return true; await hit(env, key, min); } catch {} return false; }
 const byId = (env, id) => env.DB.prepare('SELECT * FROM rental_contracts WHERE id = ?').bind(id).first();
+const changedContract = () => err('계약서가 수정되었습니다. 같은 링크를 다시 열고 변경된 내용을 확인해 주세요.', 409, 'CHANGED');
+const lockedContract = status => err(status === 'signed'
+  ? '서명을 마친 계약서는 고칠 수 없습니다. 바꿀 내용이 있으면 취소하고 새로 만들어 주세요.'
+  : '취소한 계약서는 고칠 수 없습니다.', 409, 'LOCKED');
 const BK_SQL = `SELECT b.booking_code, b.space_id, b.customer_name, b.phone, b.phone_last4, b.date, b.headcount, b.status, b.amount, b.inquiry_ref, b.confirm_doc,
   ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref`;
 const booking = (env, code) => env.DB.prepare(BK_SQL + ' WHERE b.booking_code = ?').bind(code).first();
@@ -55,7 +59,8 @@ async function view(request, env, url) {
   if (row.status === 'ready' && !row.viewed_at && !(await isAdmin(request, env))) {
     try { await env.DB.prepare('UPDATE rental_contracts SET viewed_at = ? WHERE id = ? AND viewed_at IS NULL').bind(now(), row.id).run(); } catch {}
   }
-  return json({ ok: true, contract: publicContract(row), seal: await contractSeal(env, row), invite: row.status === 'void' ? null : await inviteFor(env, row) });
+  return json({ ok: true, contract: publicContract(row), ...(row.status === 'ready' ? {revision:await sha256(row.data)} : {}),
+    seal: await contractSeal(env, row), invite: row.status === 'void' ? null : await inviteFor(env, row) });
 }
 
 async function sign(request, env) {
@@ -65,7 +70,10 @@ async function sign(request, env) {
   if (row.status === 'signed') return err('이미 서명을 마친 계약서입니다. 화면을 새로 열어 주세요.', 409, 'SIGNED');
   if (row.status !== 'ready') return err('취소된 계약서입니다. 메가스팟에 문의해 주세요.', 410, 'VOID');
   if (await limited(env, 'ct-sign:' + row.id, 10, 60)) return tooManyErr();
-  const data = parse(row.data);
+  const data = parse(row.data), fee = data.fee;
+  const hasBreakdown = (Array.isArray(fee?.space_items) && fee.space_items.length > 0) ||
+    (Array.isArray(fee?.option_items) && fee.option_items.some(item => item?.detail));
+  if ((hasBreakdown || d.revision !== undefined) && d.revision !== await sha256(row.data)) return changedContract();
   if (data.booking_code) { const b = await env.DB.prepare('SELECT status FROM bookings WHERE booking_code = ?').bind(data.booking_code).first(); if (b && b.status === 'cancelled') return err('예약이 취소되어 서명할 수 없습니다. 메가스팟에 문의해 주세요.', 410, 'CANCELLED'); }
   const renter = cleanRenter({ ...data.renter, ...(d.renter || {}) });
   if (!renter.name) return err('대관자 상호·성명을 적어 주세요.');
@@ -80,9 +88,9 @@ async function sign(request, env) {
   const at = now(), hash = await docHash(row, renter, signer, at, signature);
   // 서명 순간의 운영자 도장을 함께 남깁니다 — 나중에 도장을 바꿔도 이 계약서에는 그대로 보입니다 (2026-12-01)
   const opSeal = await sealImage(env, CD.operatorKey(data.operator));
-  const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ?")
-    .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.TERMS_VERSION, at, row.id, row.link_ver).run();
-  if (!Number(r.meta?.changes ?? r.changes)) return err('계약서가 바뀌었습니다. 화면을 새로 열어 주세요.', 409, 'CHANGED');
+  const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ? AND data = ?")
+    .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.TERMS_VERSION, at, row.id, row.link_ver, row.data).run();
+  if (!Number(r.meta?.changes ?? r.changes)) return changedContract();
   if (opSeal) { try { await env.DB.prepare('UPDATE rental_contracts SET operator_seal = ? WHERE id = ?').bind(opSeal, row.id).run(); } catch {} }
   await log(env, 'contract.signed', row.booking_code || row.id, 'customer', { id: row.id });
   const fresh = await byId(env, row.id);
@@ -218,7 +226,7 @@ async function receivers(env, row, data) {
   return out;
 }
 async function save(request, env) {
-  let d; try { d = await readJson(request, 32 * 1024); } catch (e) { return err(e.message); }
+  let d; try { d = await readJson(request, 96 * 1024); } catch (e) { return err(e.message); }
   const c = cleanContract(d.data); const bad = contractError(c); if (bad) return err(bad);
   const settings = await contractSettings(env), id = str(d.id, 20).toUpperCase(), ts = now();
   if (c.booking_code) {
@@ -232,9 +240,14 @@ async function save(request, env) {
   const full = { ...c, operator: chosen || settings.operator };
   if (id) {
     const row = validId(id) && await byId(env, id); if (!row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
-    if (row.status !== 'ready') return err(row.status === 'signed' ? '서명을 마친 계약서는 고칠 수 없습니다. 바꿀 내용이 있으면 취소하고 새로 만들어 주세요.' : '취소한 계약서는 고칠 수 없습니다.', 409, 'LOCKED');
+    if (row.status !== 'ready') return lockedContract(row.status);
     full.operator = chosen || parse(row.data).operator || settings.operator;
-    await env.DB.prepare('UPDATE rental_contracts SET data = ?, booking_code = ?, event_date = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(full), c.booking_code || null, c.date, ts, id).run();
+    const updated = await env.DB.prepare("UPDATE rental_contracts SET data = ?, booking_code = ?, event_date = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND data = ?")
+      .bind(JSON.stringify(full), c.booking_code || null, c.date, ts, id, row.data).run();
+    if (!Number(updated.meta?.changes ?? updated.changes)) {
+      const current = await byId(env,id);
+      return current && current.status !== 'ready' ? lockedContract(current.status) : changedContract();
+    }
     await log(env, 'contract.updated', c.booking_code || id, 'admin', { id });
     return json({ ok: true, id, link: await linkOf(env, await byId(env, id)) });
   }
