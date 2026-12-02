@@ -47,6 +47,7 @@ import { depositMethodSql } from '../_deposit_payment_methods.js';
 import {paymentScheduleAdmin} from '../_booking_payment_schedule.js';
 import { portalAdmin } from '../_booking_portal.js';
 import { cateringAdmin } from '../_catering.js';
+import { FOOD_TIME_ERROR, foodTimeFields } from '../_food_time.js';
 import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, withBuffetSettlement } from '../_confirm.js';
 import { inquiryAmountSql, bookingAmountSql, amountOverrideSql } from '../_amounts.js';
 import {F,foodExtras,updateFood,syncFoodInput,cocktailAdmin,stripFoodItems,confirmationFoodData,foodDocuments} from '../_food_services.js';
@@ -127,10 +128,12 @@ function cleanOptionExtras(v) {
 }
 // 식음료 요청 (문의 등록 때 적는 메모 · 2026-11-25): 메뉴·금액은 출장뷔페·케이터링·칵테일 계산에서 정합니다
 const FOOD_REQUEST_KINDS = ['catering', 'reception', 'cocktail'];
-function cleanFoodRequest(v) {
+function cleanFoodRequest(v, previous = {}) {
   const out = {}; if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
   for (const k of FOOD_REQUEST_KINDS) { const x = v[k]; if (!x || typeof x !== 'object' || !x.on) continue;
-    const people = num(x.people); out[k] = { on: true, people: people && people > 0 && people <= 2000 ? people : null, time: /^\d{1,2}:\d{2}$/.test(String(x.time || '')) ? String(x.time) : '', note: str(x.note, 200) }; }
+    const time = foodTimeFields({meal_time:x.time}, {meal_time:previous?.[k]?.time});
+    if (!time) return null;
+    const people = num(x.people); out[k] = { on: true, people: people && people > 0 && people <= 2000 ? people : null, time: time.meal_time || '', note: str(x.note, 200) }; }
   return out;
 }
 const FOOD_REQUEST_LABEL = { catering: '출장뷔페', reception: '케이터링', cocktail: '출장 칵테일' };
@@ -428,6 +431,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         pkg, total, amount_mode: total !== null ? (amount_mode || 'manual') : '', amount_note: str(d.amount_note, 200), estimate: str(d.estimate, 3000),
         org: str(d.org, 120), message: str(d.message, 2000), source: 'admin', summary: '' };
       { const ox = cleanOptionExtras(d.option_extras), fr = cleanFoodRequest(d.food_request);
+        if (!fr) return err(FOOD_TIME_ERROR);
         if (ox.length) { data.option_extras = ox; data.option_extras_amount = ox.reduce((a, x) => a + x.amount, 0); }
         if (Object.keys(fr).length) data.food_request = fr; }
       data.summary = adminSummary(data);
@@ -496,14 +500,15 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (ref && !inquiry) return err('연결할 문의번호를 찾을 수 없습니다.');
       if (inquiry && [DELETED, '대기 취소'].includes(inquiry.status)) return err('삭제·대기 취소된 문의는 복원한 뒤 견적을 저장해 주세요.');
       const sourceQuoteNo = str(d.source_quote_no,40).toUpperCase();
-      let editGuard = null;
+      let editGuard = null, sourceQuote = null;
       if (sourceQuoteNo) {
         const sourceFilter = `q.quote_no=? AND q.inquiry_ref IS ?
           AND (SELECT inquiry_ref FROM food_quote_links WHERE quote_no=q.quote_no LIMIT 1) IS ?
           AND NOT EXISTS(SELECT 1 FROM quote_deletions WHERE quote_no=q.quote_no)`;
         const sourceArgs = [sourceQuoteNo,ref||null,foodRef||null];
         const source = await env.DB.prepare('SELECT q.data FROM quotes q WHERE '+sourceFilter).bind(...sourceArgs).first();
-        if (!source || !safe(source.data).input || !!safe(source.data).input.foodOnly !== foodOnly) return quoteEditConflict();
+        sourceQuote = source ? safe(source.data) : null;
+        if (!sourceQuote?.input || !!sourceQuote.input.foodOnly !== foodOnly) return quoteEditConflict();
         editGuard = {sql:'EXISTS(SELECT 1 FROM quotes q WHERE '+sourceFilter+')',args:sourceArgs};
         const target = inquiry || foodTarget;
         if (target) {
@@ -550,15 +555,28 @@ export async function onRequest({ request, env, params, waitUntil }) {
       }
       const cocktailRates=publicCocktailPricing(await readCocktailPricing(env));
       const cateringData=foodPricingData('catering',await readFoodPricing(env,'catering')),receptionData=foodPricingData('reception',await readFoodPricing(env,'reception'));
-      const food=foodExtras(data.extras,inquiry?safe(inquiry.data):null,cocktailRates.prices,cocktailRates.revision,cateringData);if(food.error)return err(food.error);
-      const rec = receptionExtra(data.extras,receptionData,inquiry?safe(inquiry.data):null);
+      const previousFood = inquiry ? safe(inquiry.data) : null;
+      const originalFood = foodTarget ? safe(foodTarget.data) : {};
+      for (const kind of FOOD_REQUEST_KINDS) {
+        const sourceRow = Array.isArray(sourceQuote?.extras) && sourceQuote.extras.find(row=>row&&F.isRow(kind,row));
+        originalFood[kind] = sourceRow?.[kind] ?? originalFood[kind] ?? {meal_time:previousFood?.food_request?.[kind]?.time};
+      }
+      const food=foodExtras(data.extras,previousFood,cocktailRates.prices,cocktailRates.revision,cateringData,originalFood);if(food.error)return err(food.error);
+      const rec = receptionExtra(data.extras,receptionData,previousFood,originalFood.reception);
       if (rec.error) return err(rec.error);
       if (rec.amount+food.amount > total) return err('견적 합계가 케이터링 금액보다 작습니다. 추가 항목을 확인해 주세요.');
       const statements = [];
       if(input)input.reception_request=inquiry&&input.receptionRequested?receptionDocument(safe(inquiry.data),total):null;
       if(rec.reception){
         data.extras=data.extras.map(x=>x.kind==='reception'?{...x,reception:rec.reception}:x);
-        if(Array.isArray(input?.extras))input.extras=input.extras.map(x=>x.kind==='reception'?{...x,amount:rec.amount,reception:rec.reception}:x);
+      }
+      if (Array.isArray(input?.extras)) {
+        const normalized = {...food.selections,...(rec.reception?{reception:rec.reception}:{})};
+        input.extras = input.extras.map(row => {
+          const kind=FOOD_REQUEST_KINDS.find(k=>row&&F.isRow(k,row));
+          const value=normalized[kind];
+          return value ? {...row,kind,amount:kind==='reception'?rec.amount:food.included[kind],[kind]:value} : row;
+        });
       }
       if (foodOnly) {
         const cancellationTerms=foodCancellationTerms(input.cancellationTerms);
@@ -782,7 +800,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (newSpace !== row.space_id) data.space_id = newSpace;
         else if (SPACES[row.space_id]) data.space_id = row.space_id;
         if (d.option_extras !== undefined) { const ox = cleanOptionExtras(d.option_extras); if (ox.length) { data.option_extras = ox; data.option_extras_amount = ox.reduce((a, x) => a + x.amount, 0); } else { delete data.option_extras; delete data.option_extras_amount; } }
-        if (d.food_request !== undefined) { const fr = cleanFoodRequest(d.food_request); if (Object.keys(fr).length) data.food_request = fr; else delete data.food_request; }
+        if (d.food_request !== undefined) {
+          const fr = cleanFoodRequest(d.food_request, data.food_request);
+          if (!fr) return err(FOOD_TIME_ERROR);
+          if (Object.keys(fr).length) data.food_request = fr; else delete data.food_request;
+        }
         if (['event', 'regular', 'partner'].includes(d.inquiry_type)) data.inquiry_type = d.inquiry_type;
         if (CHANNELS.includes(d.channel)) { data.channel = d.channel; data.channel_note = str(d.channel_note, 40); }
         if (start_h !== null) {
@@ -847,8 +869,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if([DELETED,'대기 취소','취소·환불'].includes(item.status))return err('취소·삭제된 문의는 복원한 뒤 저장해 주세요.');
         const old=safe(item.data);if(receptionConflict(d.reception_revision,old))return err('식음료 구성이 변경됐습니다. 문의를 다시 불러와 주세요.',409,'RECEPTION_CHANGED');
         const cocktailRates=kind==='cocktail'?publicCocktailPricing(await readCocktailPricing(env)):null;
-        let value=kind==='cocktail'?cocktailAdmin(d[kind],cocktailRates.prices,cocktailRates.revision):cateringAdmin(d[kind],foodPricingData('catering',await readFoodPricing(env,'catering')));if(d[kind]!==null&&!value)return err('식음료 구성을 확인해 주세요.');
-        if(kind==='catering'&&value){value.status=d[kind].status||old.catering?.status||'pending';if(!['pending','confirmed','cancelled'].includes(value.status))return err('출장뷔페 상태를 확인해 주세요.');value.order_ref=old.catering?.order_ref||'';value.meal_time=d[kind].meal_time===undefined?(old.catering?.meal_time||''):str(d[kind].meal_time,20);}
+        const requestedTime = {meal_time:old.food_request?.[kind]?.time};
+        if(!foodTimeFields(d[kind],old[kind],requestedTime))return err(FOOD_TIME_ERROR);
+        let value=kind==='cocktail'?cocktailAdmin(d[kind],cocktailRates.prices,cocktailRates.revision,old[kind],requestedTime):cateringAdmin(d[kind],foodPricingData('catering',await readFoodPricing(env,'catering')),old[kind],requestedTime);if(d[kind]!==null&&!value)return err('식음료 구성을 확인해 주세요.');
+        if(kind==='catering'&&value){value.status=d[kind].status||old.catering?.status||'pending';if(!['pending','confirmed','cancelled'].includes(value.status))return err('출장뷔페 상태를 확인해 주세요.');value.order_ref=old.catering?.order_ref||'';value.meal_time??='';}
         if(!value)value={...(old[kind]||{}),status:'cancelled',removed:true};
         const base={...old};if((Number(old['included_'+kind+'_amount'])>0||old[kind+'_in_quote'])&&item.effective_amount!=null)base.total=item.effective_amount;
         const result=updateFood(base,kind,value);for(const key of [kind,'total','amount_override','included_'+kind+'_amount','reception_revision','quote_input'])if(result.data[key]!==undefined){jp.push("'$."+key+"',json(?)");jb.push(JSON.stringify(result.data[key]));}
@@ -862,10 +886,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const item = await env.DB.prepare(`SELECT status, data, ${inquiryAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(ref).first();
         if (!item) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
         if ([DELETED, '대기 취소', '취소·환불'].includes(item.status)) return err('취소·삭제된 문의는 복원한 뒤 저장해 주세요.');
-        const reception = d.reception===null ? {...(safe(item.data).reception||{}),status:'cancelled',removed:true} : receptionAdmin(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')),safe(item.data).reception);
+        const old = safe(item.data), included = Number(old.included_reception_amount) || 0;
+        const requestedTime = {meal_time:old.food_request?.reception?.time};
+        if (!foodTimeFields(d.reception,old.reception,requestedTime)) return err(FOOD_TIME_ERROR);
+        const reception = d.reception===null ? {...(old.reception||{}),status:'cancelled',removed:true} : receptionAdmin(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')),old.reception,requestedTime);
         if (!reception) return err('코스·제공 방식·인원과 가격 설정을 확인해 주세요. 맞춤 구성은 상담 후 확정합니다.');
         jp.push("'$.reception', json(?)"); jb.push(JSON.stringify(reception));
-        const old = safe(item.data), included = Number(old.included_reception_amount) || 0;
         if(receptionConflict(d.reception_revision,old))return err('케이터링 구성이 다른 화면에서 변경됐습니다. 문의를 다시 불러와 주세요.',409,'RECEPTION_CHANGED');
         const revision=receptionRevision(old)+(receptionChanged(old,reception)?1:0);
         jp.push("'$.reception_revision', ?");jb.push(revision);

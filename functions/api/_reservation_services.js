@@ -10,6 +10,8 @@ export function reservationServices(raw, buffetOrder, foodOnly = false) {
     const status = ['confirmed', 'cancelled'].includes(value.status) ? value.status : 'pending';
     const course = value.courseName || value.course_name || '';
     const people = Number(value.people);
-    return [{kind, status, ...(foodOnly ? {course,people:people || null} : (kind !== 'cocktail' && people > 0 ? {people} : {}))}];
+    const mealTime = data[kind]?.meal_time ?? value.meal_time;
+    const time = typeof mealTime === 'string' && mealTime ? {meal_time:mealTime} : {};
+    return [{kind, status, ...time, ...(foodOnly ? {course,people:people || null} : (kind !== 'cocktail' && people > 0 ? {people} : {}))}];
   });
 }

@@ -77,14 +77,15 @@
 
   /* ---------- 고른 구성 넘기기 (출장뷔페 페이지 → 예약 신청) ---------- */
   // go: 고객이 '신청'으로 넘어가겠다고 고른 구성일 때만 true → 그때만 다른 화면의 신청서에 미리 체크됩니다
-  function savePreset(o, go){ try { sessionStorage.setItem(KEY, JSON.stringify({ course: o.course || '', people: +o.people || 0, bbq: o.bbq || '', beer: +o.beer || 0, soju: sojuCount(o.soju), go: go !== false, t: Date.now() })); } catch (e) {} }
+  var foodTime=window.MEGASPOT_FOOD_TIME;
+  function savePreset(o, go){ try { sessionStorage.setItem(KEY, JSON.stringify({ course: o.course || '', people: +o.people || 0, bbq: o.bbq || '', beer: +o.beer || 0, soju: sojuCount(o.soju), meal_time: foodTime&&foodTime.valid(o.meal_time)?o.meal_time:'', go: go !== false, t: Date.now() })); } catch (e) {} }
   function clearPreset(){ try { sessionStorage.removeItem(KEY); } catch (e) {} }
   function preset(){
     var q = null; try { q = new URLSearchParams(location.search); } catch (e) {}
     if (q && q.get('catering')) {
-      var v = q.get('catering'), o = { course: course(v) ? v : '', people: +(q.get('cpeople') || 0) || 0, bbq: bbqRow(q.get('bbq')) ? q.get('bbq') : '', beer: Math.min(20, +(q.get('beer') || 0) || 0), soju: sojuCount(q.get('soju')), on: true };
+      var v = q.get('catering'), o = { course: course(v) ? v : '', people: +(q.get('cpeople') || 0) || 0, bbq: bbqRow(q.get('bbq')) ? q.get('bbq') : '', beer: Math.min(20, +(q.get('beer') || 0) || 0), soju: sojuCount(q.get('soju')), meal_time: foodTime&&foodTime.valid(q.get('catering_meal_time'))?q.get('catering_meal_time'):'', on: true };
       if (o.course || o.bbq || o.beer || o.soju) { savePreset(o); return o; }
-      try { var s0 = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s0 && Date.now() - (s0.t || 0) < 6 * 3600e3) { s0.on = true; return s0; } } catch (e) {}
+      try { var s0 = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s0 && Date.now() - (s0.t || 0) < 6 * 3600e3) { s0.on = true; if(q.has('catering_meal_time'))s0.meal_time=o.meal_time;return s0; } } catch (e) {}
       return o;
     }
     try { var s = JSON.parse(sessionStorage.getItem(KEY) || 'null'); if (s && s.go && Date.now() - (s.t || 0) < 6 * 3600e3) { s.on = true; return s; } } catch (e) {}
@@ -111,6 +112,7 @@
       + '<div class="field-row"><div class="f"><label for="' + id + '-bbq">바베큐</label><select class="select" id="' + id + '-bbq" name="' + name + '_bbq">' + bbqOptions(p.bbq) + '</select></div>'
       + '<div class="f"><label for="' + id + '-beer">생맥주</label><select class="select" id="' + id + '-beer" name="' + name + '_beer">' + beerOptions(p.beer) + '</select></div>'
       + '<div class="f"><label for="' + id + '-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="' + id + '-soju" name="' + name + '_soju" value="' + sojuCount(p.soju) + '"></div></div>'
+      + (foodTime?'<div class="f"><label for="'+id+'-meal-time">'+foodTime.label('catering')+' <small class="muted" data-food-time-note>(선택)</small></label><select class="select" id="'+id+'-meal-time" name="'+name+'_meal_time" data-food-service-time="catering">'+foodTime.options(p.meal_time,'상담 후 결정')+'</select></div>':'')
       + '<p class="cat-ask-sum" data-cat-sum></p>'
       + '<p class="tiny muted">출장뷔페는 메가스팟이 대관 일정에 맞춰 함께 준비합니다. 코스를 정하지 않아도 신청할 수 있고, 상담하면서 메뉴와 인원을 정합니다. <a href="/catering/" target="_blank" rel="noopener" style="text-decoration:underline">코스·메뉴 보기</a></p>'
       + '</div></div>';
@@ -120,10 +122,12 @@
     var on = field(root, name, 'on'); if (!on || !on.checked) return null;
     var o = { on: true, course: field(root, name, 'course').value, bbq: field(root, name, 'bbq').value, beer: +field(root, name, 'beer').value || 0 };
     var si = field(root, name, 'soju'); o.soju = sojuCount(si && si.value);
+    var time=field(root,name,'meal_time');if(time&&foodTime&&foodTime.valid(time.value))o.meal_time=time.value;
     var pv = parseInt(field(root, name, 'people').value, 10);
     o.people = pv > 0 ? pv : (+fallbackPeople || 0);
     var r = quote(o);
     o.total = r.empty ? 0 : r.total; o.requires_consultation = !!r.requiresConsultation; o.summary = r.empty ? '출장뷔페 상담 희망 (코스 미정' + (o.people ? ' · ' + o.people + '명' : '') + ')' : summary(r);
+    if(o.meal_time)o.summary+=' · '+foodTime.label('catering')+' '+o.meal_time;
     return o;
   }
   function bind(root, name, getPeople){

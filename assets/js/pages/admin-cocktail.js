@@ -1,10 +1,19 @@
 /* 문의에 저장한 칵테일과 견적의 구성을 함께 관리합니다. */
 (function(){
   'use strict';
-  var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,C=window.MEGASPOT_COCKTAIL_CALC;
-  if(!X||!M||!C)return;
+  var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,C=window.MEGASPOT_COCKTAIL_CALC,T=window.MEGASPOT_FOOD_TIME;
+  if(!X||!M||!C||!T)return;
   var $=M.$,state={target:null,foodQuote:null,dirty:false,busy:false,request:0,opening:false,pricing:null,loadingPricing:false,pricingDraft:null,pricingRevision:0,pricingDirty:false,savingPricing:false};
-  function config(){var q=C.quote({cups:$('#ak-cups').value,menus:Array.from($('#ak-menus').selectedOptions).map(function(o){return o.value;}),nonalcohol:$('#ak-nonalcohol').checked,note:$('#ak-note').value.trim()});q.status=$('#ak-status').value;q.summary=C.summary(q);q.menu_names=q.menus.map(function(k){return C.names[k];});return q;}
+  function config(){
+    var q=C.quote({cups:$('#ak-cups').value,menus:Array.from($('#ak-menus').selectedOptions).map(function(o){return o.value;}),
+      nonalcohol:$('#ak-nonalcohol').checked,note:$('#ak-note').value.trim()});
+    q.status=$('#ak-status').value;
+    q.summary=C.summary(q);
+    q.meal_time=$('#ak-time').value;
+    q.menu_names=q.menus.map(function(k){return C.names[k];});
+    return q;
+  }
+  function fillTime(value){$('#ak-time').innerHTML=T.options(value||'','시간 미정');}
   function valid(){return state.target&&$('#ak-ref').value.trim().toUpperCase()===state.target.ref&&['삭제됨','대기 취소','취소·환불'].indexOf(state.target.status)<0;}
   function priceNumber(v){return v===''?NaN:Number(v);}
   function priceValid(){return state.pricingDraft&&state.pricingDraft.every(function(row){var supply=priceNumber(row.vendor_supply),sale=priceNumber(row.sale_price);return Number.isSafeInteger(supply)&&supply>=0&&supply<=100000000&&Number.isSafeInteger(sale)&&sale>0&&sale<=100000000;});}
@@ -35,7 +44,7 @@
   }
   function paint(){
     var q=config(),tooMany=$('#ak-menus').selectedOptions.length>8,foodQuote=!!state.foodQuote;
-    $('#ak-result').textContent=tooMany?'희망 메뉴는 최대 8개까지 선택해 주세요.':q.status==='cancelled'?'취소 · 합계 제외':C.summary(q);
+    $('#ak-result').textContent=tooMany?'희망 메뉴는 최대 8개까지 선택해 주세요.':q.status==='cancelled'?'취소 · 합계 제외':q.summary+(q.meal_time?' · '+T.label('cocktail')+' '+q.meal_time:'');
     $('#ak-link-fields').hidden=$('#ak-save').hidden=$('#ak-status-field').hidden=foodQuote;
     var actionLabel=foodQuote?'식음료 견적에 반영 →':'대관 견적에 넣기 →';
     if($('#ak-to-quote').textContent!==actionLabel)$('#ak-to-quote').textContent=actionLabel;
@@ -50,16 +59,24 @@
   function fill(q){
     $('#ak-cups').value=q.cups||100;$('#ak-status').value=q.status||'pending';
     $('#ak-note').value=q.note||'';$('#ak-nonalcohol').checked=!!q.nonalcohol;
+    fillTime(q.meal_time);
     Array.from($('#ak-menus').options).forEach(function(o){o.selected=(q.menus||[]).indexOf(o.value)>=0;});
     $('#ak-msg').hidden=true;paint();
   }
   function busy(on){state.busy=on;$('#ak-form').querySelectorAll('input,select,textarea,button').forEach(function(el){el.disabled=on;});paint();}
   function error(e){if(!X.guard(e))X.note($('#ak-msg'),e.message||'처리하지 못했습니다.');}
   function load(ref){ref=String(ref||'').trim().toUpperCase();if(!/^[A-Z0-9-]{4,20}$/.test(ref)){X.note($('#ak-msg'),'문의번호를 확인해 주세요.');return Promise.resolve(false);}if(state.busy)return Promise.resolve(false);if(state.dirty&&!confirm('저장하지 않은 칵테일 변경 내용을 바꾸고 문의를 불러올까요?'))return Promise.resolve(false);var request=++state.request;busy(true);
-    return X.A('/inquiries/'+encodeURIComponent(ref)).then(function(r){if(request!==state.request)return false;state.target=r.item;state.foodQuote=null;state.dirty=false;$('#ak-ref').value=ref;fill(r.item.data.cocktail||{});return true;}).catch(function(e){if(request===state.request)error(e);return false;}).finally(function(){if(request===state.request)busy(false);});
+    return X.A('/inquiries/'+encodeURIComponent(ref)).then(function(r){
+      if(request!==state.request)return false;
+      state.target=r.item;state.foodQuote=null;state.dirty=false;$('#ak-ref').value=ref;
+      var data=r.item.data||{};
+      fill(Object.assign({},data.cocktail,{meal_time:data.cocktail?.meal_time??data.food_request?.cocktail?.time}));
+      return true;
+    }).catch(function(e){if(request===state.request)error(e);return false;}).finally(function(){if(request===state.request)busy(false);});
   }
   function save(){if(!valid()||state.busy||$('#ak-menus').selectedOptions.length>8)return Promise.resolve(false);var body=config(),ref=state.target.ref;busy(true);return X.A('/inquiries/'+encodeURIComponent(ref),{method:'PATCH',body:{cocktail:body,reception_revision:Number(state.target.data.reception_revision)||0}}).then(function(r){state.target.data=Object.assign({},state.target.data,{cocktail:r.cocktail,reception_revision:r.reception_revision});state.dirty=false;X.note($('#ak-msg'),'칵테일을 저장했습니다. 견적에 포함한 구성은 예약 금액에도 반영됩니다. 구성이 바뀐 예약은 확정서를 다시 발급해 주세요.',true);M.toast('칵테일 구성을 저장했습니다.');return true;}).catch(function(e){error(e);return false;}).finally(function(){busy(false);});}
   $('#ak-cups').innerHTML=Object.keys(C.prices).map(function(n){return '<option value="'+n+'">'+n+'잔 · '+C.won(C.prices[n])+'</option>';}).join('');$('#ak-menus').innerHTML=Object.keys(C.names).map(function(k){return '<option value="'+k+'">'+M.esc(C.names[k])+'</option>';}).join('');
+  fillTime('');
   $('#ak-pricing-form').addEventListener('submit',function(e){e.preventDefault();savePricing();});
   $('#ak-pricing-reload').addEventListener('click',function(){loadPricing(true);});
   $('#ak-pricing').addEventListener('input',function(e){var input=e.target.closest('[data-price-field]');if(!input)return;var cups=Number(input.closest('[data-package]').dataset.package),row=state.pricingDraft.find(function(x){return x.cups===cups;});row[input.dataset.priceField]=input.value;state.pricingDirty=true;pricingPreview();});

@@ -7,7 +7,7 @@
    - API 연결 시 /api/inquiry 로 저장, 미연결 시 체험 모드(내용 복사·카카오톡)로 전환
    ===================================================================== */
 (function(){
-  var M=window.MEGASPOT, esc=M.esc, CC=window.MEGASPOT_CATERING_CALC||null, CK=window.MEGASPOT_COCKTAIL_CALC||null;
+  var M=window.MEGASPOT, esc=M.esc, foodTime=window.MEGASPOT_FOOD_TIME, CC=window.MEGASPOT_CATERING_CALC||null, CK=window.MEGASPOT_COCKTAIL_CALC||null;
   var PUR=window.MEGASPOT_PURPOSES||[], REG=window.MEGASPOT_REGIONS||[];
   var TYPES=[['event','행사 한 번','날짜가 정해진 모임·행사'],['regular','정기·반복 모임','매주·격주·매월 여는 모임'],['partner','제휴·협력','함께 행사를 만드는 기업·기관·업체']];
   var SLOTS=[['pkg-day','낮 10–17시'],['pkg-allday','올데이 10–24시'],['pkg-allnight','올나잇 18–07시'],['morning','아침'],['day','낮'],['evening','저녁'],['undecided','미정']];
@@ -67,6 +67,7 @@
     + '<div class="f"><label for="iq-msg" id="iq-msg-lbl">요청사항</label><textarea class="textarea" id="iq-msg" name="message" maxlength="2000" placeholder="행사 성격, 꼭 필요한 조건, 궁금한 점을 자유롭게 적어 주세요."></textarea></div>'
     + (CC ? CC.formBlock('cat') : '')
     + (CK ? CK.formBlock('iq') : '')
+    + (pf.reception&&foodTime?'<div class="f"><label for="iq-reception-meal-time">케이터링 '+foodTime.label('reception')+' <small class="muted">(선택)</small></label><select class="select" id="iq-reception-meal-time" name="reception_meal_time">'+foodTime.options(pf.reception.meal_time,'상담 후 결정')+'</select></div>':'')
     + (M.familyAsk ? M.familyAsk('family') : '')
     + (M.visitAsk ? M.visitAsk('visit') : '')
     + '</fieldset>'
@@ -93,6 +94,7 @@
     if(d.family && d.family.length && M.familyLabel) L.push('함께 알아보기: '+M.familyLabel(d.family));
     if(d.catering) L.push('출장뷔페: '+d.catering.summary);
     if(d.cocktail) L.push('출장 칵테일: '+d.cocktail.summary);
+    if(d.reception?.meal_time&&foodTime)L.push('케이터링 '+foodTime.label('reception')+': '+d.reception.meal_time);
     if(d.visit_wish && M.visitLabel) L.push('현장답사 희망: '+M.visitLabel(d.visit_wish));
     return L.join('\n');
   }
@@ -173,9 +175,11 @@
       var cat=CC?CC.read(form,'cat',d.headcount):null; Object.keys(d).forEach(function(k){ if(k.indexOf('cat_')===0) delete d[k]; }); if(cat) d.catering=cat;
       var cocktail=CK?CK.read(form):null; Object.keys(d).forEach(function(k){ if(k.indexOf('cocktail_')===0) delete d[k]; }); if(cocktail) d.cocktail=cocktail;
       var vw=M.visitRead?M.visitRead(form,'visit'):null; Object.keys(d).forEach(function(k){ if(k.indexOf('visit_')===0 && k!=='visit_wish') delete d[k]; }); if(vw) d.visit_wish=vw;
+      var rec=o.prefill?.reception,mealTime=d.reception_meal_time;
+      if(rec)d.reception=Object.assign({},rec,{people:rec.people||d.headcount,meal_time:foodTime&&foodTime.valid(mealTime)?mealTime:''});
+      delete d.reception_meal_time;
       d.contact_pref='kakao'; d.source=location.pathname; d.summary=summary(d); d.came_from=M.source?M.source():null;
       var btn=$f('#iq-submit'); btn.disabled=true; btn.textContent='보내는 중…';
-      if(M.receptionSelection)d.reception=Object.assign({},M.receptionSelection,{people:M.receptionSelection.people||d.headcount});
       M.api('/inquiry',{method:'POST', body:d}).then(function(r){
         if(M.reservations&&M.reservations.invalidate)M.reservations.invalidate();
         form.hidden=true; done.hidden=false; done.innerHTML=(r.member?'<div class="member-line on mb-3"><span><b>회원 문의로 저장했습니다.</b> 진행 상태는 마이페이지에서 확인할 수 있습니다.</span><a class="btn btn-light btn-sm" href="/mypage/">마이페이지 →</a></div>':'')+donePanel(r.ref, d, true); bind(); done.scrollIntoView({behavior:'smooth',block:'start'});

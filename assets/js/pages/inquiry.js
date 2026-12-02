@@ -31,13 +31,16 @@
   });
   var root=$('#inquiry-root');
   if(root && M.renderInquiry){
-    M.renderInquiry(root,{ spaceId: mode==='request'?'request':space, mode:mode, type:type, prefill:{ purpose:q.get('purpose')||'', people:q.get('people')||'', region:q.get('region')||'', date:q.get('date')||'' } });
     var reception=q.get('reception'),receptionCalc=window.MEGASPOT_RECEPTION_CALC;
+    var selected=null,foodTime=window.MEGASPOT_FOOD_TIME;
     if(reception&&receptionCalc){
       var active=receptionCalc.isActive(reception)?reception:'cf-custom',fmt=q.get('reception_format')||'';if(fmt==='lunchbox')fmt='sandwichbox';
-      var raw={course:active,people:q.get('reception_people')||q.get('people')||null,format:fmt,menu_ids:(q.get('reception_menus')||'').split(',').filter(Boolean),budget_per_person:q.get('reception_budget')||null,request_note:q.get('reception_note')||''};
-      var selected=receptionCalc.selection(raw);if(!selected)selected=receptionCalc.selection({course:'cf-custom',people:null,format:''});
-      M.receptionSelection=selected;var receptionMessage=receptionCalc.requestText(selected);M.receptionMessage=receptionMessage;
+      var raw={course:active,people:q.get('reception_people')||q.get('people')||null,format:fmt,menu_ids:(q.get('reception_menus')||'').split(',').filter(Boolean),budget_per_person:q.get('reception_budget')||null,request_note:q.get('reception_note')||'',meal_time:foodTime&&foodTime.valid(q.get('reception_meal_time'))?q.get('reception_meal_time'):''};
+      selected=receptionCalc.selection(raw);if(!selected)selected=receptionCalc.selection({course:'cf-custom',people:null,format:''});
+    }
+    M.renderInquiry(root,{ spaceId: mode==='request'?'request':space, mode:mode, type:type, prefill:{ purpose:q.get('purpose')||'', people:q.get('people')||'', region:q.get('region')||'', date:q.get('date')||'', reception:selected } });
+    if(selected){
+      var receptionMessage=receptionCalc.requestText({...selected,meal_time:''});M.receptionMessage=receptionMessage;
       var rm=document.querySelector('#iq-msg');if(rm&&!rm.value)rm.value=receptionMessage;
       document.querySelectorAll('[name=rv_message]').forEach(function(el){if(!el.value)el.value=receptionMessage;});
       var rt=document.querySelector('#iq-title');if(rt)rt.textContent='출장 케이터링 상담';

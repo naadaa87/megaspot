@@ -25,7 +25,12 @@
     if(snapshot.discount||snapshot.extras?.length){
       if(snapshot.subtotal!=null)lines.push('요금표 기준 금액 '+money(snapshot.subtotal));
       if(snapshot.discount)lines.push((snapshot.discountLabel||'할인')+' −'+money(snapshot.discount)+(snapshot.discountWhy?' ('+snapshot.discountWhy+')':''));
-      (snapshot.extras||[]).forEach(function(row){if(row&&typeof row==='object')lines.push((row.label||'추가 항목')+' '+money(row.amount));});
+      (snapshot.extras||[]).forEach(function(row){
+        if(!row||typeof row!=='object')return;
+        lines.push((row.label||'추가 항목')+' '+money(row.amount));
+        var time=['catering','reception','cocktail'].includes(row.kind)&&row[row.kind]?.meal_time;
+        if(time)lines.push('  · '+(row.kind==='cocktail'?'칵테일 제공 시작 시간':'식사 시작 시간')+' '+time);
+      });
     }
     String(input.note||'').split('\n').filter(function(line){return /^케이터링 (?:상태|상담 필요): /.test(line);}).forEach(function(line){lines.push(line);});
     lines.push('--------------------','합계 '+money(snapshot.total)+(snapshot.taxNote?' ('+snapshot.taxNote+')':''));

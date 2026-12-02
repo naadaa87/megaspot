@@ -570,7 +570,7 @@
     function submit(){
       if(submitting)return;
       var form = el.querySelector('.rv-apply'), er = out('err'); er.hidden = true;
-      if(PLAN && !PLAN.validate(el)){ er.textContent='식사 인원과 답사 희망일을 확인해 주세요.'; er.hidden=false; return; }
+      if(PLAN && !PLAN.validate(el)){ er.textContent='식사 인원, 식음료 시작 시간과 답사 희망일을 확인해 주세요.'; er.hidden=false; return; }
       if (!M.validate(form)){ er.textContent = '이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; er.hidden = false; return; }
       read(); var r = last || calc();
       if (st.requestedPeople > D.people.max){ er.textContent = '요청하신 '+st.requestedPeople+'명은 '+NAME+'의 최대 인원('+D.people.max+'명)을 넘습니다. 다른 공간을 고르거나 인원을 다시 입력해 주세요.'; er.hidden = false; return; }
@@ -655,7 +655,7 @@
         var key=availabilityKey;b.disabled=true;b.textContent='최신 일정 확인 중…';
         M.reservations.checkRange(picked,true).then(function(v){if(!el.isConnected||key!==JSON.stringify(scheduleChoice())||dateUnknown())return;if(v.closed||v.invalid||v.conflict||v.unknown){checkAvailability(true);M.toast('예약 현황이 바뀌었습니다. 다른 일정을 확인해 주세요.');return;}applySchedule(picked);}).catch(function(){if(el.isConnected){checkAvailability(true);M.toast('최신 예약 현황을 확인하지 못했습니다. 다시 확인해 주세요.');}}).finally(function(){if(el.isConnected)paintAvailability();});return;
       }
-      if (act === 'reserve' && b.disabled)return;
+      if (act === 'reserve' && (b.disabled||PLAN&&!PLAN.validate(el)))return;
       // 예약 신청서는 예약/견적 문의 화면 한 곳에서만 받습니다 (2026-11-24). 공간·요금 화면에서는 고른 조건 그대로 넘겨 이어서 신청합니다.
       if (act === 'reserve' && !ON_INQUIRY){ handoff(); return; }
       if (act === 'reserve'){ phase = 'form'; paintForm(last || calc()); updateMiniSummary(); if (window.matchMedia('(max-width:959px)').matches) el.querySelector('.rv-apply').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }

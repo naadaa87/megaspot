@@ -256,8 +256,8 @@
             <div class="f"><label for="q-date">이용일</label><input class="input" type="date" id="q-date"></div>
             <div class="f" data-q-rental><label for="q-start">시작</label><select class="select" id="q-start"></select></div>
             <div class="f" data-q-rental><label for="q-end">종료</label><select class="select" id="q-end"></select></div>
-            <div class="f" data-q-food hidden><label for="q-food-start">행사 시작</label><input class="input" type="time" step="60" id="q-food-start"></div>
-            <div class="f" data-q-food hidden><label for="q-food-end">행사 종료</label><input class="input" type="time" step="60" id="q-food-end"><span class="hint" id="q-food-end-next" hidden>다음 날 종료</span></div>
+            <div class="f" data-q-food hidden><label for="q-food-start">행사 시작</label><select class="select" id="q-food-start"></select></div>
+            <div class="f" data-q-food hidden><label for="q-food-end">행사 종료</label><select class="select" id="q-food-end"></select><span class="hint" id="q-food-end-next" hidden>다음 날 종료</span></div>
           </div>
           <div class="q-pkgs" id="q-pkgs" data-q-rental></div>
           <div class="field-row three">
@@ -338,7 +338,7 @@
             <div class="f"><label for="ct-date">행사일</label><input class="input" type="date" id="ct-date"></div>
           </div>
           <div class="field-row three">
-            <div class="f"><label for="ct-time">식사 시작 시간</label><input class="input" id="ct-time" placeholder="예: 18:30" maxlength="20"></div>
+            <div class="f"><label for="ct-time">식사 시작 시간</label><select class="select" id="ct-time"></select><span class="hint" id="ct-time-hint"></span></div>
             <div class="f"><label for="ct-people">식사 인원</label><input class="input" id="ct-people" type="number" min="1" max="999" value="60"></div>
             <div class="f"><label for="ct-fee">출장·세팅비 <span class="tiny muted">(부가세 별도)</span></label><input class="input" id="ct-fee" type="number" min="0" step="10000"></div>
           </div>
@@ -416,6 +416,7 @@
         <div class="field-row" id="ak-link-fields"><div class="f"><label for="ak-ref">문의번호</label><input class="input" id="ak-ref" placeholder="MS-…"></div><div class="f"><span class="lbl">문의 연결</span><button class="btn btn-light" type="button" id="ak-load">문의 불러오기</button></div></div>
         <p class="small muted" id="ak-target">문의관리에서 칵테일 계산·변경을 눌러도 연결됩니다.</p>
         <div class="field-row"><div class="f"><label for="ak-cups">패키지</label><select class="select" id="ak-cups"></select></div><div class="f" id="ak-status-field"><label for="ak-status">진행 상태</label><select class="select" id="ak-status"><option value="pending">대기</option><option value="confirmed">확정</option><option value="cancelled">취소 · 합계 제외</option></select></div></div>
+        <div class="f"><label for="ak-time">칵테일 제공 시작 시간</label><select class="select" id="ak-time"></select></div>
         <div class="f"><label for="ak-menus">희망 메뉴 (최대 8개 · 여러 개 선택 가능)</label><select class="select" id="ak-menus" multiple size="8"></select></div>
         <label class="chk"><input type="checkbox" id="ak-nonalcohol"> 논알코올 구성 상담</label>
         <div class="f"><label for="ak-note">요청·안내</label><textarea class="textarea" id="ak-note" maxlength="300"></textarea></div>
@@ -516,6 +517,7 @@
           <h2>희망 구성</h2><div class="f"><label id="ar-choice-label" for="ar-course">희망 구성 · 참고 코스</label><select class="select" id="ar-course"><option value="cf-light">라이트 · 1인 25,000원</option><option value="cf-classic">클래식 · 1인 35,000원</option><option value="cf-premium">프리미엄 · 1인 45,000원</option><option value="cf-signature">시그니처 · 1인 55,000원</option><option value="cf-custom" selected>맞춤 구성 상담</option></select><p class="hint" id="ar-choice-hint"></p></div>
           <div class="f" id="ar-unit-price-group" hidden><label for="ar-unit-price">1인 금액 직접 입력 (원, 부가세 별도)</label><input class="input" id="ar-unit-price" type="number" min="1" max="10000000" step="1" inputmode="numeric" placeholder="예: 17000 또는 20000"><p class="hint">입력 금액 × 인원에 출장세팅비 또는 배송비를 더하고 부가세 10%를 계산합니다.</p></div>
           <div class="field-row"><div class="f"><label for="ar-format">제공 방식</label><select class="select" id="ar-format"><option value="">상담 후 결정</option><option value="table" selected>테이블 세팅</option><option value="box">박스 케이터링</option><option value="snackbox">다과박스</option><option value="sandwichbox">샌드위치 도시락</option><option value="fusionbox">퓨전 도시락</option></select></div><div class="f"><label for="ar-people">식사 인원</label><input class="input" id="ar-people" type="number" min="1" max="100000" step="1" value="50"></div></div>
+          <div class="f"><label for="ar-time">식사 시작 시간</label><select class="select" id="ar-time"></select></div>
           <div class="f" id="ar-status-field"><label for="ar-status">진행 상태</label><select class="select" id="ar-status"><option value="pending">대기</option><option value="confirmed">확정</option><option value="cancelled">취소 · 합계 제외</option></select></div>
           <div class="f"><label for="ar-note">고객 안내·요청 메모</label><textarea class="textarea" id="ar-note" maxlength="500" placeholder="예: 희망 메뉴 변경, 알레르기, 세팅 위치"></textarea></div>
 
@@ -803,28 +805,29 @@
 <script src="/assets/js/data/pricing-gundae2.js?v=ba9e81dabcba"></script>
 <script src="/assets/js/pricing-engine-v3.2.js?v=62a3b60c9233"></script>
 <script src="/assets/js/data/catering.js?v=2cb142f672d2"></script>
-<script src="/assets/js/catering-calc.js?v=2f0d4176c94d"></script>
+<script src="/assets/js/catering-calc.js?v=35e8992666f9"></script>
 <script src="/assets/js/data/reception-quote.js?v=a49dc8c1a24b"></script>
-<script src="/assets/js/reception-calc.js?v=9bb07291b036"></script>
+<script src="/assets/js/reception-calc.js?v=d9f21b77e2ac"></script>
 <script src="/assets/js/reception-choice-ui.js?v=7caccb105990"></script>
 <script src="/assets/js/food-pricing.js?v=6c46fa09a220"></script>
-<script src="/assets/js/food-services.js?v=9d98c42cab84"></script>
+<script src="/assets/js/food-time.js?v=b4efcdf78a49"></script>
+<script src="/assets/js/food-services.js?v=09f5cc3e3a62"></script>
 <script src="/assets/js/settlement.js?v=d1bbd22c1b8d"></script>
-<script src="/assets/js/confirm-doc.js?v=4575b1c376d6"></script>
+<script src="/assets/js/confirm-doc.js?v=071b7c820003"></script>
 <script src="/assets/js/cards.js?v=afcd1fa11817"></script>
-<script src="/assets/js/cocktail-calc.js?v=20261104foodprices3"></script>
-<script src="/assets/js/inquiry-overview.js?v=9c6e20617620"></script>
-<script src="/assets/js/quote-calculation.js?v=20261105cflifecycle1"></script>
+<script src="/assets/js/cocktail-calc.js?v=6a4343370c9c"></script>
+<script src="/assets/js/inquiry-overview.js?v=eb6087ab0e81"></script>
+<script src="/assets/js/quote-calculation.js?v=61a4ba09eda0"></script>
 <script src="/assets/js/quote-policy.js?v=e29d1c2305b4"></script>
 <script src="/assets/js/pages/admin-food-filter.js?v=e6689c0f6f74"></script>
 <script src="/assets/js/pages/admin-reservation-period.js?v=d19a2c8a0701"></script>
-<script src="/assets/js/pages/admin.js?v=a9ae85749bf9"></script>
+<script src="/assets/js/pages/admin.js?v=67dd81cd76d9"></script>
 <script src="/assets/js/pages/admin-receipt-review.js?v=d1b4e56c88dd"></script>
-<script src="/assets/js/pages/admin-service-status.js?v=2cc4abfa0bc4"></script>
+<script src="/assets/js/pages/admin-service-status.js?v=ba9c79e4eadc"></script>
 <script src="/assets/js/pages/admin-platform.js?v=20261102adminux1"></script>
-<script src="/assets/js/pages/admin-cocktail.js?v=c0a30f26741b"></script>
+<script src="/assets/js/pages/admin-cocktail.js?v=a30aec27429a"></script>
 <script src="/assets/js/pages/admin-food-pricing.js?v=7ecc71034ca4"></script>
-<script src="/assets/js/pages/admin-reception.js?v=6ed0ee1b9750"></script>
+<script src="/assets/js/pages/admin-reception.js?v=27e0e950d94e"></script>
 <script src="/assets/js/pages/parking-receipt.js?v=20261117allhours"></script>
 <script src="/assets/js/pages/admin-parking-view.js?v=a9024cd24815"></script>
 <script src="/assets/js/pages/admin-parking.js?v=80498f4866c6"></script>

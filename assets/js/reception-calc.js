@@ -85,17 +85,19 @@
       result.price_basis=isManual(id)?'manual':isBudget(id)?'budget':'course';if(isManual(id))result.unit_price=unit;result.budget_per_person=budget;result.provider='cafefriends';result.providerName='카페프렌즈';result.catalog_version=D.activeCatalog.version;
       result.request_note=String(value.request_note||'').slice(0,500);result.supply=result.supply??null;result.vat=result.vat??null;
     }
+    if(typeof value.meal_time==='string')result.meal_time=value.meal_time;
     result.status='pending';result.vat_excluded=true;result.tax_pending=false;result.menuNote=active?(isBudget(id)?'선택한 예산 기준의 예상 금액입니다. 메뉴·제공량은 상담 후 확정합니다.':D.activeCatalog.referenceNote):D.menuNote;
     result.summary=(isBudget(id)?'예산 기준 · ':'')+result.courseName+' '+(people?people+'명':'인원 상담')+' · '+result.formatName+(result.total==null?' · 상담 후 견적':' · 메뉴 '+won(result.food)+' + '+result.feeName+' '+won(result.fee));
     if(active&&result.menuNames.length)result.summary+=' · 희망 메뉴 '+result.menuNames.length+'종';
     return result;
   }
-  function requestText(value){var r=selection(value);if(!r)return null;return '[출장 케이터링 상담]\n· '+(isManual(r.course)?'희망 구성':isBudget(r.course)?'선택 기준':'참고 코스')+': '+r.courseName+'\n'+formatText(r.format)+'· 인원: '+(r.people?r.people+'명':'상담 후 결정')+'\n'+(isManual(r.course)&&r.unitPrice!=null?'· 1인 금액 (부가세 별도): '+won(r.unitPrice)+' × '+r.people+'명 = '+won(r.food)+'\n':'')+(r.menuNames&&r.menuNames.length?'· 희망 메뉴: '+r.menuNames.join(', ')+'\n':'')+(r.budget_per_person&&!isBudget(r.course)?'· 희망 1인 예산: '+won(r.budget_per_person)+' (확정 가격 아님)\n':'')+(r.total!=null?'· 공급가액: '+won(r.supply)+'\n· 부가세 10%: '+won(r.vat)+'\n· 예상 금액: '+won(r.total)+' (부가세 포함)\n':'· 금액: 상담 후 견적 (미확정 금액은 합계 미포함)\n')+(isManual(r.course)?'직접 입력한 1인 금액 기준의 견적입니다. 메뉴·제공량은 상담 내용을 확인해 주세요.\n':isBudget(r.course)?'위 금액은 선택한 예산 기준 예상 금액이며, 메뉴·제공량은 상담 후 확정합니다.\n':'코스 메뉴는 1인 가격대별 참고 예시이며, 요청과 계절에 따라 변경 가능합니다.\n')+'메뉴·출장·세팅비는 부가세 별도이며 최종 공급가액에 부가세 10%를 더합니다.\n선택한 구성과 행사 일정에 맞는 최종 견적을 안내해 주세요.'+(r.request_note?'\n· 요청: '+r.request_note:'');}
+  function requestText(value){var r=selection(value);if(!r)return null;return '[출장 케이터링 상담]\n· '+(isManual(r.course)?'희망 구성':isBudget(r.course)?'선택 기준':'참고 코스')+': '+r.courseName+'\n'+formatText(r.format)+'· 인원: '+(r.people?r.people+'명':'상담 후 결정')+'\n'+(r.meal_time?'· 식사 시작 시간: '+r.meal_time+'\n':'')+(isManual(r.course)&&r.unitPrice!=null?'· 1인 금액 (부가세 별도): '+won(r.unitPrice)+' × '+r.people+'명 = '+won(r.food)+'\n':'')+(r.menuNames&&r.menuNames.length?'· 희망 메뉴: '+r.menuNames.join(', ')+'\n':'')+(r.budget_per_person&&!isBudget(r.course)?'· 희망 1인 예산: '+won(r.budget_per_person)+' (확정 가격 아님)\n':'')+(r.total!=null?'· 공급가액: '+won(r.supply)+'\n· 부가세 10%: '+won(r.vat)+'\n· 예상 금액: '+won(r.total)+' (부가세 포함)\n':'· 금액: 상담 후 견적 (미확정 금액은 합계 미포함)\n')+(isManual(r.course)?'직접 입력한 1인 금액 기준의 견적입니다. 메뉴·제공량은 상담 내용을 확인해 주세요.\n':isBudget(r.course)?'위 금액은 선택한 예산 기준 예상 금액이며, 메뉴·제공량은 상담 후 확정합니다.\n':'코스 메뉴는 1인 가격대별 참고 예시이며, 요청과 계절에 따라 변경 가능합니다.\n')+'메뉴·출장·세팅비는 부가세 별도이며 최종 공급가액에 부가세 10%를 더합니다.\n선택한 구성과 행사 일정에 맞는 최종 견적을 안내해 주세요.'+(r.request_note?'\n· 요청: '+r.request_note:'');}
   function customerReply(value){
     var r=selection(value);if(!r)return null;
     var selected=course(r.course),menus=r.menuNames&&r.menuNames.length?r.menuNames:selected&&selected.menus||[];
     return '안녕하세요, 메가스팟입니다.\n문의하신 케이터링 구성을 안내드립니다.\n\n'
       +'· 희망 구성: '+r.courseName+'\n· 제공 방식: '+r.formatName+'\n· 인원: '+(r.people?r.people+'명':'상담 후 결정')+'\n'
+      +(r.meal_time?'· 식사 시작 시간: '+r.meal_time+'\n':'')
       +(r.total!=null?'· 1인 금액 (부가세 별도): '+won(r.unitPrice)+' × '+r.people+'명 = '+won(r.food)+'\n· '+r.feeName+': '+won(r.fee)+'\n· 공급가액 (부가세 별도): '+won(r.supply)+'\n· 부가세 10%: '+won(r.vat)+'\n· 총 안내금액 (부가세 포함): '+won(r.total)+'\n':'· 금액: 상담 후 견적\n')
       +(menus.length?'\n· '+(r.menuNames&&r.menuNames.length?'희망 메뉴':'참고 메뉴')+': '+menus.join(', ')+'\n':'')
       +'\n'+(isManual(r.course)?'직접 입력한 1인 금액 기준이며 메뉴·제공량은 협의한 내용으로 준비합니다.':isBudget(r.course)?'선택한 예산 기준 예상 금액이며 메뉴·제공량은 상담 후 확정합니다.':D.activeCatalog.referenceNote)
@@ -136,7 +138,7 @@
     var saved=(input&&input.extras||[]).find(function(x){return x.kind==='reception';}),rec=fromInquiry(data);
     if(!saved)return !(rec&&rec.status!=='cancelled'&&data.reception_in_quote);
     if(!rec||rec.status==='cancelled'||data.included_reception_amount===0&&!data.reception_in_quote)return false;
-    return ['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(function(key){return String((saved.reception||{})[key]||(key==='status'?'pending':''))===String(rec[key]||(key==='status'?'pending':''));})&&Number(saved.amount)===Number(rec.total);
+    return ['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note','meal_time'].every(function(key){return String((saved.reception||{})[key]||(key==='status'?'pending':''))===String(rec[key]||(key==='status'?'pending':''));})&&Number(saved.amount)===Number(rec.total);
   }
   // Documents use stored amounts, so reopening an issued quote never reprices it.
   function forDocument(value,total){
@@ -146,7 +148,7 @@
     var result={course:value.course||'all',courseName:value.courseName||(selected?selected.name:'코스 미정'),people:value.people?Number(value.people):null,format:value.format||'',formatName:value.formatName||formatLabel(value.format)||'제공 방식 상담 후 결정',status:value.status||'pending',total:money(amount),unitPrice:null,food:null,fee:null,feeName:value.feeName||D.feeLabels[value.format]||'출장·세팅 비용',vat_excluded:value.vat_excluded===true,tax_pending:value.vat_excluded!==true,supply:null,vat:null,pricing_version:value.pricing_version||null,note:value.note||'',menuNote:value.menuNote||D.menuNote};
     if(money(value.total)===result.total&&money(value.food)!=null&&money(value.fee)!=null&&Number(value.food)+Number(value.fee)===(result.vat_excluded?money(value.supply):result.total)){result.food=Number(value.food);result.fee=Number(value.fee);result.unitPrice=money(value.unitPrice);}
     if(result.vat_excluded&&money(value.supply)!=null&&money(value.vat)!=null&&Number(value.supply)+Number(value.vat)===result.total){result.supply=Number(value.supply);result.vat=Number(value.vat);}
-    ['unit_price','price_basis','provider','providerName','catalog_version','menu_ids','menuNames','budget_per_person','request_note'].forEach(function(k){if(value[k]!==undefined)result[k]=value[k];});
+    ['unit_price','price_basis','provider','providerName','catalog_version','menu_ids','menuNames','budget_per_person','request_note','meal_time'].forEach(function(k){if(value[k]!==undefined)result[k]=value[k];});
     return result;
   }
   return {customerReply:customerReply,isManual:isManual,formatMode:formatMode,isBudget:isBudget,compatible:compatible,choiceLabel:choiceLabel,activeCourses:activeCourses,activeFormats:activeFormats,isActive:isActive,requestText:requestText,create:create,data:D,course:course,selection:selection,fromInquiry:fromInquiry,revision:revision,syncQuote:syncQuote,quoteCurrent:quoteCurrent,forDocument:forDocument,quote:quote,won:won,formatLabel:formatLabel,customerText:customerText,inquiryText:inquiryText};

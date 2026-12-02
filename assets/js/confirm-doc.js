@@ -49,6 +49,7 @@
     if(r.price_basis==='budget')rows.push(['금액 기준','선택 예산에 따른 예상 금액 · 메뉴·제공량 상담 후 확정']);
     if(r.request_note)rows.push(['고객 요청',r.request_note]);
     if(r.status==='cancelled'){rows.push(['진행 상태','취소 · 합계 제외']);return rows;}
+    if(r.meal_time)rows.push(['식사 시작 시간',r.meal_time]);
     if(doc.show_amount!==false){
       rows.push(['케이터링 금액',(r.total==null?'상담 후 견적':won(r.total))+' · '+included+(r.vat_excluded===true?' · 부가세 포함':' · 이전 저장 금액 · 부가세 조건 확인 필요')]);
       if(r.food!=null&&r.fee!=null)rows.push(['산출 내역','메뉴 '+won(r.food)+(r.unitPrice!=null?' (1인 '+won(r.unitPrice)+' × '+r.people+'명)':'')+' + '+(r.feeName||'출장·세팅비')+' '+won(r.fee)]);

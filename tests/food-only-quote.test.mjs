@@ -101,3 +101,30 @@ test('allows unset event times for older quotes and rejects invalid minute-level
   }
   assert.equal((await f.api('quotes')).items.length, 1);
 });
+
+test('food-only quote saves different food start times and restores them in the quote and customer message', async t => {
+  const f = fixture();
+  t.after(() => f.db.close());
+  const ui = quoteUi();
+  const mealTimes = { catering: '18:00', reception: '18:30', cocktail: '19:30' };
+  const extras = rows.map(row => ({
+    ...row, [row.kind]: { ...row[row.kind], meal_time: mealTimes[row.kind] }
+  }));
+  ui.ctx.Q = Object.assign(ui.ctx.blankQ(true), {
+    date: DAY, foodStartTime: '17:30', foodEndTime: '22:00', extras
+  });
+  ui.ctx.calc();
+  const saved = await f.api('quotes', 'POST', ui.ctx.payload());
+  const original = (await f.api('quotes')).items.find(quote => quote.quote_no === saved.quote_no);
+  const reopened = quoteUi();
+  await reopened.ctx.loadSavedQuote(original, null);
+  const { html, text } = reopened.documents();
+  assert.match(html, /17:30–22:00/);
+  assert.match(text, /행사 시간: 17:30–22:00/);
+  for (const [kind, time] of Object.entries(mealTimes)) {
+    assert.equal(original.data.input.extras.find(row => row.kind === kind)[kind].meal_time, time);
+    const pattern = new RegExp((kind === 'cocktail' ? '제공' : '식사') + ' 시작 시간: ' + time);
+    assert.match(html, pattern);
+    assert.match(text, pattern);
+  }
+});

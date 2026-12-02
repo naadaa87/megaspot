@@ -1,11 +1,13 @@
 import F from '../../assets/js/food-services.js';
 import {cateringAdmin} from './_catering.js';
 import {cocktailFrom} from './_cocktail.js';
+import {FOOD_TIME_ERROR,foodTimeFields} from './_food_time.js';
 export {F};
-export function cocktailAdmin(value,prices,revision){
+export function cocktailAdmin(value,prices,revision,previous,original){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const status=value.status||'pending';if(!['pending','confirmed','cancelled'].includes(status))return null;
- const result=cocktailFrom(value,prices,revision);return result?{...result,status,by:'admin'}:null;
+ const time=foodTimeFields(value,previous,original);
+ const result=time&&cocktailFrom(value,prices,revision);return result?{...result,...time,status,by:'admin'}:null;
 }
 export function syncFoodInput(input,data,fresh=false){return F.syncQuote(input,data,fresh);}
 export function updateFood(data,kind,value){
@@ -16,11 +18,18 @@ export function updateFood(data,kind,value){
  if(data.quote_input)next.quote_input=F.syncQuote(data.quote_input,next,false);
  return {data:next,changed};
 }
-export function foodExtras(extras,previous,prices,revision,cateringData){
+export function foodExtras(extras,previous,prices,revision,cateringData,original={}){
  const rows=Array.isArray(extras)?extras:[],result={amount:0,selections:{},included:{}};
  for(const kind of F.types){const found=rows.filter(x=>F.isRow(kind,x));if(found.length>1)return {error:'같은 식음료 항목은 견적에 한 번만 추가해 주세요.'};const row=found[0];if(!row){result.included[kind]=0;continue;}
-  const raw=row[kind]||previous?.[kind],saved=previous?.[kind],preserve=saved&&raw&&F.key(kind,raw)===F.key(kind,saved)&&Number(row.amount)===F.amount(kind,saved),normalized=preserve?(kind==='cocktail'?F.publicCocktail(saved):{...saved}):raw?(row[kind]?(kind==='catering'?cateringAdmin(raw,cateringData):cocktailAdmin(raw,prices,revision)):{...raw}):null;
-  if(normalized&&kind==='catering'){normalized.status=raw.status||'pending';normalized.meal_time=raw.meal_time||'';normalized.order_ref=raw.order_ref||'';}
+  const raw=row[kind]||previous?.[kind],saved=previous?.[kind],prior=original[kind];
+  const time=foodTimeFields(raw,saved,prior);if(!time)return {error:FOOD_TIME_ERROR};
+  const preserve=saved&&raw&&F.key(kind,{...raw,meal_time:saved.meal_time})===F.key(kind,saved)&&Number(row.amount)===F.amount(kind,saved);
+  const normalized=preserve?(kind==='cocktail'?F.publicCocktail(saved):{...saved}):raw?(row[kind]?
+    (kind==='catering'?cateringAdmin(raw,cateringData,saved,prior):cocktailAdmin(raw,prices,revision,saved,prior)):{...raw}):null;
+  if(normalized){
+    Object.assign(normalized,time);
+    if(kind==='catering'){normalized.status=raw.status||'pending';normalized.meal_time??='';normalized.order_ref=raw.order_ref||'';}
+  }
   if(raw&&(!normalized||normalized.status==='cancelled'||raw.removed||F.amount(kind,normalized)!==Number(row.amount)))return {error:'출장뷔페·칵테일 구성과 금액을 다시 확인해 주세요.'};
   if(!Number.isFinite(Number(row.amount))||Number(row.amount)<0)return {error:'식음료 금액을 확인해 주세요.'};
   result.included[kind]=Number(row.amount);result.amount+=Number(row.amount);if(normalized){result.selections[kind]=normalized;row[kind]=normalized;row.kind=kind;}

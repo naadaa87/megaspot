@@ -29,20 +29,25 @@
     if(c&&!c.removed){var cancelled=c.status==='cancelled'||c.removed,status=c.removed?'저장 구성 삭제':({pending:'확정 대기',confirmed:'확정',ordered:'발주 완료',completed:'제공 완료',cancelled:'취소'}[c.status]||c.status);
       var policy=foodServices&&foodServices.cateringPolicy,terms=!cancelled&&c.total>0&&(c.course||c.course_name)&&policy?[policy.setup,policy.meal,policy.clearing,policy.tableware]:[];
       rows.push({kind:'catering',title:'출장뷔페',detail:c.summary?String(c.summary).replace(/\s*—\s*예상.*$/,''): [c.course_name||'코스 상담 후 결정',c.people?c.people+'명':'',c.bbq_name?'바베큐 '+c.bbq_name:'',c.beer?'생맥주 '+c.beer+'통':'',c.soju?'소주 '+c.soju+'병':''].filter(Boolean).join(' · '),amount:amount(c.total),cancelled:cancelled,
-        customerNote:[c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시간 '+c.meal_time:'',...terms].filter(Boolean).join('\n'),
-        note:[status?'진행 상태: '+status:'',c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시간 '+c.meal_time:'',c.note?'메모: '+c.note:''].filter(Boolean).join('\n')});
+        customerNote:[c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시작 시간 '+c.meal_time:'',...terms].filter(Boolean).join('\n'),
+        note:[status?'진행 상태: '+status:'',c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시작 시간 '+c.meal_time:'',c.note?'메모: '+c.note:''].filter(Boolean).join('\n')});
       // A zero from an undecided buffet is a missing quote, rather than a free service.
       if(!c.course&&!c.bbq&&!c.beer&&!c.soju&&!c.total)rows[rows.length-1].amount=null;
     }
     var rec=reception(d),receptionNeedsQuote=!!(opts.editable&&d.reception&&rec&&!rec.cancelled&&rec.amount>0&&!d.reception_in_quote&&!(Number(d.included_reception_amount)>0));
     if(rec){
       rec.kind='reception';
+      if(!rec.cancelled&&d.reception?.meal_time){
+        var start='식사 시작 시간 '+d.reception.meal_time;
+        rec.note=start+'\n'+rec.note;
+        rec.customerNote=start+'\n'+rec.customerNote;
+      }
       if(receptionNeedsQuote)rec.note='현재 견적에 미반영 · 상담 구성으로 저장됨\n'+rec.note;
       rows.push(rec);
     }
     var ck=d.cocktail;
     if(ck&&!ck.removed){var names=opts.cocktailNames||{},menus=(Array.isArray(ck.menus)?ck.menus:[]).map(function(id){return names[id]||id;});
-      rows.push({kind:'cocktail',title:'출장 칵테일',detail:[ck.cups?ck.cups+'잔 패키지':'패키지 상담 후 결정',menus.length?'희망 메뉴: '+menus.join(', '):'',ck.nonalcohol?'논알코올 구성 상담':'',ck.note?'요청: '+ck.note:''].filter(Boolean).join('\n'),amount:amount(ck.vat_excluded===true?ck.total:ck.price),cancelled:ck.status==='cancelled',note:ck.vat_excluded===true?'판매가 '+Number(ck.price).toLocaleString('ko-KR')+'원 + 부가세 '+Number(ck.vat).toLocaleString('ko-KR')+'원 포함 · 출장·운영 조건 확인 필요':'이전 저장 금액 · 부가세·출장·운영 조건 확인 전',uncertain:true});
+      rows.push({kind:'cocktail',title:'출장 칵테일',detail:[ck.cups?ck.cups+'잔 패키지':'패키지 상담 후 결정',menus.length?'희망 메뉴: '+menus.join(', '):'',ck.nonalcohol?'논알코올 구성 상담':'',ck.note?'요청: '+ck.note:''].filter(Boolean).join('\n'),amount:amount(ck.vat_excluded===true?ck.total:ck.price),cancelled:ck.status==='cancelled',note:(ck.status!=='cancelled'&&ck.meal_time?'칵테일 제공 시작 시간 '+ck.meal_time+'\n':'')+(ck.vat_excluded===true?'판매가 '+Number(ck.price).toLocaleString('ko-KR')+'원 + 부가세 '+Number(ck.vat).toLocaleString('ko-KR')+'원 포함 · 출장·운영 조건 확인 필요':'이전 저장 금액 · 부가세·출장·운영 조건 확인 전'),uncertain:true});
     }
     var active=rows.filter(function(r){return !r.cancelled;}),total=active.reduce(function(sum,r){return sum+(r.amount===null?0:r.amount);},0);
     return {conditions:opts.conditions||'',rows:rows,total:total,hasAmount:active.some(function(r){return r.amount!==null;}),incomplete:active.some(function(r){return r.amount===null||r.uncertain;}),pending:active.filter(function(r){return r.amount===null;}).map(function(r){return r.title;}),hasCatering:!!(c&&!c.removed),editable:!!opts.editable,savedAmount:amount(opts.savedAmount),receptionNeedsQuote:receptionNeedsQuote};

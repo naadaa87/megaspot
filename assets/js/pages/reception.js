@@ -6,10 +6,11 @@
  var D=C.data.activeCatalog,$=function(s){return document.querySelector(s);},esc=M.esc,chosen=[],filter='all',expanded=false;
  var people=$('#reception-people'),format=$('#reception-format'),course=$('#reception-course'),budget=$('#reception-budget'),note=$('#reception-note'),out=$('[data-reception-result]');
  var choices=window.MEGASPOT_RECEPTION_CHOICES.bind({format:format,course:course,budget:budget,budgetGroup:$('#reception-budget-group'),label:$('#reception-choice-label'),hint:$('#reception-choice-hint'),esc:esc});
- var query=new URLSearchParams(location.search);
- function selection(){return C.selection({course:course.value,format:format.value,people:people.value,budget_per_person:budget.value,menu_ids:chosen,request_note:note.value});}
- function inquiryUrl(r){var q=new URLSearchParams({reception:r.course,reception_people:r.people||'',reception_format:r.format});if(r.menu_ids.length)q.set('reception_menus',r.menu_ids.join(','));if(r.budget_per_person)q.set('reception_budget',r.budget_per_person);if(r.request_note)q.set('reception_note',r.request_note);return '/inquiry/?'+q.toString()+'#reserve';}
- function selectionHtml(r){return '<dl class="cf-selection"><dt>희망 구성 · 예산</dt><dd>'+esc(r.courseName)+'</dd><dt>제공 방식 · 인원</dt><dd>'+esc(r.formatName)+' · '+(r.people?r.people+'명':'인원 상담')+'</dd><dt>희망 메뉴</dt><dd>'+(r.menuNames.length?'<div class="cf-chips">'+r.menu_ids.map(function(id,i){return '<button type="button" class="cf-chip" data-menu-remove="'+id+'" aria-label="'+esc(r.menuNames[i])+' 희망 목록에서 빼기">'+esc(r.menuNames[i])+' ×</button>';}).join('')+'</div>':'메뉴 상담 후 결정 · <a href="#catalog" style="text-decoration:underline">메뉴 골라 보기 ↓</a>')+'</dd>'+(r.budget_per_person&&!C.isBudget(r.course)?'<dt>희망 1인 예산</dt><dd>'+C.won(r.budget_per_person)+' <small>(확정 가격 아님)</small></dd>':'')+(r.request_note?'<dt>추가 요청</dt><dd class="cf-selection-note">'+esc(r.request_note)+'</dd>':'')+'</dl>';}
+ var query=new URLSearchParams(location.search), foodTime=window.MEGASPOT_FOOD_TIME,time=$('#reception-meal-time');
+ if(foodTime&&time)time.innerHTML=foodTime.options(foodTime.valid(query.get('reception_meal_time'))?query.get('reception_meal_time'):'','상담 후 결정');
+ function selection(){return C.selection({course:course.value,format:format.value,people:people.value,budget_per_person:budget.value,menu_ids:chosen,request_note:note.value,meal_time:time?.value});}
+ function inquiryUrl(r){var q=new URLSearchParams({reception:r.course,reception_people:r.people||'',reception_format:r.format});if(r.menu_ids.length)q.set('reception_menus',r.menu_ids.join(','));if(r.budget_per_person)q.set('reception_budget',r.budget_per_person);if(r.request_note)q.set('reception_note',r.request_note);if(r.meal_time)q.set('reception_meal_time',r.meal_time);return '/inquiry/?'+q.toString()+'#reserve';}
+ function selectionHtml(r){return '<dl class="cf-selection"><dt>희망 구성 · 예산</dt><dd>'+esc(r.courseName)+'</dd><dt>제공 방식 · 인원</dt><dd>'+esc(r.formatName)+' · '+(r.people?r.people+'명':'인원 상담')+'</dd><dt>희망 메뉴</dt><dd>'+(r.menuNames.length?'<div class="cf-chips">'+r.menu_ids.map(function(id,i){return '<button type="button" class="cf-chip" data-menu-remove="'+id+'" aria-label="'+esc(r.menuNames[i])+' 희망 목록에서 빼기">'+esc(r.menuNames[i])+' ×</button>';}).join('')+'</div>':'메뉴 상담 후 결정 · <a href="#catalog" style="text-decoration:underline">메뉴 골라 보기 ↓</a>')+'</dd>'+(r.budget_per_person&&!C.isBudget(r.course)?'<dt>희망 1인 예산</dt><dd>'+C.won(r.budget_per_person)+' <small>(확정 가격 아님)</small></dd>':'')+(r.meal_time&&foodTime?'<dt>'+foodTime.label('reception')+'</dt><dd>'+esc(r.meal_time)+'</dd>':'')+(r.request_note?'<dt>추가 요청</dt><dd class="cf-selection-note">'+esc(r.request_note)+'</dd>':'')+'</dl>';}
  function paint(){
   choices.sync();var r=selection(),q=C.quote(people.value,format.value,course.value);
   people.setAttribute('aria-invalid',String(!r));budget.setAttribute('aria-invalid',String(budget.value!==''&&(!Number.isSafeInteger(Number(budget.value))||Number(budget.value)<1||Number(budget.value)>10000000)));
@@ -48,7 +49,7 @@
  window.addEventListener('pageshow',function(e){
   var navigation=window.performance&&window.performance.getEntriesByType('navigation')[0];
   if(!e.persisted&&(!navigation||navigation.type!=='back_forward'))return;
-  try{var r=C.selection(JSON.parse(sessionStorage.getItem(historyKey)||'null'));if(r){format.value=r.format;people.value=r.people||'';budget.value=r.budget_per_person||'';note.value=r.request_note||'';chosen=r.menu_ids.slice();choices.load(r.course);}}catch(error){}
+  try{var r=C.selection(JSON.parse(sessionStorage.getItem(historyKey)||'null'));if(r){format.value=r.format;people.value=r.people||'';budget.value=r.budget_per_person||'';note.value=r.request_note||'';if(time)time.value=r.meal_time||'';chosen=r.menu_ids.slice();choices.load(r.course);}}catch(error){}
   paint();menus();
  });
  choices.load(query.get('reception')||course.value);paint();menus();

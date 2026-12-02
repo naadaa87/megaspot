@@ -55,7 +55,7 @@
   values=values.filter(function(s){return names[s.kind]&&states[s.status];});if(!values.length)return;
   if(dot&&dot!==button)hideTip();dot=button;pinned=!!pin;button.setAttribute('aria-expanded','true');button.setAttribute('aria-describedby',tooltip.id);
   tooltip.setAttribute('role','dialog');tooltip.setAttribute('aria-label','식음료 진행 상태 및 변경');
-  tooltip.innerHTML='<strong>'+X.esc(button.dataset.foodCustomer||'식음료 진행 상태')+'</strong>'+values.map(function(s){return '<div><span>'+names[s.kind]+'</span><button type="button" class="cat-st cat-'+s.status+' cal-food-edit" data-service-target="'+X.esc(button.dataset.foodTarget+'/'+s.kind)+'" aria-haspopup="dialog" aria-label="'+names[s.kind]+' '+states[s.status]+' — 상태 변경">'+states[s.status]+' ⌄</button></div>';}).join('');
+  tooltip.innerHTML='<strong>'+X.esc(button.dataset.foodCustomer||'식음료 진행 상태')+'</strong>'+values.map(function(s){return '<div><span>'+names[s.kind]+(s.meal_time&&s.status!=='cancelled'?' · '+X.esc(s.meal_time)+' 시작':'')+'</span><button type="button" class="cat-st cat-'+s.status+' cal-food-edit" data-service-target="'+X.esc(button.dataset.foodTarget+'/'+s.kind)+'" aria-haspopup="dialog" aria-label="'+names[s.kind]+' '+states[s.status]+' — 상태 변경">'+states[s.status]+' ⌄</button></div>';}).join('');
   tooltip.hidden=false;place(tooltip,button);
  }
  document.addEventListener('click',function(e){

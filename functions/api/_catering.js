@@ -2,6 +2,7 @@
 // 금액은 assets/js/data/catering.js(고객 안내 판매가, 부가세 별도)를 tools/build_site.py 가 _catalog.js 로 옮긴 값을 씁니다.
 // 계산 방식은 assets/js/catering-calc.js 의 quote() 와 같습니다.
 import { CATERING } from './_catalog.js';
+import { foodTimeFields } from './_food_time.js';
 const won = n => (Math.round(n) || 0).toLocaleString('ko-KR') + '원';
 export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 바꾼 출장·세팅비 (없으면 기본값)
   const D = data; if (!D || !o) return null;
@@ -47,12 +48,15 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
 // 신청서에서 '출장뷔페도 함께 상담받기'를 체크한 경우에만 값을 남깁니다.
 export function cateringFrom(c,data) {
   if (!c || typeof c !== 'object' || Array.isArray(c) || !c.on) return null;
-  return cateringQuote(c,undefined,data);
+  const time = foodTimeFields(c);
+  const quote = time && cateringQuote(c,undefined,data);
+  return quote ? {...quote,...time} : null;
 }
 // 관리자 화면 '출장뷔페'에서 문의에 저장하는 구성 (출장·세팅비 조정과 메모 포함)
-export function cateringAdmin(c,data) {
+export function cateringAdmin(c,data,previous,original) {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return null;
-  const q = cateringQuote(c, c.fee,data); if (!q || q.requires_consultation) return null;
+  const time = foodTimeFields(c,previous,original);
+  const q = time && cateringQuote(c, c.fee,data); if (!q || q.requires_consultation) return null;
   q.note = String(c.note == null ? '' : c.note).slice(0, 300); q.by = 'admin';
-  return q;
+  return {...q,...time};
 }

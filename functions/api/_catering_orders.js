@@ -5,6 +5,7 @@
 import { json, err, str, isDate, now, uniqueRef, log, kstToday, spaceOk, readJson } from './_lib.js';
 import {readFoodPricing,foodPricingData} from './_food_pricing.js';
 import { cateringAdmin } from './_catering.js';
+import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
 import { batch } from './_admin_booking.js';
 import {updateFood,F,directFoodRevision,directRevisionStatement} from './_food_services.js';
 import {inquiryAmountSql} from './_amounts.js';
@@ -94,9 +95,9 @@ export async function cateringCounts(env) {
   };
 }
 // 예약·문의 행에 붙일 진행 건 요약 (SQL 조각) — b: bookings 별칭, i: inquiries 별칭
-export const ORDER_OF_BOOKING = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.booking_code = b.booking_code OR (b.inquiry_ref IS NOT NULL AND b.inquiry_ref <> '' AND co.inquiry_ref = b.inquiry_ref) ORDER BY co.id DESC LIMIT 1)";
-export const ORDER_OF_INQUIRY = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.inquiry_ref = i.ref ORDER BY co.id DESC LIMIT 1)";
-export function orderBrief(s) { const o = safe(s); return o && o.ref ? { ref: o.ref, status: o.status, status_label: CAT_STATUS[o.status] || o.status, total: o.total ?? null, people: o.people ?? null, summary: o.summary || '' } : null; }
+export const ORDER_OF_BOOKING = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'meal_time', co.meal_time, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.booking_code = b.booking_code OR (b.inquiry_ref IS NOT NULL AND b.inquiry_ref <> '' AND co.inquiry_ref = b.inquiry_ref) ORDER BY co.id DESC LIMIT 1)";
+export const ORDER_OF_INQUIRY = "(SELECT json_object('ref', co.ref, 'status', co.status, 'total', co.total, 'people', co.people, 'meal_time', co.meal_time, 'summary', json_extract(co.data, '$.summary')) FROM catering_orders co WHERE co.inquiry_ref = i.ref ORDER BY co.id DESC LIMIT 1)";
+export function orderBrief(s) { const o = safe(s); return o && o.ref ? { ref: o.ref, status: o.status, status_label: CAT_STATUS[o.status] || o.status, total: o.total ?? null, people: o.people ?? null, ...(o.meal_time?{meal_time:o.meal_time}:{}), summary: o.summary || '' } : null; }
 
 // 관리자 API — admin/[[path]].js 가 로그인 확인 뒤 부릅니다. 처리하지 않는 경로면 null.
 export async function cateringOrdersAdmin(request, env, path, method, url) {
@@ -200,16 +201,20 @@ async function saveOrder(env, d, cur, tg) {
     return err('취소·삭제된 예약이나 문의는 복원한 뒤 변경해 주세요.',409,'TARGET_CANCELLED');
   const date = has('date') ? str(d.date, 10) : (cur ? cur.event_date || '' : (b ? b.date : (i ? i.event_date || '' : '')));
   if (date && !isDate(date)) return err('행사일을 확인해 주세요.');
+  const inquiryData = safe(i?.data);
+  const previousTime = cur ? {meal_time:cur.meal_time || ''} : inquiryData.catering;
+  const time = foodTimeFields(d, previousTime, {meal_time:inquiryData.food_request?.catering?.time});
+  if (!time) return err(FOOD_TIME_ERROR);
   const o = {
     inquiry_ref: tg.inquiry_ref || (cur && cur.inquiry_ref) || '', booking_code: tg.booking_code || (cur && cur.booking_code) || '',
     space_id: spaceOk(has('space_id') ? d.space_id : (cur ? cur.space_id : (b ? b.space_id : (i ? i.space_id : '')))),
-    date, meal_time: has('meal_time') ? str(d.meal_time, 20) : (cur ? cur.meal_time || '' : ''),
+    date, meal_time: time.meal_time || '',
     customer: has('customer') && str(d.customer, 80) ? str(d.customer, 80) : (cur ? cur.customer : (i ? i.name : (b ? b.customer_name : ''))) || '(이름 없음)',
     phone: has('phone') ? str(d.phone, 30) : (cur ? cur.phone || '' : (i ? i.phone || '' : (b ? b.phone || '' : ''))),
     people: q.people || q.bill_people || null, status
   };
   const t = now(), statements=[];
-  const data = { ...q, confirmed_at: status === 'confirmed' ? ((prev && prev.confirmed_at) || t) : '' };
+  const data = { ...q, meal_time:o.meal_time, confirmed_at: status === 'confirmed' ? ((prev && prev.confirmed_at) || t) : '' };
   if(!o.inquiry_ref&&o.booking_code){
     const bk=await env.DB.prepare('SELECT amount FROM bookings WHERE booking_code=?').bind(o.booking_code).first();
     const include=status==='confirmed'||(d.include_in_booking===undefined?!!prev?.include_in_booking:!!d.include_in_booking);

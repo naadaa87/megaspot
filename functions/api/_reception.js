@@ -1,30 +1,35 @@
 // Use the very same calculator and fee bands as the public reception page.
 import C from '../../assets/js/reception-calc.js';
 import { str } from './_lib.js';
+import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
 
-export function receptionAdmin(value,data,previous) {
+export function receptionAdmin(value,data,previous,original) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const calc=data?C.create(data):C;
+  const time = foodTimeFields(value,previous,original);
+  if (!time) return null;
   const status = value.status || 'pending';
   if (!['pending', 'confirmed', 'cancelled'].includes(status)) return null;
   if(calc.isActive(value.course)&&!calc.compatible(value.course,value.format)){
     // Existing mixed-format quotes retain their agreed amount, but cannot be newly constructed.
-    if(previous&&previous.course===value.course&&previous.format===value.format&&(status==='cancelled'||Number(previous.people)===Number(value.people))){const preferences=calc.selection(value);if(!preferences)return null;return {...previous,removed:false,menu_ids:preferences.menu_ids,menuNames:preferences.menuNames,budget_per_person:preferences.budget_per_person,request_note:preferences.request_note,status,by:'admin',note:str(value.note,500)};}
+    if(previous&&previous.course===value.course&&previous.format===value.format&&(status==='cancelled'||Number(previous.people)===Number(value.people))){const preferences=calc.selection(value);if(!preferences)return null;return {...previous,...time,removed:false,menu_ids:preferences.menu_ids,menuNames:preferences.menuNames,budget_per_person:preferences.budget_per_person,request_note:preferences.request_note,status,by:'admin',note:str(value.note,500)};}
     return null;
   }
   const q = status === 'confirmed' ? calc.quote(value.people,value.format,value.course,value.unit_price) : calc.selection({...value,course:value.course===undefined?'classic':value.course});
   if (!q || (status === 'confirmed' && !q.ok)) return null;
   const selected=calc.selection(value);if(String(q.course).startsWith('cf-')&&!selected)return null;
-  return { ...q, ...(selected&&String(q.course).startsWith('cf-')?{menu_ids:selected.menu_ids,menuNames:selected.menuNames,budget_per_person:selected.budget_per_person,request_note:selected.request_note,provider:selected.provider,providerName:selected.providerName,catalog_version:selected.catalog_version}:{}), status, by: 'admin', note: str(value.note, 500), menuNote: selected?.menuNote||calc.data.menuNote,
+  return { ...q, ...time, ...(selected&&String(q.course).startsWith('cf-')?{menu_ids:selected.menu_ids,menuNames:selected.menuNames,budget_per_person:selected.budget_per_person,request_note:selected.request_note,provider:selected.provider,providerName:selected.providerName,catalog_version:selected.catalog_version}:{}), status, by: 'admin', note: str(value.note, 500), menuNote: selected?.menuNote||calc.data.menuNote,
     summary: q.total == null ? q.summary : `${q.courseName} ${q.people}명 · ${q.formatName} · 메뉴 ${calc.won(q.food)} + ${q.feeName} ${calc.won(q.fee)}`, tax_pending: false };
 }
 
-export function receptionExtra(extras,data,previous) {
+export function receptionExtra(extras,data,previous,original) {
   const rows = (Array.isArray(extras) ? extras : []).filter(x => x.kind === 'reception');
   if (!rows.length) return { amount: 0, reception: null };
   if (rows.length !== 1) return { error: '테이블·박스 케이터링은 견적에 한 번만 추가해 주세요.' };
   const raw=rows[0].reception,saved=previous?.reception,preserve=saved&&raw&&['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(k=>String(raw[k]??(k==='vat_excluded'?false:''))===String(saved[k]??(k==='vat_excluded'?false:'')))&&Number(rows[0].amount)===Number(saved.total);
-  const reception = preserve?{...saved,...C.forDocument(saved)}:receptionAdmin(raw,data,saved);
+  const time = foodTimeFields(raw,saved,original);
+  if (!time) return {error: FOOD_TIME_ERROR};
+  const reception = preserve?{...saved,...C.forDocument(saved),...time}:receptionAdmin(raw,data,saved,original);
   if (!reception || reception.status === 'cancelled' || Number(rows[0].amount) !== reception.total) return { error: '테이블·박스 케이터링의 구성과 금액을 다시 확인해 주세요.' };
   return { amount: reception.total, reception };
 }
@@ -36,7 +41,8 @@ export function receptionCustomer(value,data) {
   if(value&&calc.isManual(value.course))return null;
   if(calc.data.activeCatalog&&value&&value.course!=='all'&&(!calc.isActive(value.course)||!calc.compatible(value.course,value.format)))return null;
   const selection = calc.selection(value&&value.course==='all'?{...value,course:'cf-custom'}:value);
-  return selection ? { ...selection, by: 'customer', status: 'pending' } : null;
+  const time = foodTimeFields(value);
+  return selection && time ? { ...selection, ...time, by: 'customer', status: 'pending' } : null;
 }
 
 export function receptionDocument(data, amount) {
@@ -48,7 +54,7 @@ export function receptionDocument(data, amount) {
 }
 export function receptionChanged(data, next) {
   const previous = C.fromInquiry(data);
-  const keys = ['removed', 'course', 'unit_price', 'people', 'format', 'total', 'unitPrice', 'food', 'fee', 'supply', 'vat', 'vat_excluded', 'status', 'note', 'provider', 'menu_ids', 'budget_per_person', 'request_note'];
+  const keys = ['removed', 'course', 'unit_price', 'people', 'format', 'meal_time', 'total', 'unitPrice', 'food', 'fee', 'supply', 'vat', 'vat_excluded', 'status', 'note', 'provider', 'menu_ids', 'budget_per_person', 'request_note'];
   return !previous || keys.some(key => String(previous[key] ?? '') !== String(next[key] ?? ''));
 }
 export function withoutReceptionItems(items) {
