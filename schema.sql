@@ -185,6 +185,7 @@ CREATE TABLE IF NOT EXISTS payment_links (
  amount INTEGER NOT NULL CHECK(amount BETWEEN 1000 AND 100000000),
  event_date TEXT,space_id TEXT,headcount INTEGER,start_h INTEGER,end_h INTEGER,
  booking_code TEXT,booking_snapshot TEXT,
+ inquiry_ref TEXT,inquiry_snapshot TEXT,
  expires_at INTEGER NOT NULL,
  status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed')),
  order_oid TEXT UNIQUE,

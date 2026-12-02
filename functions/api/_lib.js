@@ -121,6 +121,8 @@ const MIGRATIONS = [
   'ALTER TABLE payapp_payments ADD COLUMN merchant_userid TEXT',
   'ALTER TABLE host_billing_pay ADD COLUMN merchant_userid TEXT',
   'ALTER TABLE transaction_notifications ADD COLUMN booking_snapshot TEXT',
+  'ALTER TABLE payment_links ADD COLUMN inquiry_ref TEXT',
+  'ALTER TABLE payment_links ADD COLUMN inquiry_snapshot TEXT',
   'ALTER TABLE bookings ADD COLUMN amount INTEGER',
   'ALTER TABLE bookings ADD COLUMN start_h INTEGER',
   'ALTER TABLE bookings ADD COLUMN end_h INTEGER',

@@ -1,18 +1,85 @@
 import {json,err,readJson,str,isDate,isEmail,now,kstToday,SPACES,randomToken,sha256,sameOrigin,log,clientIp,tooMany,hit} from './_lib.js';
 import {payappConfig,payappFeedbackConfig,requestPayment,payappUrl,equalSecret} from './_payapp.js';
 import {recordPayappRefund} from './_payapp_refunds.js';
-import {preserveLegacyPayments} from './_settlement.js';
+import {legacyPaymentSql,legacyHandledSql} from './_settlement.js';
+import {FOOD_SPACE} from './_food_booking.js';
 
 const SERVICES={rental:'대관비',catering:'출장뷔페',other:'기타 이용료'},PURPOSES={deposit:'예약금',balance:'잔금',full:'전액'};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const changes=r=>Number(r?.meta?.changes??r?.changes??0),parse=s=>{try{return JSON.parse(s||'{}')||{};}catch{return {};}};
 const snapshot=b=>JSON.stringify([b.booking_code,b.status,b.customer_name,b.phone,b.space_id,b.date,b.start_h,b.end_h,b.headcount,b.amount,b.inquiry_ref]);
 const snapshotSql=a=>`json_array(${a}.booking_code,${a}.status,${a}.customer_name,${a}.phone,${a}.space_id,${a}.date,${a}.start_h,${a}.end_h,${a}.headcount,${a}.amount,${a}.inquiry_ref)`;
+const OPEN_INQUIRIES="('문의 접수','조건 확인','견적 발송','결제 대기')";
+const BILLABLE_INQUIRIES="('문의 접수','조건 확인','견적 발송','결제 대기','예약 확정','이용 완료')";
+const BILLABLE_BOOKINGS="('confirmed','completed')";
+const phoneSql=column=>`REPLACE(REPLACE(COALESCE(${column},''),'-',''),' ','')`;
+const inquiryHours=key=>`json_extract(CASE WHEN json_valid(i.data) THEN i.data ELSE '{}' END,'$.${key}')`;
+const normalizedHour=key=>`CASE WHEN typeof(${inquiryHours(key)}) IN ('integer','real') THEN CAST(${inquiryHours(key)} AS REAL) END`;
+const inquirySnapshot=`json_array(i.ref,i.name,${phoneSql('i.phone')},i.space_id,i.event_date,i.headcount,${normalizedHour('start_h')},${normalizedHour('end_h')})`;
+const noOwner=`NOT EXISTS(SELECT 1 FROM inquiry_payment_owners p WHERE p.inquiry_ref=i.ref AND p.booking_code IS NOT NULL)`;
+const noBooking=`NOT EXISTS(SELECT 1 FROM bookings b WHERE b.inquiry_ref=i.ref AND b.status<>'cancelled') AND ${noOwner}`;
+const METADATA=['event_date','space_id','headcount','start_h','end_h'];
 const SELECT=`SELECT l.*,o.status AS order_status,o.buyer_phone,o.result_msg,p.merchant_userid,
  (SELECT COALESCE(SUM(amount),0) FROM payapp_refunds r WHERE r.oid=l.order_oid) AS refunded_amount
  FROM payment_links l LEFT JOIN orders o ON o.oid=l.order_oid LEFT JOIN payapp_payments p ON p.oid=l.order_oid`;
 const pending=()=>err('이미 요청한 결제의 결과를 확인하고 있습니다. 중복 결제하지 말고 잠시 후 다시 확인하거나 운영팀에 문의해 주세요.',409,'PAYMENT_PENDING');
+const inquiryChanged=(admin=false)=>err(admin?'문의 또는 연결 예약이 변경되었습니다. 검색 결과에서 문의를 다시 선택해 주세요.':'문의 또는 연결 예약이 변경되었습니다. 담당자에게 새 결제 링크를 요청해 주세요.',409,'INQUIRY_CHANGED');
 function text(value,max){return typeof value==='string'&&value.trim().length<=max?value.trim():'';}
+const optionalInt=(v,min,max)=>v==null||v===''?null:Number.isSafeInteger(v)&&v>=min&&v<=max?v:NaN;
+const hour=(v,min,max)=>v==null||v===''?null:typeof v==='number'&&Number.isFinite(v)&&Number.isInteger(v*2)&&v>=min&&v<=max?v:NaN;
+function eventDetails(row){
+ const start=hour(row.start_h,0,30.5),end=hour(row.end_h,0.5,31),time=Number.isFinite(start)&&Number.isFinite(end)&&end>start;
+ return {event_date:isDate(row.event_date)?row.event_date:null,space_id:Object.hasOwn(SPACES,row.space_id)?row.space_id:null,
+  headcount:optionalInt(row.headcount,1,10000)||null,start_h:time?start:null,end_h:time?end:null};
+}
+function linkDetails(d,source){
+ const stored=eventDetails(source);
+ return Object.fromEntries(METADATA.map(key=>[key,d[key]??stored[key]]));
+}
+function inquiryGuard(link,{unbooked=false}={}){
+ const statuses=unbooked?OPEN_INQUIRIES:BILLABLE_INQUIRIES;
+ return {sql:`EXISTS(SELECT 1 FROM inquiries i WHERE i.ref=? AND i.status IN ${statuses} AND ${inquirySnapshot}=?${unbooked?` AND ${noBooking}`:''})`,
+  args:[link.inquiry_ref,link.inquiry_snapshot]};
+}
+function bookingTarget(link){
+ if(link.service!=='rental')return null;
+ if(link.booking_code){
+  const conditions=[`b.booking_code=?`,`${snapshotSql('b')}=?`],args=[link.booking_code,link.booking_snapshot];
+  if(link.inquiry_ref){
+   const inquiry=inquiryGuard(link);
+   conditions.push(inquiry.sql,"(SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled')=1",
+    'NOT EXISTS(SELECT 1 FROM inquiry_payment_owners p WHERE p.inquiry_ref=b.inquiry_ref AND p.booking_code IS NOT NULL AND p.booking_code<>b.booking_code)');
+   args.push(...inquiry.args);
+  }
+  return {sql:`(SELECT b.booking_code FROM bookings b WHERE ${conditions.join(' AND ')})`,args};
+ }
+ if(!link.inquiry_ref||METADATA.some(key=>link[key]==null))return null;
+ // A reservation created after checkout can receive this payment only if it is the same engagement.
+ return {sql:`(SELECT b.booking_code FROM inquiries i JOIN bookings b ON b.inquiry_ref=i.ref
+  WHERE i.ref=? AND i.status IN ${BILLABLE_INQUIRIES} AND ${inquirySnapshot}=? AND b.status IN ${BILLABLE_BOOKINGS}
+   AND b.customer_name IS i.name AND ${phoneSql('b.phone')}=${phoneSql('i.phone')}
+   AND b.date=? AND b.space_id=? AND b.headcount=? AND b.start_h=? AND b.end_h=?
+   AND (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=i.ref AND other.status<>'cancelled')=1
+   AND NOT EXISTS(SELECT 1 FROM inquiry_payment_owners p WHERE p.inquiry_ref=i.ref AND p.booking_code IS NOT NULL AND p.booking_code<>b.booking_code))`,
+  args:[link.inquiry_ref,link.inquiry_snapshot,...METADATA.map(key=>link[key])]};
+}
+async function inquiryTargets(env,request){
+ const q=str(new URL(request.url).searchParams.get('q'),60).toLowerCase(),digits=q.replace(/[-\s]/g,'');
+ const byPhone=/^\d{3,}$/.test(digits);
+ const search=q?`AND (instr(lower(i.ref),?)>0 OR instr(lower(COALESCE(i.name,'')),?)>0 OR instr(lower(COALESCE(i.event_date,'')),?)>0${byPhone?` OR instr(${phoneSql('i.phone')},?)>0`:''})`:'';
+ const args=q?[q,q,q,...(byPhone?[digits]:[])]:[];
+ const {results}=await env.DB.prepare(`WITH active_bookings AS (
+   SELECT inquiry_ref,COUNT(*) AS count,MAX(id) AS booking_id FROM bookings WHERE inquiry_ref IS NOT NULL AND status<>'cancelled' GROUP BY inquiry_ref
+  ) SELECT i.ref,i.name,i.phone,i.status,i.space_id AS inquiry_space_id,COALESCE(b.date,i.event_date) AS event_date,
+  COALESCE(b.space_id,i.space_id) AS space_id,CASE WHEN b.id IS NULL THEN i.headcount ELSE b.headcount END AS headcount,
+  CASE WHEN b.id IS NULL THEN ${inquiryHours('start_h')} ELSE b.start_h END AS start_h,
+  CASE WHEN b.id IS NULL THEN ${inquiryHours('end_h')} ELSE b.end_h END AS end_h,b.booking_code
+  FROM inquiries i LEFT JOIN active_bookings active ON active.inquiry_ref=i.ref LEFT JOIN bookings b ON active.count=1 AND b.id=active.booking_id
+  WHERE i.status IN ${BILLABLE_INQUIRIES} AND ((i.status IN ${OPEN_INQUIRIES} AND active.count IS NULL AND ${noOwner}) OR b.status IN ${BILLABLE_BOOKINGS}) ${search}
+  ORDER BY i.created_at DESC,i.id DESC LIMIT 40`).bind(...args).all();
+ return json({ok:true,items:(results||[]).map(row=>({ref:row.ref,name:row.name,phone_last4:String(row.phone||'').replace(/\D/g,'').slice(-4),
+  ...eventDetails(row),status:row.status,booking_code:row.booking_code,food_only:row.space_id===FOOD_SPACE||row.inquiry_space_id===FOOD_SPACE}))});
+}
 function status(row){
  if(row.order_status==='paid')return 'paid';if(row.order_status==='refunded')return 'refunded';
  if(row.order_oid)return ['requesting','requested'].includes(row.attempt_state)&&['created','pending'].includes(row.order_status)?'processing':'attention';
@@ -26,7 +93,11 @@ function view(env,row,request,admin=false){
   booking_code:row.booking_code,expires_at:row.expires_at,created_at:row.created_at,status:state,state,oid:row.order_oid,order_oid:row.order_oid,order_status:row.order_status,
   refunded_amount:Math.min(row.amount,row.refunded_amount||0),payment_enabled:paymentEnabled(env,row),can_close:state==='open'&&!row.order_oid,
   needs_review:row.order_status==='paid'&&String(row.result_msg||'').includes('확인 필요')};
- if(admin)out.url=originFor(env,request)+'/payment/?link='+row.token;
+ if(admin){
+  out.url=originFor(env,request)+'/payment/?link='+row.token;
+  out.inquiry_ref=row.inquiry_ref||null;
+  if(row.order_status==='refunded'&&String(row.result_msg||'').includes('확인 필요'))out.needs_review=true;
+ }
  return out;
 }
 function normalize(d){
@@ -36,18 +107,19 @@ function normalize(d){
  if(!title||/[\r\n\u0000-\u001f]/.test(title)||/(?:\b[a-z][a-z\d+.-]*:|www\.)/i.test(title))return {error:'결제명은 링크 주소 없이 100자 이내로 입력해 주세요.'};
  if(!description||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(description))return {error:'고객에게 표시할 상세 설명을 3,000자 이내로 입력해 주세요.'};
  if(!Number.isSafeInteger(d.amount)||d.amount<1000||d.amount>100000000)return {error:'결제 금액은 1,000원부터 100,000,000원 사이의 정수로 입력해 주세요.'};
- const event_date=d.event_date||null,space_id=d.space_id||null,booking_code=d.booking_code||null,expires_on=d.expires_on||null;
+ const event_date=d.event_date||null,space_id=d.space_id||null,booking_code=d.booking_code||null,expires_on=d.expires_on||null,inquiry_ref=d.inquiry_ref||null;
  if(event_date&&!isDate(event_date))return {error:'이용일을 확인해 주세요.'};
  if(space_id&&!Object.hasOwn(SPACES,space_id))return {error:'메가스팟 건대 1호 또는 2호를 선택해 주세요.'};
  if(booking_code&&!/^[A-Z0-9-]{1,40}$/.test(booking_code))return {error:'연결할 예약번호를 확인해 주세요.'};
- const optionalInt=(v,min,max)=>v==null||v===''?null:Number.isSafeInteger(v)&&v>=min&&v<=max?v:NaN;
- const hour=(v,min,max)=>v==null||v===''?null:typeof v==='number'&&Number.isFinite(v)&&Number.isInteger(v*2)&&v>=min&&v<=max?v:NaN;
+ if(inquiry_ref&&(typeof inquiry_ref!=='string'||!/^[A-Z0-9-]{1,40}$/.test(inquiry_ref)))return {error:'연결할 문의를 다시 선택해 주세요.'};
+ if(inquiry_ref&&booking_code)return {error:'문의와 예약번호 중 한 가지를 선택해 주세요.'};
  const headcount=optionalInt(d.headcount,1,10000),start_h=hour(d.start_h,0,30.5),end_h=hour(d.end_h,0.5,31);
  if([headcount,start_h,end_h].some(Number.isNaN)||(start_h==null)!==(end_h==null)||(start_h!=null&&end_h<=start_h))return {error:'인원과 이용 시작·종료 시간을 확인해 주세요.'};
  if(expires_on&&!isDate(expires_on))return {error:'링크 사용 기한을 확인해 주세요.'};
- return {request_id:d.request_id.toLowerCase(),service:d.service,purpose:d.purpose,title,description,amount:d.amount,event_date,space_id,headcount,start_h,end_h,booking_code,expires_on};
+ return {request_id:d.request_id.toLowerCase(),service:d.service,purpose:d.purpose,title,description,amount:d.amount,event_date,space_id,headcount,start_h,end_h,booking_code,expires_on,...(inquiry_ref?{inquiry_ref}:{})};
 }
 export async function paymentLinksAdmin({env,request,path,method}){
+ if(path==='payment-links/inquiries'&&method==='GET')return inquiryTargets(env,request);
  if(path==='payment-links'&&method==='GET'){
   const rows=await env.DB.prepare(SELECT+' ORDER BY l.created_at DESC,l.id DESC LIMIT 200').all(),C=payappConfig(env);
   return json({ok:true,items:(rows.results||[]).map(row=>view(env,row,request,true)),payment:{enabled:C.live,configured:C.configured}});
@@ -57,17 +129,32 @@ export async function paymentLinksAdmin({env,request,path,method}){
   const fingerprint=JSON.stringify(d),old=await env.DB.prepare(SELECT+' WHERE l.request_id=?').bind(d.request_id).first();
   if(old)return old.request_fingerprint===fingerprint?json({ok:true,duplicate:true,link:view(env,old,request,true)}):err('다른 내용의 결제 링크에 사용한 요청번호입니다. 새로 만들어 주세요.',409,'LINK_CONFLICT');
   if(d.expires_on&&(d.expires_on<kstToday()||d.expires_on>kstToday(90)))return err('링크 사용 기한은 오늘부터 90일 이내로 선택해 주세요.');
-  let b=null;if(d.booking_code){b=await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(d.booking_code).first();
+  let inquiry=null,b=null;
+  if(d.inquiry_ref){
+   inquiry=await env.DB.prepare(`SELECT i.*,${inquiryHours('start_h')} AS start_h,${inquiryHours('end_h')} AS end_h,${inquirySnapshot} AS snapshot,
+    (${noBooking}) AS unbooked FROM inquiries i WHERE i.ref=? AND i.status IN ${BILLABLE_INQUIRIES}`).bind(d.inquiry_ref).first();
+   if(!inquiry)return inquiryChanged(true);
+   const {results}=await env.DB.prepare("SELECT * FROM bookings WHERE inquiry_ref=? AND status<>'cancelled' LIMIT 2").bind(d.inquiry_ref).all();
+   if(results?.length===1&&['confirmed','completed'].includes(results[0].status))b=results[0];
+   else if(results?.length||!inquiry.unbooked||!['문의 접수','조건 확인','견적 발송','결제 대기'].includes(inquiry.status))return inquiryChanged(true);
+  }else if(d.booking_code){b=await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(d.booking_code).first();
    if(!b||!['confirmed','completed'].includes(b.status))return err('확정 또는 이용 완료된 예약번호를 확인해 주세요.',409,'BOOKING_CHANGED');
-   if(d.service==='rental'&&(!Object.hasOwn(SPACES,b.space_id)||['event_date','space_id','headcount','start_h','end_h'].some(k=>d[k]!=null&&d[k]!==b[k==='event_date'?'date':k])))return err('연결 예약의 공간·날짜·인원·시간과 입력 내용을 맞춰 주세요.',409,'BOOKING_CHANGED');
+  }
+  if(d.service==='rental'&&inquiry?.space_id===FOOD_SPACE)return err('식음료 단독 문의는 출장뷔페 또는 기타 이용료로 결제 링크를 만들어 주세요.',400,'INVALID_SERVICE');
+  if(d.service==='rental'&&b&&(!Object.hasOwn(SPACES,b.space_id)||METADATA.some(k=>d[k]!=null&&d[k]!==b[k==='event_date'?'date':k])))return err('연결 예약의 공간·날짜·인원·시간과 입력 내용을 맞춰 주세요.',409,'BOOKING_CHANGED');
+  if(d.service==='rental'&&inquiry&&!b){
+   const stored=eventDetails(inquiry);
+   if(METADATA.some(key=>stored[key]!=null&&d[key]!=null&&d[key]!==stored[key]))return err('문의의 공간·날짜·인원·시간을 확인한 뒤 다시 선택해 주세요.',409,'INQUIRY_CHANGED');
   }
   const id=crypto.randomUUID(),token=randomToken(),at=now(),expires=Date.parse((d.expires_on||kstToday(7))+'T23:59:59.999+09:00');
-  const details=d.service==='rental'&&b?{event_date:d.event_date||b.date,space_id:d.space_id||b.space_id,headcount:d.headcount??b.headcount,start_h:d.start_h??b.start_h,end_h:d.end_h??b.end_h}:d;
-  await env.DB.prepare(`INSERT OR IGNORE INTO payment_links(id,request_id,request_fingerprint,token,token_hash,service,purpose,title,description,amount,event_date,space_id,headcount,start_h,end_h,booking_code,booking_snapshot,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-   .bind(id,d.request_id,fingerprint,token,await sha256(token),d.service,d.purpose,d.title,d.description,d.amount,details.event_date,details.space_id,details.headcount,details.start_h,details.end_h,d.booking_code,b?snapshot(b):null,expires,at,at).run();
+  const details=inquiry?linkDetails(d,b?{...b,event_date:b.date}:inquiry):d.service==='rental'&&b?
+   Object.fromEntries(METADATA.map(key=>[key,d[key]??b[key==='event_date'?'date':key]])):d;
+  const bookingCode=b?.booking_code||null;
+  await env.DB.prepare(`INSERT OR IGNORE INTO payment_links(id,request_id,request_fingerprint,token,token_hash,service,purpose,title,description,amount,event_date,space_id,headcount,start_h,end_h,booking_code,booking_snapshot,inquiry_ref,inquiry_snapshot,expires_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+   .bind(id,d.request_id,fingerprint,token,await sha256(token),d.service,d.purpose,d.title,d.description,d.amount,details.event_date,details.space_id,details.headcount,details.start_h,details.end_h,bookingCode,b?snapshot(b):null,inquiry?.ref||null,inquiry?.snapshot||null,expires,at,at).run();
   const saved=await env.DB.prepare(SELECT+' WHERE l.request_id=?').bind(d.request_id).first();
   if(!saved||saved.request_fingerprint!==fingerprint)return err('다른 내용의 링크가 먼저 만들어졌습니다.',409,'LINK_CONFLICT');
-  if(saved.id===id)await log(env,'payment_link.created',id,'admin',{service:d.service,purpose:d.purpose,amount:d.amount,booking_code:d.booking_code});
+  if(saved.id===id)await log(env,'payment_link.created',id,'admin',{service:d.service,purpose:d.purpose,amount:d.amount,booking_code:bookingCode,inquiry_ref:inquiry?.ref||null});
   return json({ok:true,link:view(env,saved,request,true)});
  }
  const close=path.match(/^payment-links\/([0-9a-f-]{36})\/close$/i);
@@ -99,12 +186,17 @@ export async function paymentLinksPublic({env,request,params}){
  }
  if(status(row)!=='open')return err('사용 기한이 지났거나 종료된 결제 링크입니다. 담당자에게 문의해 주세요.',409,'LINK_UNAVAILABLE');
  const C=payappConfig(env);if(!C.live)return err('온라인 결제를 준비 중입니다. 담당자에게 문의해 주세요.',503,'PAYMENT_UNAVAILABLE');
- if(row.service==='rental'&&row.booking_code){const b=await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(row.booking_code).first();if(!b||snapshot(b)!==row.booking_snapshot)return err('연결 예약이 변경되었습니다. 담당자에게 새 결제 링크를 요청해 주세요.',409,'BOOKING_CHANGED');}
+ const booking=bookingTarget(row);
+ const inquiry=!row.booking_code&&row.service==='rental'&&row.inquiry_ref?inquiryGuard(row,{unbooked:true}):null;
+ const eligibility=[...(booking?[{sql:booking.sql+' IS NOT NULL',args:booking.args}]:[]),...(inquiry?[inquiry]:[])];
+ const target=eligibility.length?{sql:'('+eligibility.map(x=>x.sql).join(' OR ')+')',args:eligibility.flatMap(x=>x.args)}:null;
+ if(target&&!(await env.DB.prepare(`SELECT ${target.sql} AS eligible`).bind(...target.args).first())?.eligible){
+  return row.inquiry_ref?inquiryChanged():err('연결 예약이 변경되었습니다. 담당자에게 새 결제 링크를 요청해 주세요.',409,'BOOKING_CHANGED');
+ }
  const oid='MS'+new Date(Date.now()+9*36e5).toISOString().replace(/[-:T]/g,'').slice(0,14)+(await sha256(randomToken())).slice(0,6).toUpperCase(),nonce=randomToken(),at=now();
  const data=JSON.stringify({kind:'admin_payment_link',payment_link_id:row.id,service:row.service,purpose:row.purpose,description:row.description,provider:'payapp',lines:[{id:row.service,label:row.title,desc:row.description,amount:row.amount,qty:1}]});
- const bookingGuard=row.service==='rental'&&row.booking_code?` AND EXISTS(SELECT 1 FROM bookings b WHERE b.booking_code=? AND ${snapshotSql('b')}=?)`:'';
  const claimed=await env.DB.batch([
-  env.DB.prepare("UPDATE payment_links SET order_oid=?,attempt_state='requesting',updated_at=? WHERE id=? AND status='open' AND order_oid IS NULL AND expires_at>?"+bookingGuard).bind(oid,at,row.id,Date.now(),...(bookingGuard?[row.booking_code,row.booking_snapshot]:[])),
+  env.DB.prepare("UPDATE payment_links SET order_oid=?,attempt_state='requesting',updated_at=? WHERE id=? AND status='open' AND order_oid IS NULL AND expires_at>?"+(target?` AND ${target.sql}`:'')).bind(oid,at,row.id,Date.now(),...(target?.args||[])),
   env.DB.prepare(`INSERT INTO orders(oid,product_id,title,event_date,people,price,buyer_name,buyer_phone,buyer_email,data,status,test,created_at) SELECT ?,'admin-payment-'||service,title,event_date,headcount,amount,?,?,?,?,'created',0,? FROM payment_links WHERE id=? AND order_oid=?`).bind(oid,name,phone,email,data,at,row.id,oid),
   env.DB.prepare('INSERT INTO payapp_payments(oid,nonce,merchant_userid,created_at) SELECT oid,?,?,? FROM orders WHERE oid=?').bind(nonce,C.userid,at,oid)
  ]);
@@ -127,26 +219,37 @@ export async function paymentLinkFeedback(env,row,f,partial){
  const data=parse(row.data),link=await env.DB.prepare('SELECT * FROM payment_links WHERE id=? AND order_oid=?').bind(data.payment_link_id||'',row.oid).first();
  if(!link||link.amount!==row.price||link.service!==data.service||link.purpose!==data.purpose)return new Response('FAIL',{status:400});
  const state=f.pay_state,at=now(),sql=(q,...v)=>env.DB.prepare(q).bind(...v);
- const b=link.service==='rental'&&link.booking_code?await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(link.booking_code).first():null;
- const bookingCode=b&&snapshot(b)===link.booking_snapshot?b.booking_code:null;
  if(state==='4'){
   if(!['created','pending','cancelled','failed'].includes(row.status))return new Response('SUCCESS');
-  if(bookingCode)await preserveLegacyPayments(env);
-  const token=randomToken(),guard=`EXISTS(SELECT 1 FROM payment_links WHERE id=? AND event_token=?)`;
-  const bookingMatch=bookingCode?`EXISTS(SELECT 1 FROM bookings b WHERE b.booking_code=? AND ${snapshotSql('b')}=?)`:'0';
+  const token=randomToken(),guardArgs=[link.id,token],guard=`EXISTS(SELECT 1 FROM payment_links WHERE id=? AND event_token=?)`;
+  const booking=bookingTarget(link),bookingSql=booking?.sql||'NULL',bookingArgs=booking?.args||[];
+  const reviewTarget=link.service==='rental'&&(link.booking_code?'예약':link.inquiry_ref?'문의':null);
+  const inquiry=link.service==='rental'&&!link.booking_code&&link.inquiry_ref?inquiryGuard(link,{unbooked:true}):null;
   await env.DB.batch([
    sql("UPDATE payment_links SET attempt_state='settled',event_token=?,updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM orders WHERE oid=? AND status IN ('created','pending','cancelled','failed'))",token,at,link.id,row.oid),
-   sql(`UPDATE orders SET status='paid',tid=?,pay_method=?,appl_at=?,booking_code=CASE WHEN ${bookingMatch} THEN ? ELSE NULL END,paid_at=?,result_msg=?,updated_at=? WHERE oid=? AND status IN ('created','pending','cancelled','failed') AND ${guard}`,row.payapp_no,'PayApp:'+(f.pay_type||''),(f.pay_date||at).slice(0,30),...(bookingCode?[bookingCode,link.booking_snapshot]:[]),bookingCode,at,['cancelled','failed'].includes(row.status)?'승인 완료 · 이전 취소·거절 상태 확인 필요':link.service==='rental'&&link.booking_code&&!bookingCode?'승인 완료 · 연결 예약 확인 필요':'승인 완료',at,row.oid,link.id,token),
-   sql(`UPDATE orders SET result_msg='승인 완료 · 연결 예약 확인 필요' WHERE oid=? AND booking_code IS NULL AND ? IS NOT NULL AND ${guard}`,row.oid,link.service==='rental'?link.booking_code:null,link.id,token),
-   sql(`UPDATE bookings SET confirm_doc=NULL,updated_at=? WHERE booking_code=(SELECT booking_code FROM orders WHERE oid=?) AND ${guard}`,at,row.oid,link.id,token),
-   sql(`INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT 'order.paid',?,'payapp','담당자 결제 링크 승인',? WHERE ${guard}`,row.oid,at,link.id,token)
+   ...(booking?[
+    sql(`${legacyPaymentSql()} WHERE booking_code=${bookingSql} AND ${guard}`,...bookingArgs,...guardArgs),
+    sql(`${legacyHandledSql()} AND booking_code=${bookingSql} AND ${guard}`,...bookingArgs,...guardArgs)
+   ]:[]),
+   sql(`UPDATE orders SET status='paid',tid=?,pay_method=?,appl_at=?,booking_code=${bookingSql},
+    inquiry_ref=${inquiry?`CASE WHEN ${inquiry.sql} THEN ? ELSE NULL END`:'NULL'},paid_at=?,result_msg=?,updated_at=?
+    WHERE oid=? AND status IN ('created','pending','cancelled','failed') AND ${guard}`,
+   row.payapp_no,'PayApp:'+(f.pay_type||''),(f.pay_date||at).slice(0,30),...bookingArgs,...(inquiry?[...inquiry.args,link.inquiry_ref]:[]),at,
+   ['cancelled','failed'].includes(row.status)?'승인 완료 · 이전 취소·거절 상태 확인 필요':'승인 완료',at,row.oid,...guardArgs),
+   ...(inquiry?[sql(`INSERT OR IGNORE INTO inquiry_payment_owners(inquiry_ref,ledger_code,created_at)
+    SELECT inquiry_ref,'inquiry:'||inquiry_ref,? FROM orders WHERE oid=? AND inquiry_ref IS NOT NULL AND booking_code IS NULL AND ${guard}`,at,row.oid,...guardArgs)]:[]),
+   ...(reviewTarget?[sql(`UPDATE orders SET result_msg=? WHERE oid=? AND booking_code IS NULL AND inquiry_ref IS NULL AND ${guard}`,
+    '승인 완료 · 연결 '+reviewTarget+' 확인 필요',row.oid,...guardArgs)]:[]),
+   sql(`UPDATE bookings SET confirm_doc=NULL,updated_at=? WHERE booking_code=(SELECT booking_code FROM orders WHERE oid=?) AND ${guard}`,at,row.oid,...guardArgs),
+   sql(`INSERT INTO event_log(kind,ref,actor,detail,created_at) SELECT 'order.paid',?,'payapp','담당자 결제 링크 승인',? WHERE ${guard}`,row.oid,at,...guardArgs)
   ]);
  }else if(['9','64','70','71'].includes(state)){
   if(partial&&(!/^\d+$/.test(f.price||'')||Number(f.price)<=0||Number(f.price)>row.price||f.mul_no===row.payapp_no))return new Response('FAIL',{status:400});
   // A refund arriving before its approval never establishes a new reservation association.
   const result=await recordPayappRefund(env,row,f,partial);if(!result.ok)return new Response('FAIL',{status:400});
   await sql("UPDATE orders SET tid=COALESCE(tid,?),pay_method=COALESCE(pay_method,?),appl_at=COALESCE(appl_at,?) WHERE oid=? AND status IN ('paid','refunded')",row.payapp_no,'PayApp:'+(f.pay_type||''),(f.pay_date||at).slice(0,30),row.oid).run();
-  if(link.service==='rental'&&link.booking_code&&!row.booking_code)await sql("UPDATE orders SET result_msg=result_msg||' · 연결 예약 확인 필요' WHERE oid=? AND result_msg NOT LIKE '%연결 예약 확인 필요%'",row.oid).run();
+  const reviewTarget=link.service==='rental'&&(link.booking_code?'예약':link.inquiry_ref?'문의':null);
+  if(reviewTarget)await sql("UPDATE orders SET result_msg=result_msg||? WHERE oid=? AND booking_code IS NULL AND inquiry_ref IS NULL AND result_msg NOT LIKE '%연결 % 확인 필요%'",' · 연결 '+reviewTarget+' 확인 필요',row.oid).run();
   await sql("UPDATE payment_links SET attempt_state='settled',updated_at=? WHERE id=?",at,link.id).run();
  }else if(['8','16','31','32'].includes(state)){
   await sql("UPDATE orders SET status='cancelled',result_msg='결제 요청 취소',updated_at=? WHERE oid=? AND status IN ('created','pending')",at,row.oid).run();
