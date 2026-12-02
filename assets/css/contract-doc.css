@@ -44,3 +44,6 @@
 .cdoc-items li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;font-size:.95em}
 .cdoc-items li span:first-child::before{content:'· '}
 .cdoc-items li span:last-child{white-space:nowrap;text-align:right}
+
+/* 견적서용 공통 인쇄 규칙이 고객 계약서의 본문까지 감추지 않도록 합니다. */
+@media print{body.page-contract > #main{display:block!important}}
