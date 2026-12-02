@@ -299,23 +299,12 @@
 
   /* =====================================================================
      예약/견적 문의 (계산기 + 예약 신청을 한 화면에)
-     ① 시간(패키지 버튼 포함) → ② 이용일 → ③ 인원 → (선택) 옵션 → 금액 → 예약신청하기 → 이름·연락처 → 접수
+     ① 이용일·이용 시간(패키지 포함) → ② 인원 → (선택) 옵션 → 금액 → 예약신청하기 → 이름·연락처 → 접수
      ===================================================================== */
   function defaultDate(){ var d = E.addDays(E.todayIso(), 14); return D.opening && D.opening > d ? D.opening : d; }   // 오픈 전 공간은 오픈일이 기본 이용일
   function hourOpts(from, to, val){ var o = ''; for (var h = from; h <= to; h++) o += '<option value="' + h + '"' + (h === val ? ' selected' : '') + '>' + esc(E.hourLabel(h)) + '</option>'; return o; }
   function purLabel(id){ var p = PUR.filter(function(x){ return x.id === id; })[0]; return p ? p.label : (id === 'other' ? '기타' : ''); }
   function minDate(){ var t = E.todayIso(); return D.opening && D.opening > t ? D.opening : t; }   // 오픈 전 공간은 오픈일부터
-  function quickDates(){
-    var out = [], today = E.parse(minDate());
-    function next(dow, minDays){ var d = new Date(today); d.setDate(d.getDate() + (minDays || 0)); while (d.getDay() !== dow) d.setDate(d.getDate() + 1); return E.iso(d); }
-    out.push({ label: '이번 주 토', iso: next(6, 1) });
-    out.push({ label: '다음 주 금', iso: next(5, 8) });
-    out.push({ label: '다음 주 토', iso: next(6, 8) });
-    out.push({ label: '다음 주 일', iso: next(0, 8) });
-    var seen = {}; out = out.filter(function(q){ if (seen[q.iso]) return false; seen[q.iso] = 1; return true; });
-    return out.sort(function(a, b){ return a.iso < b.iso ? -1 : 1; });
-  }
-
   function renderEstimator(el, cfg){
     stopMiniSummary(el);
     cfg = cfg || {};
@@ -344,23 +333,22 @@
 
     el.innerHTML = ''
       + '<div class="rv"><div class="rv-form">'
-      + '<div class="rv-head"><div><div class="eyebrow">Reserve</div><h3>예약/견적 문의</h3></div><p class="small muted">시간 · 날짜 · 인원만 고르면 금액이 바로 나옵니다. 그대로 예약을 신청하면 담당자가 일정을 확인하고 결제를 안내해 드립니다.</p></div>'
+      + '<div class="rv-head"><div><div class="eyebrow">Reserve</div><h3>예약/견적 문의</h3></div><p class="small muted">날짜 · 시간 · 인원만 고르면 금액이 바로 나옵니다. 그대로 예약을 신청하면 담당자가 일정을 확인하고 결제를 안내해 드립니다.</p></div>'
       + (retiredLink ? '<p class="plan-attention hint" role="status">종일 대관 할인 접수가 종료되었습니다. 현재 이용 가능한 시간이나 패키지를 선택해 주세요.</p>' : '')
-      // ① 시간
-      + '<section class="rv-step"><h4><span>1</span>이용 시간</h4>'
-      + '<div class="rv-time"><div class="f"><label for="' + pid + '-start">시작</label><select class="select" id="' + pid + '-start" name="start">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
-      + '<div class="rv-arrow" aria-hidden="true">→</div>'
-      + '<div class="f"><label for="' + pid + '-end">종료</label><select class="select" id="' + pid + '-end" name="end">' + hourOpts(D.openFrom + 1, D.openTo, st.end) + '</select></div>'
-      + '<div class="rv-hours" data-out="hours"></div></div>'
+      // ① 이용일·시간
+      + '<section class="rv-step"><h4><span>1</span>이용일·이용 시간</h4>'
+      + '<p class="rv-schedule-note" id="' + pid + '-time-note"><strong>세팅·철수 시간까지 포함해</strong> 이용 시간을 선택해 주세요.</p>'
+      + '<div class="rv-schedule-fields">'
+      + '<div class="f"><label for="' + pid + '-date">이용일</label><input class="input" type="date" id="' + pid + '-date" name="date" value="' + esc(st.date) + '" min="' + minDate() + '"></div>'
+      + '<div class="f"><label for="' + pid + '-start">시작 시간</label><select class="select" id="' + pid + '-start" name="start" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
+      + '<div class="f"><label for="' + pid + '-end">종료 시간</label><select class="select" id="' + pid + '-end" name="end" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom + 1, D.openTo, st.end) + '</select></div></div>'
+      + '<div class="rv-schedule-meta"><div class="est-daytag" data-out="daytag"></div><div class="rv-hours" data-out="hours"></div></div>'
       + '<div class="rv-pkg-head"><b>패키지도 가능합니다.</b> <span class="muted">시간을 묶으면 ' + Math.floor(minPkgPct()) + '% 이상 저렴합니다. 누르면 시간이 자동으로 들어갑니다.</span></div>'
       + '<div class="slot-pick" data-out="pkgs">' + D.packages.map(function(p){ return '<button type="button" class="slot-btn" data-pkg="' + p.id + '" aria-pressed="false"><b>' + esc(p.label) + '</b><span>' + esc(p.time) + ' · ' + p.hours + '시간</span><em data-out="pkg-' + p.id + '"></em></button>'; }).join('') + '</div>'
-      + '<p class="hint mt-1">준비·정리 시간까지 넣어 잡아 주세요. 새벽 ' + esc(E.hourLabel(D.openFrom)) + '부터 다음 날 ' + esc(E.hourLabel(D.openTo).replace('다음 날 ', '')) + '까지 1시간 단위입니다.' + (D.dawn ? ' ' + esc(D.dawn.note) : '') + ' 조찬 모임은 따로 연락 주시면 추가 협찬·할인을 안내해 드립니다.</p></section>'
-      // ② 날짜
-      + '<section class="rv-step"><h4><span>2</span>이용일</h4>'
-      + '<div class="est-row"><div class="f" style="flex:0 1 220px"><label for="' + pid + '-date" class="sr-only">이용일</label><input class="input" type="date" id="' + pid + '-date" name="date" value="' + esc(st.date) + '" min="' + minDate() + '"></div><div class="est-daytag" data-out="daytag"></div></div>'
-      + '<div class="pick mt-2" data-out="date-pick">' + quickDates().map(function(q){ return '<button type="button" data-d="' + q.iso + '">' + esc(q.label) + '<small>' + esc(E.kdate(q.iso)) + '</small></button>'; }).join('') + '</div><button type="button" class="btn btn-light rc-open-button" data-act="calendar" aria-haspopup="dialog">예약 달력 보기 →</button><section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
-      // ③ 인원
-      + '<section class="rv-step"><h4><span>3</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + ' · 최대 ' + D.people.max + '명</em></h4>'
+      + '<p class="hint mt-1">새벽 ' + esc(E.hourLabel(D.openFrom)) + '부터 다음 날 ' + esc(E.hourLabel(D.openTo).replace('다음 날 ', '')) + '까지 1시간 단위입니다.' + (D.dawn ? ' ' + esc(D.dawn.note) : '') + ' 조찬 모임은 따로 연락 주시면 추가 협찬·할인을 안내해 드립니다.</p>'
+      + '<button type="button" class="btn btn-light rc-open-button" data-act="calendar" aria-haspopup="dialog">예약 달력 보기 →</button><section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
+      // ② 인원
+      + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + ' · 최대 ' + D.people.max + '명</em></h4>'
       + '<div class="est-row"><div class="f" style="flex:0 1 140px"><label for="' + pid + '-people" class="sr-only">인원</label><input class="input" type="number" inputmode="numeric" id="' + pid + '-people" name="people" min="1" max="' + D.people.max + '" value="' + st.people + '"></div>'
       + '<div class="pick" data-out="people-pick">' + (D.people.picks || [20, 30, 50, 100, 150, 200]).map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div></section>'
       // 옵션 (접힘)
@@ -492,7 +480,6 @@
       var pb = out('people-base'); if (pb) pb.textContent = (r.peak && r.peopleBase > D.people.base ? r.peak.seasonLabel + ' 기준 ' + r.peopleBase + '명 포함' : '기준 ' + r.peopleBase + '명 포함') + ' · ' + (r.peopleBase + 1) + '명째부터 1명당 ' + man(D.people.extra) + ' · 최대 ' + D.people.max + '명';
       out('hours').innerHTML = '<b>' + r.hours + '시간</b><span>' + esc(E.hourLabel(r.start) + ' – ' + E.hourLabel(r.end)) + '</span>' + (r.pkg ? '<span class="badge badge-ok">' + esc(r.pkg.label) + ' 할인 적용</span>' : '');
       $$('button', out('people-pick')).forEach(function(b){ var on = +b.dataset.n === r.people; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-      $$('button', out('date-pick')).forEach(function(b){ var on = b.dataset.d === r.date; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       if (!(r.plan && r.plan.unknownDate) && r.date < E.todayIso()) out('daytag').insertAdjacentHTML('beforeend', '<span class="badge badge-rust">지난 날짜</span><span class="tiny" style="flex-basis:100%;color:var(--rust)">지난 날짜입니다. 이용일을 다시 골라 주세요.</span>');
       else if (D.opening && r.date < D.opening) out('daytag').insertAdjacentHTML('beforeend', '<span class="badge badge-rust">오픈 전</span><span class="tiny" style="flex-basis:100%;color:var(--rust)">' + esc(NAME) + '은 ' + esc(E.kdateY(D.opening)) + ' 문을 엽니다. 오픈일 이후 날짜를 골라 주세요. 그 전 날짜는 <a href="/inquiry/?space=' + DEFAULT_SPACE + '&date=' + esc(r.date) + '" style="text-decoration:underline">건대 1호</a>로 신청할 수 있습니다.</span>');
       out('manager-row').hidden = !st.opt.manager;
@@ -540,7 +527,7 @@
       ensureCard(); paintHead(r);
       if (out('body').querySelector('.rv-apply')) return;   // 이미 열린 폼은 그대로 둡니다(입력값 보존)
       var m = member || {};
-      out('body').innerHTML = '<form class="rv-apply" novalidate><h4>6 · 연락처 입력 <small class="muted">이름과 연락처를 남기면 담당자가 안내합니다</small></h4>'
+      out('body').innerHTML = '<form class="rv-apply" novalidate><h4>5 · 연락처 입력 <small class="muted">이름과 연락처를 남기면 담당자가 안내합니다</small></h4>'
         + '<div class="member-line on" data-out="member-line"' + (member ? '' : ' hidden') + '><span><b>' + esc(m.name || '') + '</b>님, 회원 정보로 채웠습니다. 진행 상태는 마이페이지에서 볼 수 있습니다.</span></div>'
         + '<div class="field-row"><div class="f"><label for="' + pid + '-name">이름 <span class="req">*</span></label><input class="input" id="' + pid + '-name" name="rv_name" autocomplete="name" maxlength="40" value="' + esc(m.name || '') + '" required></div>'
         + '<div class="f"><label for="' + pid + '-phone">휴대폰 번호 <span class="req">*</span></label><input class="input" type="tel" id="' + pid + '-phone" name="rv_phone" autocomplete="tel" inputmode="numeric" placeholder="010-0000-0000" value="' + esc(m.phone || '') + '" required></div></div>'
@@ -646,7 +633,6 @@
     el.addEventListener('input', function(e){ if (e.target.name === 'people') st.requestedPeople=E.clampInt(e.target.value,1,Number.MAX_SAFE_INTEGER,D.people.base); if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
     out('pkgs').addEventListener('click', function(e){ var b = e.target.closest('.slot-btn'); if (!b) return; api.setPackage(b.dataset.pkg); });
     out('people-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('people').value = b.dataset.n; st.requestedPeople=+b.dataset.n; calc(); });
-    out('date-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('date').value = b.dataset.d; calc(); });
     el.addEventListener('click', function(e){
       var b = e.target.closest('[data-act]'); if (!b) return;
       var act = b.dataset.act;

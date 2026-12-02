@@ -36,6 +36,36 @@
 [data-price="estimator"] .rv :is(.hint, .tiny) {
   line-height: 1.65;
 }
+[data-price="estimator"] .rv-schedule-note {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-2);
+  font-size: 14px;
+}
+[data-price="estimator"] .rv-schedule-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+}
+[data-price="estimator"] .rv-schedule-fields :is(.input, .select) {
+  font-size: 16px;
+  font-weight: 700;
+}
+[data-price="estimator"] .rv-schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+}
+[data-price="estimator"] .rv-schedule-meta :is(.est-daytag, .rv-hours) { min-height: 0; }
+@media (max-width: 560px) {
+  [data-price="estimator"] .rv-schedule-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-price="estimator"] .rv-schedule-fields > :first-child { grid-column: 1 / -1; }
+}
 [data-price="estimator"] .rv-more {
   margin-top: 0;
   padding-inline: 0;
