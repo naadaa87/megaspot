@@ -71,3 +71,71 @@ test('고객용 네 코스 문의 본문의 금액과 이름을 관리자 요약
   const pending=O.reception({message:RC.inquiryText(301,'table',course.id)});assert.equal(pending.amount,null);assert(pending.detail.includes(course.name));
  }
 });
+
+test('각 계산 복사문에 저장한 공간·식음료 금액과 단가를 안내한다',()=>{
+ const catering={course:'classic',course_name:'클래식 코스',people:50,bill_people:50,bbq:'kg50',bbq_name:'50kg',beer:2,soju:3,fee:100000,supply:2805000,vat:280500,total:3085500,note:'내부 거래처 메모',lines:[
+  {key:'course',qty:50,unitPrice:45000,amount:2250000},{key:'bbq',amount:250000},
+  {key:'beer',qty:2,unitPrice:95000,amount:190000},{key:'soju',qty:3,unitPrice:5000,amount:15000},{key:'delivery',amount:100000}
+ ]};
+ const reception={...RC.quote(50,'table'),request_note:'미공개 요청'};
+ const cocktail={cups:200,price:1100000,bartender_fee:200000,subtotal:1300000,vat:130000,total:1430000,unit:5500,vat_excluded:true,note:'내부 칵테일 메모'};
+ const roomQuote={lines:[{label:'공간료 · 낮',desc:'12:00–16:00 · 4시간 × 150,000원',amount:600000},{label:'인원',desc:'80명 (기준 50명 포함 · 추가 30명 × 10,000원)',amount:300000}],discount:150000,discountWhy:'할인 기밀',taxNote:'부가세 포함',deposit:150000,phone:'개인 전화',extras:[{label:'추가 장비',amount:9000},{kind:'catering',label:'출장뷔페',amount:catering.total},{kind:'reception',amount:reception.total},{kind:'cocktail',amount:cocktail.total}]};
+ const model=O.build({data:{catering,reception,cocktail}},{...opts,roomQuote});
+ const room=O.breakdownText(model,'space');
+ assert.match(room,/공간료 · 낮 600,000원 · 12:00–16:00 · 4시간 × 150,000원/);
+ assert.match(room,/인원 300,000원.*추가 30명 × 10,000원/);
+ assert.match(room,/할인 −150,000원/);assert.match(room,/추가 장비 9,000원/);
+ assert.match(room,/공간 대관 합계 759,000원 \(부가세 포함\)/);
+ assert.match(room,/반환 보증금 별도 150,000원/);assert.doesNotMatch(room,/출장뷔페/);
+ const buffet=O.breakdownText(model,'catering');
+ for(const line of ['클래식 코스 · 1인당 45,000원 × 50명 = 2,250,000원','바베큐 50kg 250,000원','생맥주 · 1통당 95,000원 × 2통 = 190,000원','소주 · 1병당 5,000원 × 3병 = 15,000원','출장·세팅비 100,000원','공급가액 2,805,000원','부가세 280,500원','출장뷔페 합계 3,085,500원 (부가세 포함)'])assert.ok(buffet.includes(line),line);
+ assert.match(O.breakdownText(model,'reception'),/1인당 35,000원 × 50명 = 1,750,000원/);
+ assert.match(O.breakdownText(model,'cocktail'),/200잔 패키지 · 1잔당 5,500원 × 200잔 = 1,100,000원\n바텐더 출장·제조비 200,000원/);
+ const copied=O.breakdownText(model,'all');
+ assert.match(copied,/\[전체 예상 견적\]\n7,419,500원$/);
+ assert.doesNotMatch(copied,/거래처 메모|할인 기밀|개인 전화|미공개 요청|내부 칵테일 메모/);
+ const html=O.render(model);
+ for(const kind of ['space','catering','reception','cocktail','all'])assert.ok(html.includes('data-breakdown-copy="'+kind+'"'),kind);
+ assert.match(html,/고객 안내 내용 복사/);
+});
+
+test('예전 뷔페 견적은 저장 금액에서 확인할 수 있는 항목만 표시한다',()=>{
+ const plain={course:'classic',course_name:'클래식',people:50,bill_people:50,fee:100000,supply:2600000,vat:260000,total:2860000};
+ const textFor=catering=>O.breakdownText(O.build({data:{catering}},opts),'catering');
+ assert.match(textFor(plain),/클래식 · 1인당 50,000원 × 50명 = 2,500,000원/);
+ const mixed=textFor({...plain,beer:2,soju:3,lines:[{key:'course',amount:2500000},{key:'delivery',amount:100000}]});
+ assert.match(mixed,/생맥주 · 2통\n소주 · 3병\n출장·세팅비 100,000원/);
+ assert.match(mixed,/개별 품목 금액은 확인 후 안내/);
+ assert.doesNotMatch(mixed,/2,500,000원|1통당|1병당/);
+});
+
+test('저장된 공간 요금표 텍스트도 합계가 맞을 때만 복원한다',()=>{
+ const estimate='[메가스팟 건대 2호 예상 금액] 3.2\n모임: 비공개 모임\n--------------------\n공간료 600,000원\n  · 낮 12:00–16:00 4시간 × 150,000원\n인원 추가 30명 × 10,000원 = 300,000원\n현수막 제작 1장 = 120,000원\n--------------------\n요금표 기준 금액 1,020,000원\n할인 −261,000원 (비공개 사유)\n합계 759,000원 (부가세 포함)\n보증금 150,000원 별도 (이용 뒤 반환)\n※ 비공개 안내';
+ const saved=O.breakdownText(O.build({data:{}},{...opts,roomCalculation:estimate}),'space');
+ assert.match(saved,/낮 12:00–16:00 4시간 × 150,000원/);
+ assert.match(saved,/현수막 제작 1장 = 120,000원/);
+ assert.match(saved,/할인 −261,000원/);
+ assert.doesNotMatch(saved,/비공개/);
+ const changed=O.breakdownText(O.build({data:{}},{...opts,roomCalculation:estimate,roomAmount:800000}),'space');
+ assert.match(changed,/공간 대관 합계 800,000원/);
+ assert.doesNotMatch(changed,/261,000원|600,000원|반환 보증금/);
+});
+
+test('취소 건은 복사문에서 빠지고 식음료만 선택한 문의에는 대관 문구가 없다',()=>{
+ const model=O.build({data:{catering:{status:'cancelled',course:'classic',total:123000},reception:{courseName:'클래식',total:null},cocktail:{cups:100,price:300000}}},{...opts,includeRoom:false,manageCatering:false});
+ const html=O.render(model),combined=O.breakdownText(model,'all');
+ assert.match(html,/aria-label="식음료 견적 요약"/);
+ assert.doesNotMatch(html,/반환 보증금|dr-cat-go|data-breakdown-copy="(?:space|catering)"/);
+ assert.doesNotMatch(combined,/공간 대관|출장뷔페|123,000원/);
+ assert.match(combined,/\[현재 계산 가능한 소계\]\n300,000원/);
+ assert.match(combined,/도시락·핑거푸드 케이터링 금액은 상담 후 합산/);
+ assert.equal(O.breakdownText(model,'catering'),'');
+});
+
+test('이전 케이터링 문의의 저장된 단가·세금을 활용하고 자유 문구는 복사하지 않는다',()=>{
+ const data={message:RC.inquiryText(50,'table')+'\n· 요청: 외부에 공유하지 않을 연락처'};
+ const text=O.breakdownText(O.build({data},opts),'reception');
+ assert.match(text,/클래식 · 50명 · 테이블 세팅 케이터링/);assert.match(text,/2,145,000원/);
+ assert.match(text,/부가세 195,000원/);assert.match(text,/합계 2,145,000원 \(부가세 포함\)/);
+ assert.doesNotMatch(text,/연락처/);
+});

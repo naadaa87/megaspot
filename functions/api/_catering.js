@@ -16,25 +16,33 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
     fee: null, supply: null, vat: null, total: null, version: D.version, requires_consultation: true,
     summary: course.name + ' ' + people + '명 희망 — 상담 후 견적 (' + course.max + '인 초과 · 인원에 맞는 코스 재선택 필요)'
   };
-  let bill = 0, supply = 0, tierPeople = null;
+  const lines = [];
+  let bill = 0, tierPeople = null;
   if (course) {
-    if (course.kind === 'tiered') {
+    let price = course.price, divisor = 1;
+    if (course.kind === 'tiered' || course.kind === 'flat') {
+      const flat = course.kind === 'flat';
+      bill = flat ? people : Math.max(people || course.min, course.min);
+      const tier = course.tiers[(flat ? people > 20 : bill >= 30) ? 1 : 0];
+      bill = flat ? Math.max(tier.people, people) : bill;
+      tierPeople = flat ? null : tier.people;
+      price = tier.price;
+      divisor = tier.people;
+    } else {
       bill = Math.max(people || course.min, course.min);
-      const tier = bill < 30 ? course.tiers[0] : course.tiers[1];
-      tierPeople = tier.people;
-      supply += Math.round(tier.price * bill / tier.people);
-    } else if (course.kind === 'flat') {
-      const tier = people > 20 ? course.tiers[1] : course.tiers[0];
-      bill = Math.max(tier.people, people);
-      supply += Math.round(tier.price * bill / tier.people);
     }
-    else { bill = Math.max(people || course.min, course.min); supply += course.price * bill; }
+    lines.push({key:'course', label:course.name, qty:bill+'명', amount:Math.round(price * bill / divisor),
+      ...(price % divisor === 0 ? {unitPrice:price / divisor} : {})});
   }
-  if (bbq) supply += bbq.price;
-  if (beer) supply += beer * D.beer.price;
-  if (soju) supply += soju * D.soju.price;
+  if (bbq) lines.push({key:'bbq', label:'바베큐 '+bbq.size, amount:bbq.price});
+  if (beer) lines.push({key:'beer', label:'생맥주', qty:beer+'통', unitPrice:D.beer.price, amount:beer * D.beer.price});
+  if (soju) lines.push({key:'soju', label:'소주', qty:soju+'병', unitPrice:D.soju.price, amount:soju * D.soju.price});
   const dfee = fee != null && fee !== '' && Number.isFinite(+fee) ? Math.max(0, Math.min(1e7, Math.round(+fee))) : D.delivery.fee;
-  if (supply) supply += dfee;
+  let supply = lines.reduce((sum, line) => sum + line.amount, 0);
+  if (supply && dfee) {
+    lines.push({key:'delivery', label:'출장·세팅비', amount:dfee});
+    supply += dfee;
+  }
   const vat = Math.round(supply * D.vat);
   const parts = [];
   if (course) parts.push(course.name + (course.kind === 'flat' ? '' : ' 코스') + ' ' + bill + '명');
@@ -42,7 +50,7 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   if (beer) parts.push('생맥주 ' + beer + '통');
   if (soju) parts.push('소주 ' + soju + '병');
   return { course: course ? course.id : '', course_name: course ? course.name : '', people, bill_people: bill, tier_people: tierPeople, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju,
-           fee: supply ? dfee : 0, supply, vat, total: supply + vat, version: D.version,
+           fee: supply ? dfee : 0, supply, vat, total: supply + vat, version: D.version, lines,
            summary: supply ? parts.join(' · ') + ' — 예상 ' + won(supply + vat) + ' (부가세 포함)' : '출장뷔페 상담 희망 (코스 미정' + (people ? ' · ' + people + '명' : '') + ')' };
 }
 // 신청서에서 '출장뷔페도 함께 상담받기'를 체크한 경우에만 값을 남깁니다.

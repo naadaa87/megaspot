@@ -185,6 +185,7 @@
   $('#adm-nav').addEventListener('click', function(e){ var b=e.target.closest('button[data-view]'); if(b) go(b.dataset.view); });
   document.addEventListener('click', function(e){
     var g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); var t=g.dataset.go; if(t==='inq-new') openNew(); else if(t==='visit-new') openVisit(null); else if(t.indexOf('inq:')===0){ $('#inq-status').value=t.slice(4); go('inq'); } else go(t); return; }
+    var plan=e.target.closest('[data-booking-breakdown]'); if(plan){openBookingBreakdown(plan.dataset.bookingBreakdown);return;}
     var r=e.target.closest('[data-ref]'); if(r && !e.target.closest('select,input,button,a,.tr-chk')){ openInquiry(r.dataset.ref); }
   });
   document.addEventListener('keydown',function(e){ var row=e.target.closest('[data-ref]'); if(e.key==='Enter' && row && e.target===row){ e.preventDefault(); openInquiry(row.dataset.ref); } });
@@ -475,6 +476,29 @@
         .catch(function(e){if(!guard(e))M.toast('문의 확인 상태를 저장하지 못했습니다.');});
     }).catch(function(e){if(request===detailRequest)fail(body)(e);});
   }
+  function openBookingBreakdown(code){
+    var overview=window.MEGASPOT_INQUIRY_OVERVIEW;
+    if(!overview)return;
+    cur=null;
+    openDrawer('#adm-drawer');
+    var request=++detailRequest, body=$('#dr-body'), title=$('#dr-title');
+    title.textContent='예약 견적 · '+code;
+    body.innerHTML='<div class="empty small">불러오는 중…</div>';
+    A('/bookings/'+encodeURIComponent(code)+'/confirm-doc').then(function(r){
+      if(request!==detailRequest||$('#adm-drawer').hidden)return;
+      var booking=r.booking, data=r.inquiry||{};
+      var included=(r.food_services||[]).reduce(function(sum,row){return sum+(row.included?row.amount:0);},0)+(r.reception?.included?r.reception.total:0);
+      var model=overview.build({data:data,space_id:booking.space_id},{
+        includeRoom:!booking.food_event, manageCatering:false, savedAmount:booking.amount, roomAmount:booking.amount==null?null:Math.max(0,booking.amount-included),
+        spaceName:spaceName(booking.space_id), conditions:[kd(booking.date),timeText(booking,' – '),booking.headcount?booking.headcount+'명':''].filter(Boolean).join(' · '),
+        cocktailNames:window.MEGASPOT_COCKTAIL_CALC?.names
+      });
+      body.innerHTML=overview.render(model);
+      bindPlanCopy(model);
+      title.setAttribute('tabindex','-1');
+      if(drawerStack[drawerStack.length-1]===$('#adm-drawer'))title.focus();
+    }).catch(function(e){if(request===detailRequest&&!$('#adm-drawer').hidden)fail(body)(e);});
+  }
   function kv(k,v){ return v?'<div class="kv"><span>'+esc(k)+'</span><b>'+v+'</b></div>':''; }
   function detailWaitMarkup(wait){
     if(!wait) return '';
@@ -563,6 +587,10 @@
     var amount=total==null?'미정':won(total)+' (부가세 포함)';
     var chosen=quote?.quote_no||event.quote_no||(!booking?rows[0]?.quote_no:'')||'';
     var inquiryPayment=result?.inquiry_settlement, hasInquiryPayment=(inquiryPayment?.received||inquiryPayment?.refunded)>0;
+    var overview=window.MEGASPOT_INQUIRY_OVERVIEW;
+    var plan=it&&overview&&overview.build(it,{includeRoom:false,manageCatering:false,savedAmount:total,
+      conditions:[it.event_date?kd(it.event_date):'',foodEventTime(event),it.headcount?it.headcount+'명':''].filter(Boolean).join(' · '),
+      cocktailNames:window.MEGASPOT_COCKTAIL_CALC?.names});
     var formId='food-inquiry-form', reason=['문의 접수','조건 확인','견적 발송','결제 대기'];
     function field(key,label,value,type,extra){
       return '<div class="f"><label for="fi-'+key+'">'+label+'</label><input class="input" id="fi-'+key+'" name="'+key+'" type="'+(type||'text')+'" value="'+esc(value??'')+'" '+(extra||'')+'></div>';
@@ -614,11 +642,12 @@
         '<div class="q-btns">'+(it||!quote?'<button type="submit" class="btn '+(quote?'btn-primary':'btn-light')+'" name="save">'+(quote?'이 문의에 견적 적용':it?'저장':'문의 등록')+'</button>':'')+
         (!booking&&chosen?'<button type="submit" class="btn btn-primary" name="confirm">'+(quote&&!it?'새 문의 등록 및 예약 확정':'예약 확정')+'</button>':'')+
         (quote&&!it?'<button type="button" class="btn btn-light" id="fi-target-back">기존 문의 선택으로 돌아가기</button>':'')+'</div><p class="form-note" id="fi-error" hidden></p></form>':'')+
-      '<div class="dr-sec"><h3>'+(booking?.status==='cancelled'?'취소 전 식음료 구성':'식음료 구성')+'·견적 이력</h3>'+
-        Object.keys(foodLabels).map(function(kind){
+      (plan?.rows.length?overview.render(plan):'')+
+      '<div class="dr-sec"><h3>견적 이력</h3>'+
+        (plan?.rows.length?'':Object.keys(foodLabels).map(function(kind){
           var value=data[kind];
           return value?kv(foodLabels[kind],esc([value.summary||value.courseName||value.course_name||'구성 저장됨',value.status!=='cancelled'?window.MEGASPOT_FOOD_TIME.label(kind)+' '+(value.meal_time||'미정'):''].filter(Boolean).join(' · '))):'';
-        }).join('')+
+        }).join(''))+
         (it&&editable?serviceChips({kind:booking?'booking':'pending',code:booking?.booking_code,ref:it.ref,status:it.status,services:Object.keys(foodLabels).filter(function(kind){
           return data[kind]&&!data[kind].removed;
         }).map(function(kind){
@@ -631,6 +660,7 @@
       (it?'<details class="dr-sec"><summary>변경 기록</summary>'+(result.log||[]).map(logLine).join('')+'</details>':'')+
       (archived?'<div class="dr-sec dr-deleted"><div><b>삭제된 기록입니다.</b><small>삭제 전 상태 '+esc(data.deleted_from||'')+'</small></div><button type="button" class="btn btn-primary btn-sm" id="fi-restore">'+(booking?'예약 복원':'문의 복원')+'</button></div>':
         it&&(!booking||['cancelled','completed'].includes(booking.status))?'<div class="dr-sec">'+foodDeleteButton(it.ref,booking?.booking_code)+'</div>':'')+'</div>';
+    if(plan?.rows.length)bindPlanCopy(plan);
     var restore=$('#fi-restore');
     if(restore)restore.onclick=function(){
       restore.disabled=true;
@@ -703,7 +733,10 @@
     if(it.space_id==='food-only'){renderFoodInquiry(cur);return;}
     var calculation=window.MEGASPOT_QUOTE_CALCULATION?window.MEGASPOT_QUOTE_CALCULATION.inquiry(it,cur.quotes||[]):{text:d.estimate||'',admin:d.source==='admin'||!!d.estimate_admin,customerOriginal:d.estimate_customer||''};
     var previousEstimate=d.estimate_before_requote;
-    var sentQuote=(cur.quotes||[]).find(function(q){return q.quote_no===d.quote_no;})||(cur.quotes||[])[0];
+    var snapshot=(cur.quotes||[]).find(function(q){return q.quote_no===d.quote_no;});
+    var sentQuote=snapshot||(cur.quotes||[])[0];
+    var overview=window.MEGASPOT_INQUIRY_OVERVIEW;
+    var plan=overview&&inquiryOverviewModel(it,d,sentQuote,snapshot);
     var time=timeText(d,' – ');
     var needs=(d.needs||[]).join(', ');
     $('#dr-title').textContent=it.ref+' · '+(d.name||it.name||'');
@@ -719,7 +752,7 @@
       (it.status===DELETED?'<div class="dr-deleted"><div><b>삭제된 문의입니다.</b> 목록과 집계에서 제외된 기록입니다.<small>삭제 '+esc(String(d.deleted_at||it.updated_at||'').slice(0,16))+(d.deleted_from?' · 삭제 전 상태 '+esc(d.deleted_from):'')+'</small></div><div class="row" style="gap:6px"><button class="btn btn-primary btn-sm" type="button" id="dr-restore">복원</button></div></div>':'')
       +'<div class="dr-top">'+(it.status===DELETED?stBadge(it.status):'<select class="select" id="dr-status"'+(it.status==='대기 취소'?' disabled title="일자별 예약에서 대기를 복원할 수 있습니다."':'')+'>'+STATUSES.map(function(s){ return '<option'+(s===it.status?' selected':'')+(s==='대기 취소'?' disabled':'')+'>'+s+'</option>'; }).join('')+'</select>')
       +'<span class="small muted"><b class="dr-space">'+esc(spaceName(it.space_id||d.space_id||DEFAULT_SPACE))+'</b> · 접수 '+esc(String(it.created_at||'').slice(0,16))+(d.member_id?' · 회원 '+esc(d.member_email||''):'')+'</span></div>'
-      +inquiryOverview(it,d)
+      +(plan?overview.render(plan):'')
       +(venuePaymentRows.length?'<div class="dr-sec"><h3>이용료 수납·환불</h3>'+venuePaymentRows.map(function(row){return kv(row[0],esc(foodSettlementValue(row[1])));}).join('')+'</div>':'')
       +'<div class="dr-ch"><label for="dr-ch">문의 경로</label><select class="select" id="dr-ch">'+chOptions(d.channel||'web')+'</select><input class="input" id="dr-ch-note" maxlength="40" value="'+esc(d.channel_note||'')+'" placeholder="'+((d.channel||'web')==='other'?'기타 경로 (선택)':'세부 경로 (선택)')+'"'+(['other','sns'].indexOf(d.channel||'web')>=0?'':' hidden')+'><button class="btn btn-light btn-xs" type="button" id="dr-ch-save" hidden>경로 저장</button>'
       +((d.channel||'web')==='web'&&d.came_from?'<span class="dr-came">유입: <b>'+esc(d.came_from.label||'')+'</b>'+(d.came_from.host?' <small>('+esc(d.came_from.host)+')</small>':'')+(d.came_from.utm_campaign?' <small>캠페인 '+esc(d.came_from.utm_campaign)+'</small>':'')+(d.came_from.landing?' <small>첫 페이지 '+esc(d.came_from.landing)+'</small>':'')+'</span>':'')+'</div>'
@@ -797,15 +830,7 @@
       invalidateQuote();fillForm();$('#q-mark').checked=false;go('quote');
       note($('#q-msg'),'케이터링을 이 문의의 견적에 넣었습니다. 합계를 확인한 뒤 견적 저장을 누르면 문의관리와 예약현황에 반영됩니다.',true);
     });
-    var planCopy=$('#dr-plan-copy');
-    if(planCopy)planCopy.addEventListener('click',function(){
-      var text=window.MEGASPOT_INQUIRY_OVERVIEW.customerText(inquiryOverviewModel(cur.item,cur.item.data||{}));
-      M.copy(text).then(function(ok){
-        $('#dr-plan-copy-fallback').hidden=ok;
-        if(!ok){var field=$('#dr-plan-copy-text');field.value=text;field.focus();field.select();}
-        M.toast(ok?'고객 안내 내용을 복사했습니다. 카카오톡에 붙여 넣어 보내세요.':'자동 복사가 안 됩니다. 표시된 내용을 직접 복사해 주세요.');
-      });
-    });
+    if(plan)bindPlanCopy(plan);
     var ctGo=function(){ if(!closeDrawer($('#adm-drawer'))) return; ctFromInquiry(cur.item, cur.catering_order, cur.bookings); go('catering'); };
     $('#dr-cat').addEventListener('click', ctGo); var dcg=$('#dr-cat-go'); if(dcg) dcg.addEventListener('click', ctGo);
     $('#dr-cocktail').addEventListener('click',function(){var ref=cur.item.ref;if(!closeDrawer($('#adm-drawer')))return;window.MEGASPOT_ADMIN.openCocktail(ref);});
@@ -830,10 +855,22 @@
     });
     $$('#dr-body [data-openq]').forEach(function(b){ b.addEventListener('click', function(){ var q=(cur.quotes||[]).filter(function(x){ return x.quote_no===b.dataset.openq; })[0]; if(q){ loadSavedQuote(q, cur.item.ref); closeDrawer($('#adm-drawer')); go('quote'); } }); });
   }
-  function inquiryOverview(it,d){
-    var overview=window.MEGASPOT_INQUIRY_OVERVIEW;
-    if(!overview)return '';
-    return overview.render(inquiryOverviewModel(it,d));
+  function bindPlanCopy(model){
+    var overview=window.MEGASPOT_INQUIRY_OVERVIEW, body=$('#dr-body');
+    var fallback=$('#dr-plan-copy-fallback',body),field=$('#dr-plan-copy-text',body);
+    $$('#dr-body #dr-plan-copy, #dr-body [data-breakdown-copy]').forEach(function(button){
+      button.addEventListener('click',function(){
+        var kind=button.dataset.breakdownCopy;
+        var text=kind?overview.breakdownText(model,kind):overview.customerText(model);
+        if(!text)return;
+        M.copy(text).then(function(ok){
+          if(!fallback.isConnected)return;
+          fallback.hidden=ok;
+          if(!ok){field.value=text;field.focus();field.select();}
+          M.toast(ok?(kind?'계산 내역을 복사했습니다.':'고객 안내 내용을 복사했습니다. 카카오톡에 붙여 넣어 보내세요.'):'자동 복사가 안 됩니다. 표시된 내용을 직접 복사해 주세요.');
+        });
+      });
+    });
   }
   function inquiryRoomAmount(it,d,lastQuote){
     var amount=currentAmount(it,lastQuote);
@@ -860,9 +897,17 @@
     }
     return amount!=null?'<b>'+esc(man(amount))+'</b><small>'+(d.amount_override?'운영자 수정 금액':'금액')+'</small>':'<small>미정</small>';
   }
-  function inquiryOverviewModel(it,d){
+  function inquiryOverviewModel(it,d,lastQuote,snapshot){
     var overview=window.MEGASPOT_INQUIRY_OVERVIEW,names=window.MEGASPOT_COCKTAIL_CALC;
-    return overview.build(it,{editable:['삭제됨','대기 취소','취소·환불'].indexOf(it.status)<0,inquiryRef:it.ref,savedAmount:currentAmount(it,(cur.quotes||[])[0]),roomAmount:inquiryRoomAmount(it,d,(cur.quotes||[])[0]),spaceName:d.listing&&d.listing.name?d.listing.name:spaceName(it.space_id||d.space_id||DEFAULT_SPACE),conditions:[d.date?kd(d.date):'행사일 미정',timeText(d,' – '),d.headcount?d.headcount+'명':'',optText(d.options)].filter(Boolean).join(' · '),roomNote:d.amount_override||d.amount_mode==='manual'?'운영자 수정 금액 · 식음료 별도':'현재 공간 금액 기준 · 식음료 별도',cocktailNames:names?names.names:{}});
+    var manual=d.amount_mode==='manual'||(d.amount_override&&!d.amount_mode);
+    return overview.build(it,{
+      editable:['삭제됨','대기 취소','취소·환불'].indexOf(it.status)<0, inquiryRef:it.ref,
+      savedAmount:currentAmount(it,lastQuote), roomAmount:inquiryRoomAmount(it,d,lastQuote),
+      roomQuote:d.amount_mode==='quote'?snapshot?.data:null, roomCalculation:manual?'':d.estimate,
+      spaceName:d.listing&&d.listing.name?d.listing.name:spaceName(it.space_id||d.space_id||DEFAULT_SPACE),
+      conditions:[d.date?kd(d.date):'행사일 미정',timeText(d,' – '),d.headcount?d.headcount+'명':'',optText(d.options)].filter(Boolean).join(' · '),
+      roomNote:manual?'운영자 수정 금액 · 식음료 별도':'현재 공간 금액 기준 · 식음료 별도', cocktailNames:names?names.names:{}
+    });
   }
   function amountSection(it, d){
     var lastQ=(cur.quotes||[])[0], amount=currentAmount(it,lastQ), src='';
@@ -2674,6 +2719,8 @@
     var kind=isB?(it.space_id==='food-only'&&it.status==='cancelled'?'<span class="kind kind-cancel">취소</span>':it.status==='payment_review'?'<span class="kind kind-pd">일정 확인</span>':'<span class="kind kind-bk">확정</span>'):waitCancelled?'<span class="kind kind-cancel">대기 취소</span>':grip+(wait?'<span class="kind kind-pd wait-no" title="같은 호점·이용일 예약 대기 순번">대기 <b>'+esc(wait.no)+'</b>번</span>':'<span class="kind kind-pd">예약 문의</span>')+(it.reserve?'<span class="tag-rv">예약 신청</span>':'');
     var tel=String(it.phone||'').replace(/[^0-9+]/g,'');
     var acts=(tel?'<a class="btn btn-light btn-xs" href="tel:'+esc(tel)+'" aria-label="전화">전화</a>':'');
+    if(isB && !it.ref && it.code && ['confirmed','completed','payment_review'].includes(it.status))
+      acts+='<button class="btn btn-light btn-xs" type="button" data-booking-breakdown="'+esc(it.code)+'">견적 내역</button> ';
     if(isB && ['confirmed','completed'].includes(it.status) && it.code) acts+=cdBtn(it.code, it.confirm_issued,undefined,it.space_id==='food-only');
     if(isB && it.status==='confirmed' && it.space_id!=='food-only') acts+=guideControl(it.code,it.guide_status);
     if(it.space_id==='food-only'&&it.ref){
