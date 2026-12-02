@@ -1,0 +1,244 @@
+// 메가스팟 이벤트(/events/) 내용 — 행사 목록과 행사 기록
+//
+// 행사를 더하거나 고칠 때는 이 파일만 고치고 `node tools/events/build.mjs` 를 돌립니다.
+//  · ASOF: 저장되는 화면에서 '다가오는 행사 / 지난 행사'를 나누는 기준일입니다. 행사를 고친 날로 바꿔 주세요.
+//          (방문자 화면에서는 assets/js/pages/events.js 가 방문한 날 기준으로 다시 나눕니다.)
+//  · 주최 측이 공개한 안내·보도·현장 기록으로 확인한 내용만 적습니다. 확인하지 못한 인원·금액은 적지 않습니다.
+//  · 주최 측 담당자 이름·전화번호·입금 계좌, 참석자 실명은 넣지 않습니다 (tests/events.test.mjs 가 확인합니다).
+//  · 인물 얼굴이 크게 나온 사진은 쓰지 않습니다. 참석자 얼굴은 가림 처리한 사진만 씁니다.
+//  · story 가 있는 행사는 /events/<slug>/ 행사 기록 화면이 함께 만들어집니다.
+
+export const ASOF = '2026-12-02';
+
+export const VENUES = {
+  g1: { space: 'megaspot-gundae', label: '건대 1호점', path: '/spaces/megaspot-gundae/', anchor: 'gundae-1' },
+  g2: { space: 'megaspot-gundae-2', label: '건대 2호점', path: '/spaces/megaspot-gundae-2/', anchor: 'gundae-2' },
+};
+
+// 행사 유형 — link 는 그 유형의 공간 안내 화면
+export const TYPES = {
+  fan: { label: '팬미팅·팬 이벤트', link: '/purpose/culture/', linkLabel: '공연·상영회 공간 안내', desc: '스크린과 연단을 둔 테이블 좌석에 간식 코너와 포토존을 더한 구성' },
+  dinner: { label: '네트워킹 디너', link: '/venues/networking/', linkLabel: '네트워킹 파티 장소 안내', desc: '식사와 스피치, 공연, 부스를 한 홀에서 이어 가는 저녁 행사' },
+  viewing: { label: '뷰잉파티·단체 관람', link: '/venues/screening/', linkLabel: '상영회·뷰잉파티 장소 안내', desc: '대형 스크린으로 경기나 방송을 함께 보고 식사와 이벤트를 곁들이는 자리' },
+  hackathon: { label: '해커톤·경진대회', link: '/venues/hackathon/', linkLabel: '해커톤·데모데이 장소 안내', desc: '팀·기업별 자리에서 작업하고 메인 홀에서 발표와 결선을 여는 하루 행사' },
+  campus: { label: '대학·학과 행사', link: '/venues/campus/', linkLabel: '대학 행사 장소 안내', desc: '교수진과 선후배가 모이는 학과의 밤, 종강총회, 동아리 행사' },
+  public: { label: '기관·단체 프로그램', link: '/venues/year-end/', linkLabel: '송년회·신년회 장소 안내', desc: '센터와 단체가 회원을 초대해 여는 연말 프로그램' },
+  talk: { label: '강연·정기 모임', link: '/venues/seminar/', linkLabel: '세미나·강연장 안내', desc: '초청 강연과 회원 교류를 함께 여는 정기 모임' },
+  party: { label: '연말·새해 파티', link: '/venues/party/', linkLabel: '대형 파티 장소 안내', desc: 'DJ 공연과 스탠딩으로 밤늦게까지 이어지는 파티' },
+};
+
+// 화면 맨 위 설명
+export const HUB = {
+  title: '메가스팟 이벤트 | 건대 1호·2호점 행사 소식·레퍼런스',
+  og: '메가스팟 이벤트 — 건대 1호·2호점에서 열리는 행사',
+  desc: '메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사를 호점별로 모았습니다. 팬미팅, 네트워킹 디너, 뷰잉파티, 해커톤, 학과 행사의 일정과 공간 구성, 현장 사진, 주최 측 안내를 확인해 보세요.',
+  keywords: '메가스팟 이벤트, 메가스팟 행사, 메가스팟 건대 행사, 메가스팟 건대 1호, 메가스팟 건대 2호, 건대 팬미팅 장소, 건대 행사장, 건대 대관 레퍼런스',
+  h1: '메가스팟에서<br><em>열린 행사, 열릴 행사</em>',
+  lead: '팬미팅과 네트워킹 디너, e스포츠 뷰잉파티, 해커톤, 학과 행사까지. 건대 1호점과 2호점에서 열렸거나 곧 열릴 행사를 호점별로 모았습니다. 어떤 행사가 어떤 구성으로 열렸는지 보고 우리 행사 준비에 참고해 보세요.',
+  faq: [
+    ['메가스팟 이벤트에는 어떤 행사가 올라오나요?', '메가스팟 건대 1호점과 2호점에서 열렸거나 열릴 행사 가운데, 주최 측이 장소와 일정을 공개적으로 알린 행사를 정리해 올립니다. 팬미팅, 네트워킹 디너, 뷰잉파티, 해커톤, 학과 행사처럼 종류가 다양합니다.'],
+    ['올라온 행사에 참가하려면 어떻게 하나요?', '참가 신청과 문의는 각 행사의 주최 측에서 받습니다. 행사마다 붙여 둔 주최 측 안내 링크에서 신청 방법과 마감일을 확인해 주세요. 초청이나 회원 대상 행사는 일반 참가가 어려울 수 있습니다.'],
+    ['같은 날 1호점과 2호점에서 서로 다른 행사가 열릴 수 있나요?', '네. 두 공간은 같은 층의 서로 다른 호실이라 각각 따로 예약합니다. 2026년 11월 28일에는 2호점에서 팬미팅이, 1호점에서 네트워킹 디너쇼가 열렸습니다.'],
+    ['우리 행사도 메가스팟 이벤트에 소개할 수 있나요?', '메가스팟에서 여는 행사라면 가능합니다. 예약할 때나 행사를 마친 뒤 카카오톡 채널로 알려 주시면 일정과 소개 글을 올려 드립니다. 소개를 원하지 않는 행사는 올리지 않고, 이미 올라간 글도 요청하시면 바로 내립니다.'],
+    ['비슷한 행사를 열려면 무엇부터 하면 되나요?', '날짜와 시간, 예상 인원을 정해 날짜·견적 확인에서 금액을 먼저 확인해 보세요. 공간을 직접 보고 정하고 싶다면 사전답사를 신청하시면 됩니다.'],
+  ],
+};
+
+// 같은 날 두 홀에서 따로 열린(열리는) 행사 — [날짜, [slug, slug]]
+export const SAME_DAY = [
+  ['2026-11-28', ['rocky-fanmeeting-2026', 'the-table-2026']],
+  ['2026-12-12', ['shadowverse-wgp-viewing-2026', 'forwardthon-2026']],
+];
+
+const X = 'https://x.com', IG = 'https://www.instagram.com';
+
+export const EVENTS = [
+  {
+    slug: 'rocky-fanmeeting-2026', venue: 'g2', type: 'fan',
+    date: '2026-11-28', start: '13:00', timeText: '13:00 시작 · 약 100분, 이어서 하이터치·1:1 특전회',
+    title: '라키(ROCKY) 솔로 데뷔 3주년 팬미팅', host: '원이진엔터테인먼트',
+    summary: '가수 라키(ROCKY)의 솔로 데뷔 3주년 팬미팅입니다. 100분 팬미팅에 이어 하이터치와 1:1 특전회까지 2호점 한 공간에서 이어서 진행했습니다.',
+    facts: [['구성', '테이블 좌석 · 스크린 앞 연단 · 창가 간식 코너 · 풍선 포토존'], ['참가', '사전 예매']],
+    cover: { dir: '20261128-fanmeeting', n: 17, alt: '객석 뒤에서 본 팬미팅 홀 전체 — 흰 테이블 좌석과 메인 홀' },
+    sources: [
+      { kind: '주최 측 안내', label: 'VIP 선예매·현장 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-19', url: `${X}/wonijin_ent/status/2123347042642575440` },
+      { kind: '주최 측 안내', label: '1:1 특전회 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-23', url: `${X}/wonijin_ent/status/2124835359364177950` },
+      { kind: '참석자 후기', label: '간식과 팬서비스에 오히려 대접을 받았다는 후기', where: 'X · Kelly', date: '2026-11-28', url: `${X}/Kelly_Minhyuk/status/2126656694348546198` },
+      { kind: '참석자 후기', label: '“친구의 홈파티에 초대받은 느낌”이었다는 후기', where: 'X · Kelly', date: '2026-11-29', url: `${X}/Kelly_Minhyuk/status/2126778903700410537` },
+      { kind: '참석자 후기', label: '따뜻한 공간을 마련해 줘서 고맙다는 인사', where: 'X · Tweety', date: '2026-11-28', url: `${X}/tweety_R_/status/2126668868458615146` },
+    ],
+    story: {
+      title: '라키(ROCKY) 솔로 데뷔 3주년 팬미팅 | 메가스팟 건대 2호점',
+      og: '라키(ROCKY) 솔로 데뷔 3주년 팬미팅 · 메가스팟 건대 2호점',
+      desc: '2026년 11월 28일 메가스팟 건대 2호점에서 열린 라키(ROCKY) 솔로 데뷔 3주년 팬미팅 기록입니다. 당일 흐름과 테이블 좌석·간식 코너·포토존 구성, 현장 사진, 주최 측 안내와 참석자 후기를 모았습니다.',
+      lead: '2026년 11월 28일 토요일, 메가스팟 건대 2호점에서 가수 라키(ROCKY)의 솔로 데뷔 3주년 팬미팅이 열렸습니다. 100분 팬미팅에 이어 하이터치와 1:1 특전회까지, 반나절 일정을 한 공간에서 이어 간 행사입니다.',
+      table: [
+        ['행사', 'ROCKY 솔로 데뷔 3주년 팬미팅<small>ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING</small>'],
+        ['일시', '2026년 11월 28일(토) 13:00'],
+        ['장소', '<a href="/spaces/megaspot-gundae-2/">메가스팟 건대 2호점</a>'],
+        ['주최', '원이진엔터테인먼트'],
+        ['참가', '사전 예매 (b.stage ROCKY OFFICIAL)'],
+        ['진행', '팬미팅 약 100분 → 하이터치 → 1:1 특전회 약 2시간'],
+      ],
+      flowNote: '주최 측 공지 기준',
+      flow: [
+        ['12:00', '티켓 수령 시작', '현장에서 티켓을 받는 시간을 본 행사 한 시간 전부터 열었습니다.'],
+        ['12:10', '입장 시작', ''],
+        ['13:00', '팬미팅', '약 100분 동안 진행했습니다. 현장에서는 간식을 한정 수량으로 나눴습니다.'],
+        ['이어서', '하이터치', '팬미팅이 끝난 뒤 VIP·일반 관객이 모두 참여했습니다.'],
+        ['이어서', '1:1 특전회', '사진·폴라로이드·영상 촬영을 약 2시간 동안 진행했습니다.'],
+      ],
+      zones: [
+        { h: '메인 홀 — 테이블 좌석과 연단', p: '객석은 테이블에 둘러앉는 배치로 잡고, 대형 스크린 앞에 연단을 두었습니다. 객석 옆으로는 통로를 넓게 비웠습니다.', img: { dir: '20261128-fanmeeting', n: 17, alt: '객석 뒤에서 본 테이블 배치와 메인 홀 전체' } },
+        { h: '창가 간식 코너', p: '창가 쪽에 간식 코너를 따로 차렸습니다. 주최 측은 현장에서 간식을 한정 수량으로 제공한다고 미리 안내했습니다.', img: { dir: '20261128-fanmeeting', n: 2, alt: '창가에 설치한 팬미팅 간식 코너' } },
+        { h: '풍선 포토존', p: '창가와 천장을 노란 풍선으로 꾸며 사진을 남길 자리를 만들었습니다.', img: { dir: '20261128-fanmeeting', n: 13, alt: '창가와 바닥에 풍선으로 준비한 포토존' } },
+      ],
+      notice: { src: '/assets/img/events/20261128-fanmeeting/notice-poster.webp', w: 1400, h: 490, alt: '현장에 붙은 행사 포스터 아랫부분 — ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING, 2026.11.28 SAT, START 13:00, 메가스팟 건대 2호', cap: '현장에 붙은 행사 포스터. 장소가 ‘메가스팟 건대 2호’로 적혀 있습니다.' },
+      galleryCaption: '메가스팟 건대 2호점 · 라키 솔로 데뷔 3주년 팬미팅',
+      gallery: [
+        { dir: '20261128-fanmeeting', n: 17, title: '팬미팅 홀 전체', alt: '객석 뒤에서 본 테이블 배치와 메인 홀 전체' },
+        { dir: '20261128-fanmeeting', n: 13, title: '풍선과 포토존 준비', alt: '창가와 바닥에 풍선으로 준비한 포토존' },
+        { dir: '20261128-fanmeeting', n: 2, title: '창가 간식 코너', alt: '창가에 설치한 팬미팅 간식 코너' },
+        { dir: '20261128-fanmeeting', n: 3, title: '간식 배식 코너', alt: '간식을 준비하는 배식 코너' },
+        { dir: '20261128-fanmeeting', n: 11, title: '팬미팅 간식 구성', alt: '테이블에 준비된 김밥과 간식' },
+      ],
+      galleryNote: '현장 사진은 참석자가 X에 올린 게시물에서 가져왔습니다. 출처는 아래 ‘참석자 후기’에 적었습니다.',
+      voices: '참석자들은 X에 간식과 팬서비스에 오히려 대접을 받았다는 후기를 남겼습니다. 한 참석자는 “친구의 홈파티에 초대받은 느낌”이었다고 적었습니다.',
+      tips: [
+        '티켓 수령과 입장을 본 행사보다 한 시간쯤 앞에 두면 줄이 한꺼번에 몰리지 않습니다. 이 행사는 12시에 수령을, 12시 10분에 입장을 시작했습니다.',
+        '본 행사 뒤에 하이터치나 촬영이 이어진다면 대관 시간을 넉넉히 잡아야 합니다. 이 행사는 팬미팅 100분 뒤 특전회만 약 2시간이었습니다.',
+        '간식이나 굿즈 자리는 객석과 떨어진 창가나 입구 쪽에 두면 동선이 엇갈리지 않습니다.',
+        '2호점은 200인치 레이저 빔프로젝터 2대가 기본으로 들어 있어, 좌석이 많은 행사에서도 화면을 나눠 쓸 수 있습니다.',
+      ],
+      related: [['/purpose/culture/', '공연·상영회 공간 안내'], ['/reception/', '간식·핑거푸드 케이터링'], ['/event-guide/seating-layout/', '좌석 배치 고르는 법']],
+    },
+  },
+  {
+    slug: 'the-table-2026', venue: 'g1', type: 'dinner',
+    date: '2026-11-28', start: '17:00', end: '22:00', timeText: '17:00–22:00 · 1부, 식사, 2부',
+    title: 'THE TABLE 2026 · 청년 네트워킹 디너쇼', host: '6·3청년연대 WAVE',
+    summary: '전국에서 모인 청년들이 저녁을 함께하며 교류한 네트워킹 디너쇼입니다. 스피치와 공개 대담, 공연, 플리마켓, 사진전을 한 홀에서 다섯 시간 동안 진행했습니다.',
+    facts: [['구성', '긴 테이블 디너 · 스크린 앞 무대와 패널 좌석 · 뷔페 · 부스'], ['참가', '개별 초청·사전 참석 확정']],
+    cover: { src: '/assets/img/events/20261128-dinner/guide-banner.webp', thumb: '/assets/img/events/20261128-dinner/guide-banner-thumb.webp', alt: '1층 엘리베이터 앞에 세운 THE TABLE 2026 안내 배너 — 2층 행사장 안내', pos: 'left center' },
+    hero: { src: '/assets/img/events/20261128-dinner/poster-wide.webp', alt: 'THE TABLE 2026 청년 네트워킹 디너쇼 포스터 — 청년 스피치·공개 대담·공연·플리마켓·사진전·네트워킹' },
+    sources: [
+      { kind: '주최 측 안내', label: '행사 안내와 프로그램', where: 'Instagram · 6.3청년연대 WAVE', date: '2026-11-17', url: `${IG}/p/Df3D47mmjEo/` },
+      { kind: '주최 측 안내', label: '참석 예정 인원 공지', where: 'Instagram · 6.3청년연대 WAVE', date: '2026-11-26', url: `${IG}/p/DgMMKiuz1GK/` },
+      { kind: '주최 측 후기', label: '행사 마무리 인사', where: 'Instagram · 6.3청년연대 WAVE', url: `${IG}/p/DgUhU9QTi9k/` },
+      { kind: '보도', label: '개최 예고 기사', where: '프리진뉴스', date: '2026-10-23', url: 'https://www.freezinenews.com/news/articleView.html?idxno=30836' },
+    ],
+    story: {
+      title: 'THE TABLE 2026 청년 네트워킹 디너쇼 | 메가스팟 건대 1호점',
+      og: 'THE TABLE 2026 청년 네트워킹 디너쇼 · 메가스팟 건대 1호점',
+      desc: '2026년 11월 28일 메가스팟 건대 1호점에서 열린 청년 네트워킹 디너쇼 THE TABLE 2026 기록입니다. 1부·식사·2부로 나눈 당일 흐름과 디너 테이블·무대·뷔페 구성, 현장 사진, 주최 측 안내를 모았습니다.',
+      lead: '2026년 11월 28일 토요일 저녁, 메가스팟 건대 1호점에서 청년 네트워킹 디너쇼 「THE TABLE 2026」이 열렸습니다. 디너와 스피치, 공개 대담, 공연, 플리마켓, 사진전을 한 홀에서 다섯 시간 동안 이어 간 행사입니다.',
+      table: [
+        ['행사', 'THE TABLE 2026<small>청년 네트워킹 디너쇼</small>'],
+        ['일시', '2026년 11월 28일(토) 17:00–22:00'],
+        ['장소', '<a href="/spaces/megaspot-gundae/">메가스팟 건대 1호점</a><small>주최 측 표기: 메가스팟 건대점 2층</small>'],
+        ['주최', '6·3청년연대 WAVE'],
+        ['참가', '개별 초청·사전 참석 확정'],
+        ['규모', '참석 예정 80명 이상<small>행사 이틀 전 주최 측 공지 기준</small>'],
+      ],
+      flowNote: '현장 안내 배너 기준',
+      flow: [
+        ['17:00', '입장·접수', '1층 안내 배너를 따라 올라와 2층 접수처에서 입장을 확인했습니다.'],
+        ['17:30', '1부', '19시 50분까지 진행했습니다.'],
+        ['18:00', '식사', '20시까지 식사 시간을 두어 1부 프로그램과 함께 이어 갔습니다.'],
+        ['20:00', '2부', '21시 50분까지 진행하고 22시에 행사를 마쳤습니다.'],
+      ],
+      programs: ['전국 청년 네트워킹 디너', '3분 스피치와 공개 대담', '댄스팀 특별공연', '활동 사진전과 포토존', '플리마켓과 경품 이벤트', '생맥주존과 자유 네트워킹'],
+      programsNote: '주최 측 안내 기준',
+      zones: [
+        { h: '1층 엘리베이터 앞 안내 배너', p: '건물 1층 엘리베이터 앞에 안내 배너를 세워 행사장 층과 일정, 접수 위치를 알렸습니다.', img: { src: '/assets/img/events/20261128-dinner/guide-banner.webp', thumb: '/assets/img/events/20261128-dinner/guide-banner-thumb.webp', alt: '1층 엘리베이터 앞에 세운 THE TABLE 2026 안내 배너 — 2층 행사장과 프로그램 시간 안내' } },
+        { h: '메인 홀 — 긴 테이블 디너', p: '긴 원목 테이블에 둘러앉아 식사하고 대화하는 배치로 잡았습니다.', img: { dir: '20261128-dinner', n: 3, alt: '벽면 조명과 원목 테이블이 있는 행사장 전경' } },
+        { h: '스크린 앞 무대와 패널 좌석', p: '대형 스크린 앞에 진행자와 패널 좌석을 나란히 두고 스피치와 공개 대담을 진행했습니다.', img: { dir: '20261128-dinner', n: 8, alt: '패널 좌석과 마이크를 활용한 토크 현장' } },
+        { h: '홀 안쪽 뷔페', p: '식사는 홀 안쪽에 차린 뷔페 테이블에서 이뤄졌습니다.', img: { dir: '20261128-dinner', n: 13, alt: '뷔페 공간에서 메인 홀로 이어지는 통로' } },
+      ],
+      galleryCaption: '메가스팟 건대 1호점 · THE TABLE 2026',
+      gallery: [
+        { dir: '20261128-dinner', n: 3, title: '메인 홀과 테이블 배치', alt: '벽면 조명과 원목 테이블이 있는 행사장 전경' },
+        { dir: '20261128-dinner', n: 1, title: '메인 홀 단체 촬영', alt: '긴 테이블과 펜던트 조명이 보이는 메인 홀' },
+        { dir: '20261128-dinner', n: 8, title: '패널 토크', alt: '패널 좌석과 마이크를 활용한 토크 현장' },
+        { dir: '20261128-dinner', n: 13, title: '뷔페와 통로', alt: '뷔페 공간에서 메인 홀로 이어지는 통로' },
+        { dir: '20261128-dinner', n: 15, title: '벽면 장식과 테이블 준비', alt: '메인 홀 벽면과 원목 테이블의 행사 준비 모습' },
+        { src: '/assets/img/events/20261128-dinner/guide-banner.webp', thumb: '/assets/img/events/20261128-dinner/guide-banner-thumb.webp', title: '1층 안내 배너', alt: '1층 엘리베이터 앞에 세운 THE TABLE 2026 안내 배너' },
+        { src: '/assets/img/events/20261128-dinner/poster.webp', thumb: '/assets/img/events/20261128-dinner/poster-thumb.webp', title: '행사 포스터', alt: 'THE TABLE 2026 청년 네트워킹 디너쇼 포스터 — 2026년 11월 28일 17시, 메가스팟 건대점 2층' },
+      ],
+      galleryNote: '참석자 얼굴과 일부 게시물은 가림 처리했습니다.',
+      voices: '주최 측은 행사를 마친 뒤 성황리에 마무리했다는 인사를 올렸고, 그 글에는 준비가 꼼꼼했고 음식이 맛있었다는 참석자 댓글이 달렸습니다.',
+      tips: [
+        '식사와 프로그램이 겹치는 행사는 1부·식사·2부로 시간을 나눠 안내하면 참석자가 흐름을 따라가기 쉽습니다.',
+        '초청 행사는 1층에 안내 배너를, 행사장 입구에 접수처를 두면 입장 확인이 한곳에서 끝납니다.',
+        '차로 오는 참석자가 있다면 주차 안내를 미리 넣어 주세요. 건물 주차장은 주차권을 따로 구매해 이용합니다.',
+        '뷔페와 생맥주는 대관과 함께 메가스팟에 맡기실 수 있습니다.',
+      ],
+      related: [['/venues/networking/', '네트워킹 파티 장소 안내'], ['/catering/', '출장뷔페·생맥주'], ['/parking/', '오시는 길·주차'], ['/event-guide/networking-party/', '네트워킹 파티 준비 가이드']],
+    },
+  },
+  {
+    slug: 'apex-talk-2026-11', venue: 'g1', type: 'talk',
+    date: '2026-11-18', start: '18:30', timeText: '18:30 시작',
+    title: 'APEX 11월 모임 · 초청 강연', host: 'APEX',
+    summary: '젊은 사업가들이 매달 모이는 APEX의 11월 모임입니다. 초청 연사의 강연 「당신은 무엇을 팔고 있습니까?」와 회원 교류로 진행됐습니다.',
+    facts: [['구성', '초청 강연 · 회원 교류'], ['참가', '회원 모임']],
+    venueNote: '주최 측 안내의 장소 표기는 ‘메가스팟 건대’입니다.',
+    sources: [
+      { kind: '연사 후기', label: '강연을 마친 연사의 후기', where: 'Instagram · 컬처플레이', date: '2026-11-21', url: `${IG}/reel/DgB8RxiPP39/` },
+    ],
+  },
+  {
+    slug: 'hanyang-che-night-2026', venue: 'g2', type: 'campus',
+    date: '2026-12-04', start: '15:00', end: '21:00', timeText: '15:00–21:00',
+    title: '한양대학교 화학공학과 「2026 화공인의 밤」', host: '한양대학교 화학공학과 학생회',
+    summary: '교수진과 선후배가 한자리에 모이는 학과 송년 행사입니다. 사전 질문에 답하는 토크 콘서트와 레크리에이션, 식사가 이어집니다.',
+    facts: [['구성', '토크 콘서트 · 레크리에이션 · 식사'], ['참가', '학과 구성원 대상']],
+    sources: [
+      { kind: '주최 측 안내', label: '행사 소개', where: 'Instagram · 한양대학교 화학공학과 학생회', url: `${IG}/p/DgWr0-WIyL2/` },
+    ],
+  },
+  {
+    slug: 'shadowverse-wgp-viewing-2026', venue: 'g1', type: 'viewing',
+    date: '2026-12-12', start: '10:00', timeText: '10:00부터 대회 종료 시까지',
+    title: 'Shadowverse World Grand Prix 2026 Grand Finals 한국 뷰잉파티', host: '사이게임스(Cygames)',
+    summary: '일본 요코하마에서 열리는 섀도우버스 세계 대회 결승을 국내 이용자들이 함께 보는 단체 관람 행사입니다. 식사와 다과, 미니 이벤트와 럭키 드로우가 함께 열립니다.',
+    facts: [['구성', '대형 스크린 단체 관람 · 식사·다과 · 미니 이벤트·럭키 드로우'], ['참가', '사전 신청(12월 6일 마감) 뒤 선정']],
+    sources: [
+      { kind: '주최 측 안내', label: '뷰잉파티 초대 공지', where: 'Instagram · Cygames Korea', url: `${IG}/p/DgMhMDKh6aT/` },
+      { kind: '보도', label: 'WGP 2026 결승 한국서 응원한다', where: '플레이포럼', date: '2026-11-30', url: 'https://www.playforum.net/news/articleView.html?idxno=635971' },
+      { kind: '보도', label: '세계 대회 국내 단체 관람 행사 마련', where: '경향게임스', url: 'https://www.khgames.co.kr/news/articleView.html?idxno=310859' },
+      { kind: '보도', label: '뷰잉파티 참가자 모집', where: '게임포커스', url: 'https://gamefocus.co.kr/detail.php?number=180868' },
+    ],
+  },
+  {
+    slug: 'forwardthon-2026', venue: 'g2', type: 'hackathon',
+    date: '2026-12-12', start: '10:00', end: '18:00', timeText: '10:00–18:00',
+    title: 'ForwardThon 2026 · FDE 해커톤', host: '위시켓 (운영 AIDP × 요즘IT)',
+    summary: '참여 기업의 실제 데이터와 과제로 하루 동안 해법을 만들어 발표하는 해커톤입니다. 오전 질의와 오후 기업별 발표를 거쳐 메인 홀에서 결선을 엽니다.',
+    facts: [['규모', '개인 참가 100명 선발'], ['구성', '기업별 발표 · 메인 홀 결선 · 점심 제공']],
+    sources: [
+      { kind: '행사 안내', label: 'ForwardThon 2026 행사 정보', where: '데브이벤트', url: 'https://devevent.app/event/detail/3609' },
+    ],
+  },
+  {
+    slug: 'gwangjin-solo-christmas-2026', venue: 'g1', type: 'public',
+    date: '2026-12-14', start: '19:00', end: '21:00', timeText: '19:00–21:00',
+    title: '광진구1인가구지원센터 「미리크리스마스」', host: '광진구1인가구지원센터',
+    summary: '여러 세대의 1인가구가 함께 모여 어울리는 센터의 연말 특별 프로그램입니다. 드레스 코드가 있는 크리스마스 파티로 진행됩니다.',
+    facts: [['규모', '센터 등록 회원 100명 (청년 50 · 중장년 50)'], ['참가', '센터 앱 사전 신청(12월 6일 마감) 뒤 선정']],
+    sources: [
+      { kind: '주최 측 안내', label: '참여자 모집 안내', where: 'Instagram · 광진구1인가구지원센터', url: `${IG}/p/DgOiygdifsQ/` },
+    ],
+  },
+  {
+    slug: 'new-year-party-2026', venue: 'g1', type: 'party',
+    date: '2026-12-31', start: '21:00', end: '02:00', endNextDay: true, timeText: '21:00–다음 날 02:00',
+    title: 'New Year’s Eve 파티 · The Movement × The Boys', host: 'The Movement',
+    summary: '라이브 DJ와 함께 새해를 맞는 칵테일 스타일 파티입니다. 게임과 경품 이벤트가 준비됩니다.',
+    facts: [['구성', '라이브 DJ · 칵테일 스타일 스탠딩 · 게임·경품'], ['참가', '사전 등록 또는 현장 구매']],
+    venueNote: '주최 측 안내의 장소 표기는 ‘MegaSpot 건대’입니다.',
+    sources: [
+      { kind: '주최 측 안내', label: '새해 파티 안내', where: 'Instagram · The Movement', url: `${IG}/p/DgJ4MizIxcm/` },
+    ],
+  },
+];

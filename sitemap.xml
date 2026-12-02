@@ -180,7 +180,7 @@
   <url><loc>https://megaspot.kr/play/wheel/</loc><lastmod>2026-11-27</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <!-- kit-pages:end -->
   <!-- faq:start · tools/faq/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
-  <url><loc>https://megaspot.kr/help/</loc><lastmod>2026-12-01</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://megaspot.kr/help/</loc><lastmod>2026-12-02</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>
   <!-- faq:end -->
   <!-- i18n:start · tools/i18n/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
   <url><loc>https://megaspot.kr/en/</loc><lastmod>2026-11-26</lastmod><changefreq>monthly</changefreq><priority>0.6</priority>
@@ -325,4 +325,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://megaspot.kr/en/contact/"/>
   </url>
   <!-- i18n:end -->
+  <!-- events:start · tools/events/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
+  <url><loc>https://megaspot.kr/events/</loc><lastmod>2026-12-02</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://megaspot.kr/events/rocky-fanmeeting-2026/</loc><lastmod>2026-12-02</lastmod><changefreq>monthly</changefreq><priority>0.7</priority>
+    <image:image><image:loc>https://megaspot.kr/assets/img/events/20261128-fanmeeting/photo-17.webp</image:loc><image:title>메가스팟 건대 2호점 — 라키(ROCKY) 솔로 데뷔 3주년 팬미팅</image:title></image:image>
+  </url>
+  <url><loc>https://megaspot.kr/events/the-table-2026/</loc><lastmod>2026-12-02</lastmod><changefreq>monthly</changefreq><priority>0.7</priority>
+    <image:image><image:loc>https://megaspot.kr/assets/img/events/20261128-dinner/guide-banner.webp</image:loc><image:title>메가스팟 건대 1호점 — THE TABLE 2026 · 청년 네트워킹 디너쇼</image:title></image:image>
+  </url>
+  <!-- events:end -->
 </urlset>

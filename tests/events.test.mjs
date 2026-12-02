@@ -1,0 +1,111 @@
+// 메가스팟 이벤트 (/events/ · 2026-12-02)
+//  · tools/events/build.mjs 결과물이 저장소와 같다 (이벤트 화면 · 행사 기록 · 첫 화면 띠 · 공간 상세 구역 · sitemap · rss · llms.txt)
+//  · 행사마다 호점·유형·날짜·확인한 출처가 있고, 화면의 구조화 데이터가 목록과 같다
+//  · 주최 측 담당자 연락처·입금 계좌 같은 정보가 화면에 들어가지 않는다
+//  · 머리말·전체 메뉴·꼬리말·첫 화면·공간 상세에서 이벤트 화면으로 이어진다
+//   node --test tests/events.test.mjs
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { buildAll } from '../tools/events/build.mjs';
+import { EVENTS, VENUES, TYPES, HUB, ASOF, SAME_DAY } from '../tools/events/events.mjs';
+import { POSTAL_ADDRESS } from '../functions/api/_site_info.js';
+
+const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const lds = s => [...s.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
+const { files } = buildAll();
+const stories = EVENTS.filter(e => e.story);
+
+test('생성 결과가 저장소와 같다 (node tools/events/build.mjs)', () => {
+  const stale = Object.entries(files).filter(([f, body]) => !existsSync(new URL('../' + f, import.meta.url)) || read(f) !== body).map(([f]) => f);
+  assert.deepEqual(stale, [], '다시 만들어 주세요: node tools/events/build.mjs');
+  for (const f of ['events/index.html', ...stories.map(e => `events/${e.slug}/index.html`)]) assert.ok(files[f], f);
+});
+
+test('행사 목록: 호점·유형·날짜·출처가 모두 있고 두 호점에 행사가 있다', () => {
+  assert.ok(EVENTS.length >= 8);
+  assert.match(ASOF, /^\d{4}-\d\d-\d\d$/);
+  const slugs = new Set();
+  for (const e of EVENTS) {
+    assert.ok(!slugs.has(e.slug), e.slug + ' 중복'); slugs.add(e.slug);
+    assert.ok(VENUES[e.venue], e.slug + ' 호점'); assert.ok(TYPES[e.type], e.slug + ' 유형');
+    assert.match(e.date, /^\d{4}-\d\d-\d\d$/); assert.match(e.start, /^\d\d:\d\d$/);
+    assert.ok(e.title && e.host && e.summary.length >= 30 && e.timeText, e.slug + ' 기본 내용');
+    assert.ok(e.sources.length >= 1 && e.sources.every(s => /^https:\/\//.test(s.url) && s.kind && s.where), e.slug + ' 출처');
+  }
+  for (const k of Object.keys(VENUES)) assert.ok(EVENTS.some(e => e.venue === k), k + ' 행사');
+  for (const [, pair] of SAME_DAY) { const [a, b] = pair.map(s => EVENTS.find(e => e.slug === s)); assert.equal(a.date, b.date); assert.notEqual(a.venue, b.venue); }
+  // 사용자가 지정한 두 행사: 2호점 팬미팅 · 1호점 디너쇼
+  assert.equal(EVENTS.find(e => e.slug === 'rocky-fanmeeting-2026').venue, 'g2');
+  assert.equal(EVENTS.find(e => e.slug === 'the-table-2026').venue, 'g1');
+});
+
+test('이벤트 화면: 제목·주소·호점 고르기·카드·구조화 데이터·질문', () => {
+  const s = read('events/index.html');
+  assert.ok(s.includes(`<title>${HUB.title.replace(/&/g, '&amp;')}</title>`));
+  assert.match(s, /<link rel="canonical" href="https:\/\/megaspot\.kr\/events\/">/);
+  assert.match(s, /<meta name="robots" content="index,follow/);
+  assert.match(s, /<h1 class="ev-h1">/);
+  for (const [k, v] of Object.entries(VENUES)) assert.ok(s.includes(`href="#${v.anchor}" data-ev-filter="${k}"`), v.label + ' 탭');
+  for (const e of EVENTS) {
+    assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
+    assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${e.date}T${e.start}:00+09:00"`), e.slug + ' 날짜 값');
+    assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
+  }
+  const g = lds(s)[0]['@graph'], page = g.find(x => x['@type'] === 'CollectionPage'), list = page.mainEntity.itemListElement.map(x => x.item);
+  assert.equal(list.length, EVENTS.length);
+  for (const ev of list) { assert.equal(ev['@type'], 'Event'); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.startDate, /\+09:00$/); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
+  const faq = g.find(x => x['@type'] === 'FAQPage').mainEntity;
+  assert.equal(faq.length, HUB.faq.length);
+  assert.equal(faq.length, (s.split('class="ev-faq"')[1].split('</section>')[0].match(/<details/g) || []).length);
+  assert.match(s, /\/assets\/js\/pages\/events\.js\?v=[0-9a-f]{12}" defer><\/script>/);
+});
+
+test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파일이 모두 있다', () => {
+  assert.ok(stories.length >= 2);
+  for (const e of stories) {
+    const s = read(`events/${e.slug}/index.html`), v = VENUES[e.venue];
+    assert.ok(s.includes(`<link rel="canonical" href="https://megaspot.kr/events/${e.slug}/">`), e.slug);
+    for (const id of ['flow', 'space', 'photos', 'sources', 'tips']) assert.ok(s.includes(`id="${id}"`), e.slug + ' #' + id);
+    assert.ok(s.includes(`href="${v.path}#estimate"`), e.slug + ' 견적 버튼'); assert.ok(s.includes('href="/visit/"'), e.slug + ' 답사 버튼');
+    for (const src of e.sources) assert.ok(s.includes(src.url.replace(/&/g, '&amp;')), e.slug + ' → ' + src.url);
+    for (const m of s.matchAll(/(?:src|href)="(\/assets\/img\/events\/[^"]+)"/g)) assert.ok(existsSync(new URL('..' + m[1], import.meta.url)), m[1]);
+    const g = lds(s)[0]['@graph'], ev = g.find(x => x['@type'] === 'Event');
+    assert.equal(ev.name, e.title); assert.equal(ev.organizer.name, e.host); assert.deepEqual(ev.location.address, POSTAL_ADDRESS);
+    assert.ok(g.find(x => x['@type'] === 'BreadcrumbList').itemListElement.length === 3);
+  }
+});
+
+test('주최 측 연락처·계좌·금액은 화면에 넣지 않는다', () => {
+  const own = /010-2384-9580|01023849580|010-8540-1886|01085401886/g;   // 메가스팟 상담 전화(머리말·꼬리말)
+  for (const f of ['events/index.html', ...stories.map(e => `events/${e.slug}/index.html`)]) {
+    const main = read(f).split('<main id="main">')[1].split('</main>')[0];
+    assert.doesNotMatch(main.replace(own, ''), /01[016789][- ]?\d{3,4}[- ]?\d{4}/, f + ' 휴대폰 번호');
+    assert.doesNotMatch(main, /예금주|입금 계좌|계좌번호|\d{3,4}-\d{2,6}-\d{5,}/, f + ' 계좌');
+    assert.doesNotMatch(main, /참가비|[0-9,]+\s?원\b/, f + ' 금액');   // 참가비·요금은 주최 측 안내와 견적 화면에서 봅니다
+    assert.doesNotMatch(main, /undefined|NaN|\$\{/, f);
+  }
+});
+
+test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트맵·llms.txt 에서 이벤트 화면으로 이어진다', () => {
+  assert.match(read('tools/site-chrome/partials/header.html'), /<a class="nav-primary" href="\/events\/">메가스팟 이벤트<\/a>/);
+  assert.match(read('tools/site-chrome/partials/mobile-nav.html'), /<a href="\/events\/">메가스팟 이벤트 /);
+  assert.match(read('tools/site-chrome/partials/footer.html'), /href="\/events\/"/);
+  const home = read('index.html');
+  assert.match(home, /<!-- events:home:start[\s\S]*id="events"[\s\S]*href="\/events\/"[\s\S]*<!-- events:home:end -->/);
+  assert.ok(home.indexOf('<!-- events:home:end -->') < home.indexOf('<!-- EVENT_GALLERY_START -->'));
+  for (const [k, v] of Object.entries(VENUES)) {
+    const s = read(v.path.slice(1) + 'index.html'), block = s.split('<!-- events:venue:start')[1].split('<!-- events:venue:end -->')[0];
+    assert.ok(block.includes(`href="/events/#${v.anchor}"`), v.label);
+    for (const e of EVENTS) assert.equal(block.includes(`>${e.title.replace(/&/g, '&amp;')}<`), e.venue === k, v.label + ' · ' + e.slug);
+    assert.match(s, /\/assets\/css\/events\.css\?v=[0-9a-f]{12}">/);
+  }
+  assert.match(read('cases/index.html'), /href="\/events\/"/);
+  const sm = read('sitemap.xml'), llms = read('llms.txt'), rss = read('rss.xml');
+  for (const p of ['/events/', ...stories.map(e => `/events/${e.slug}/`)]) {
+    assert.ok(sm.includes(`<loc>https://megaspot.kr${p}</loc>`), 'sitemap ' + p);
+    assert.ok(llms.includes(`(https://megaspot.kr${p})`), 'llms.txt ' + p);
+    assert.ok(rss.includes(`<link>https://megaspot.kr${p}</link>`), 'rss ' + p);
+  }
+  assert.match(llms, /## 메가스팟 이벤트/);
+});

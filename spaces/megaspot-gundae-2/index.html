@@ -56,6 +56,7 @@
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
 <link rel="stylesheet" href="/assets/css/reservation-calendar.css?v=43e43152f289">
 <link rel="stylesheet" href="/assets/css/event-gallery.css?v=ce8a3184d78b">
+<link rel="stylesheet" href="/assets/css/events.css?v=86a66e676a2d">
 </head>
 <body class="page-space page-space2" data-space="megaspot-gundae-2">
 <a class="skip-link" href="#main">본문으로 바로가기</a>
@@ -65,6 +66,7 @@
     <nav class="nav gnb-nav" aria-label="주요 메뉴">
       <a class="nav-primary" href="/spaces/megaspot-gundae/">건대 1호점</a>
       <a class="nav-primary" href="/spaces/megaspot-gundae-2/">건대 2호점</a>
+      <a class="nav-primary" href="/events/">메가스팟 이벤트</a>
       <details class="nav-group nav-primary" data-gnb-disclosure>
         <summary class="nav-top">식음료 서비스</summary>
         <div class="nav-menu">
@@ -93,6 +95,7 @@
       <div class="gnb-menu-links">
         <a href="/spaces/megaspot-gundae/">건대 1호점 <small>190평 · 최대 200명</small></a>
         <a href="/spaces/megaspot-gundae-2/">건대 2호점 <small>400평 · 최대 500명</small></a>
+        <a href="/events/">메가스팟 이벤트 <small>호점별 행사 소식·레퍼런스</small></a>
         <a href="/my-booking/">내 예약 조회</a>
         <a href="/visit/">사전답사 신청</a>
       </div>
@@ -160,6 +163,7 @@
   <div class="container">
     <a href="#venue-photos">공간·사진</a>
     <a href="#estimate">요금·예약</a>
+    <a href="#events">열린 행사</a>
     <a href="#intro">시설·배치</a>
     <a href="#guide">이용 안내</a>
     <a href="#access">오시는 길</a>
@@ -272,6 +276,29 @@
 </section>
 
 
+
+<!-- events:venue:start · tools/events/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
+<section class="ev-band white" id="events" aria-labelledby="venue-events-title" data-ev-root>
+  <div class="container">
+    <div class="ev-band-head">
+      <div>
+        <div class="eyebrow">MEGASPOT EVENTS</div>
+        <h2 id="venue-events-title">건대 2호점에서 열리는 행사</h2>
+        <p>이 공간에서 열렸거나 곧 열릴 행사입니다. 어떤 행사가 어떤 구성으로 열리는지 참고해 보세요.</p>
+      </div>
+      <a class="btn btn-light" href="/events/#gundae-2">건대 2호점 행사 모두 보기 <span class="arrow">→</span></a>
+    </div>
+      <div data-ev-wrap="upcoming">
+        <h3 class="h-s" style="margin:0 0 10px">다가오는 행사</h3>
+        <ul class="ev-rows two" data-ev-list="upcoming" data-ev-max="4"><li class="ev-row is-upcoming" data-ev-item data-ev-venue="g2" data-ev-start="2026-12-04T15:00:00+09:00" data-ev-end="2026-12-04T21:00:00+09:00" data-ev-state="upcoming"><a href="/events/#e-hanyang-che-night-2026"><span class="dt"><b>4</b><span>12월 · 금</span></span><span class="ti">한양대학교 화학공학과 「2026 화공인의 밤」</span><span class="me"><span>대학·학과 행사</span><span>15:00</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row is-upcoming" data-ev-item data-ev-venue="g2" data-ev-start="2026-12-12T10:00:00+09:00" data-ev-end="2026-12-12T18:00:00+09:00" data-ev-state="upcoming"><a href="/events/#e-forwardthon-2026"><span class="dt"><b>12</b><span>12월 · 토</span></span><span class="ti">ForwardThon 2026 · FDE 해커톤</span><span class="me"><span>해커톤·경진대회</span><span>10:00</span></span><span class="ar" aria-hidden="true">→</span></a></li></ul>
+      </div>
+      <div style="margin-top:22px" data-ev-wrap="past">
+        <h3 class="h-s" style="margin:0 0 10px">지난 행사</h3>
+        <ul class="ev-rows two" data-ev-list="past" data-ev-max="4"><li class="ev-row" data-ev-item data-ev-venue="g2" data-ev-start="2026-11-28T13:00:00+09:00" data-ev-end="2026-11-28T23:59:59+09:00" data-ev-state="past"><a href="/events/rocky-fanmeeting-2026/"><span class="dt"><b>28</b><span>11월 · 토</span></span><span class="ti">라키(ROCKY) 솔로 데뷔 3주년 팬미팅</span><span class="me"><span>팬미팅·팬 이벤트</span><span>13:00</span></span><span class="ar" aria-hidden="true">→</span></a></li></ul>
+      </div>
+  </div>
+</section>
+<!-- events:venue:end -->
 
 <!-- ===== 공간 구조와 동선 ===== -->
 <section class="section" id="intro">
@@ -507,6 +534,7 @@
           <li><a href="/mc/">MC·아나운서·강사 섭외</a></li>
           <li><a href="/spaces/">공간 찾기</a> · <a href="/inquiry/?mode=request">맞춤 공간 요청</a></li>
           <li><a href="/venues/">인원·목적별 공간 모음</a> · <a href="/event-guide/">행사 준비 가이드</a></li>
+          <li><a href="/events/">메가스팟 이벤트 · 행사 소식</a></li>
           <li><a href="/purpose/">모임 목적별 안내</a></li>
           <li><a href="/guide/">예약 흐름과 이용 안내</a></li>
           <li><a href="/help/">자주 묻는 질문 검색</a> · <a href="/parking/">주차 안내</a></li>
@@ -576,5 +604,6 @@
 <script src="/assets/js/pages/space-reviews.js?v=9347a9f4eaf6"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 <script src="/assets/js/event-gallery.js?v=83aebdd3328e"></script>
+<script src="/assets/js/pages/events.js?v=5156d55ceb01" defer></script>
 </body>
 </html>
