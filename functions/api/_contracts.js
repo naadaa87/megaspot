@@ -11,6 +11,7 @@ import { hmacToken, tokenEq } from './_confirm.js';
 import { line, text, hhmm, shiftDate } from './_invites.js';
 import { makeKakao } from './_custom_alimtalk.js';
 import CD from '../../assets/js/kit/contract-doc.js';
+import F from '../../assets/js/food-services.js';
 
 export const CONTRACT_SETTINGS = 'rental_contract';
 const SEAL_KEY = 'rental_contract:seal';
@@ -90,8 +91,9 @@ export function cleanRenter(r) {
   return { name: line(r.name, 60), rep: line(r.rep, 40), bizno: line(r.bizno, 20), address: line(r.address, 120), phone: line(r.phone, 20), email: line(r.email, 80) };
 }
 // 부가 옵션 항목 (여러 줄 · 2026-11-25). 항목이 있으면 그 합계가 부가 옵션 금액입니다.
+const MAX_OPTION_ITEMS = 20;
 export function cleanOptionItems(v) {
-  return (Array.isArray(v) ? v : []).slice(0, 20).map(x => ({ label: line(x && x.label, 40), amount: money(x && x.amount) })).filter(x => x.label || x.amount).map(x => ({ label: x.label || '부가 옵션', amount: x.amount }));
+  return (Array.isArray(v) ? v : []).slice(0, MAX_OPTION_ITEMS).map(x => ({ label: line(x && x.label, 80), amount: money(x && x.amount) })).filter(x => x.label || x.amount).map(x => ({ label: x.label || '부가 옵션', amount: x.amount }));
 }
 export function cleanContract(d) {
   d = d && typeof d === 'object' ? d : {}; const f = d.fee && typeof d.fee === 'object' ? d.fee : {};
@@ -128,22 +130,150 @@ export function contractError(c) {
 const hh = h => { h = Number(h); if (!Number.isFinite(h)) return ''; const x = ((h % 24) + 24) % 24; return String(Math.floor(x)).padStart(2, '0') + ':' + String(Math.round((x % 1) * 60)).padStart(2, '0'); };
 const fmtPhone = p => { const d = String(p || '').replace(/\D/g, ''); return d.length === 11 ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7) : d.length === 10 ? d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6) : String(p || ''); };
 const OPTION_MAP = { manager: 'manager', cleaning: 'cleaning', disposable: 'disposable', banner: 'banner', xbanner: 'banner' };
-function optionsFrom(inq, doc) {
+const FOOD_LABELS = {catering:'출장뷔페', reception:'케이터링', cocktail:'출장 칵테일'};
+const FOOD_KINDS = Object.keys(FOOD_LABELS);
+const hasFood = value => value && !value.removed && value.status !== 'cancelled';
+function optionsFrom(inq, addedFood) {
   const out = new Set();
-  for (const [k, v] of Object.entries((inq && inq.options) || {})) if (v && OPTION_MAP[k]) out.add(OPTION_MAP[k]);
-  if ((inq && (inq.catering || inq.reception || inq.cocktail)) || (doc && ((doc.food_services || []).length || doc.reception))) out.add('catering');
+  for (const [k, v] of Object.entries(inq.options || {})) if (v && OPTION_MAP[k]) out.add(OPTION_MAP[k]);
+  if (addedFood || FOOD_KINDS.some(kind => hasFood(inq[kind]) && inq[kind].total === undefined && inq[kind+'_in_quote'] !== false)) out.add('catering');
   return [...out];
 }
-export function prefillFrom({ booking: b, inquiry: q, settings }) {
+const sumRows = rows => rows.reduce((sum, row) => sum + row.amount, 0);
+const savedAmount = value => (typeof value === 'number' || typeof value === 'string' && value.trim()) &&
+  Number.isSafeInteger(Number(value)) ? Number(value) : null;
+const feeAmount = value => { const amount = savedAmount(value); return amount != null && amount >= 0 ? amount : null; };
+
+function foodOption(kind, value, amount) {
+  const people = feeAmount(kind === 'catering' ? value?.people || value?.bill_people : value?.people);
+  const cups = feeAmount(value?.cups);
+  const label = [FOOD_LABELS[kind],
+    kind === 'reception' ? line(value?.courseName, 30) : line(value?.course_name, 30),
+    kind === 'cocktail' ? (cups > 0 ? cups.toLocaleString('ko-KR')+'잔' : '') : (people > 0 ? people.toLocaleString('ko-KR')+'명' : ''),
+    kind === 'reception' ? line(value?.formatName, 24) : '',
+    /^\d{2}:\d{2}$/.test(value?.meal_time || '') ? value.meal_time : ''
+  ].filter(Boolean).join(' · ');
+  return {kind, label, amount};
+}
+
+function optionSummary(rows) {
+  let visible = rows;
+  if (rows.length > MAX_OPTION_ITEMS) {
+    const food = rows.filter(row=>row.kind);
+    const misc = rows.filter(row=>!row.kind);
+    const free = MAX_OPTION_ITEMS-food.length-1;
+    visible = [...food,...misc.slice(0,free),{label:'기타 옵션 합계',amount:sumRows(misc.slice(free))}];
+  }
+  const items = cleanOptionItems(visible);
+  return {options_amount:sumRows(items), ...(items.length ? {option_items:items} : {})};
+}
+
+function foodKind(row) {
+  return FOOD_KINDS.find(kind => row.kind === kind || row[kind] || F.isRow(kind,row));
+}
+
+function billedPeople(row) {
+  if (!/^(?:인원(?: 추가)?|추가 인원)$/.test(row.label || '')) return null;
+  const desc = row.desc || '';
+  const base = /(?:기준|기본)\s*([\d,]+)\s*명\s*포함/.exec(desc);
+  if (!base) return null;
+  const extra = /(?:추가|초과)\s*([\d,]+)\s*명\s*[×x]\s*([\d,]+)\s*원/i.exec(desc);
+  const basePeople = Number(base[1].replace(/,/g,''));
+  const extraPeople = extra ? Number(extra[1].replace(/,/g,'')) : 0;
+  const unit = extra ? Number(extra[2].replace(/,/g,'')) : CD.EXTRA_PERSON;
+  return basePeople <= 5000 && extraPeople <= 5000 && unit === CD.EXTRA_PERSON &&
+    extraPeople * unit === row.amount ? {base_people:basePeople,extra_people:extraPeople} : null;
+}
+
+function knownQuoteFees(saved, inq, gross) {
+  if (!saved || inq.amount_override && ['manual','auto'].includes(inq.amount_mode)) return null;
+  const quote = parse(saved.data);
+  const rows = value => Array.isArray(value) ? value.map(row=>({...row,amount:savedAmount(row?.amount)})) : [];
+  const lines = rows(quote.lines), original = rows(quote.extras);
+  const discount = quote.discount == null ? 0 : feeAmount(quote.discount);
+  if (!lines.length || discount == null || [...lines,...original].some(row=>row.amount==null || Math.abs(row.amount)>9e9) ||
+    Math.max(0,sumRows(lines)+sumRows(original)-discount)!==feeAmount(saved.total)) return null;
+  const drafted = saved.quote_no === inq.quote_no && Array.isArray(inq.quote_input?.extras) ? rows(inq.quote_input.extras) : null;
+  const extras = drafted && drafted.every(row=>row.amount!=null && Math.abs(row.amount)<=9e9) &&
+    Math.max(0,sumRows(lines)+sumRows(drafted)-discount)===gross ? drafted : original;
+  if (Math.max(0,sumRows(lines)+sumRows(extras)-discount)!==gross) return null;
+  let space = 0, additionalDiscount = 0, people = null, pkg = '';
+  const options = [], paidFood = new Set();
+  for (const row of [...lines,...extras]) {
+    const kind = foodKind(row), extraPeople = !kind && lines.includes(row) ? billedPeople(row) : null;
+    if (kind) {
+      const selected = row[kind] || inq[kind];
+      if (row.amount <= 0) continue;
+      const included = feeAmount(inq['included_'+kind+'_amount']);
+      if ((selected && !hasFood(selected)) || (inq[kind] && !hasFood(inq[kind])) || inq[kind+'_in_quote'] === false ||
+        (included != null && included !== row.amount) || paidFood.has(kind)) return null;
+      paidFood.add(kind);
+      options.push(foodOption(kind,selected,row.amount));
+    } else if (row.amount < 0) {
+      additionalDiscount -= row.amount;
+    } else if (extraPeople && !people) {
+      people = extraPeople;
+    } else if (row.amount > 0 && lines.includes(row) && /^(?:공간료|공간 이용료|대관료|대관 요금|시간 요금|성수기 포함 인원 가산|기본 인원 가산액)(?:\s|[·:(]|$)/.test(row.label || '')) {
+      space += row.amount;
+      if (/패키지|종일 대관/.test(row.label || '')) pkg = line(row.label.replace(/^공간료\s*·\s*/,''),40);
+    } else if (row.amount > 0) {
+      options.push({label:row.label || '부가 옵션',amount:row.amount});
+    }
+  }
+  if (FOOD_KINDS.some(kind => !paidFood.has(kind) && feeAmount(inq['included_'+kind+'_amount']) > 0 &&
+    inq[kind+'_in_quote'] !== false && (!inq[kind] || hasFood(inq[kind])))) return null;
+  const fee = {space,...(people || {base_people:0,extra_people:0}),...optionSummary(options),discount:discount+additionalDiscount};
+  if (CD.totals(fee).total !== gross) return null;
+  return {fee, addedFood:paidFood.size>0, pkg};
+}
+
+function includedFood(inq, doc, buffet, gross) {
+  const snapshot = !doc?.food_needs_reissue && feeAmount(doc?.amount) === gross ? doc : null;
+  return FOOD_KINDS.flatMap(kind=>{
+    const current = inq[kind], include = feeAmount(inq['included_'+kind+'_amount']);
+    if (current && !hasFood(current) || include === 0 || inq[kind+'_in_quote'] === false) return [];
+    if (include > 0) return [foodOption(kind,current,include)];
+    if (kind === 'catering' && hasFood(buffet) && buffet.included_amount > 0) return [foodOption(kind,buffet,buffet.included_amount)];
+    const prior = kind === 'reception' ? snapshot?.reception :
+      Array.isArray(snapshot?.food_services) ? snapshot.food_services.find(row=>row?.kind===kind) : null;
+    const priorAmount = feeAmount(prior?.amount ?? prior?.total);
+    return hasFood(prior) && prior.included === true && priorAmount > 0 ? [foodOption(kind,prior,priorAmount)] : [];
+  });
+}
+
+function fallbackFees(inq, doc, buffet, gross) {
+  const food = includedFood(inq,doc,buffet,gross);
+  const hasNewRoomOverride = inq.amount_mode === 'manual' && inq.amount_override && !inq.price_adjustment;
+  const extras = hasNewRoomOverride ? [] : cleanOptionItems(inq.option_extras).filter(row=>row.amount>0);
+  const known = [...extras,...food], knownAmount = sumRows(known);
+  const options = knownAmount <= gross ? known : sumRows(food) <= gross ? food : [];
+  const optionsAmount = sumRows(options), adjustment = inq.price_adjustment;
+  const discount = feeAmount(adjustment?.discount) || 0, base = feeAmount(adjustment?.base_total);
+  const toAdd = base != null && base-discount === feeAmount(adjustment?.total) && base-discount+optionsAmount === gross ? discount : 0;
+  return {
+    fee:{space:gross-optionsAmount+toAdd,base_people:0,extra_people:0,...optionSummary(options),discount:toAdd},
+    addedFood:options.some(row=>row.kind),
+    pkg:''
+  };
+}
+
+export function prefillFrom({ booking: b, inquiry: q, settings, quote, buffet, settlement, inquiryPricing = true }) {
   const inq = q ? parse(q.data) : {}, doc = b && b.confirm_doc ? parse(b.confirm_doc) : null;
+  const priceInquiry = inquiryPricing ? inq : {};
   let date = (b && b.date) || inq.date || (q && q.event_date) || '';
   let s = b ? b.start_h : inq.start_h, e = b ? b.end_h : inq.end_h;
   s = s == null || s === '' ? null : Number(s); e = e == null || e === '' ? null : Number(e);
   if (s != null && s >= 24 && isDate(date)) { date = shiftDate(date, 1); s -= 24; if (e != null) e -= 24; }
   const start = s != null ? hh(s) : hhmm(inq.t_start), end = e != null ? hh(e) : hhmm(inq.t_end);
   const name = (b && b.customer_name) || inq.name || (q && q.name) || '', org = line(inq.org, 60);
-  const total = doc && doc.amount != null ? doc.amount : b && b.amount != null ? b.amount : inq.total || 0;
-  const extras = cleanOptionItems(inq.option_extras), extrasSum = extras.reduce((a, x) => a + x.amount, 0), splitExtras = extras.length && money(total) >= extrasSum;
+  const override = inquiryPricing && (q?.amount_override || inq.amount_override);
+  const fresh = override || quote || doc?.settlement || priceInquiry.amount_mode === 'quote' ||
+    (hasFood(buffet) && feeAmount(buffet.included_amount) > 0);
+  const current = b ? (inquiryPricing ? b.effective_amount : b.amount) : q?.effective_amount;
+  const legacy = doc?.amount ?? b?.amount ?? priceInquiry.total;
+  const gross = money(fresh ? (override && current === null ? 0 : current ?? b?.amount ?? quote?.total ?? priceInquiry.total ?? legacy) : (b ? legacy : current ?? legacy));
+  const fees = knownQuoteFees(quote,priceInquiry,gross)||fallbackFees(priceInquiry,doc,buffet,gross);
+  const pkg = fees.pkg;
   return {
     renter: { name: org || name, rep: name, bizno: '', address: '', phone: fmtPhone((b && b.phone) || (q && q.phone) || inq.phone || ''), email: line((q && q.email) || inq.email || '', 80) },
     space: Object.prototype.hasOwnProperty.call(CD.SPACES, b ? b.space_id : (q && q.space_id)) ? (b ? b.space_id : q.space_id) : '',
@@ -151,8 +281,8 @@ export function prefillFrom({ booking: b, inquiry: q, settings }) {
     event: line((doc && doc.event) || inq.theme || '', 80), purpose: line(inq.purpose, 20),
     headcount: (b && b.headcount) || inq.headcount || (q && q.headcount) || 0,
     booking_code: (b && b.booking_code) || '',
-    fee: { space: splitExtras ? money(total) - extrasSum : money(total), type: inq.pkg ? 'package' : 'hourly', pkg: '', base_people: 0, extra_people: 0, options_amount: splitExtras ? extrasSum : 0, ...(splitExtras ? { option_items: extras } : {}), options: optionsFrom(inq, doc), options_etc: '',
-      discount: 0, deposit: doc && doc.paid ? money(doc.paid) : 0, deposit_date: '', balance_days: settings.balance_days, security: CD.SECURITY, methods: settings.methods, bank: settings.bank },
+    fee: { ...fees.fee, type: pkg || priceInquiry.pkg ? 'package' : 'hourly', pkg, options: optionsFrom(priceInquiry, fees.addedFood), options_etc: '',
+      deposit: money(settlement?.net ?? doc?.paid), deposit_date: '', balance_days: settings.balance_days, security: CD.SECURITY, methods: settings.methods, bank: settings.bank },
     special: ''
   };
 }

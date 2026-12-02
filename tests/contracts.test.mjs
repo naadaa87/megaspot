@@ -62,6 +62,98 @@ test('불러오기: 예약·문의·예약확정서에서 대관자·이용일·
   assert.equal((await f.call('admin/sources?q=3333', { admin: true })).json.inquiries[0].ref, 'MS-2611-BBBB');
 });
 
+test('저장한 대관료·식음료·할인을 자동으로 나누고 관리자가 수정한 계약 금액을 고객에게 표시한다', async t => {
+  const f = fixture(t), ref = 'MS-2611-AAAA', date = day(20), space = 'megaspot-gundae-2';
+  const catering = { course_name: '베이직', people: 45, meal_time: '19:00', total: 2200000 };
+  const reception = { courseName: '라이트', formatName: '테이블 세팅 케이터링', people: 45, total: 1512500 };
+  const cocktail = { cups: 100, total: 770000, vat_excluded: true };
+  const extras = [
+    { label: '출장뷔페 · 베이직 45명', amount: catering.total, kind: 'catering', catering },
+    { label: '케이터링 · 라이트 45명', amount: reception.total, kind: 'reception', reception },
+    { label: '출장 칵테일 · 100잔', amount: cocktail.total, kind: 'cocktail', cocktail },
+    { label: '추가 장비', amount: 80000 },
+    { label: '현장 조율 할인', amount: -20000 }
+  ];
+  const lines = [
+    { label: '공간료 · 시간제', amount: 1200000 },
+    { label: '인원', desc: '120명 (기준 100명 포함 · 추가 20명 × 10,000원)', amount: 200000 },
+    { label: '청소 지원', amount: 200000 }
+  ];
+  const total = 6042500, quoteNo = 'Q-CONTRACT';
+  const input = { space, date, extras };
+  f.db.prepare('INSERT INTO quotes (quote_no,inquiry_ref,event_date,total,data,created_at) VALUES (?,?,?,?,?,?)')
+    .run(quoteNo, ref, date, total, JSON.stringify({ space, date, input, total, lines, extras, discount: 100000 }), '2026-11-02 03:00:00');
+  f.db.prepare('UPDATE inquiries SET data=? WHERE ref=?').run(JSON.stringify({ quote_no: quoteNo, total, quote_input: input, catering, reception, cocktail,
+    included_catering_amount: catering.total, included_reception_amount: reception.total, included_cocktail_amount: cocktail.total }), ref);
+  f.booking('BK-ITEMS', { ref, amount: total, doc: { amount: 2100000, paid: 100000 } });
+  const ledger = f.db.prepare('INSERT INTO booking_payment_entries (booking_code,request_id,kind,amount,created_at) VALUES (?,?,?,?,?)');
+  ledger.run('BK-ITEMS', 'test-receipt', 'receipt', 800000, '2026-11-03 03:00:00');
+  ledger.run('BK-ITEMS', 'test-refund', 'refund', 100000, '2026-11-04 03:00:00');
+  const { data } = (await f.call('admin/prefill?booking_code=BK-ITEMS', { admin: true })).json;
+  assert.equal(data.fee.space, 1200000);
+  assert.equal(data.fee.discount, 120000);
+  for (const [name, amount] of [['출장뷔페', catering.total], ['케이터링', reception.total], ['칵테일', cocktail.total], ['추가 장비', 80000], ['청소 지원', 200000]]) {
+    assert.deepEqual(data.fee.option_items.filter(item => item.label.includes(name)).map(item => item.amount), [amount]);
+  }
+  assert.equal(CD.totals(data.fee).total, total);
+  assert.equal(data.fee.deposit, 700000);
+  assert.equal(CD.totals(data.fee).balance, total - 700000);
+
+  const change = 50000;
+  const rows = data.fee.option_items.map(item => item.label.includes('출장뷔페') ? { label: '출장뷔페 · 행사 맞춤 메뉴', amount: item.amount + change } : item);
+  const saved = await f.call('admin/save', { method: 'POST', admin: true, body: { data: { ...data, fee: { ...data.fee, option_items: rows } }, inquiry_ref: ref } });
+  assert.equal(saved.status, 200);
+  const { id, k } = f.link(saved.json.link);
+  const viewed = (await f.call(`view?id=${id}&k=${k}`)).json.contract;
+  assert.equal(viewed.totals.total, total + change);
+  assert.match(CD.html(viewed.data), /출장뷔페 · 행사 맞춤 메뉴/);
+  assert.equal(f.db.prepare('SELECT amount FROM bookings WHERE booking_code=?').get('BK-ITEMS').amount, total);
+  assert.equal((await f.call('admin/prefill?booking_code=BK-ITEMS', { admin: true })).json.existing, id);
+  assert.equal((await f.call('admin/detail?id=' + id, { admin: true })).json.contract.totals.total, total + change);
+});
+
+test('예약에서 취소한 식음료와 상담 중 금액을 계약 항목에 다시 넣지 않는다', async t => {
+  const f = fixture(t), ref = 'MS-2611-AAAA', date = day(20), space = 'megaspot-gundae-2';
+  const reception = { courseName: '클래식', people: 30, total: 1210000 };
+  const catering = { course_name: '베이직', people: 30, total: 1650000, status: 'cancelled' };
+  const cocktail = { cups: 100, price: 700000 };
+  const live = [{ label: '케이터링 · 클래식 30명', amount: reception.total, kind: 'reception', reception }];
+  const extras = [...live, { label: '출장뷔페 · 베이직 30명', amount: catering.total, kind: 'catering', catering: { ...catering, status: 'confirmed' } }];
+  const total = 2210000, quoteNo = 'Q-OLD-FOOD';
+  f.db.prepare('INSERT INTO quotes (quote_no,inquiry_ref,event_date,total,data,created_at) VALUES (?,?,?,?,?,?)')
+    .run(quoteNo, ref, date, total + catering.total, JSON.stringify({ space, date, lines: [{ label: '공간료', amount: 1000000 }], extras,
+      input: { space, date, extras }, total: total + catering.total }), '2026-11-02 03:00:00');
+  f.db.prepare('UPDATE inquiries SET data=? WHERE ref=?').run(JSON.stringify({ quote_no: quoteNo, total, quote_input: { space, date, extras: live }, catering, reception, cocktail,
+    included_catering_amount: 0, included_reception_amount: reception.total, included_cocktail_amount: 0 }), ref);
+  f.booking('BK-CHANGED', { ref, amount: total });
+  const { data } = (await f.call('admin/prefill?booking_code=BK-CHANGED', { admin: true })).json;
+  assert.equal(data.fee.space, 1000000);
+  assert.deepEqual(data.fee.option_items.map(item => item.amount), [1210000]);
+  assert.match(data.fee.option_items[0].label, /케이터링/);
+  assert.equal(CD.totals(data.fee).total, total);
+});
+
+test('문의 없는 예약은 금액에 포함해 저장한 출장뷔페만 별도 줄로 가져온다', async t => {
+  const f = fixture(t), date = day(20), space = 'megaspot-gundae-2';
+  f.booking('BK-DIRECT', { amount: 3000000, doc: { amount: 1350000 } });
+  const order = f.db.prepare(`INSERT INTO catering_orders
+    (ref,booking_code,space_id,event_date,customer,people,status,total,data,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)`);
+  order.run('CO-DIRECT', 'BK-DIRECT', space, date, '테스트', 30, 'confirmed', 1650000,
+    JSON.stringify({ course_name: '베이직', include_in_booking: true, included_amount: 1650000 }), '2026-11-03 03:00:00');
+  const prefill = async () => (await f.call('admin/prefill?booking_code=BK-DIRECT', { admin: true })).json.data;
+  const data = await prefill();
+  assert.equal(data.fee.space, 1350000);
+  assert.deepEqual(data.fee.option_items.map(item => item.amount), [1650000]);
+  assert.match(data.fee.option_items[0].label, /출장뷔페/);
+  assert.equal(CD.totals(data.fee).total, 3000000);
+
+  f.db.prepare('UPDATE catering_orders SET status=?,data=? WHERE ref=?').run('pending', JSON.stringify({ include_in_booking: false, included_amount: 0 }), 'CO-DIRECT');
+  f.db.prepare('UPDATE bookings SET amount=? WHERE booking_code=?').run(1350000, 'BK-DIRECT');
+  const pending = await prefill();
+  assert.equal(pending.fee.options_amount, 0);
+  assert.equal(CD.totals(pending.fee).total, 1350000);
+});
+
 test('만들기·고치기: 필수 확인, 예약 1건에 진행 중 계약서 1장, 서명 뒤 잠김', async t => {
   const f = fixture(t);
   f.booking('BK-A', { ref: 'MS-2611-AAAA' });

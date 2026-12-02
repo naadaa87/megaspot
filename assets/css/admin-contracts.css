@@ -82,10 +82,20 @@
 @media (max-width:560px){.act-seal{grid-template-columns:1fr}}
 @media (max-width:640px){.act-sum-amt{align-items:flex-start}}
 /* 부가 옵션 항목 여러 줄 (2026-11-25) */
-.act-opt-items{display:grid;gap:6px;margin-bottom:8px}
-.act-opt-row{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:6px;align-items:center}
+.act-opt-head{margin:14px 0 8px}
+.act-opt-head h4{margin:0 0 3px}
+.act-opt-head p{margin:0}
+.act-opt-items{display:grid;gap:8px;margin-bottom:8px}
+.act-opt-row{display:grid;grid-template-columns:minmax(0,1fr) 140px auto;gap:8px;align-items:end}
+.act-form .act-opt-row label{min-width:0;margin:0}
+.act-opt-row .btn,.act-opt-row .input{min-height:40px}
 .act-opt-row .act-unit{margin:0}
-@media (max-width:560px){.act-opt-row{grid-template-columns:minmax(0,1fr) 120px auto}}
+.act-opt-actions{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+@media (max-width:560px){
+  .act-opt-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 10px;padding:9px;border:1px solid var(--concrete-2);border-radius:var(--radius)}
+  .act-opt-name{grid-column:1/-1}
+  .act-opt-row .btn{min-width:40px}
+}
 
 /* 법인 도장 (2026-12-01) — 계약자 회사별 도장 + 도장 만들기 창 */
 .act-seals{display:grid;gap:10px;margin-top:10px}

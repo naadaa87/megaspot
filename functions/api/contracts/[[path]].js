@@ -15,6 +15,8 @@ import { STATUS, validId, keyOk, linkOf, linkKey, contractSettings, saveSettings
 import { cleanInvite, inviteCode, links, parse, publicInvite, VENUES, LIVE_STATUS, shiftDate } from '../_invites.js';
 import { customerKakao } from '../_invite_kakao.js';
 import { bookingHourSql } from '../_booking_availability.js';
+import { amountOverrideSql, inquiryAmountSql } from '../_amounts.js';
+import { settlementFor } from '../_settlement.js';
 import { bookingContacts, contactPhones, mobilePhone, bookingPhone2Sql } from '../_contacts.js';
 import { templateVars, maskPhone } from '../_custom_alimtalk.js';
 import CD from '../../../assets/js/kit/contract-doc.js';
@@ -143,14 +145,58 @@ async function sources(env, url) {
     bookings: (bk || []).map(b => ({ booking_code: b.booking_code, name: b.customer_name, phone: b.phone, space: CD.SPACES[b.space_id] || b.space_id, date: b.date, start_h: b.start_h, end_h: b.end_h, headcount: b.headcount, status: b.status, inquiry_ref: b.inquiry_ref || '', has_contract: taken.has(b.booking_code) })),
     inquiries: (iq || []).map(r => { const d = parse(r.data); return { ref: r.ref, name: r.name, phone: r.phone, space: CD.SPACES[r.space_id] || r.space_id, date: r.event_date || d.date || '', headcount: r.headcount, status: r.status, org: d.org || '', created_at: r.created_at }; }) });
 }
+function pricingInquiry(env, ref) {
+  return env.DB.prepare(`SELECT i.*, ${amountOverrideSql()} AS amount_override, ${inquiryAmountSql()} AS effective_amount,
+    (SELECT COUNT(*) FROM bookings b WHERE b.inquiry_ref=i.ref AND b.status<>'cancelled') AS booking_count
+    FROM inquiries i WHERE i.ref=?`).bind(ref).first();
+}
+function inquiryMatchesBooking(q, b) {
+  if (!b) return true;
+  if (!q || q.space_id !== b.space_id) return false;
+  const data = parse(q.data), date = q.event_date || data.date;
+  if (date && date !== b.date) return false;
+  const start = data.start_h, end = data.end_h;
+  if ((start != null && b.start_h != null && Number(start) !== Number(b.start_h)) ||
+      (end != null && b.end_h != null && Number(end) !== Number(b.end_h))) return false;
+  return q.booking_count <= 1 || (!!date && start != null && end != null && b.start_h != null && b.end_h != null);
+}
+async function contractQuote(env, q, b, inquiryPricing) {
+  if (!q) return null;
+  const data = parse(q.data), date = (b?.date || q.event_date || data.date) || null, space = b?.space_id || q.space_id;
+  const quoteData = "(CASE WHEN json_valid(q.data) THEN q.data ELSE '{}' END)";
+  const field = path => `NULLIF(json_extract(${quoteData}, '${path}'), '')`;
+  const quoteDate = `COALESCE(NULLIF(q.event_date,''), ${field('$.input.date')}, ${field('$.date')})`;
+  const quoteSpace = `COALESCE(${field('$.input.space')}, ${field('$.space')})`;
+  const legacy = !b || (q.booking_count <= 1 && inquiryPricing);
+  const start = b?.start_h ?? data.start_h ?? null, end = b?.end_h ?? data.end_h ?? null;
+  return env.DB.prepare(`SELECT q.quote_no,q.total,q.data FROM quotes q WHERE q.inquiry_ref=?
+    AND (${quoteDate} IS ? OR (${quoteDate} IS NULL AND ?))
+    AND (${quoteSpace}=? OR (${quoteSpace} IS NULL AND ?))
+    AND (? IS NULL OR ${field('$.input.start')} IS NULL OR CAST(${field('$.input.start')} AS REAL)=?)
+    AND (? IS NULL OR ${field('$.input.end')} IS NULL OR CAST(${field('$.input.end')} AS REAL)=?)
+    AND (${field('$.input.date')} IS NULL OR ${field('$.input.date')} IS ?)
+    ORDER BY (q.quote_no=?) DESC,q.id DESC LIMIT 1`)
+    .bind(q.ref,date,legacy?1:0,space,legacy?1:0,start,start,end,end,date,inquiryPricing ? data.quote_no || '' : '').first();
+}
+async function contractBuffetOrder(env, b) {
+  if (!b) return null;
+  const order = await env.DB.prepare(`SELECT data,status,meal_time,people,total FROM catering_orders
+    WHERE booking_code=? AND (NULLIF(event_date,'') IS NULL OR event_date=?)
+      AND (NULLIF(space_id,'') IS NULL OR space_id=?) ORDER BY id DESC LIMIT 1`).bind(b.booking_code,b.date,b.space_id).first();
+  return order ? {...parse(order.data),...order} : null;
+}
 async function prefill(env, url) {
   const code = str(url.searchParams.get('booking_code'), 20).toUpperCase(), ref = str(url.searchParams.get('inquiry_ref'), 20).toUpperCase(), settings = await contractSettings(env);
   let b = null, q = null;
-  if (code) { b = await booking(env, code); if (!b) return err('예약을 찾을 수 없습니다.', 404, 'NOT_FOUND'); if (b.inquiry_ref) q = await env.DB.prepare('SELECT * FROM inquiries WHERE ref = ?').bind(b.inquiry_ref).first(); }
-  else if (ref) { q = await env.DB.prepare('SELECT * FROM inquiries WHERE ref = ?').bind(ref).first(); if (!q) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
+  if (code) { b = await booking(env, code); if (!b) return err('예약을 찾을 수 없습니다.', 404, 'NOT_FOUND'); if (b.inquiry_ref) q = await pricingInquiry(env,b.inquiry_ref); }
+  else if (ref) { q = await pricingInquiry(env,ref); if (!q) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
     b = await env.DB.prepare(BK_SQL + " WHERE b.inquiry_ref = ? AND b.status <> 'cancelled' ORDER BY b.date LIMIT 1").bind(ref).first(); }
-  const data = prefillFrom({ booking: b, inquiry: q, settings });
-  if (!code && !ref) { data.fee.methods = settings.methods; data.fee.bank = settings.bank; data.fee.balance_days = settings.balance_days; }
+  const inquiryPricing = inquiryMatchesBooking(q,b);
+  const [quote,buffet,settlement] = await Promise.all([
+    contractQuote(env,q,b,inquiryPricing),contractBuffetOrder(env,b),b && settlementFor(env,b.booking_code)
+  ]);
+  if (b) b.effective_amount = settlement?.booking_status === 'cancelled' ? b.amount : settlement?.amount;
+  const data = prefillFrom({ booking: b, inquiry: q, settings, quote, buffet, settlement, inquiryPricing });
   const active = data.booking_code ? await env.DB.prepare("SELECT id FROM rental_contracts WHERE booking_code = ? AND status <> 'void' LIMIT 1").bind(data.booking_code).first() : null;
   return json({ ok: true, data, inquiry_ref: (q && q.ref) || (b && b.inquiry_ref) || '', existing: active ? active.id : null });
 }

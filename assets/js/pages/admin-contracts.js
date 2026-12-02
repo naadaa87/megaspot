@@ -60,7 +60,7 @@
   /* ---------- 새 계약서: 예약·문의 불러오기 ---------- */
   function picker() {
     var body = drawer('새 계약서 — 예약·문의 불러오기'); S.cur = '';
-    body.innerHTML = '<div class="adm-card"><p class="small muted">예약이나 문의를 고르면 대관자 정보·이용일·시간·인원·금액이 미리 채워집니다. 채운 뒤 고칠 수 있습니다.</p>' +
+    body.innerHTML = '<div class="adm-card"><p class="small muted">예약이나 문의를 고르면 대관 조건과 저장된 금액 내역이 채워집니다. 항목명과 금액은 계약서를 만들기 전에 고칠 수 있습니다.</p>' +
       '<form class="act-search" data-search><input class="input" name="q" maxlength="40" placeholder="예약번호·문의번호·이름·연락처"><button class="btn btn-primary" type="submit">찾기</button><button class="btn btn-light" type="button" data-blank>빈 계약서로 시작</button></form></div><div data-results><p class="small muted">불러오는 중…</p></div>';
     var run = function (q) {
       $('[data-results]', body).innerHTML = '<p class="small muted">찾는 중…</p>';
@@ -91,6 +91,7 @@
 
   /* ---------- 부가 옵션 항목 (여러 줄 · 2026-11-25) ----------
      항목이 없던 예전 계약서는 부가 옵션 금액을 한 줄로 보여 줍니다. 저장하기 전에는 계약서 내용이 바뀌지 않습니다. */
+  var MAX_OPTION_ITEMS = 20;
   function optRows(fe) {
     var items = (fe.option_items || []).filter(function (x) { return x && (x.label || x.amount); });
     if (items.length) return items;
@@ -98,8 +99,8 @@
     return [{}];
   }
   function optRow(x) {
-    return '<div class="act-opt-row"><input class="input" data-oi="label" maxlength="40" placeholder="항목 (예: 현장 매니저 2명 · 4시간)" value="' + esc(x.label || '') + '">' +
-      '<span class="act-unit"><input class="input" data-oi="amount" inputmode="numeric" data-money value="' + esc(x.amount ? Number(x.amount).toLocaleString('ko-KR') : '') + '" aria-label="금액"><em>원</em></span>' +
+    return '<div class="act-opt-row"><label class="act-opt-name">항목명<input class="input" data-oi="label" maxlength="80" placeholder="예: 현장 매니저 2명 · 4시간" value="' + esc(x.label || '') + '"></label>' +
+      '<label class="act-opt-amount">금액<span class="act-unit"><input class="input" data-oi="amount" inputmode="numeric" data-money value="' + esc(x.amount ? Number(x.amount).toLocaleString('ko-KR') : '') + '"><em>원</em></span></label>' +
       '<button type="button" class="btn btn-light btn-sm" data-optdel aria-label="이 항목 지우기">✕</button></div>';
   }
 
@@ -107,6 +108,7 @@
   function form(id, d, inquiryRef) {
     var body = drawer(id ? '계약서 고치기 · ' + id : '새 계약서'); S.cur = id || '';
     var r = d.renter || {}, fe = d.fee || {}, bank = fe.bank || C.BANK, opKey = d.operator ? C.operatorKey(d.operator) : 'jiyu';   // 예전에 직접 적은 운영자면 아무것도 고르지 않은 채로 두어 그대로 유지
+    var fromSource = !id && (d.booking_code || inquiryRef);
     var inp = function (name, label, val, attrs, cls) { return '<label class="' + (cls || '') + '">' + label + '<input class="input" name="' + name + '" value="' + esc(val == null ? '' : val) + '" ' + (attrs || '') + '></label>'; };
     var num = function (name, label, val, unit) { return '<label>' + label + '<span class="act-unit"><input class="input" name="' + name + '" inputmode="numeric" value="' + esc(val ? Number(val).toLocaleString('ko-KR') : '') + '" data-money><em>' + (unit || '원') + '</em></span></label>'; };
     var checks = function (name, list, on) { return '<div class="act-checks">' + list.map(function (x) { return '<label><input type="checkbox" name="' + name + '" value="' + x[0] + '"' + ((on || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>'; };
@@ -119,12 +121,16 @@
       '<div class="act-3">' + inp('date', '이용일 <span class="req">*</span>', d.date, 'type="date"') + inp('start', '시작 <span class="req">*</span>', d.start, 'type="time" step="1800"') + inp('end', '끝 <span class="req">*</span>', d.end, 'type="time" step="1800"') + '</div>' +
       '<div class="act-3">' + inp('event', '행사명·목적', d.event, 'maxlength="80"', 'span2') + inp('headcount', '계약 인원', d.headcount || '', 'inputmode="numeric" maxlength="5"') + '</div>' +
       inp('booking_code', '예약번호', d.booking_code, 'maxlength="20" autocapitalize="characters"') + '<p class="small muted" data-hours></p></div>' +
-      '<div class="adm-card"><h3>3. 대관료와 결제</h3><div class="act-3">' + num('f_space', '공간 이용료', fe.space) +
+      '<div class="adm-card"><h3>3. 대관료와 결제</h3>' +
+      (fromSource ? '<p class="small muted">불러온 요금과 부가 옵션은 계약에 맞게 고칠 수 있습니다.</p>' : '') +
+      '<div class="act-3">' + num('f_space', '공간 이용료', fe.space) +
       '<label>요금 방식<select class="input" name="f_type"><option value="hourly"' + (fe.type !== 'package' ? ' selected' : '') + '>시간제</option><option value="package"' + (fe.type === 'package' ? ' selected' : '') + '>패키지</option></select></label>' + inp('f_pkg', '패키지 이름', fe.pkg, 'maxlength="40"') + '</div>' +
       '<div class="act-3">' + num('f_base', '기본 포함 인원', fe.base_people, '명') + num('f_extra', '초과 인원', fe.extra_people, '명') + '<label>추가 인원 금액<output class="input act-out" data-extra></output></label></div>' +
       '<div class="act-3"><label>부가 옵션 금액<output class="input act-out" data-optsum></output></label>' + num('f_discount', '할인·협찬', fe.discount) + num('f_security', '이용 보증금', fe.security == null ? C.SECURITY : fe.security) + '</div>' +
       '<p class="small" style="margin:10px 0 4px">부가 옵션</p>' + checks('f_options', C.OPTIONS, fe.options) + inp('f_options_etc', '기타 옵션 내용', fe.options_etc, 'maxlength="40"') +
-      '<p class="small" style="margin:12px 0 4px">부가 옵션 항목과 금액 <span class="muted">여러 개 추가할 수 있고, 합계가 부가 옵션 금액이 됩니다</span></p><div class="act-opt-items" data-optitems>' + optRows(fe).map(optRow).join('') + '</div><button type="button" class="btn btn-light btn-sm" data-optadd>+ 항목 추가</button>' +
+      '<div class="act-opt-head"><h4>부가 옵션 항목</h4><p class="small muted">항목별 부가세 포함 금액을 입력하면 부가 옵션 합계가 계산됩니다.</p></div>' +
+      '<div class="act-opt-items" data-optitems>' + optRows(fe).map(optRow).join('') + '</div>' +
+      '<div class="act-opt-actions"><button type="button" class="btn btn-light btn-sm" data-optadd>+ 항목 추가</button><span class="tiny muted" data-optlimit role="status" hidden>최대 ' + MAX_OPTION_ITEMS + '개까지 추가할 수 있습니다.</span></div>' +
       '<div class="act-3">' + num('f_deposit', '예약금', fe.deposit) + inp('f_deposit_date', '예약금 결제일', fe.deposit_date, 'type="date"') + num('f_balance_days', '잔금 기한 (이용일 며칠 전)', fe.balance_days, '일 전') + '</div>' +
       '<p class="small" style="margin:14px 0 4px"><b>잔금 결제일 · 결제 시점</b> <span class="muted">이용일 뒤에 잔금을 받는 경우도 여기에 적어 주세요</span></p>' +
       '<div class="act-3">' + inp('f_balance_date', '잔금 결제일 <small class="muted">이용일 뒤도 가능</small>', fe.balance_date, 'type="date"') +
@@ -137,13 +143,14 @@
       '<div class="adm-card"><h3>5. 특약 사항</h3><textarea class="input" name="special" rows="3" maxlength="1000" placeholder="없으면 비워 두세요. 특약은 계약 조항보다 우선합니다.">' + esc(d.special || '') + '</textarea>' +
       '<p class="small muted">4. 계약 조항과 6. 서명란은 정해진 양식이 그대로 들어갑니다. 계약일은 대관자가 확인한 날로 적힙니다.</p></div>' +
       '<p class="small act-err" data-err role="alert"></p><div class="act-sticky"><button class="btn btn-primary" type="submit">' + (id ? '고친 내용 저장' : '계약서 만들기') + '</button>' + (id ? '<button class="btn btn-light" type="button" data-back>취소</button>' : '') + '</div></form>';
-    var fm = $('[data-cf]', body);
-    var optItems = function () { return $$('[data-optitems] .act-opt-row', fm).map(function (r) { return { label: r.querySelector('[data-oi=label]').value.trim(), amount: Number(String(r.querySelector('[data-oi=amount]').value).replace(/[^\d]/g, '')) || 0 }; }).filter(function (x) { return x.label || x.amount; }).map(function (x) { return { label: x.label || '부가 옵션', amount: x.amount }; }); };
+    var fm = $('[data-cf]', body), optList = $('[data-optitems]', fm), optAdd = $('[data-optadd]', fm), optLimit = $('[data-optlimit]', fm);
+    var optItems = function () { return $$('.act-opt-row', optList).map(function (r) { return { label: r.querySelector('[data-oi=label]').value.trim(), amount: Number(String(r.querySelector('[data-oi=amount]').value).replace(/[^\d]/g, '')) || 0 }; }).filter(function (x) { return x.label || x.amount; }).map(function (x) { return { label: x.label || '부가 옵션', amount: x.amount }; }); };
     var val = function () {
       var v = fm.elements, m = function (n) { return Number(String(v[n].value).replace(/[^\d]/g, '')) || 0; }, all = function (n) { return $$('input[name="' + n + '"]:checked', fm).map(function (x) { return x.value; }); };
+      var items = optItems();
       return { renter: { name: v.r_name.value.trim(), rep: v.r_rep.value.trim(), bizno: v.r_bizno.value.trim(), phone: v.r_phone.value.trim(), email: v.r_email.value.trim(), address: v.r_address.value.trim() },
         space: (fm.querySelector('input[name=space]:checked') || {}).value || '', date: v.date.value, start: v.start.value, end: v.end.value, event: v.event.value.trim(), headcount: m('headcount'), booking_code: v.booking_code.value.trim().toUpperCase(),
-        fee: { space: m('f_space'), type: v.f_type.value, pkg: v.f_pkg.value.trim(), base_people: m('f_base'), extra_people: m('f_extra'), option_items: optItems(), options_amount: optItems().reduce(function (a, x) { return a + x.amount; }, 0), discount: m('f_discount'), security: m('f_security'),
+        fee: { space: m('f_space'), type: v.f_type.value, pkg: v.f_pkg.value.trim(), base_people: m('f_base'), extra_people: m('f_extra'), option_items: items, options_amount: items.reduce(function (a, x) { return a + x.amount; }, 0), discount: m('f_discount'), security: m('f_security'),
           options: all('f_options'), options_etc: v.f_options_etc.value.trim(), deposit: m('f_deposit'), deposit_date: v.f_deposit_date.value, balance_days: m('f_balance_days'), balance_date: v.f_balance_date.value, balance_when: v.f_balance_when.value, balance_note: v.f_balance_note.value.trim(), methods: all('f_methods'),
           bank: { bank: v.b_bank.value.trim(), number: v.b_number.value.trim(), holder: v.b_holder.value.trim() } }, special: v.special.value };
     };
@@ -154,15 +161,32 @@
       $('[data-hours]', fm).textContent = h != null ? '총 ' + h + '시간' + (v.end && v.start && v.end <= v.start ? ' (끝 시각은 다음 날)' : '') : '';
       fm.elements.f_pkg.disabled = v.fee.type !== 'package';
     };
+    var syncOptionRows = function () {
+      $$('.act-opt-row', optList).forEach(function (row, index) {
+        var name = '부가 옵션 ' + (index + 1);
+        $('[data-oi=label]', row).setAttribute('aria-label', name + ' 항목명');
+        $('[data-oi=amount]', row).setAttribute('aria-label', name + ' 금액');
+        $('[data-optdel]', row).setAttribute('aria-label', name + ' 지우기');
+      });
+      optAdd.disabled = optList.children.length >= MAX_OPTION_ITEMS;
+      optLimit.hidden = !optAdd.disabled;
+    };
     body.oninput = function (e) {
       if (e.target.hasAttribute && e.target.hasAttribute('data-money')) { var raw = e.target.value.replace(/[^\d]/g, ''); e.target.value = raw ? Number(raw).toLocaleString('ko-KR') : ''; }
       calc();
     };
-    body.onchange = calc; calc();
+    body.onchange = calc; calc(); syncOptionRows();
     body.onclick = function (e) {
       if (e.target.closest('[data-back]')) open(id);
-      if (e.target.closest('[data-optadd]')) { $('[data-optitems]', fm).insertAdjacentHTML('beforeend', optRow({})); var rows = $$('[data-optitems] .act-opt-row', fm); rows[rows.length - 1].querySelector('input').focus(); calc(); }
-      var del = e.target.closest('[data-optdel]'); if (del) { del.closest('.act-opt-row').remove(); calc(); }
+      if (e.target.closest('[data-optadd]') && optList.children.length < MAX_OPTION_ITEMS) {
+        optList.insertAdjacentHTML('beforeend', optRow({}));
+        syncOptionRows(); calc(); optList.lastElementChild.querySelector('input').focus();
+      }
+      var del = e.target.closest('[data-optdel]');
+      if (del) {
+        var row = del.closest('.act-opt-row'), sibling = row.nextElementSibling || row.previousElementSibling;
+        row.remove(); syncOptionRows(); calc(); (sibling ? sibling.querySelector('input') : optAdd).focus();
+      }
     };
     fm.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -170,6 +194,7 @@
       if (!v.renter.name) { errEl.textContent = '대관자 상호·성명을 적어 주세요.'; fm.elements.r_name.focus(); return; }
       if (!v.space) { errEl.textContent = '대관 공간을 골라 주세요.'; return; }
       if (!v.date || !v.start || !v.end) { errEl.textContent = '이용일과 이용 시간을 적어 주세요.'; return; }
+      if (v.fee.option_items.length > MAX_OPTION_ITEMS) { errEl.textContent = '부가 옵션 항목을 ' + MAX_OPTION_ITEMS + '개 이하로 정리해 주세요.'; return; }
       errEl.textContent = ''; btn.disabled = true;
       A('save', { id: id || undefined, data: v, operator_key: ((fm.querySelector('input[name=operator_key]:checked') || {}).value) || undefined, inquiry_ref: inquiryRef || undefined }).then(function (j) {
         M.toast(id ? '계약서를 고쳤습니다.' : '계약서를 만들었습니다. 이제 대관자에게 보내 주세요.'); load(); open(j.id);
