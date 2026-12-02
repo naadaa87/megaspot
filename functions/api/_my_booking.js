@@ -66,7 +66,7 @@ export async function bookingView(env, code, { today = kstToday() } = {}) {
       parking: '/parking/purchase/', parking_guide: '/parking/',
       rebook: '/inquiry/?' + rebookQuery({ ...b, purpose }, end).toString() + '#reserve',
       regular: '/inquiry/?' + new URLSearchParams({ type: 'regular', ...Object.fromEntries(rebookQuery({ ...b, purpose }, end)) }).toString() + '#reserve',
-      food: '/catering/#food-compare', kit: '/kit/', play: '/play/', guide: '/guide/', help: '/help/'
+      food: '/#food-services', kit: '/kit/', play: '/play/', guide: '/guide/', help: '/help/'
     }
   };
   if (!live) return out;   // 취소·확인 중인 예약은 상태와 확정서 링크까지만

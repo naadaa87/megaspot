@@ -20,7 +20,6 @@
 
 /* Mobile reading and touch targets after reviewing all three service cards. */
 @media(max-width:599px){
-  #food-compare>.container>.section-head .lead{font-size:16px;line-height:1.75;margin-top:16px}
   .home-food-grid{gap:28px;margin-top:26px}
   .home-food-card .cat-band-ph{aspect-ratio:8/5;max-height:260px}
   .home-food-card .cat-band-txt{padding:22px}

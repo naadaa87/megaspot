@@ -149,7 +149,7 @@ test('프로필 새로 만들기·공개 조건·지우기 · 사진 올리기',
 test('화면 연결: 서버 함수 경로 · robots 사이트맵 · 홈 안내·꼬리말 링크 · 관리자 메뉴', () => {
   const routes = JSON.parse(read('_routes.json')).include; for (const p of ['/mc/', '/mc/view/', '/mc/sitemap.xml']) assert.ok(routes.includes(p), p);
   assert.match(read('robots.txt'), /Sitemap: https:\/\/megaspot\.kr\/mc\/sitemap\.xml/);
-  assert.match(read('index.html'), /id="food-compare"[\s\S]*?href="\/mc\/">사회자 섭외 안내/);
+  assert.match(read('index.html'), /id="food-services"[\s\S]*?href="\/mc\/">사회자 섭외 안내/);
   assert.match(read('tools/site-chrome/partials/footer.html'), /href="\/mc\/"/);
   const admin = read('admin/index.html'); assert.ok(admin.indexOf('admin-talent.js') > 0 && admin.indexOf('admin-talent.js') < admin.indexOf('admin-navigation.js'), '메뉴 버튼은 메뉴 정리 전에 만들어야 함');
   assert.match(read('assets/js/pages/admin-navigation.js'), /\['talent','MC·강사 섭외'\]/);

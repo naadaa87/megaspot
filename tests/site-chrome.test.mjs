@@ -44,7 +44,7 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
   }
   const foodMenu = header.match(/<details[^>]*data-gnb-disclosure[^>]*>([\s\S]*?)<\/details>/)?.[1];
   assert.match(foodMenu, /<summary(?: [^>]*)?>식음료 서비스<\/summary>/);
-  const foodLinks = ['/catering/', '/reception/', '/cocktail/', '/catering/#food-compare'];
+  const foodLinks = ['/catering/', '/reception/', '/cocktail/'];
   const hrefs = markup => [...markup.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual(hrefs(foodMenu), foodLinks);
   const groups = [...mobile.matchAll(/<section [^>]*>([\s\S]*?)<\/section>/g)].map(match => match[1]);
