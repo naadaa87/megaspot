@@ -34,6 +34,10 @@
 .cdoc-esign{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 12px;border:2px solid #C0262D;border-radius:6px;color:#C0262D;font-weight:800;font-size:16px;line-height:1.2;letter-spacing:.04em}
 .cdoc-esign small{font-size:9.5px;font-weight:700;letter-spacing:.12em}
 .cdoc-stamp img{max-height:58px;max-width:160px;display:block}
+/* 운영자 도장 — '(인)' 위에 겹쳐 찍습니다 (2026-12-01) */
+.cdoc-stamp.cdoc-sealed{position:relative;justify-content:center;min-width:70px}
+.cdoc-stamp .cdoc-in{color:#6B7178}
+.cdoc-stamp img.cdoc-seal{position:absolute;left:50%;top:50%;width:auto;height:62px;max-height:none;max-width:170px;transform:translate(-50%,-50%) rotate(-5deg);opacity:.94;mix-blend-mode:multiply;pointer-events:none}
 .cdoc-evidence{font-size:11.5px;color:#5B6168;border-top:1px dashed #C9C4BB;padding-top:8px;margin-top:10px}
 /* 부가 옵션 항목 (2026-11-25 · 항목이 있는 계약서에만 보입니다) */
 .cdoc-items{list-style:none;margin:4px 0 2px;padding:0;display:grid;gap:2px;max-width:420px}

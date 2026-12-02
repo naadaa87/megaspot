@@ -43,11 +43,34 @@ export async function saveSettings(env, d) {
   const next = { operator: cleanOperator(d.operator), bank: cleanBank(d.bank), balance_days: clampInt(d.balance_days, 0, 90, 15), methods: subset(d.methods, CD.METHODS) };
   await putSetting(env, CONTRACT_SETTINGS, JSON.stringify(next)); return next;
 }
-export async function sealImage(env) { const v = await getSetting(env, SEAL_KEY); return /^data:image\/png;base64,/.test(v || '') ? v : ''; }
-export async function saveSeal(env, img) {
-  if (!img) { await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(SEAL_KEY).run(); return { ok: true }; }
-  const bad = pngError(img, 180000); if (bad) return { error: bad };
-  await putSetting(env, SEAL_KEY, img); return { ok: true };
+// 운영자 도장 (2026-12-01 회사별) — 계약자(지유공간개발·블랭크)마다 법인 도장을 따로 둡니다.
+//  · 공통 도장(SEAL_KEY)은 예전 방식(손글씨 서명·PNG). 회사 도장이 없을 때 블랭크 계약서와 회사를 알 수 없는 계약서에만 씁니다
+//    (12-01 이전 계약서는 모두 블랭크였고 그때의 도장이 이 공통 도장이라 예전 계약서 모습이 그대로 유지됩니다)
+//  · 서명을 마친 계약서는 서명 순간의 도장을 rental_contracts.operator_seal 에 남겨, 나중에 도장을 바꿔도 그대로 보입니다
+const isPng = v => /^data:image\/png;base64,/.test(v || '');
+const companyKey = k => CD.COMPANIES.some(x => x[0] === k) ? k : '';
+export async function sealImage(env, company) {
+  const key = companyKey(company);
+  if (key) { const v = await getSetting(env, SEAL_KEY + ':' + key); if (isPng(v)) return v; if (key !== 'blank') return ''; }
+  const v = await getSetting(env, SEAL_KEY); return isPng(v) ? v : '';
+}
+export async function sealImages(env) {
+  const out = { common: await sealImage(env) };
+  for (const [k] of CD.COMPANIES) { const v = await getSetting(env, SEAL_KEY + ':' + k); out[k] = isPng(v) ? v : ''; }
+  return out;
+}
+// 계약서 한 장에 찍을 도장: 서명을 마쳤으면 그때 남긴 도장, 아니면 계약자 회사의 지금 도장
+export async function contractSeal(env, row) {
+  if (row.status === 'signed' && isPng(row.operator_seal)) return row.operator_seal;
+  return sealImage(env, CD.operatorKey(parse(row.data).operator));
+}
+export async function saveSeal(env, img, company) {
+  const key = company ? companyKey(company) : '';
+  if (company && !key) return { error: '도장을 넣을 회사를 다시 골라 주세요.' };
+  const at = key ? SEAL_KEY + ':' + key : SEAL_KEY;
+  if (!img) { await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(at).run(); return { ok: true }; }
+  const bad = pngError(img, 200000); if (bad) return { error: bad.replace('서명 그림', '도장 그림') };
+  await putSetting(env, at, img); return { ok: true };
 }
 // PNG data URL 확인 (서명·도장 그림)
 export function pngError(img, max) {

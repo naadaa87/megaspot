@@ -203,7 +203,7 @@
         '<p class="small" data-kmsg role="status"></p>' + logHtml(d.messages) + '</div>' +
         '<div class="act-box"><h4>이메일</h4><div class="act-inline"><input class="input" type="email" data-mailto value="' + esc(d.email.to || '') + '" placeholder="받는 사람 이메일"></div>' +
         (d.email.ready ? '<button type="button" class="btn btn-light btn-sm" data-email>이메일 보내기</button>' : '<button type="button" class="btn btn-light btn-sm" data-mailapp>메일 프로그램으로 보내기</button><p class="small muted">Cloudflare에 RESEND_API_KEY·MAIL_FROM을 넣으면 여기서 바로 보냅니다.</p>') + '<p class="small" data-emsg role="status"></p></div></div></div>';
-    body.innerHTML = head + stateLine + '<div class="adm-card"><h3>계약서 미리보기</h3><div class="act-paper">' + C.html(Object.assign({}, data, { id: c.id }), { signature: c.signature, signed_at: c.signed && c.signed.at, signer: c.signed && c.signed.signer, hash: c.signed && c.signed.hash, draft: c.status === 'ready' }) + '</div></div>';
+    body.innerHTML = head + stateLine + '<div class="adm-card"><h3>계약서 미리보기</h3><div class="act-paper">' + C.html(Object.assign({}, data, { id: c.id }), { seal: d.seal || '', signature: c.signature, signed_at: c.signed && c.signed.at, signer: c.signed && c.signed.signer, hash: c.signed && c.signed.hash, draft: c.status === 'ready' }) + '</div></div>';
     body.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-copy')) { copy(b.dataset.copy, '링크를 복사했습니다.'); if (b.hasAttribute('data-mark')) A('sent', { id: c.id }).then(load, function () {}); return; }
@@ -249,7 +249,9 @@
       '<div class="act-3">' + inp('balance_days', '잔금 기한 기본값 (이용일 며칠 전)', s.balance_days, 'inputmode="numeric" maxlength="2"') + '</div>' +
       '<p class="small" style="margin:6px 0 4px">기본 결제 방법</p><div class="act-checks">' + C.METHODS.map(function (x) { return '<label><input type="checkbox" name="methods" value="' + x[0] + '"' + (s.methods.indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="act-sticky"><button class="btn btn-primary" type="submit">설정 저장</button></div></form>' +
-      '<div class="adm-card"><h3>운영자 도장·서명</h3><p class="small muted">계약서 운영자 서명란의 ‘(인)’ 자리에 들어갑니다. 아래 칸에 직접 쓰거나, 배경이 투명한 PNG 도장 이미지를 올려 주세요.</p>' +
+      '<div class="adm-card"><h3>법인 도장 <small class="muted">계약서 운영자 서명란 ‘(인)’ 위에 찍힙니다</small></h3><p class="small muted">계약서마다 고른 계약자 회사의 도장이 들어갑니다. 실제 사용인감을 흰 종이에 찍어 사진으로 올리면 가장 정확하고, ‘도장 만들기’로 전자 계약서용 도장을 새로 만들 수도 있습니다. 서명을 마친 계약서는 서명할 때의 도장이 그대로 남습니다.</p>' +
+      '<div class="act-seals">' + (s.companies || []).map(function (co) { var img = (s.seals || {})[co.key]; return '<div class="act-seal-co"><div class="act-seal-img">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(co.company) + ' 도장">' : '아직 없음<br>(인)으로 표시') + '</div><div><b>' + esc(co.company) + '</b><small>사업자등록번호 ' + esc(co.bizno) + '</small><div class="act-acts"><button type="button" class="btn btn-primary btn-sm" data-seal-make="' + esc(co.key) + '">' + (img ? '다시 만들기' : '도장 만들기') + '</button><button type="button" class="btn btn-light btn-sm" data-seal-photo="' + esc(co.key) + '">인감 사진 올리기</button>' + (img ? '<button type="button" class="btn btn-light btn-sm act-danger" data-seal-off="' + esc(co.key) + '">지우기</button>' : '') + '</div></div></div>'; }).join('') + '</div></div>' +
+      '<div class="adm-card"><h3>공통 서명·도장 <small class="muted">예전 방식</small></h3><p class="small muted">회사 도장이 없을 때 블랭크 계약서와 회사를 알 수 없는 계약서의 ‘(인)’ 자리에 들어갑니다. 아래 칸에 직접 쓰거나, 배경이 투명한 PNG 도장 이미지를 올려 주세요.</p>' +
       '<div class="act-seal"><div class="act-seal-now">' + (s.seal ? '<img src="' + esc(s.seal) + '" alt="지금 쓰는 도장">' : '<span class="muted small">아직 없음 · (인)으로 표시</span>') + '</div>' +
       '<div class="act-pad"><canvas data-seal-pad aria-label="도장·서명 칸"></canvas></div></div><div class="act-acts"><button type="button" class="btn btn-light btn-sm" data-seal-clear>다시 쓰기</button><button type="button" class="btn btn-primary btn-sm" data-seal-save>쓴 서명 저장</button>' +
       '<label class="btn btn-light btn-sm act-file">PNG 올리기<input type="file" accept="image/png" data-seal-file hidden></label>' + (s.seal ? '<button type="button" class="btn btn-light btn-sm act-danger" data-seal-del>도장 지우기</button>' : '') + '</div></div>' +
@@ -279,6 +281,15 @@
       var b = e.target.closest('button'); if (!b) return;
       if (b.hasAttribute('data-copy-tpl')) { copy(t.content, '템플릿 본문을 복사했습니다.'); return; }
       if (b.hasAttribute('data-seal-clear') && pad) { pad.clear(); return; }
+      var mk = b.getAttribute('data-seal-make') || b.getAttribute('data-seal-photo'), off = b.getAttribute('data-seal-off');
+      if (mk) {
+        var co = (s.companies || []).filter(function (x) { return x.key === mk; })[0]; if (!co || !window.SealMaker) { M.toast('도장 만들기 화면을 불러오지 못했습니다. 새로고침해 주세요.'); return; }
+        window.SealMaker.open({ company: co.company, tab: b.hasAttribute('data-seal-photo') ? 'photo' : 'make', onSave: function (url) {
+          return A('seal', { image: url, company: co.key }).then(function () { M.toast(co.company + ' 도장을 저장했습니다. 계약서에 바로 찍힙니다.'); again(); }, function (er) { oops(er); throw er; });
+        } });
+        return;
+      }
+      if (off) { if (!window.confirm('이 회사 도장을 지울까요? 서명 전 계약서에는 (인)으로 표시됩니다. 서명을 마친 계약서는 그대로입니다.')) return; A('seal', { image: '', company: off }).then(again, oops); return; }
       if (b.hasAttribute('data-seal-save')) { if (!pad || pad.isEmpty()) { M.toast('칸 안에 서명이나 도장을 그려 주세요.'); return; } A('seal', { image: pad.toDataURL() }).then(function () { M.toast('운영자 서명을 저장했습니다.'); again(); }, oops); return; }
       if (b.hasAttribute('data-seal-del')) { if (!window.confirm('도장 이미지를 지울까요? 계약서에는 (인)으로 표시됩니다.')) return; A('seal', { image: '' }).then(again, oops); return; }
       var a = b.dataset.k; if (!a) return; b.disabled = true;

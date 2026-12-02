@@ -264,3 +264,36 @@ test('계약자를 지유공간개발 또는 블랭크로 고른다', async t =>
   assert.equal((await f.call('admin/detail?id=' + a.json.id, { admin: true })).json.contract.data.operator.company, '주식회사 지유공간개발');
   assert.equal(CD.operatorKey({ bizno: '161-86-03494' }), 'blank'); assert.equal(CD.operatorKey({ bizno: 'x' }), '');
 });
+
+// 법인 도장 (2026-12-01) — 계약자 회사별 도장, 블랭크만 예전 공통 도장으로 대신, 서명 순간의 도장을 남김
+test('회사별 법인 도장과 서명 순간의 도장', async t => {
+  const f = fixture(t);
+  const PNG2 = PNG.replace('AAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'AAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggx==');
+  let s = await f.call('admin/settings', { admin: true });
+  assert.deepEqual(s.json.companies.map(c => c.key), ['jiyu', 'blank']);
+  assert.deepEqual([s.json.seals.jiyu, s.json.seals.blank], ['', '']);
+  assert.equal((await f.call('admin/seal', { method: 'POST', admin: true, body: { image: PNG, company: 'nope' } })).status, 400);
+  // 예전 공통 도장만 있을 때: 블랭크 계약서에는 공통 도장, 지유공간개발 계약서에는 (인)
+  await f.call('admin/seal', { method: 'POST', admin: true, body: { image: PNG } });
+  f.booking('BK-SEAL1'); f.booking('BK-SEAL2');
+  const base = { renter: { name: '홍길동', rep: '홍길동', phone: '010-1234-5678' }, space: 'megaspot-gundae', date: day(20), start: '18:00', end: '22:00', fee: { space: 1000000 } };
+  const cj = await f.call('admin/save', { method: 'POST', admin: true, body: { data: { ...base, booking_code: 'BK-SEAL1' }, operator_key: 'jiyu' } });
+  const cb = await f.call('admin/save', { method: 'POST', admin: true, body: { data: { ...base, booking_code: 'BK-SEAL2' }, operator_key: 'blank' } });
+  const oj = f.link(cj.json.link), ob = f.link(cb.json.link);
+  assert.equal((await f.call('view?id=' + oj.id + '&k=' + oj.k)).json.seal, '');
+  assert.equal((await f.call('view?id=' + ob.id + '&k=' + ob.k)).json.seal, PNG);
+  // 회사 도장을 넣으면 그 회사 계약서에 찍힘 (관리자 미리보기도 같음)
+  const r = await f.call('admin/seal', { method: 'POST', admin: true, body: { image: PNG2, company: 'jiyu' } });
+  assert.equal(r.json.seals.jiyu, PNG2); assert.equal(r.json.seal, PNG);
+  assert.equal((await f.call('view?id=' + oj.id + '&k=' + oj.k)).json.seal, PNG2);
+  assert.equal((await f.call('admin/detail?id=' + oj.id, { admin: true })).json.seal, PNG2);
+  // 서명하면 그때 도장이 남고, 나중에 도장을 바꾸거나 지워도 그대로
+  assert.equal((await sign(f, oj)).status, 200);
+  assert.equal(f.db.prepare('SELECT operator_seal FROM rental_contracts WHERE id = ?').get(oj.id).operator_seal, PNG2);
+  await f.call('admin/seal', { method: 'POST', admin: true, body: { image: '', company: 'jiyu' } });
+  assert.equal((await f.call('admin/settings', { admin: true })).json.seals.jiyu, '');
+  assert.equal((await f.call('view?id=' + oj.id + '&k=' + oj.k)).json.seal, PNG2);
+  // 계약서 그림: 도장은 '(인)' 위에 겹쳐 찍힘
+  const h = CD.html({ operator: CD.OPERATOR }, { seal: PNG2 });
+  assert.match(h, /cdoc-stamp cdoc-sealed"><span class="cdoc-in">\(인\)<\/span><img class="cdoc-seal"/);
+});

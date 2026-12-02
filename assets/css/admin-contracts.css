@@ -86,3 +86,43 @@
 .act-opt-row{display:grid;grid-template-columns:minmax(0,1fr) 170px auto;gap:6px;align-items:center}
 .act-opt-row .act-unit{margin:0}
 @media (max-width:560px){.act-opt-row{grid-template-columns:minmax(0,1fr) 120px auto}}
+
+/* 법인 도장 (2026-12-01) — 계약자 회사별 도장 + 도장 만들기 창 */
+.act-seals{display:grid;gap:10px;margin-top:10px}
+@media (min-width:760px){.act-seals{grid-template-columns:1fr 1fr}}
+.act-seal-co{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;border:1px solid var(--concrete-2);border-radius:var(--radius);padding:12px;background:#fff}
+.act-seal-img{display:grid;place-items:center;width:96px;height:96px;border-radius:8px;background:#FAF8F5;border:1px dashed var(--concrete);text-align:center;font-size:12px;color:var(--ink-3);line-height:1.4}
+.act-seal-img img{width:88px;height:88px;object-fit:contain}
+.act-seal-co b{display:block}
+.act-seal-co small{color:var(--ink-3)}
+.act-seal-co .act-acts{margin-top:8px}
+.sm-dlg{border:0;padding:0;border-radius:16px;width:min(920px,96vw);max-height:94vh;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.sm-dlg::backdrop{background:rgba(38,43,46,.45)}
+.sm-box{display:flex;flex-direction:column;max-height:94vh}
+.sm-head{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--concrete-2)}
+.sm-head h3{margin:0;font-size:17px}
+.sm-x{border:0;background:none;font-size:18px;cursor:pointer;color:var(--ink-2)}
+.sm-tabs{display:flex;gap:6px;padding:12px 20px 0}
+.sm-tabs button{border:1px solid var(--concrete-2);background:#fff;border-radius:999px;padding:7px 14px;font-weight:600;cursor:pointer;color:var(--ink-2)}
+.sm-tabs button.on{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.sm-body{display:grid;gap:18px;padding:16px 20px;overflow:auto}
+@media (min-width:760px){.sm-body{grid-template-columns:300px minmax(0,1fr)}}
+.sm-canvas{background:#fff;border:1px solid var(--concrete-2);border-radius:12px;padding:10px;background-image:linear-gradient(45deg,#F4F2EE 25%,transparent 25%),linear-gradient(-45deg,#F4F2EE 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#F4F2EE 75%),linear-gradient(-45deg,transparent 75%,#F4F2EE 75%);background-size:16px 16px;background-position:0 0,0 8px,8px -8px,-8px 0}
+.sm-canvas canvas{display:block;width:100%;height:auto;aspect-ratio:1}
+.sm-mock{display:flex;align-items:center;gap:10px;margin-top:12px;padding:14px 16px;border:1px solid #C9C4BB;border-radius:6px;background:#fff;font-size:14px;color:#262B2E}
+.sm-mock-stamp{position:relative;display:inline-flex;justify-content:center;min-width:70px;color:#6B7178}
+.sm-mock-stamp img{position:absolute;left:50%;top:50%;height:62px;width:auto;transform:translate(-50%,-50%) rotate(-5deg);opacity:.94;mix-blend-mode:multiply}
+.sm-hint{font-size:12px;color:var(--ink-3);margin:6px 0 0}
+.sm-ctrl{display:grid;gap:12px;align-content:start}
+.sm-ctrl label{display:grid;gap:4px;font-size:13px;font-weight:600}
+.sm-ctrl fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.sm-ctrl legend{font-size:13px;font-weight:700;margin-bottom:4px;width:100%}
+.sm-ctrl fieldset label{display:inline-flex;align-items:center;gap:6px;font-weight:500}
+.sm-sw span{width:16px;height:16px;border-radius:50%;display:inline-block}
+.sm-check{display:flex!important;align-items:center;gap:6px;font-weight:500!important}
+.sm-tip{margin:0;font-size:13px;line-height:1.6;background:var(--cobalt-soft,#E9EEFB);border-radius:8px;padding:10px 12px}
+.sm-file{justify-self:start;cursor:pointer}
+.sm-err{margin:0;font-size:13px;color:#B3261E;min-height:1em}
+.sm-foot{border-top:1px solid var(--concrete-2);padding:12px 20px;display:grid;gap:10px}
+.sm-note{margin:0;font-size:12px;color:var(--ink-3);line-height:1.6}
+.sm-btns{display:flex;justify-content:flex-end;gap:8px}

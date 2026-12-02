@@ -1264,6 +1264,7 @@ CREATE TABLE IF NOT EXISTS rental_contracts (   -- 공간대관 계약서 (2026-
   event_date TEXT,                     -- 이용일 (보관 기간 · 정렬)
   viewed_at TEXT,                      -- 대관자가 처음 연 시각
   sent_at TEXT,                        -- 처음 보낸 시각
+  operator_seal TEXT,                  -- 서명 순간의 운영자 도장 (PNG data URL · 2026-12-01)
   created_at TEXT NOT NULL,
   updated_at TEXT
 );

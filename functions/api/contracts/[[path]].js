@@ -10,7 +10,7 @@
 //  POST save { id?, data, inquiry_ref? }   POST void { id }   POST relink { id }   POST sent { id }(링크 복사·직접 전달 표시)
 //  POST send { id, channel: kakao|email, receivers? }  GET/POST settings   POST seal { image }   GET/POST kakao { action }
 import { json, err, hasDb, readJson, str, now, uniqueRef, log, clientIp, tooMany, hit, kstToday, sameOrigin, requireAdmin, getCookie, sha256 } from '../_lib.js';
-import { STATUS, validId, keyOk, linkOf, linkKey, contractSettings, saveSettings, sealImage, saveSeal, pngError, cleanRenter, cleanContract, contractError, prefillFrom,
+import { STATUS, validId, keyOk, linkOf, linkKey, contractSettings, saveSettings, sealImage, sealImages, contractSeal, saveSeal, pngError, cleanRenter, cleanContract, contractError, prefillFrom,
   publicContract, docHash, purgeContracts, kstTime, contractKakao, contractVars, sampleContractVars, CONTRACT_TEMPLATE, CONTRACT_SUBJECT, emailReady, contractEmail, sendEmail } from '../_contracts.js';
 import { cleanInvite, inviteCode, links, parse, publicInvite, VENUES, LIVE_STATUS, shiftDate } from '../_invites.js';
 import { customerKakao } from '../_invite_kakao.js';
@@ -53,7 +53,7 @@ async function view(request, env, url) {
   if (row.status === 'ready' && !row.viewed_at && !(await isAdmin(request, env))) {
     try { await env.DB.prepare('UPDATE rental_contracts SET viewed_at = ? WHERE id = ? AND viewed_at IS NULL').bind(now(), row.id).run(); } catch {}
   }
-  return json({ ok: true, contract: publicContract(row), seal: await sealImage(env), invite: row.status === 'void' ? null : await inviteFor(env, row) });
+  return json({ ok: true, contract: publicContract(row), seal: await contractSeal(env, row), invite: row.status === 'void' ? null : await inviteFor(env, row) });
 }
 
 async function sign(request, env) {
@@ -76,9 +76,12 @@ async function sign(request, env) {
   const signature = d.signature ? String(d.signature) : '';
   if (signature) { const bad = pngError(signature, 200000); if (bad) return err(bad); }
   const at = now(), hash = await docHash(row, renter, signer, at, signature);
+  // 서명 순간의 운영자 도장을 함께 남깁니다 — 나중에 도장을 바꿔도 이 계약서에는 그대로 보입니다 (2026-12-01)
+  const opSeal = await sealImage(env, CD.operatorKey(data.operator));
   const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ?")
     .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.TERMS_VERSION, at, row.id, row.link_ver).run();
   if (!Number(r.meta?.changes ?? r.changes)) return err('계약서가 바뀌었습니다. 화면을 새로 열어 주세요.', 409, 'CHANGED');
+  if (opSeal) { try { await env.DB.prepare('UPDATE rental_contracts SET operator_seal = ? WHERE id = ?').bind(opSeal, row.id).run(); } catch {} }
   await log(env, 'contract.signed', row.booking_code || row.id, 'customer', { id: row.id });
   const fresh = await byId(env, row.id);
   return json({ ok: true, contract: publicContract(fresh) });
@@ -155,7 +158,7 @@ async function detail(env, url) {
   const id = str(url.searchParams.get('id'), 20).toUpperCase(), row = validId(id) && await byId(env, id);
   if (!row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
   const data = parse(row.data), recips = await receivers(env, row, data);
-  return json({ ok: true, contract: { ...publicContract(row), signed_ip: row.signed_ip || '', signed_ua: row.signed_ua || '', inquiry_ref: row.inquiry_ref || '' }, link: await linkOf(env, row),
+  return json({ ok: true, contract: { ...publicContract(row), signed_ip: row.signed_ip || '', signed_ua: row.signed_ua || '', inquiry_ref: row.inquiry_ref || '' }, link: await linkOf(env, row), seal: await contractSeal(env, row),
     messages: await contractKakao.messages(env, row.id), recipients: recips, email: { ready: emailReady(env), to: (publicContract(row).data.renter || {}).email || '' }, kakao: await contractKakao.state(env) });
 }
 // 카카오톡을 보낼 수 있는 번호: 예약의 대표·추가 연락처, 연결된 문의 연락처, 계약서의 대관자 연락처
@@ -246,13 +249,14 @@ async function adminAction(request, env, action) {
 }
 async function settingsRoute(request, env, method) {
   if (method === 'POST') { let d; try { d = await readJson(request, 8 * 1024); } catch (e) { return err(e.message); } await saveSettings(env, d); }
-  const seal = await sealImage(env);
-  return json({ ok: true, ...(await contractSettings(env)), seal, defaults: { operator: CD.OPERATOR, bank: CD.BANK }, email: { ready: emailReady(env), from: env.MAIL_FROM || '' } });
+  const seals = await sealImages(env);
+  return json({ ok: true, ...(await contractSettings(env)), seal: seals.common, seals, companies: CD.COMPANIES.map(([key, c]) => ({ key, company: c.company, bizno: c.bizno })), defaults: { operator: CD.OPERATOR, bank: CD.BANK }, email: { ready: emailReady(env), from: env.MAIL_FROM || '' } });
 }
 async function sealRoute(request, env) {
   let d; try { d = await readJson(request, 240 * 1024); } catch (e) { return err(e.message); }
-  const r = await saveSeal(env, d.image || ''); if (r.error) return err(r.error);
-  return json({ ok: true, seal: await sealImage(env) });
+  const r = await saveSeal(env, d.image || '', str(d.company, 10)); if (r.error) return err(r.error);
+  const seals = await sealImages(env);
+  return json({ ok: true, seal: seals.common, seals });
 }
 async function kakaoRoute(request, env, method) {
   const K = contractKakao;
