@@ -97,7 +97,13 @@
   var PAGE = D.page || '/spaces/megaspot-gundae/pricing/';
   var SPACE_ID = E.space || DEFAULT_SPACE, NAME = D.spaceName || '메가스팟 건대 1호', ADDR = D.address || '서울 광진구 화양동 10-1 한아름건물 2층';
   var BASE_SUR = E.surcharge ? E.surcharge() : 0;   // 평소에도 시간제 1건당 더하는 기본료
-  function minPkgPct(){ var m = 100; D.packages.forEach(function(p){ D.cols.forEach(function(c){ m = Math.min(m, pct(p, c.id)); }); }); return m; }
+  function maxPkgPct(){
+    var max = 0;
+    D.packages.forEach(function(p){
+      D.cols.forEach(function(c){ max = Math.max(max, pct(p, c.id)); });
+    });
+    return max;
+  }
   function peakBig(){ var pk = D.peak; if (!pk) return false; return Object.keys(pk.types).some(function(k){ return pk.types[k].people > D.people.base; }); }
 
   function tbl(head, rows, cls){
@@ -346,7 +352,7 @@
       + '<div class="f"><label for="' + pid + '-start">시작 시간</label><select class="select" id="' + pid + '-start" name="start" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
       + '<div class="f"><label for="' + pid + '-end">종료 시간</label><select class="select" id="' + pid + '-end" name="end" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom + 1, D.openTo, st.end) + '</select></div>'
       + '</div><div class="rv-hours" data-out="hours"></div></div></div>'
-      + '<div class="rv-pkg-head"><b>패키지도 가능합니다.</b> <span class="muted">시간을 묶으면 ' + Math.floor(minPkgPct()) + '% 이상 저렴합니다. 누르면 시간이 자동으로 들어갑니다.</span></div>'
+      + '<div class="rv-pkg-head"><b>패키지도 가능합니다.</b> <span class="muted">시간을 묶으면 최대 ' + maxPkgPct() + '% 할인됩니다(평소 시간제 요금 기준). 패키지를 누르면 시간이 자동으로 들어갑니다.</span></div>'
       + '<div class="slot-pick" data-out="pkgs">' + D.packages.map(function(p){ return '<button type="button" class="slot-btn" data-pkg="' + p.id + '" aria-pressed="false"><b>' + esc(p.label) + '</b><span>' + esc(p.time) + ' · ' + p.hours + '시간</span><em data-out="pkg-' + p.id + '"></em></button>'; }).join('') + '</div>'
       + '<p class="hint mt-1">새벽 ' + esc(E.hourLabel(D.openFrom)) + '부터 다음 날 ' + esc(E.hourLabel(D.openTo).replace('다음 날 ', '')) + '까지 1시간 단위입니다.' + (D.dawn ? ' ' + esc(D.dawn.note) : '') + ' 조찬 모임은 따로 연락 주시면 추가 협찬·할인을 안내해 드립니다.</p>'
       + '<section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
