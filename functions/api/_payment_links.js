@@ -1,12 +1,15 @@
 import {json,err,readJson,str,isDate,isEmail,now,kstToday,SPACES,randomToken,sha256,sameOrigin,log,clientIp,tooMany,hit} from './_lib.js';
 import {payappConfig,payappFeedbackConfig,requestPayment,payappUrl,equalSecret} from './_payapp.js';
 import {recordPayappRefund} from './_payapp_refunds.js';
-import {legacyPaymentSql,legacyHandledSql} from './_settlement.js';
-import {FOOD_SPACE} from './_food_booking.js';
+import {legacyPaymentSql,legacyHandledSql,settlementFor} from './_settlement.js';
+import {inquirySettlement} from './_inquiry_receipts.js';
+import {refundAmountSql} from './_payapp_refund_history.js';
+import {FOOD_SPACE,foodReservationFeeSql} from './_food_booking.js';
 
 const SERVICES={rental:'대관비',catering:'출장뷔페',other:'기타 이용료'},PURPOSES={deposit:'예약금',balance:'잔금',full:'전액'};
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,TOKEN=/^[A-Za-z0-9_-]{43}$/;
 const changes=r=>Number(r?.meta?.changes??r?.changes??0),parse=s=>{try{return JSON.parse(s||'{}')||{};}catch{return {};}};
+const REF=/^[A-Z0-9-]{1,40}$/;
 const snapshot=b=>JSON.stringify([b.booking_code,b.status,b.customer_name,b.phone,b.space_id,b.date,b.start_h,b.end_h,b.headcount,b.amount,b.inquiry_ref]);
 const snapshotSql=a=>`json_array(${a}.booking_code,${a}.status,${a}.customer_name,${a}.phone,${a}.space_id,${a}.date,${a}.start_h,${a}.end_h,${a}.headcount,${a}.amount,${a}.inquiry_ref)`;
 const OPEN_INQUIRIES="('문의 접수','조건 확인','견적 발송','결제 대기')";
@@ -80,6 +83,53 @@ async function inquiryTargets(env,request){
  return json({ok:true,items:(results||[]).map(row=>({ref:row.ref,name:row.name,phone_last4:String(row.phone||'').replace(/\D/g,'').slice(-4),
   ...eventDetails(row),status:row.status,booking_code:row.booking_code,food_only:row.space_id===FOOD_SPACE||row.inquiry_space_id===FOOD_SPACE}))});
 }
+async function inquiryLinkTarget(env,ref){
+ const inquiry=await env.DB.prepare(`SELECT i.*,${inquiryHours('start_h')} AS start_h,${inquiryHours('end_h')} AS end_h,${inquirySnapshot} AS snapshot,
+  (${noBooking}) AS unbooked FROM inquiries i WHERE i.ref=? AND i.status IN ${BILLABLE_INQUIRIES}`).bind(ref).first();
+ if(!inquiry)return null;
+ const {results=[]}=await env.DB.prepare("SELECT * FROM bookings WHERE inquiry_ref=? AND status<>'cancelled' LIMIT 2").bind(ref).all();
+ if(results.length===1&&['confirmed','completed'].includes(results[0].status))return {inquiry,booking:results[0]};
+ if(results.length||!inquiry.unbooked||!['문의 접수','조건 확인','견적 발송','결제 대기'].includes(inquiry.status))return null;
+ return {inquiry,booking:null};
+}
+function settlementMoney(value){
+ const amount=value==null||value===''?NaN:Number(value);
+ return Number.isSafeInteger(amount)&&amount>=0?amount:null;
+}
+async function linkSettlement(env,request){
+ const params=new URL(request.url).searchParams,ref=params.get('inquiry_ref'),code=params.get('booking_code');
+ if((ref===null)===(code===null)||!REF.test(ref??code))return err('수납을 확인할 문의 또는 예약을 선택해 주세요.');
+ const target=ref&&await inquiryLinkTarget(env,ref);
+ if(ref&&!target)return inquiryChanged(true);
+ const bookingCode=code??target?.booking?.booking_code??null;
+ const s=bookingCode?await settlementFor(env,bookingCode):await inquirySettlement(env,ref);
+ if(!s||bookingCode&&!['confirmed','completed'].includes(s.booking_status))return err('확정 또는 이용 완료된 예약의 수납을 확인해 주세요.',404,'NOT_FOUND');
+ let fee=bookingCode?s.venue_reservation_fee:s.reservation_fee;
+ if(bookingCode&&fee==null){
+  const food=await env.DB.prepare(`SELECT ${foodReservationFeeSql()} AS fee FROM bookings b WHERE b.booking_code=? AND b.space_id=?`).bind(bookingCode,FOOD_SPACE).first();
+  fee=food?.fee;
+ }
+ fee=settlementMoney(fee)||null;
+ let reservationPaid=null,basis='unknown';
+ if(!s.review_required){
+  if(fee!=null){
+   // Use the same received-first policy as the reservation payment status.
+   reservationPaid=Math.min(fee,Math.max(0,s.net));basis='applied';
+  }else if(s.net===0){
+   reservationPaid=0;basis='none';
+  }else if(!s.manual_refunded){
+   // Without agreed terms, report only deposits with an explicit purpose and attributable refunds.
+   const owner=bookingCode?'o.booking_code=?':'o.inquiry_ref=? AND o.booking_code IS NULL';
+   const recorded=await env.DB.prepare(`SELECT COUNT(*) AS count,SUM(o.price-${refundAmountSql('o')}) AS value
+    FROM orders o JOIN payment_links l ON l.order_oid=o.oid WHERE ${owner} AND o.test=0
+    AND o.status IN ('paid','refunded') AND l.purpose='deposit' AND l.service='rental'`).bind(bookingCode??ref).first();
+   if(recorded?.count){reservationPaid=recorded.value;basis='recorded';}
+  }
+ }
+ return json({ok:true,settlement:{booking_code:bookingCode,amount:settlementMoney(s.amount),reservation_fee:fee,reservation_paid:reservationPaid,
+  reservation_paid_basis:basis,received:s.net,gross_received:s.received,refunded:s.refunded,balance:s.balance,
+  overpaid:s.refund_due,review_required:s.review_required}});
+}
 function status(row){
  if(row.order_status==='paid')return 'paid';if(row.order_status==='refunded')return 'refunded';
  if(row.order_oid)return ['requesting','requested'].includes(row.attempt_state)&&['created','pending'].includes(row.order_status)?'processing':'attention';
@@ -110,8 +160,8 @@ function normalize(d){
  const event_date=d.event_date||null,space_id=d.space_id||null,booking_code=d.booking_code||null,expires_on=d.expires_on||null,inquiry_ref=d.inquiry_ref||null;
  if(event_date&&!isDate(event_date))return {error:'이용일을 확인해 주세요.'};
  if(space_id&&!Object.hasOwn(SPACES,space_id))return {error:'메가스팟 건대 1호 또는 2호를 선택해 주세요.'};
- if(booking_code&&!/^[A-Z0-9-]{1,40}$/.test(booking_code))return {error:'연결할 예약번호를 확인해 주세요.'};
- if(inquiry_ref&&(typeof inquiry_ref!=='string'||!/^[A-Z0-9-]{1,40}$/.test(inquiry_ref)))return {error:'연결할 문의를 다시 선택해 주세요.'};
+ if(booking_code&&!REF.test(booking_code))return {error:'연결할 예약번호를 확인해 주세요.'};
+ if(inquiry_ref&&(typeof inquiry_ref!=='string'||!REF.test(inquiry_ref)))return {error:'연결할 문의를 다시 선택해 주세요.'};
  if(inquiry_ref&&booking_code)return {error:'문의와 예약번호 중 한 가지를 선택해 주세요.'};
  const headcount=optionalInt(d.headcount,1,10000),start_h=hour(d.start_h,0,30.5),end_h=hour(d.end_h,0.5,31);
  if([headcount,start_h,end_h].some(Number.isNaN)||(start_h==null)!==(end_h==null)||(start_h!=null&&end_h<=start_h))return {error:'인원과 이용 시작·종료 시간을 확인해 주세요.'};
@@ -120,6 +170,7 @@ function normalize(d){
 }
 export async function paymentLinksAdmin({env,request,path,method}){
  if(path==='payment-links/inquiries'&&method==='GET')return inquiryTargets(env,request);
+ if(path==='payment-links/settlement'&&method==='GET')return linkSettlement(env,request);
  if(path==='payment-links'&&method==='GET'){
   const rows=await env.DB.prepare(SELECT+' ORDER BY l.created_at DESC,l.id DESC LIMIT 200').all(),C=payappConfig(env);
   return json({ok:true,items:(rows.results||[]).map(row=>view(env,row,request,true)),payment:{enabled:C.live,configured:C.configured}});
@@ -131,12 +182,9 @@ export async function paymentLinksAdmin({env,request,path,method}){
   if(d.expires_on&&(d.expires_on<kstToday()||d.expires_on>kstToday(90)))return err('링크 사용 기한은 오늘부터 90일 이내로 선택해 주세요.');
   let inquiry=null,b=null;
   if(d.inquiry_ref){
-   inquiry=await env.DB.prepare(`SELECT i.*,${inquiryHours('start_h')} AS start_h,${inquiryHours('end_h')} AS end_h,${inquirySnapshot} AS snapshot,
-    (${noBooking}) AS unbooked FROM inquiries i WHERE i.ref=? AND i.status IN ${BILLABLE_INQUIRIES}`).bind(d.inquiry_ref).first();
-   if(!inquiry)return inquiryChanged(true);
-   const {results}=await env.DB.prepare("SELECT * FROM bookings WHERE inquiry_ref=? AND status<>'cancelled' LIMIT 2").bind(d.inquiry_ref).all();
-   if(results?.length===1&&['confirmed','completed'].includes(results[0].status))b=results[0];
-   else if(results?.length||!inquiry.unbooked||!['문의 접수','조건 확인','견적 발송','결제 대기'].includes(inquiry.status))return inquiryChanged(true);
+   const target=await inquiryLinkTarget(env,d.inquiry_ref);
+   if(!target)return inquiryChanged(true);
+   inquiry=target.inquiry;b=target.booking;
   }else if(d.booking_code){b=await env.DB.prepare('SELECT * FROM bookings WHERE booking_code=?').bind(d.booking_code).first();
    if(!b||!['confirmed','completed'].includes(b.status))return err('확정 또는 이용 완료된 예약번호를 확인해 주세요.',409,'BOOKING_CHANGED');
   }

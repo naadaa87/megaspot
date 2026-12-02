@@ -101,6 +101,61 @@ test('문의 대관 링크 승인은 문의 원장에 한 번 기록되고 이�
  assert.equal((await f.admin('bookings/'+code+'/confirm-doc')).data.settlement.received,63000);
 });
 
+test('문의 수납 요약은 환불을 차감하고 약정 예약금을 넘겨 충당하지 않으며 예약 확정 후 같은 금액을 보여 준다',async t=>{
+ const f=fixture(t);f.mock();const ref=f.inquiry(),route='payment-links/settlement?inquiry_ref='+ref;
+ f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.total',500000,'$.reservation_fee',200000) WHERE ref=?").run(ref);
+ f.db.prepare("INSERT INTO inquiry_checks(ref,checks,updated_at) VALUES(?,'{\"guarantee_paid\":true}',?)").run(ref,now());
+ const initial=(await f.admin(route)).data.settlement;
+ assert.deepEqual([initial.amount,initial.reservation_fee,initial.reservation_paid,initial.received,initial.balance],[500000,200000,0,0,500000]);
+ const {token}=await f.create({inquiry_ref:ref,amount:150000});
+ const {data:{oid}}=await f.checkout(token);
+ assert.equal((await f.admin(route)).data.settlement.received,0);
+ assert.equal((await f.feedback(oid)).status,200);
+ assert.equal((await f.feedback(oid,'70',{mul_no:'20001',orig_mul_no:'10001',orig_price:'150000',price:'50000'})).status,200);
+ const pending=(await f.admin(route)).data.settlement;
+ assert.deepEqual([pending.reservation_paid,pending.received,pending.refunded,pending.balance],[100000,100000,50000,400000]);
+ f.db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) VALUES(?,'manual-link-test','receipt',150000,'별도 입금',?)").run('inquiry:'+ref,now());
+ const result=await f.admin(route),summary=result.data.settlement;
+ assert.equal(result.headers.get('cache-control'),'no-store');
+ assert.deepEqual(summary,{booking_code:null,amount:500000,reservation_fee:200000,reservation_paid:200000,reservation_paid_basis:'applied',received:250000,gross_received:300000,refunded:50000,balance:250000,overpaid:0,review_required:false});
+ const converted=await convertInquiry(f,ref,{amount:500000});assert.equal(converted.status,200);
+ const code=converted.data.booking_code;
+ assert.deepEqual((await f.admin(route)).data.settlement,{...summary,booking_code:code});
+ assert.deepEqual((await f.admin('payment-links/settlement?booking_code='+code)).data.settlement,{...summary,booking_code:code});
+});
+
+test('약정액이 미정이면 예약금으로 구분된 결제의 환불 차감액만 보여 주고 잔금을 추정하지 않는다',async t=>{
+ const f=fixture(t);f.mock();const ref=f.inquiry(),route='payment-links/settlement?inquiry_ref='+ref;
+ f.db.prepare("UPDATE inquiries SET data=json_remove(data,'$.total') WHERE ref=?").run(ref);
+ f.db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) VALUES(?,'legacy-link-test','receipt',30000,'구분 없는 기존 입금',?)").run('inquiry:'+ref,now());
+ const first=(await f.admin(route)).data.settlement;
+ assert.deepEqual([first.amount,first.reservation_fee,first.reservation_paid,first.reservation_paid_basis,first.received,first.balance],[null,null,null,'unknown',30000,null]);
+ const {token}=await f.create({inquiry_ref:ref,amount:50000});
+ const {data:{oid}}=await f.checkout(token);assert.equal((await f.feedback(oid)).status,200);
+ assert.equal((await f.feedback(oid,'70',{mul_no:'20001',orig_mul_no:'10001',orig_price:'50000',price:'10000'})).status,200);
+ const recorded=(await f.admin(route)).data.settlement;
+ assert.deepEqual([recorded.reservation_paid,recorded.reservation_paid_basis,recorded.received,recorded.balance],[40000,'recorded',70000,null]);
+ f.db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,note,created_at) VALUES(?,'manual-refund-test','refund',5000,'환불 구분 없음',?)").run('inquiry:'+ref,now());
+ const afterRefund=(await f.admin(route)).data.settlement;
+ assert.deepEqual([afterRefund.reservation_paid,afterRefund.received,afterRefund.balance],[null,65000,null]);
+});
+
+test('수납 액수 조회는 어드민 전용이며 잘못된 대상과 연결이 모호한 문의를 거부한다',async t=>{
+ const f=fixture(t);f.mock();const code=f.booking(),route='payment-links/settlement';
+ assert.equal((await f.admin(route+'?booking_code='+code,'GET',undefined,{'x-admin-key':''})).status,401);
+ assert.equal((await f.admin(route)).status,400);
+ assert.equal((await f.admin(route+'?inquiry_ref=MS-LINK&booking_code='+code)).status,400);
+ assert.equal((await f.admin(route+'?booking_code=BK-MISSING')).status,404);
+ f.db.prepare('UPDATE bookings SET space_id=? WHERE booking_code=?').run('food-only',code);
+ f.db.prepare("UPDATE inquiries SET data=json_object('food_event',json_object('reservation_fee',50000)) WHERE ref='MS-LINK'").run();
+ const food=(await f.admin(route+'?booking_code='+code)).data.settlement;
+ assert.deepEqual([food.reservation_fee,food.reservation_paid,food.balance],[50000,0,100000]);
+ f.db.prepare(`INSERT INTO bookings(booking_code,space_id,inquiry_ref,customer_name,phone,phone_last4,date,status,created_at)
+   SELECT 'BK-SECOND',space_id,inquiry_ref,customer_name,phone,phone_last4,date,status,created_at FROM bookings WHERE booking_code=?`).run(code);
+ assert.equal((await f.admin(route+'?inquiry_ref=MS-LINK')).status,409);
+ assert.equal(f.network.length,0);
+});
+
 test('이미 예약한 문의는 예약번호 입력 없이 연결되며 예약 정보와 다른 입력은 거부',async t=>{
  const f=fixture(t);f.mock();const code=f.booking(),ref='MS-LINK';
  for(const [body,status] of [[{inquiry_ref:ref,booking_code:code},400],[{inquiry_ref:ref,headcount:55},409],[{inquiry_ref:'MS-MISSING'},409]])

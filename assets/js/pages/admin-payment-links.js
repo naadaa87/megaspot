@@ -77,6 +77,45 @@
       }
     };
   }
+  function settlementSummary(settlement){
+    function money(value,empty){return Number.isFinite(value)?esc(won(value)):empty;}
+    var depositLabel='받은 예약금';
+    if(settlement.reservation_paid_basis==='applied')depositLabel='예약금 충당액';
+    if(settlement.reservation_paid_basis==='recorded')depositLabel='예약금으로 받은 금액';
+    var entries=[
+      [depositLabel,money(settlement.reservation_paid,'확인 필요')],
+      ['남은 잔금',money(settlement.balance,settlement.review_required||Number.isFinite(settlement.amount)?'정산 확인 필요':'금액 미정')],
+      ['전체 이용료',money(settlement.amount,'금액 미정')],
+      ['현재 수납액',money(settlement.received,'확인 필요')]
+    ];
+    var notes=['예약금 약정액 '+money(settlement.reservation_fee,'미정'),'문의·예약 수납 기준','반환 보증금 별도'];
+    if(Number.isFinite(settlement.refunded)&&settlement.refunded>0)notes.push('환불 '+money(settlement.refunded)+' 반영');
+    if(Number.isFinite(settlement.overpaid)&&settlement.overpaid>0)notes.push('초과 수납 '+money(settlement.overpaid));
+    return '<dl class="apl-settlement-values">'+entries.map(function(entry,index){
+      return '<div'+(index<2?' class="apl-settlement-primary"':'')+'><dt>'+entry[0]+'</dt><dd>'+entry[1]+'</dd></div>';
+    }).join('')+'</dl><p class="apl-settlement-note">'+notes.join(' · ')+'</p>';
+  }
+  function createSettlementLookup(request,render,guard){
+    var latest=0;
+    return function(field,ref){
+      var seq=++latest;
+      if(!field){render();return;}
+      if(!REF.test(ref)){render(field,'invalid');return;}
+      render(field,'loading');
+      return Promise.resolve().then(function(){
+        return request('/payment-links/settlement?'+field+'='+encodeURIComponent(ref));
+      }).then(function(response){
+        if(seq!==latest)return;
+        if(response&&response.settlement)render(field,'ready',response.settlement);
+        else render(field,'error');
+      }).catch(function(error){
+        if(seq!==latest||guard(error))return;
+        if(error&&error.status===404)render(field,'missing');
+        else if(error&&error.status===409)render(field,'changed');
+        else render(field,'error');
+      });
+    };
+  }
   function timeText(h){if(h==null||h==='')return '';var n=Number(h);return (n>=24?'다음 날 ':'')+String(Math.floor(n%24)).padStart(2,'0')+':'+(n%1?'30':'00');}
   function preview(body){
     var meta=[];
@@ -93,7 +132,7 @@
       +(body.purpose==='deposit'?'<p class="apl-preview-note">예약금은 이용료의 일부입니다. 이용 후 반환하는 보증금과 다릅니다.</p>':'')
       +'<div class="apl-preview-pay" aria-hidden="true">'+esc(won(body.amount))+' 결제하기</div><p class="apl-preview-caption">작성 내용 미리보기 · 실제 결제는 생성한 링크에서 진행합니다.</p>';
   }
-  var helpers={clean:clean,inquiryFields:inquiryFields,createFlow:createFlow,safeUrl:safeUrl,preview:preview,kstLabel:kstLabel,STATUSES:STATUSES};
+  var helpers={clean:clean,inquiryFields:inquiryFields,createFlow:createFlow,safeUrl:safeUrl,preview:preview,kstLabel:kstLabel,settlementSummary:settlementSummary,createSettlementLookup:createSettlementLookup,STATUSES:STATUSES};
   if(typeof module==='object'&&module.exports){module.exports=helpers;return;}
   var X=root.MEGASPOT_ADMIN,M=root.MEGASPOT;
   if(!X||!M||typeof document==='undefined')return;
@@ -101,10 +140,16 @@
   var V=document.createElement('section');V.id='view-payment-links';V.className='adm-view apl-view';V.hidden=true;
   function opts(map){return Object.keys(map).map(function(k){return '<option value="'+k+'">'+esc(map[k])+'</option>';}).join('');}
   function hourOptions(end){var html='<option value="">선택 안 함</option>';for(var n=0;n<=31;n+=0.5){if(!end&&n===31)continue;html+='<option value="'+n+'">'+timeText(n)+'</option>';}return html;}
+  function settlementPanel(type,refresh){
+    return '<section class="apl-settlement" id="apl-'+type+'-settlement" aria-label="수납 현황" tabindex="-1" hidden>'
+      +'<div class="apl-settlement-head"><h4>수납 현황</h4>'+(refresh?'<button type="button" class="btn btn-light btn-xs" id="apl-inquiry-settlement-refresh" aria-label="수납 현황 새로고침">새로고침</button>':'')+'</div>'
+      +'<div class="apl-settlement-body" role="status" aria-live="polite" aria-atomic="true"></div></section>';
+  }
   V.innerHTML='<header class="adm-head"><div><h1>결제링크 생성</h1><p class="small muted">문의와 연결하고 고객에게 안내할 결제 금액을 입력합니다.</p></div><span id="apl-payment-state" class="apl-connection">결제 연결 확인 중</span></header>'
     +'<div class="apl-editor"><form id="apl-form" class="adm-card apl-form" novalidate><div class="apl-card-head"><div><h2>결제 정보</h2><p class="small muted">만든 링크는 아래 최근 결제링크 목록에 저장됩니다.</p></div><button type="button" class="btn btn-light btn-sm" id="apl-new">새 양식</button></div>'
     +'<section class="apl-inquiry" aria-labelledby="apl-inquiry-heading"><h3 id="apl-inquiry-heading">문의 연결 <span class="apl-required">선택</span></h3>'
     +'<div id="apl-inquiry-selected" class="apl-inquiry-selected" hidden><div id="apl-inquiry-summary" aria-live="polite"></div><div class="apl-inquiry-actions"><button class="btn btn-light btn-sm" type="button" id="apl-inquiry-change" aria-controls="apl-inquiry-search" aria-expanded="false">문의 바꾸기</button><button class="btn btn-light btn-sm" type="button" id="apl-inquiry-clear">연결 해제</button></div></div>'
+    +settlementPanel('inquiry',true)
     +'<div id="apl-inquiry-search"><label class="apl-sr-only" for="apl-inquiry-q">문의 검색</label><div class="apl-inquiry-controls"><input class="input" id="apl-inquiry-q" type="search" maxlength="60" autocomplete="off" placeholder="이름·연락처·문의번호"><button class="btn btn-light btn-sm" type="button" id="apl-inquiry-find">검색</button></div>'
     +'<p class="apl-inquiry-status small muted" id="apl-inquiry-status" role="status"></p><ul class="apl-inquiry-results" id="apl-inquiry-results" aria-label="선택할 문의"></ul></div></section>'
     +'<div class="apl-fields"><label>서비스<select class="select" name="service">'+opts(SERVICES)+'</select></label><label>결제 구분<select class="select" name="purpose">'+opts(PURPOSES)+'</select></label></div>'
@@ -114,7 +159,7 @@
     +'<p class="apl-help">고객이 실제 결제할 최종 금액(부가세 포함)을 입력해 주세요.</p>'
     +'<div class="apl-description-head"><label for="apl-description">상세 설명 <span class="apl-required">필수</span></label><button type="button" class="btn btn-light btn-xs" id="apl-preset">기본 설명 적용</button></div><textarea class="input" id="apl-description" name="description" rows="7" maxlength="3000" placeholder="제공할 내용·금액 구성·유의사항을 적어 주세요." required></textarea><p class="apl-help">고객에게 공개할 내용만 입력해 주세요.</p>'
     +'<details class="apl-details" id="apl-event-details"><summary>고객에게 표시할 이용 정보 <span>선택</span></summary><div class="apl-fields"><label>이용일<input class="input" type="date" name="event_date"></label><label>이용 공간<select class="select" name="space_id"><option value="">선택 안 함</option>'+opts(SPACES)+'</select></label><label>시작 시간<select class="select" name="start_h">'+hourOptions(false)+'</select></label><label>종료 시간<select class="select" name="end_h">'+hourOptions(true)+'</select></label><label>이용 인원<input class="input" name="headcount" type="number" min="1" max="10000" step="1" placeholder="예: 50"></label></div></details>'
-    +'<details class="apl-details apl-details-legacy" id="apl-legacy-booking"><summary>예약번호 직접 연결 <span>문의 연결이 없는 기존 예약</span></summary><label class="apl-field">연결할 예약번호<input class="input" name="booking_code" maxlength="40" autocomplete="off" placeholder="예: BK-…"></label><p class="apl-help">기존 예약의 대관비 수납에 연결할 수 있습니다.</p></details>'
+    +'<details class="apl-details apl-details-legacy" id="apl-legacy-booking"><summary>예약번호 직접 연결 <span>문의 연결이 없는 기존 예약</span></summary><div class="apl-booking-lookup"><label class="apl-field">연결할 예약번호<input class="input" name="booking_code" maxlength="40" autocomplete="off" placeholder="예: BK-…"></label><button class="btn btn-light btn-sm" type="button" id="apl-booking-lookup">수납 조회</button></div><p class="apl-help">기존 예약의 대관비 수납에 연결할 수 있습니다.</p>'+settlementPanel('booking',false)+'</details>'
     +'<label class="apl-field">링크 유효기간 (한국시간) <span class="apl-required">필수</span><input class="input" type="date" name="expires_on" required></label><p class="apl-help">기본 7일 · 최대 90일. 기한이 지나면 고객이 결제를 시작할 수 없습니다.</p>'
     +'<p id="apl-error" class="apl-error" role="alert" hidden></p><div class="apl-submit-row"><button class="btn btn-primary" id="apl-create" type="submit">결제링크 생성</button><span id="apl-save-state" class="small" role="status"></span></div><p class="apl-help">문자·카카오톡은 자동으로 발송하지 않습니다. 만든 링크를 복사해 직접 전달해 주세요.</p></form>'
     +'<aside class="apl-preview-wrap"><div class="apl-preview-heading"><h2>고객 화면 미리보기</h2><span>입력하면 바로 반영됩니다</span></div><div id="apl-preview" class="apl-preview" aria-label="고객 결제 안내 미리보기"></div></aside></div>'
@@ -124,6 +169,17 @@
   var q=function(s){return V.querySelector(s);},form=q('#apl-form'),items=[],loadSeq=0,lastTitle='',lastPreset='',saving=false;
   var inquiryQuery=q('#apl-inquiry-q'),inquiryResults=q('#apl-inquiry-results'),inquiryStatus=q('#apl-inquiry-status');
   var selectedInquiry=null,inquiryItems=[],inquirySeq=0;
+  var settlementPanels={inquiry_ref:q('#apl-inquiry-settlement'),booking_code:q('#apl-booking-settlement')};
+  var settlementMessages={loading:'수납 현황을 불러오는 중입니다.',invalid:'예약번호를 확인해 주세요.',missing:'수납 현황을 확인할 예약을 찾지 못했습니다.',changed:'문의나 연결된 예약이 바뀌었습니다. 문의를 다시 선택해 주세요.',error:'수납 현황을 불러오지 못했습니다. 다시 조회해 주세요.'};
+  var lookupSettlement=createSettlementLookup(function(path){return X.A(path);},function(field,state,settlement){
+    Object.keys(settlementPanels).forEach(function(key){
+      var panel=settlementPanels[key],body=panel.querySelector('.apl-settlement-body');
+      panel.hidden=key!==field;
+      if(panel.hidden)body.textContent='';
+      else if(state==='ready')body.innerHTML=settlementSummary(settlement);
+      else body.textContent=settlementMessages[state];
+    });
+  },function(error){return X.guard(error);});
   function values(){var out={inquiry_ref:selectedInquiry?selectedInquiry.ref:''};['service','purpose','title','description','amount','event_date','space_id','start_h','end_h','headcount','booking_code','expires_on'].forEach(function(k){out[k]=form.elements[k].value;});return out;}
   function repaint(){var b=values();b.amount=Number(b.amount)||0;if(b.start_h==='')delete b.start_h;if(b.end_h==='')delete b.end_h;q('#apl-preview').innerHTML=preview(b);q('#apl-purpose-help').hidden=b.purpose!=='deposit';}
   function autoTitle(){var next='메가스팟 '+SERVICES[form.elements.service.value]+' '+PURPOSES[form.elements.purpose.value];if(!form.elements.title.value||form.elements.title.value===lastTitle)form.elements.title.value=next;lastTitle=next;}
@@ -171,7 +227,7 @@
     }).catch(function(error){if(seq===inquirySeq&&!X.guard(error))inquiryStatus.textContent='문의를 불러오지 못했습니다. 다시 검색해 주세요.';});
   }
   function selectInquiry(item){
-    if(item===selectedInquiry){showInquiryPicker(!item);if(item)form.elements.amount.focus();return;}
+    if(item===selectedInquiry){showInquiryPicker(!item);if(item)showInquirySettlement();return;}
     if(item&&item.food_only&&form.elements.service.value==='rental')form.elements.service.value='catering';
     else if(item&&!item.food_only&&selectedInquiry&&selectedInquiry.food_only&&form.elements.service.value==='catering')form.elements.service.value='rental';
     form.elements.title.value='';autoTitle();applyPreset(true);
@@ -181,12 +237,18 @@
     form.elements.amount.value='';form.elements.booking_code.value='';q('#apl-legacy-booking').open=false;
     creator.reset();q('#apl-error').hidden=true;q('#apl-save-state').textContent='';q('#apl-created').hidden=true;
     renderInquirySelection();repaint();
-    if(item){form.elements.amount.focus();return;}
+    if(item){showInquirySettlement();return;}
+    lookupSettlement();
     inquiryQuery.value='';searchInquiries();inquiryQuery.focus();
+  }
+  function showInquirySettlement(){
+    lookupSettlement('inquiry_ref',selectedInquiry.ref);
+    settlementPanels.inquiry_ref.focus();
   }
   function reset(){
     form.reset();form.elements.service.value='rental';form.elements.purpose.value='deposit';form.elements.expires_on.value=kstDay(7);form.elements.expires_on.min=kstDay();form.elements.expires_on.max=kstDay(90);
     selectedInquiry=null;inquirySeq++;inquiryItems=[];inquiryResults.replaceChildren();inquiryStatus.textContent='';
+    lookupSettlement();
     q('#apl-event-details').open=false;q('#apl-legacy-booking').open=false;renderInquirySelection();
     lastTitle='';lastPreset='';autoTitle();applyPreset(true);creator.reset();q('#apl-error').hidden=true;q('#apl-save-state').textContent='';q('#apl-created').hidden=true;repaint();
   }
@@ -235,6 +297,16 @@
     if(open){searchInquiries();inquiryQuery.focus();}
   });
   q('#apl-inquiry-clear').addEventListener('click',function(){if(!saving)selectInquiry(null);});
+  q('#apl-inquiry-settlement-refresh').addEventListener('click',function(){if(selectedInquiry&&!saving)lookupSettlement('inquiry_ref',selectedInquiry.ref);});
+  function lookupBooking(){
+    if(!selectedInquiry&&!saving)lookupSettlement('booking_code',form.elements.booking_code.value.trim().toUpperCase());
+  }
+  q('#apl-booking-lookup').addEventListener('click',lookupBooking);
+  form.elements.booking_code.addEventListener('input',function(){lookupSettlement();});
+  form.elements.booking_code.addEventListener('keydown',function(event){
+    if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
+    event.preventDefault();lookupBooking();
+  });
   form.addEventListener('input',function(e){if(e.target===inquiryQuery)return;creator.reset();q('#apl-error').hidden=true;repaint();});
   form.addEventListener('change',function(e){if(e.target===inquiryQuery)return;creator.reset();if(e.target.name==='service'){syncInquiryFields();autoTitle();applyPreset(false);}if(e.target.name==='purpose')autoTitle();repaint();});
   q('#apl-preset').addEventListener('click',function(){creator.reset();applyPreset(true);repaint();});

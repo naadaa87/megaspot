@@ -28,11 +28,21 @@
 .apl-inquiry-option small,.apl-inquiry-selected small{display:block;margin-top:2px;color:#566577;font-size:12px;line-height:1.5}
 .apl-inquiry-choose{flex:none;color:var(--apl-accent);font-size:13px;font-weight:700}
 .apl-inquiry-selected{display:flex;gap:10px 14px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
-.apl-inquiry-selected:not([hidden])+div{margin-top:14px}
+.apl-inquiry-selected:not([hidden])~#apl-inquiry-search{margin-top:14px}
 .apl-inquiry-selected .apl-inquiry-connection{margin-top:6px;color:#31548d;font-weight:700}
 .apl-inquiry-actions{display:flex;flex-wrap:wrap;gap:6px}
 .apl-inquiry-actions .btn{min-height:40px}
 .apl-inquiry-selected[hidden],#apl-inquiry-search[hidden],.apl-details[hidden]{display:none}
+.apl-settlement{min-width:0;margin-top:14px;padding-top:14px;border-top:1px solid #dce4f0;line-height:1.55}
+.apl-settlement-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.apl-settlement-head h4{margin:0;font-size:13px}
+.apl-settlement-head .btn{min-height:36px}
+.apl-settlement-body{font-size:13px;color:#566577}
+.apl-settlement-values{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:0}
+.apl-settlement-values dt{margin:0;font-size:12px}
+.apl-settlement-values dd{margin:2px 0 0;color:#29364b;font-size:14px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.apl-settlement-primary dd{color:#214783;font-size:clamp(14px,3vw,19px)}
+.apl-settlement-note{margin:9px 0 0;color:#566577;font-size:12px}
 .apl-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .apl-fields label,.apl-field{display:flex;flex-direction:column;gap:8px;font-size:13px;font-weight:700;min-width:0;min-inline-size:0;max-inline-size:100%}
 .apl-fields .input,.apl-fields .select,.apl-field .input{width:100%;min-width:0;max-width:100%;inline-size:100%;min-inline-size:0;max-inline-size:100%}
@@ -59,6 +69,8 @@
 .apl-details .apl-help{margin-top:16px}
 .apl-details-legacy{margin-top:0;border-top:0}
 .apl-details-legacy .apl-field{margin-top:0}
+.apl-booking-lookup{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px}
+.apl-booking-lookup .btn{min-height:46px}
 .apl-submit-row{justify-content:flex-start;align-items:center;flex-wrap:wrap;margin-top:22px}
 .apl-submit-row>.btn{min-width:160px}
 .apl-error{padding:12px 14px;border:1px solid #efcdcd;border-radius:8px;background:#fff3f3;color:#a23232;font-size:13px;line-height:1.7;margin:16px 0 0}

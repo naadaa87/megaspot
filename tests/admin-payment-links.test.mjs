@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../assets/js/pages/admin-payment-links.js',import.meta.url),'utf8');
 const context=vm.createContext({module:{exports:{}},URL});
 vm.runInContext(source,context);
-const {clean,inquiryFields,createFlow,safeUrl,preview,kstLabel}=context.module.exports;
+const {clean,inquiryFields,createFlow,safeUrl,preview,kstLabel,settlementSummary,createSettlementLookup}=context.module.exports;
 const plain=value=>JSON.parse(JSON.stringify(value));
 const input=extra=>({service:'rental',purpose:'deposit',title:'  대관비 예약금  ',description:'  행사 준비·공간 사용  ',amount:'300000',event_date:'2026-12-20',space_id:'megaspot-gundae',headcount:'50',start_h:'10',end_h:'17',booking_code:' bk-test ',expires_on:'2026-12-04',...extra});
 const normalize=value=>clean(value,'2026-11-27','2027-02-25');
@@ -43,9 +43,11 @@ test('다른 문의를 선택하거나 연결을 해제하면 이전 금액·연
   const elements=Object.fromEntries(fields.map(field=>[field,control('이전 값')]));
   const ui={'#apl-legacy-booking':{open:true},'#apl-error':{hidden:false},'#apl-save-state':{textContent:'링크를 저장했습니다.'},'#apl-created':{hidden:false}};
   let resets=0, searches=0;
+  const lookups=[],settlementPanel=control('');
   const c={selectedInquiry:{ref:'MS-FIRST'},form:{elements},q:key=>ui[key],inquiryFields,inquiryQuery:control('첫째 고객'),
     autoTitle(){elements.title.value='기본 제목';},applyPreset(){elements.description.value='기본 안내';},
-    showInquiryPicker(){},renderInquirySelection(){},repaint(){},creator:{reset(){resets++;}},searchInquiries(){searches++;}};
+    showInquiryPicker(){},renderInquirySelection(){},repaint(){},creator:{reset(){resets++;}},searchInquiries(){searches++;},
+    settlementPanels:{inquiry_ref:settlementPanel},lookupSettlement(...args){lookups.push(args);}};
   vm.createContext(c);
   vm.runInContext(source.slice(source.indexOf('  function selectInquiry('),source.indexOf('  function reset(){\n    form.reset()')),c);
   const second={ref:'MS-SECOND',event_date:'2026-12-10',space_id:'megaspot-gundae',start_h:0,end_h:4,headcount:50};
@@ -60,7 +62,9 @@ test('다른 문의를 선택하거나 연결을 해제하면 이전 금액·연
   assert.equal(elements.headcount.value,'50');
   assert.equal(elements.start_h.value,'0');
   assert.equal(elements.end_h.value,'4');
-  assert.equal(elements.amount.focused,true);
+  assert.equal(elements.amount.focused,false);
+  assert.equal(settlementPanel.focused,true);
+  assert.deepEqual(lookups,[['inquiry_ref','MS-SECOND']]);
   assert.equal(ui['#apl-created'].hidden,true);
   elements.amount.value='400000';
   c.selectInquiry(second);
@@ -76,6 +80,7 @@ test('다른 문의를 선택하거나 연결을 해제하면 이전 금액·연
   assert.equal(c.inquiryQuery.focused,true);
   assert.equal(searches,1);
   assert.equal(resets,3);
+  assert.deepEqual(lookups,[['inquiry_ref','MS-SECOND'],['inquiry_ref','MS-SECOND'],['inquiry_ref','MS-SECOND'],[]]);
 });
 
 test('문의의 대관 이용 정보는 확정된 값만 고정하고 식음료 이용 정보는 따로 입력할 수 있다',()=>{
@@ -133,13 +138,64 @@ test('요청번호를 만들지 못한 오류도 처리 가능한 Promise로 반
 });
 
 test('미리보기는 제목·상세 설명을 텍스트로 표시하고 예약금과 반환 보증금을 구분한다',()=>{
-  const html=preview({...normalize(input()).body,title:'<img src=x onerror=alert(1)>',description:'첫째 줄\n<script>alert(1)</script>',inquiry_ref:'MS-INQUIRY',name:'비공개 고객명',phone_last4:'9182'});
+  const html=preview({...normalize(input()).body,title:'<img src=x onerror=alert(1)>',description:'첫째 줄\n<script>alert(1)</script>',inquiry_ref:'MS-INQUIRY',name:'비공개 고객명',phone_last4:'9182',settlement:{reservation_paid:487123,balance:578234}});
   assert.ok(html.includes('&lt;img src=x onerror=alert(1)&gt;'));assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
   assert.ok(!html.includes('<script>'));assert.ok(!html.includes('<img src=x'));
   assert.match(html,/300,000원/);assert.match(html,/메가스팟 건대 1호/);assert.match(html,/예약금은 이용료의 일부/);assert.match(html,/반환하는 보증금과 다릅니다/);
   assert.match(html,/megaspot-official-wordmark-transparent.png/);
-  assert.doesNotMatch(html,/MS-INQUIRY|BK-TEST|비공개 고객명|9182/);
+  assert.doesNotMatch(html,/MS-INQUIRY|BK-TEST|비공개 고객명|9182|487,123|578,234|수납 현황/);
   assert.ok(!preview({...normalize(input()).body,purpose:'balance'}).includes('apl-preview-note'));
+});
+
+test('수납 현황은 예약금 약정액·수납과 잔금을 구분하고 미정 금액을 0원으로 취급하지 않는다',()=>{
+  const agreed=settlementSummary({reservation_fee:500000,reservation_paid:400000,reservation_paid_basis:'applied',amount:1100000,received:600000,balance:500000,refunded:20000});
+  assert.match(agreed,/<dt>예약금 충당액<\/dt><dd>400,000원<\/dd>/);
+  assert.match(agreed,/<dt>남은 잔금<\/dt><dd>500,000원<\/dd>/);
+  assert.match(agreed,/<dt>현재 수납액<\/dt><dd>600,000원<\/dd>/);
+  assert.match(agreed,/예약금 약정액 500,000원/);
+  assert.match(agreed,/문의·예약 수납 기준.*반환 보증금 별도.*환불 20,000원 반영/);
+  const tagged=settlementSummary({reservation_paid:55000,reservation_paid_basis:'recorded',amount:100000,balance:0,received:110000,overpaid:10000});
+  assert.match(tagged,/<dt>예약금으로 받은 금액<\/dt><dd>55,000원<\/dd>/);
+  assert.match(tagged,/<dt>남은 잔금<\/dt><dd>0원<\/dd>/);
+  assert.match(tagged,/초과 수납 10,000원/);
+  const unknown=settlementSummary({reservation_paid:null,amount:null,balance:null,received:0});
+  assert.match(unknown,/<dt>받은 예약금<\/dt><dd>확인 필요<\/dd>/);
+  assert.match(unknown,/<dt>남은 잔금<\/dt><dd>금액 미정<\/dd>/);
+  assert.match(unknown,/<dt>현재 수납액<\/dt><dd>0원<\/dd>/);
+  const review=settlementSummary({reservation_paid:0,amount:100000,balance:null,review_required:true});
+  assert.match(review,/<dt>받은 예약금<\/dt><dd>0원<\/dd>/);
+  assert.match(review,/<dt>남은 잔금<\/dt><dd>정산 확인 필요<\/dd>/);
+});
+
+test('수납 조회는 새 선택이나 연결 해제 뒤에 늦게 도착한 다른 건의 응답을 무시한다',async()=>{
+  const requests=new Map(),states=[],seenErrors=[];
+  const lookup=createSettlementLookup(path=>new Promise((resolve,reject)=>requests.set(path,{resolve,reject})),
+    (...args)=>states.push(args),error=>{seenErrors.push(error);return error.status===401;});
+  const inquiry='/payment-links/settlement?inquiry_ref=MS-FIRST',booking='/payment-links/settlement?booking_code=BK-SECOND';
+  const first=lookup('inquiry_ref','MS-FIRST'),second=lookup('booking_code','BK-SECOND');
+  await Promise.resolve();
+  requests.get(booking).resolve({settlement:{received:190000}});
+  await second;
+  requests.get(inquiry).resolve({settlement:{received:80000}});
+  await first;
+  assert.deepEqual(states,[['inquiry_ref','loading'],['booking_code','loading'],['booking_code','ready',{received:190000}]]);
+  const cleared=lookup('inquiry_ref','MS-FIRST');
+  await Promise.resolve();lookup();
+  requests.get(inquiry).reject({status:404});
+  await cleared;
+  assert.deepEqual(states.at(-1),[]);
+  assert.deepEqual(seenErrors,[]);
+  lookup('booking_code','');
+  assert.deepEqual(states.at(-1),['booking_code','invalid']);
+  const failure=lookup('booking_code','BK-SECOND');
+  await Promise.resolve();requests.get(booking).reject({status:404});await failure;
+  assert.deepEqual(states.at(-1),['booking_code','missing']);
+  const changed=lookup('inquiry_ref','MS-FIRST');
+  await Promise.resolve();requests.get(inquiry).reject({status:409});await changed;
+  assert.deepEqual(states.at(-1),['inquiry_ref','changed']);
+  const fallback=lookup('booking_code','BK-SECOND');
+  await Promise.resolve();requests.get(booking).resolve({});await fallback;
+  assert.deepEqual(states.at(-1),['booking_code','error']);
 });
 
 test('고객 링크 복사·열기는 지정된 결제 안내 경로만 허용한다',()=>{
