@@ -4,15 +4,22 @@
  *  · 도장 만들기: 원형(법인 인감 모양) · 사각(직인 모양), 글꼴·인주 질감·색을 골라 브라우저에서 그립니다.
  *  · 실제 인감 사진으로: 흰 종이에 찍은 사용인감 사진에서 종이 배경을 지우고 도장만 남깁니다.
  *  · 같은 회사·같은 설정이면 같은 무늬가 나오도록 질감은 정해진 씨앗값으로 만듭니다('다른 무늬'로 바꿈).
+ * 원형 기본 짜임(12-02 사용자 예시): 가는 두 겹 원, 맨 위 동그라미 표시, 둘레 회사명은 그 오른쪽에서 시계 방향, 가운데 굵은 한자 '代表理事', 깔끔한 인주 빨강
  * 사용: SealMaker.open({ company: '주식회사 지유공간개발', tab: 'make'|'photo', onSave: function (dataUrl) {} })
  */
 (function () {
   'use strict';
   var SIZE = 520, SAVE = 400, LIMIT = 195000;   // 미리보기 520px, 저장 400px (계약서에는 2cm 남짓으로 찍혀 인쇄에도 넉넉)
-  var COLORS = [['#C8201B', '인주 빨강'], ['#A8141C', '진한 빨강'], ['#DD3A1E', '주홍']];
-  var CENTER = ['대표이사인', '대표이사지인', '사용인감', '직인'];
-  // stroke: 글자 획을 도장처럼 굵게 (글자 크기 대비 테두리 두께)
-  var FONTS = { myeongjo: { css: '"Nanum Myeongjo", "Noto Serif KR", serif', weight: 800, stroke: 0.06, label: '명조 (전통 도장 느낌)' }, gothic: { css: '"Black Han Sans", "Noto Sans KR", sans-serif', weight: 400, stroke: 0.015, label: '고딕 (굵고 또렷하게)' } };
+  var COLORS = [['#E1251B', '인주 빨강'], ['#B3141C', '진한 빨강'], ['#E5461E', '주홍']];
+  // 가운데 글자 — 기본은 사용자가 보낸 예시처럼 한자 '代表理事' (2026-12-02)
+  var CENTER = ['代表理事', '代表理事之印', '使用印鑑', '대표이사인', '사용인감', '직인'];
+  // 둘레 글자(ring)와 가운데 글자(center) 글꼴. stroke: 획을 도장처럼 굵게 (글자 크기 대비 테두리 두께)
+  //  seal(기본): 둘레는 반듯한 한 줄 획(Orbit), 가운데는 굵은 명조 한자(Noto Serif KR 900) — 예시 인감과 같은 짜임
+  var FONTS = {
+    seal: { label: '인장체 느낌 (기본)', ring: { css: '"Orbit", "Noto Sans KR", sans-serif', weight: 400, stroke: 0.045 }, center: { css: '"Noto Serif KR", "Nanum Myeongjo", serif', weight: 900, stroke: 0.012 } },
+    myeongjo: { label: '명조', ring: { css: '"Nanum Myeongjo", "Noto Serif KR", serif', weight: 800, stroke: 0.06 }, center: { css: '"Nanum Myeongjo", "Noto Serif KR", serif', weight: 800, stroke: 0.06 } },
+    gothic: { label: '고딕 (굵고 또렷하게)', ring: { css: '"Black Han Sans", "Noto Sans KR", sans-serif', weight: 400, stroke: 0.015 }, center: { css: '"Black Han Sans", "Noto Serif KR", sans-serif', weight: 400, stroke: 0.015 } }
+  };
   function put(ctx, ch, y, fs, font) { ctx.fillText(ch, 0, y); if (font.stroke) { ctx.lineWidth = fs * font.stroke; ctx.lineJoin = 'round'; ctx.strokeText(ch, 0, y); } }
   var INK = [['clean', '깔끔하게'], ['natural', '자연스럽게'], ['heavy', '많이 번지게']];
 
@@ -22,12 +29,12 @@
     if (fontReady) return fontReady;
     if (!document.querySelector('link[data-seal-font]')) {
       var l = document.createElement('link'); l.rel = 'stylesheet'; l.setAttribute('data-seal-font', '');
-      l.href = 'https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@800&family=Black+Han+Sans&display=swap';
+      l.href = 'https://fonts.googleapis.com/css2?family=Orbit&family=Noto+Serif+KR:wght@900&family=Nanum+Myeongjo:wght@800&family=Black+Han+Sans&display=swap';
       document.head.appendChild(l);
     }
     var wait = function () {
       if (!document.fonts || !document.fonts.load) return Promise.resolve();
-      return Promise.all([document.fonts.load('800 60px "Nanum Myeongjo"', '대표이사인주식회사'), document.fonts.load('60px "Black Han Sans"', '대표이사인주식회사')]).catch(function () {});
+      return Promise.all([document.fonts.load('60px "Orbit"', '주식회사지유공간개발블랭크'), document.fonts.load('900 60px "Noto Serif KR"', '代表理事之印使用印鑑'), document.fonts.load('800 60px "Nanum Myeongjo"', '대표이사인주식회사'), document.fonts.load('60px "Black Han Sans"', '대표이사인주식회사')]).catch(function () {});
     };
     fontReady = new Promise(function (res) { setTimeout(function () { wait().then(res, res); }, 60); setTimeout(res, 4000); });
     return fontReady;
@@ -51,7 +58,7 @@
   }
   function grid(ctx, list, x, y, w, h, font) {
     var L = layout(list.length), cw = w / L.cols, ch = h / L.rows, per = Math.ceil(list.length / L.cols);
-    var fs = Math.min(cw, ch) * 0.9;
+    var fs = Math.min(cw, ch) * 0.92;
     ctx.font = font.weight + ' ' + fs + 'px ' + font.css; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     for (var col = 0; col < L.cols; col++) {
       var part = list.slice(col * per, col * per + per); if (!part.length) continue;
@@ -63,37 +70,33 @@
       }
     }
   }
-  function star(ctx, x, y, r, rot) {
-    ctx.beginPath();
-    for (var i = 0; i < 10; i++) { var a = rot - Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.42 : r; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
-    ctx.closePath(); ctx.fill();
-  }
   function drawRound(ctx, N, o, font) {
-    var c = N / 2, R = N * 0.46, ow = N * 0.036, r2 = R * 0.6, iw = N * 0.014;
+    var c = N / 2, R = N * 0.47, ow = N * 0.024, r2 = R * 0.565, iw = N * 0.015;
     ctx.lineWidth = ow; ctx.beginPath(); ctx.arc(c, c, R - ow / 2, 0, Math.PI * 2); ctx.stroke();
     ctx.lineWidth = iw; ctx.beginPath(); ctx.arc(c, c, r2, 0, Math.PI * 2); ctx.stroke();
-    var ring = chars(o.ring), n = ring.length;
+    var ring = chars(o.ring), n = ring.length, rf = font.ring;
+    var inner = r2 + iw / 2, outer = R - ow, band = outer - inner, tr = inner + band * 0.5;
     if (n) {
-      var inner = r2 + iw / 2, outer = R - ow, band = outer - inner, tr = inner + band * 0.5, slot = Math.PI * 2 / (n + 1);
-      var fs = Math.min(band * 0.8, 2 * tr * Math.sin(slot / 2) * 0.92);
-      ctx.font = font.weight + ' ' + fs + 'px ' + font.css; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      var slot = Math.PI * 2 / (n + 1), chord = 2 * tr * Math.sin(slot / 2);
+      var fs = Math.min(band * 0.68, chord * 0.86);
+      ctx.font = rf.weight + ' ' + fs + 'px ' + rf.css; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (var i = 0; i < n; i++) {
-        var a = Math.PI / 2 + slot * (i + 1);   // 아래쪽 별에서 시작해 시계 방향 (왼쪽 → 위 → 오른쪽)
+        var a = -Math.PI / 2 + slot * (i + 1);   // 맨 위 동그라미 오른쪽에서 시작해 시계 방향, 글자 머리는 바깥쪽
         ctx.save(); ctx.translate(c + tr * Math.cos(a), c + tr * Math.sin(a)); ctx.rotate(a + Math.PI / 2);
-        var gw = Math.max(ctx.measureText(ring[i]).width, fs * 0.6), sx = Math.min(2 * tr * Math.sin(slot / 2) * 0.92 / gw, 1.15);
-        ctx.scale(Math.max(sx, 0.7), Math.min(band * 0.86 / fs, 1.2)); put(ctx, ring[i], fs * 0.04, fs, font); ctx.restore();
+        var gw = Math.max(ctx.measureText(ring[i]).width, fs * 0.6), sx = Math.min(chord * 0.9 / gw, 1.12);
+        ctx.scale(Math.max(sx, 0.7), 1.04); put(ctx, ring[i], fs * 0.03, fs, rf); ctx.restore();
       }
-      star(ctx, c, c + tr, Math.min(fs * 0.34, band * 0.3), 0);
     }
-    var side = r2 * 2 * 0.72;
-    grid(ctx, chars(o.center), c - side / 2, c - side / 2, side, side, font);
+    ctx.beginPath(); ctx.arc(c, c - tr, band * 0.16, 0, Math.PI * 2); ctx.fill();   // 맨 위 동그라미 표시
+    var side = r2 * 2 * 0.74;
+    grid(ctx, chars(o.center), c - side / 2, c - side / 2, side, side, font.center);
   }
   function drawSquare(ctx, N, o, font) {
     var m = N * 0.06, lw = N * 0.048, in2 = m + N * 0.075;
     ctx.lineWidth = lw; ctx.strokeRect(m + lw / 2, m + lw / 2, N - 2 * m - lw, N - 2 * m - lw);
     ctx.lineWidth = N * 0.012; ctx.strokeRect(in2, in2, N - 2 * in2, N - 2 * in2);
     var pad = in2 + N * 0.035;
-    grid(ctx, chars(o.square), pad, pad, N - 2 * pad, N - 2 * pad, font);
+    grid(ctx, chars(o.square), pad, pad, N - 2 * pad, N - 2 * pad, font.center);
   }
   function inkTexture(ctx, N, level, rand) {
     if (level === 'clean') return;
@@ -122,10 +125,10 @@
   // o: { shape: round|square, ring, center, square, font: myeongjo|gothic, ink: clean|natural|heavy, color, seed }
   function draw(canvas, o, size) {
     var N = size || SIZE; canvas.width = N; canvas.height = N;
-    var ctx = canvas.getContext('2d'), font = FONTS[o.font] || FONTS.myeongjo;
+    var ctx = canvas.getContext('2d'), font = FONTS[o.font] || FONTS.seal;
     ctx.clearRect(0, 0, N, N); ctx.fillStyle = ctx.strokeStyle = o.color || COLORS[0][0];
     if (o.shape === 'square') drawSquare(ctx, N, o, font); else drawRound(ctx, N, o, font);
-    inkTexture(ctx, N, o.ink || 'natural', rng([o.seed, o.shape, o.ring, o.center, o.square, o.font, o.ink].join('|')));
+    inkTexture(ctx, N, o.ink || 'clean', rng([o.seed, o.shape, o.ring, o.center, o.square, o.font, o.ink].join('|')));
     // 가장자리를 아주 살짝 부드럽게 (지원하는 브라우저만)
     if ('filter' in ctx && o.ink !== 'clean') {
       var tmp = document.createElement('canvas'); tmp.width = N; tmp.height = N; var t = tmp.getContext('2d');
@@ -177,7 +180,7 @@
   function shortName(company) { return String(company || '').replace(/\s*\(.*\)\s*$/, '').replace(/^(주식회사|㈜)\s*/, '').replace(/\s*(주식회사|㈜)$/, '').trim(); }
   function open(opt) {
     opt = opt || {};
-    var company = opt.company || '주식회사', st = { shape: 'round', ring: company.replace(/\s*\(.*\)\s*$/, ''), center: '대표이사인', square: shortName(company) + '인', font: 'myeongjo', ink: 'natural', color: COLORS[0][0], seed: 1 };
+    var company = opt.company || '주식회사', st = { shape: 'round', ring: company.replace(/\s*\(.*\)\s*$/, ''), center: CENTER[0], square: shortName(company) + '인', font: 'seal', ink: 'clean', color: COLORS[0][0], seed: 1 };
     var ph = { img: null, threshold: 0.22, recolor: true, empty: true }, tab = opt.tab === 'photo' ? 'photo' : 'make';
     var dlg = document.createElement('dialog'); dlg.className = 'sm-dlg';
     dlg.innerHTML = '<div class="sm-box" role="document">' +
@@ -186,10 +189,10 @@
       '<div class="sm-body"><div class="sm-prev"><div class="sm-canvas"><canvas width="' + SIZE + '" height="' + SIZE + '" aria-label="도장 미리보기"></canvas></div>' +
         '<div class="sm-mock" aria-hidden="true"><span>대표: 최시준</span><span class="sm-mock-stamp"><span>(인)</span><img alt=""></span></div><p class="sm-hint">계약서에는 오른쪽처럼 ‘(인)’ 위에 찍힙니다.</p></div>' +
       '<div class="sm-ctrl" data-pane="make">' +
-        '<fieldset><legend>모양</legend><label><input type="radio" name="sm-shape" value="round"> 원형 (법인 인감 모양)</label><label><input type="radio" name="sm-shape" value="square"> 사각 (직인 모양)</label></fieldset>' +
+        '<fieldset><legend>모양</legend><label><input type="radio" name="sm-shape" value="round"> 원형 (법인 인감 · 맨 위 동그라미)</label><label><input type="radio" name="sm-shape" value="square"> 사각 (직인 모양)</label></fieldset>' +
         '<label data-for="round">둘레 글자<input class="input" name="sm-ring" maxlength="16"></label>' +
         '<label data-for="round">가운데 글자<select class="input" name="sm-center">' + CENTER.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '<option value="">직접 입력</option></select></label>' +
-        '<label data-for="round" data-custom hidden>가운데 글자 직접 입력 <small>(1~9자)</small><input class="input" name="sm-center-text" maxlength="9"></label>' +
+        '<label data-for="round" data-custom hidden>가운데 글자 직접 입력 <small>(1~9자, 한자도 됩니다)</small><input class="input" name="sm-center-text" maxlength="9"></label>' +
         '<label data-for="square">도장 글자 <small>(오른쪽 줄부터 위에서 아래로, 16자까지)</small><input class="input" name="sm-square" maxlength="16"></label>' +
         '<fieldset><legend>글꼴</legend>' + Object.keys(FONTS).map(function (k) { return '<label><input type="radio" name="sm-font" value="' + k + '"> ' + FONTS[k].label + '</label>'; }).join('') + '</fieldset>' +
         '<fieldset><legend>인주 질감</legend>' + INK.map(function (x) { return '<label><input type="radio" name="sm-ink" value="' + x[0] + '"> ' + x[1] + '</label>'; }).join('') + '<button type="button" class="btn btn-light btn-sm" data-seed>다른 무늬</button></fieldset>' +
