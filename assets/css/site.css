@@ -2302,8 +2302,8 @@ body.rs-dragging,body.rs-dragging *{user-select:none;-webkit-user-select:none;cu
    ========================================================================== */
 /* ---------- 머리말 드롭다운 ---------- */
 .nav-group{position:relative;display:flex;align-items:center}
-.nav .nav-top::after,.gnb-menu-disclosure > summary::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 0 3px 7px;opacity:.55;transition:transform .15s}
-.nav-group:not(details):is(:hover,:focus-within) .nav-top::after,.nav-group[open] > .nav-top::after,.gnb-menu-disclosure[open] > summary::after{transform:rotate(-135deg);margin-bottom:-1px}
+.nav .nav-top::after{content:"";display:inline-block;width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:0 0 3px 7px;opacity:.55;transition:transform .15s}
+.nav-group:not(details):is(:hover,:focus-within) .nav-top::after,.nav-group[open] > .nav-top::after{transform:rotate(-135deg);margin-bottom:-1px}
 .nav-group.has-current > .nav-top{color:var(--graphite);box-shadow:inset 0 -2px 0 var(--cobalt)}
 .nav-menu{position:absolute;top:100%;left:-6px;min-width:252px;padding:8px;background:#fff;border:1px solid var(--concrete);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);display:none;z-index:60}
 .nav-menu::before{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}
@@ -3311,22 +3311,12 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 [data-gnb-disclosure] > summary { list-style: none; cursor: pointer; }
 [data-gnb-disclosure] > summary::-webkit-details-marker { display: none; }
 .gnb-nav summary.nav-top { white-space: nowrap; }
-.gnb-menu-disclosure { min-width: 0; grid-column: 1 / -1; }
-.gnb-menu-disclosure > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding: 6px 12px 6px 8px;
-  border-radius: var(--radius-sm);
-  font-size: 15px;
-  font-weight: 700;
+.gnb-nav .nav-menu .gnb-food-compare {
+  margin-top: 4px;
+  border-top: 1px solid var(--concrete-2);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
-.gnb-menu-disclosure > summary:hover, .gnb-menu-disclosure[open] > summary {
-  color: var(--cobalt-2);
-  background: var(--cobalt-soft);
-}
-.gnb-menu-disclosure > .gnb-menu-links { margin: 4px 0 4px 8px; }
+.gnb-menu-links a.gnb-food-compare { color: var(--cobalt-2); }
 .gnb-menu-links a small { color: var(--ink-2); font-size: 12px; }
 .gnb-menu-links a:hover, .gnb-menu-links a[aria-current="page"] {
   color: var(--cobalt-2);
@@ -3352,7 +3342,7 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
     background: rgba(38, 43, 46, .20);
   }
   .gnb-menu-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px clamp(14px, 2vw, 32px);
     padding-block: 28px 12px;
     border-bottom: 1px solid var(--concrete-2);
@@ -3386,33 +3376,29 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
     font-size: 11px;
     font-weight: 500;
   }
-  .gnb-menu-language {
-    grid-column: 1 / -1;
+  .gnb-menu-account {
     display: flex;
+    grid-column: 1 / -1;
     align-items: center;
     flex-wrap: wrap;
     gap: 4px 16px;
     padding-top: 10px;
     border-top: 1px solid var(--concrete-2);
   }
-  .gnb-menu-language .gnb-menu-title {
+  .gnb-menu-account .gnb-menu-title {
     margin-block: 0;
     color: var(--ink-2);
     font-size: 13px;
   }
-  .gnb-menu-language .gnb-menu-links {
+  .gnb-menu-account .gnb-menu-links {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 12px;
   }
-  .gnb-menu-language .gnb-menu-links a {
-    color: var(--ink-2);
-    font-size: 13px;
-  }
-  .gnb-menu-language a[aria-current="true"] { color: var(--cobalt-2); }
 }
 @media (min-width: 768px) {
   .site-header.gnb-header .lang-sw { display: block; }
+  .gnb-menu-language { display: none; }
 }
 @media (min-width: 640px) and (max-width: 1099px) {
   .gnb-menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

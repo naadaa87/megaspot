@@ -23,45 +23,45 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
   const mobile = read('tools/site-chrome/partials/mobile-nav.html').trimEnd();
   assert.match(header, /<header class="site-header gnb-header">/);
   assert.match(mobile, /<nav class="mobile-nav gnb-mobile-nav" id="mobile-nav"/);
-  for (const path of [
-    'index.html',
-    'spaces/megaspot-gundae/index.html',
-    'spaces/megaspot-gundae-2/index.html',
-    'spaces/megaspot-gundae/pricing/index.html',
-    'spaces/megaspot-gundae-2/pricing/index.html',
-    'inquiry/index.html',
-    'guide/index.html',
+  for (const [path, quoteTarget] of [
+    ['index.html', '/#date-first'],
+    ['spaces/megaspot-gundae/index.html', '#estimate'],
+    ['spaces/megaspot-gundae-2/index.html', '#estimate'],
+    ['spaces/megaspot-gundae/pricing/index.html', '#estimate'],
+    ['spaces/megaspot-gundae-2/pricing/index.html', '#estimate'],
+    ['inquiry/index.html', '#reserve'],
+    ['guide/index.html', '/#date-first'],
   ]) {
     const page = read(path);
-    assert.ok(page.includes(header), path + ' 머리말');
+    assert.ok(page.includes(header.replace('href="/#date-first"', 'href="' + quoteTarget + '"')), path + ' 머리말');
     assert.ok(page.includes(mobile), path + ' 모바일 메뉴');
+    if (quoteTarget.startsWith('#')) assert.ok(page.includes('id="' + quoteTarget.slice(1) + '"'), path + ' 견적 위치');
   }
-  const links = ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/#help', '/my-booking/'];
+  const links = ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/guide/', '/my-booking/'];
   for (const href of links) {
     assert.ok(header.includes('href="' + href + '"'), href);
     assert.ok(mobile.includes('href="' + href + '"'), href);
   }
-  for (const menus of [header, mobile]) {
-    const foodMenu = menus.match(/<details[^>]*data-gnb-disclosure[^>]*>([\s\S]*?)<\/details>/)?.[1];
-    assert.match(foodMenu, /<summary(?: [^>]*)?>식음료 서비스<\/summary>/);
-    assert.deepEqual([...foodMenu.matchAll(/href="([^"]+)"/g)].map(match => match[1]), [
-      '/catering/', '/reception/', '/cocktail/',
-    ]);
-  }
-  assert.match(mobile, /href="\/catering\/#food-compare">식음료 서비스 비교<\/a>/);
+  const foodMenu = header.match(/<details[^>]*data-gnb-disclosure[^>]*>([\s\S]*?)<\/details>/)?.[1];
+  assert.match(foodMenu, /<summary(?: [^>]*)?>식음료 서비스<\/summary>/);
+  const foodLinks = ['/catering/', '/reception/', '/cocktail/', '/catering/#food-compare'];
+  const hrefs = markup => [...markup.matchAll(/href="([^"]+)"/g)].map(match => match[1]);
+  assert.deepEqual(hrefs(foodMenu), foodLinks);
+  const groups = [...mobile.matchAll(/<section [^>]*>([\s\S]*?)<\/section>/g)].map(match => match[1]);
+  assert.deepEqual(groups.map(group => group.match(/<h2 [^>]*>([^<]+)<\/h2>/)[1]), [
+    '공간·예약', '방문·이용', '식음료·행사 서비스', '모임·도구', '계정·운영', '언어 · Language',
+  ]);
+  assert.deepEqual(hrefs(groups[0]), ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/my-booking/', '/visit/']);
+  assert.deepEqual(hrefs(groups[1]), ['/guide/', '/parking/', '/parking/purchase/']);
+  assert.deepEqual(hrefs(groups[2]), [...foodLinks, '/mc/', '/planning/']);
+  assert.deepEqual(hrefs(groups[3]), ['/community/', '/meetups/start/', '/invite/new/', '/play/']);
+  assert.deepEqual(hrefs(groups[4]), ['/login/', '/host/']);
   assert.match(header, /aria-expanded="false" aria-controls="mobile-nav"/);
   assert.match(header, /class="gnb-menu-label">전체 메뉴<\/span>/);
-  const secondaryLinks = [
-    '/catering/', '/reception/', '/cocktail/', '/mc/', '/planning/',
-    '/visit/', '/parking/purchase/', '/help/', '/event-guide/',
-    '/community/', '/community/free/', '/kit/', '/invite/new/', '/play/', '/host/', '/login/',
-  ];
-  for (const href of secondaryLinks) {
-    assert.ok(mobile.includes('href="' + href + '"'), href);
-  }
-  assert.match(header, /class="gnb-booking-link" href="\/my-booking\/"/);
-  assert.match(header, /class="[^"]*\bgnb-date-link\b[^"]*" href="\/#date-first"/);
+  assert.match(header, /class="gnb-booking-link" href="\/my-booking\/">내 예약 조회/);
+  assert.match(header, /class="[^"]*\bgnb-date-link\b[^"]*" href="\/#date-first">날짜·견적 확인/);
   const home = read('index.html');
+  assert.match(home, /href="\/reservation-calendar\/">예약 달력 보기<\/a>/);
   assert.match(home, /id="date-first"/);
   assert.match(home, /id="help"/);
 });
