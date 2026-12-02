@@ -12,6 +12,11 @@ export async function readJson(request, maxBytes = 64 * 1024) {
 }
 export function str(v, max = 500) { if (v == null) return ''; return String(v).trim().slice(0, max); }
 export function num(v) { const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; }
+export function inquiryHeadcount(value) {
+  if (value == null || value === '') return null;
+  const n = typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value.trim())) ? Number(value) : NaN;
+  return Number.isSafeInteger(n) && n > 0 ? n : NaN;
+}
 export function isDate(s) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s || '')) return false;
   const [y, m, d] = s.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, d));

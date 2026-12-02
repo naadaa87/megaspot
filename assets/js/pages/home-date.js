@@ -57,24 +57,27 @@
 
   async function checkVenue(venue, choice, people) {
     const contact = { href: '#help', label: '예약 상담 안내' };
+    const schedule = { space: venue.id, ...choice };
+    const query = new URLSearchParams({ ...schedule, people });
+    const action = { href: '/inquiry/?' + query + '#reserve', label: '이 조건으로 견적 보기 →' };
     let max, quote;
     try {
       const engine = price.forSpace(venue.id);
       const data = engine.data();
       max = data.people.max;
-      if (people > max) {
-        return { venue, max, kind: 'over', label: '인원 초과', detail: '최대 ' + max + '명까지 이용할 수 있습니다.' };
-      }
       if (choice.start < data.openFrom || choice.end > data.openTo || choice.end - choice.start < data.minHours) {
         return { venue, max, kind: 'no', label: '이용 시간 확인', detail: '운영 시간에 맞춰 시작 시간과 이용 시간을 다시 선택해 주세요.' };
       }
       quote = engine.quote({ ...choice, people });
-      if (!quote || !Number.isFinite(quote.total)) throw new Error('Quote unavailable');
+      if (!quote || !Number.isSafeInteger(quote.total)) throw new Error('Quote unavailable');
     } catch {
       return { venue, max, kind: 'ask', label: '금액 확인 필요', detail: '예상 금액을 계산하지 못했습니다. 다시 확인하거나 운영팀에 문의해 주세요.', action: contact };
     }
 
-    const schedule = { space: venue.id, ...choice };
+    if (people > max) {
+      return { venue, max, quote, kind: 'over', label: '이용 상담 필요',
+        detail: '입력하신 인원으로 요금을 계산했습니다. 공간 이용 가능 여부는 상담에서 확인합니다.', action };
+    }
     let status;
     try {
       status = await M.reservations.checkRange(schedule, true);
@@ -90,8 +93,7 @@
     if (status.unknown) {
       return { venue, max, quote, kind: 'ask', label: '예약 시간 확인 필요', detail: '확정 예약이 있어 운영팀의 시간 확인이 필요합니다.', action: contact };
     }
-    const query = new URLSearchParams({ ...schedule, people });
-    return { venue, max, quote, kind: 'ok', label: '겹치는 확정 예약 없음', detail: '최종 이용 가능 여부는 상담 시 확인합니다.', action: { href: '/inquiry/?' + query + '#reserve', label: '이 조건으로 견적 보기 →' } };
+    return { venue, max, quote, kind: 'ok', label: '겹치는 확정 예약 없음', detail: '최종 이용 가능 여부는 상담 시 확인합니다.', action };
   }
 
   function renderVenue(row) {
@@ -115,6 +117,11 @@
     const start = Number(startField.value);
     const end = start + Number(hoursField.value);
     const people = peopleField.valueAsNumber;
+    if (!Number.isSafeInteger(people) || people < 1) {
+      result.innerHTML = '<p class="small" role="alert">참석 인원을 1명 이상의 정수로 입력해 주세요.</p>';
+      peopleField.focus();
+      return;
+    }
     const id = ++requestId;
     result.innerHTML = '<p class="small muted">예약 현황과 예상 금액을 확인하는 중입니다…</p>';
 

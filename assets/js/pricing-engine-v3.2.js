@@ -22,6 +22,10 @@
   // 만 원 단위 표기: 300000 → 30만 원, 1350000 → 135만 원, 25000 → 2.5만 원
   function man(n){ n = Math.round(n); if (n === 0) return '0원'; if (n < 10000) return won(n); var m = n / 10000; if (Number.isInteger(m)) return fmt(m) + '만 원'; if (Number.isInteger(m * 10)) return (Math.round(m * 10) / 10).toLocaleString('ko-KR') + '만 원'; return won(n); }
   function clampInt(v, lo, hi, dflt){ var n = parseInt(v, 10); if (!isFinite(n)) n = dflt; return Math.max(lo, Math.min(hi, n)); }
+  function headcount(value, fallback){
+    var n = typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
+    return Number.isSafeInteger(n) && n > 0 ? n : fallback ?? null;
+  }
 
   /* ---------- 날짜 ---------- */
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
@@ -160,7 +164,8 @@
     var fullDay = offer && input.packageId === offer.id && String(input.start) === String(offer.start) && String(input.end) === String(offer.end) && pkgPrice(day, offer) != null;
     var from = input.adminHours === true || fullDay ? 0 : D.openFrom, to = input.adminHours === true ? 47 : D.openTo;
     var start = clampInt(input.start, from, to - 1, 13), end = clampInt(input.end, start + D.minHours, to, Math.min(start + 4, to));
-    var people = clampInt(input.people, 1, D.people.max, D.people.base);
+    var people = input.people == null || input.people === '' ? D.people.base : headcount(input.people);
+    if (people == null) return null;
     var pk = day.peak, col = day.col, hours = end - start;
     var hf = hoursFee(day, start, end);
     var surcharge = surchargeFor(day), hourlyTotal = hf.total + surcharge;
@@ -175,9 +180,11 @@
     var opts = optionLines(input.options, { hours: hours, people: people });
     var optFee = opts.reduce(function(a, o){ return a + o.amount; }, 0);
     var total = spaceFee + peopleFee + optFee;
+    if (!Number.isSafeInteger(total)) return null;
     var breakfast = !fullDay && !!D.breakfastUntil && start < D.breakfastUntil;
     var dawnHours = hf.lines.filter(function(l){ return l.dawn; }).reduce(function(a, l){ return a + l.hours; }, 0);
-    var notes = [], warns = [];
+    var capacityNote = people > D.people.max ? '안내 정원은 ' + fmt(D.people.max) + '명입니다. 입력한 ' + fmt(people) + '명 기준 견적이며, 이용 가능 여부는 상담 후 확인합니다.' : '';
+    var notes = [], warns = capacityNote ? [capacityNote] : [];
     if (fullDay) notes.push('종일 대관 할인가를 적용했습니다. 00:00부터 이용일이 끝나는 24:00까지 24시간 이용합니다.');
     else if (pk) notes.push(pk.seasonLabel + ' 요금(' + pk.label + ' 기준)으로 계산했습니다. 기준 인원 ' + pk.people + '명이 공간료에 들어 있고' + (pk.people > D.people.base ? ' 그보다 적게 오셔도 공간료는 같습니다.' : ' ' + (pk.people + 1) + '명째부터 1명당 ' + man(D.people.extra) + '을 더합니다.') + (surcharge && !pkgInfo ? ' 시간제에는 1건당 가산액 ' + man(surcharge) + '이 더해져 있습니다.' : ''));
     else if (day.why) notes.push(day.why);
@@ -189,7 +196,7 @@
     if (end > 24) notes.push(input.adminHours === true ? '자정을 넘긴 시간도 시작한 이용일의 요일·성수기 요금으로 각 시간대를 계산합니다.' : '자정을 넘기는 시간은 이용일 기준 심야 요금(24–07시)으로 계산합니다.' + (pk ? ' 성수기에도 시작한 이용일의 요금만 적용됩니다.' : ''));
     return {
       date: date, day: day, col: col, colLabel: day.colLabel, start: start, end: end, hours: hours, range: fullDay ? offer.time + ' (24시간)' : rangeLabel(start, end),
-      people: people, peopleBase: peopleBase, purpose: input.purpose || '', regular: !!input.regular, breakfast: breakfast,
+      people: people, peopleBase: peopleBase, capacityNote: capacityNote, purpose: input.purpose || '', regular: !!input.regular, breakfast: breakfast,
       peak: fullDay ? null : pk, surcharge: surcharge,
       time: { fee: hf.total, lines: hf.lines, total: hourlyTotal }, pkg: pkgInfo, suggest: suggest,
       spaceFee: spaceFee, peopleExtra: extraPeople, peopleFee: peopleFee, options: opts, optionFee: optFee,
@@ -241,7 +248,7 @@
   }
 
   return {
-    space: SPACE, data: P, surcharge: baseSurcharge, fmt: fmt, won: won, man: man, clampInt: clampInt,
+    space: SPACE, data: P, surcharge: baseSurcharge, fmt: fmt, won: won, man: man, clampInt: clampInt, headcount: headcount,
     parse: parse, iso: iso, addDays: addDays, diffDays: diffDays, todayIso: todayIso, kdate: kdate, kdateY: kdateY, isOff: isOff,
     dayInfo: dayInfo, colLabel: colLabel, hourLabel: hourLabel, rangeLabel: rangeLabel, bandOf: bandOf, isDawn: isDawn, ratesFor: ratesFor, rateAt: rateAt, hoursFee: hoursFee,
     findPkg: findPkg, matchPackage: matchPackage, pkgPrice: pkgPrice, pkgRegular: pkgRegular, suggestPackage: suggestPackage, optDef: optDef, refundFor: refundFor,

@@ -71,10 +71,11 @@ test('상세의 과거 견적 조회는 최신 요금표로 다시 계산하지 
  const manual=Calculation.inquiry({data:{amount_mode:'manual',quote_no:'Q-OLD',estimate:'직접 수정 참고 내역',source:'admin'}},[{quote_no:'Q-OLD',data:snapshot}]);assert.equal(manual.text,'직접 수정 참고 내역');assert.equal(manual.fromQuote,false);
  assert.equal(Calculation.text({lines:[],total:0}), '');
 });
-test('견적 호점 전환은 선택 옵션·매니저 수량을 보존하면서 옵션 단가·인원 한도를 다시 표시',()=>{
+test('견적 호점 전환은 선택 옵션·매니저 수량과 대관 인원을 보존하고 인당 가산액을 표시',()=>{
  const source=readFileSync(new URL('../assets/js/pages/admin.js',import.meta.url),'utf8'),elements={};
- const values={'q-space':'megaspot-gundae-2','q-customer':'검증 고객','q-phone':'01012345678','q-email':'','q-date':'2026-11-18','q-start':'13','q-end':'17','q-people':'300','q-purpose':'','q-regular':false,'q-disc-type':'pct','q-disc-val':'10','q-disc-why':'단골 할인','q-deposit':'150000','q-valid':'1','q-note':'입력 유지'};
+ const values={'q-space':'megaspot-gundae-2','q-customer':'검증 고객','q-phone':'01012345678','q-email':'','q-date':'2026-11-18','q-start':'13','q-end':'17','q-people':'700','q-purpose':'','q-regular':false,'q-disc-type':'pct','q-disc-val':'10','q-disc-why':'단골 할인','q-deposit':'150000','q-valid':'1','q-note':'입력 유지'};
  for(const [key,value]of Object.entries(values))elements['#'+key]={value:String(value),checked:!!value};
+ elements['#q-people'].removeAttribute=name=>{delete elements['#q-people'][name];};
  elements['#q-opts [data-mgr=count]']={value:'2'};elements['#q-opts [data-mgr=hours]']={value:'6'};
  const checked=[{dataset:{opt:'manager'},checked:true},{dataset:{opt:'cleaning'},checked:true},{dataset:{opt:'banner'},checked:false}];
  const $=selector=>elements[selector]||(elements[selector]={innerHTML:'',textContent:'',value:''});
@@ -82,10 +83,12 @@ test('견적 호점 전환은 선택 옵션·매니저 수량을 보존하면서
  context.useSpace=id=>{context.E=ctx.window.MEGASPOT_PRICE.forSpace(id);context.D=context.E.data();};context.useSpace('megaspot-gundae');
  for(const [start,end]of [['  function fullDayForDate(', '  function nwHourOpts('],['  function qSpaceHint(', '  function fillForm('],['  function renderQuoteRates(', '  function renderExtras('],['  function readForm(', '  function compute(']])vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start))),context);
  context.readForm();const two=ctx.window.MEGASPOT_PRICE.forSpace('megaspot-gundae-2').data();
- assert.equal(context.Q.space,'megaspot-gundae-2');assert.equal(context.Q.quoteNo,'');assert.equal(elements['#q-people'].max,500);assert.equal(context.Q.people,300);
+ assert.equal(context.Q.space,'megaspot-gundae-2');assert.equal(context.Q.quoteNo,'');assert.equal(elements['#q-people'].max,undefined);assert.equal(context.Q.people,700);
  assert.ok(elements['#q-opts'].innerHTML.includes(money(two.options.find(o=>o.id==='cleaning').price)));assert.ok(elements['#q-space-hint'].textContent.includes(two.version));
  assert.equal(context.Q.opts.manager.on,true);assert.equal(context.Q.opts.manager.count,2);assert.equal(context.Q.opts.manager.hours,6);assert.equal(context.Q.opts.cleaning,true);assert.equal(context.Q.note,'입력 유지');
- elements['#q-space'].value='megaspot-gundae';context.readForm();assert.equal(context.Q.space,'megaspot-gundae');assert.equal(elements['#q-people'].max,200);assert.equal(Number(elements['#q-people'].value),200);assert.equal(context.Q.opts.cleaning,true);
+ elements['#q-space'].value='megaspot-gundae';context.readForm();assert.equal(context.Q.space,'megaspot-gundae');assert.equal(elements['#q-people'].max,undefined);assert.equal(Number(elements['#q-people'].value),700);assert.equal(context.Q.people,700);assert.equal(context.Q.opts.cleaning,true);
+ assert.match(elements['#q-space-hint'].textContent,/초과 1인당 10,000원/);
+ elements['#q-people'].value='9007199254740992';context.readForm();assert.equal(context.Q.people,null);
 });
 
 

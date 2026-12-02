@@ -1,6 +1,6 @@
 // 문의·예약 신청 접수 — 행사 대관(event) · 정기·반복 모임(regular) · 제휴·협력·파트너(partner)
 // reserve:true 이면 '예약 신청'(금액 확인 → 신청)으로 들어온 건입니다. 모임 유형은 선택 사항입니다.
-import { json, err, hasDb, readJson, str, num, isDate, now, uniqueRef, log, getMember, clientIp, tooMany, hit, kstToday, spaceOk, SPACE_OPENING } from './_lib.js';
+import { json, err, hasDb, readJson, str, num, inquiryHeadcount, isDate, now, uniqueRef, log, getMember, clientIp, tooMany, hit, kstToday, spaceOk, SPACE_OPENING } from './_lib.js';
 import { PRICING_ALL } from './_catalog.js';
 import {readFoodPricing,foodPricingData} from './_food_pricing.js';
 import { cateringFrom } from './_catering.js';
@@ -48,7 +48,7 @@ export async function onRequestPost({ request, env }) {
   if (listing) d.space_id = 'request';
   const space_id = str(d.space_id, 60) === 'request' ? 'request' : (str(d.space_id, 60) ? spaceOk(d.space_id) : (inquiry_type === 'partner' ? 'megaspot-gundae' : 'request'));
   const purpose = str(d.purpose, 40), date = str(d.date, 10), message = str(d.message, 2000), org = str(d.org, 120);
-  const headcount = num(d.headcount);
+  const headcount = inquiryHeadcount(d.headcount);
   const reserve = !!d.reserve;
   const estimate = str(d.estimate, 3000), packageId = str(d.pkg, 20);
   if (!name || !phone) return err('이름과 연락처는 필수입니다.');
@@ -66,8 +66,7 @@ export async function onRequestPost({ request, env }) {
   // 이미 열어 둔 견적 계산기의 이전 요금이 신규 문의로 들어가는 것을 방지합니다.
   const estimateVersion = estimate.match(/^\[[^\r\n]+ 예상 금액\][ \t]+([^\r\n]+)/)?.[1];
   const pricing = PRICING_ALL[space_id];
-  if (reserve && pricing && headcount !== null && (headcount < 1 || headcount > pricing.people.max))
-    return err('이 공간은 최대 ' + pricing.people.max + '명까지 예약 신청할 수 있습니다. 인원을 확인해 주세요.', 400, 'CAPACITY_EXCEEDED');
+  if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
   if (reserve && pricing && estimateVersion && estimateVersion !== pricing.version)
     return err('대관 요금이 갱신되었습니다. 화면을 새로고침하고 예상 금액을 다시 확인해 주세요.', 409, 'PRICE_CHANGED');
   if (packageId === 'full-day')

@@ -22,8 +22,6 @@
 
   function template(o){
     var isReq = o.mode==='request', pf=o.prefill||{};
-    var capacity = window.MEGASPOT_PRICING && window.MEGASPOT_PRICING[o.spaceId || 'megaspot-gundae'];
-    var peopleMax = !isReq && capacity ? ' max="'+capacity.people.max+'"' : '';
     return ''
     + '<form class="form card" id="inquiry-form" novalidate>'
     + '<div><div class="eyebrow">Inquiry</div><h3 class="h-m mt-1" id="iq-title">간단 문의</h3><p class="small muted mt-1" id="iq-sub">이름과 연락처만 있으면 보낼 수 있습니다. 나머지는 아는 만큼만 적어 주세요.</p></div>'
@@ -52,7 +50,7 @@
     + '<fieldset id="fs-cond" '+FS+'><legend class="kicker">모임 조건 <span class="muted" style="font-weight:600;text-transform:none;letter-spacing:0">— 모두 선택 사항</span></legend>'
     + '<div class="field-row three">'
     + '<div class="f"><label for="iq-date" id="iq-date-lbl">희망일</label><input class="input" type="date" id="iq-date" name="date" value="'+esc(pf.date||'')+'"></div>'
-    + '<div class="f"><label for="iq-people">인원</label><input class="input" type="number" inputmode="numeric" min="1"'+peopleMax+' id="iq-people" name="headcount" value="'+esc(pf.people||'')+'" placeholder="예: 80"></div>'
+    + '<div class="f"><label for="iq-people">인원</label><input class="input" type="number" inputmode="numeric" min="1" id="iq-people" name="headcount" value="'+esc(pf.people||'')+'" placeholder="예: 80"></div>'
     + '<div class="f"><label for="iq-purpose">모임 유형</label><select class="select" id="iq-purpose" name="purpose"><option value="">선택 안 함</option>'+opt(PUR, pf.purpose)+'<option value="other"'+(pf.purpose==='other'?' selected':'')+'>기타</option></select></div>'
     + '</div>'
     + '<div class="f"><span class="lbl">시간대</span><div class="pick" id="iq-slot">'+SLOTS.map(function(s){ return '<button type="button" data-v="'+s[0]+'"'+(s[0]===(pf.slot||'undecided')?' class="on"':'')+'>'+esc(s[1])+'</button>'; }).join('')+'</div><input type="hidden" name="slot" value="'+esc(pf.slot||'undecided')+'"></div>'
@@ -157,19 +155,18 @@
     seg.addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) setSlot(b.dataset.v); });
     setSlot(slotIn.value);
     var dateIn=$f('#iq-date'); dateIn.min=M.fmtDate(new Date());
-    var peopleIn=$f('#iq-people'), spaceIn=$f('[name=space_id]');
-    spaceIn.addEventListener('change', function(){
-      var capacity = window.MEGASPOT_PRICING && window.MEGASPOT_PRICING[spaceIn.value];
-      if(capacity) peopleIn.max=capacity.people.max;
-      else peopleIn.removeAttribute('max');
-    });
+    var peopleIn=$f('#iq-people');
     $f('#iq-phone').addEventListener('input', function(){ var v=this.value.replace(/[^0-9]/g,'').slice(0,11); if(v.length>7) v=v.replace(/(\d{3})(\d{3,4})(\d{4})/,'$1-$2-$3'); else if(v.length>3) v=v.replace(/(\d{3})(\d+)/,'$1-$2'); this.value=v; });
 
     form.addEventListener('submit', function(e){
       e.preventDefault();
       var err=$f('#iq-error'); err.hidden=true;
       if(!M.validate(form)){ err.textContent='이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; err.hidden=false; return; }
+      if(peopleIn.validity.badInput || (peopleIn.value && (!Number.isSafeInteger(peopleIn.valueAsNumber) || peopleIn.valueAsNumber<1))){
+        err.textContent='인원은 1명 이상의 정수로 입력해 주세요.'; err.hidden=false; peopleIn.focus(); return;
+      }
       var d=M.formData(form);
+      if(peopleIn.value) d.headcount=peopleIn.valueAsNumber;
       if(d.slot==='undecided') d.slot='';
       d.family=[].concat(d.family||[]); if(!d.family.length) delete d.family;
       var cat=CC?CC.read(form,'cat',d.headcount):null; Object.keys(d).forEach(function(k){ if(k.indexOf('cat_')===0) delete d[k]; }); if(cat) d.catering=cat;

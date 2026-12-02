@@ -58,6 +58,57 @@ test('두 호점은 50명을 포함하고 시간 단가와 기본료를 함께 �
  }
 });
 
+test('두 호점 견적은 안내 정원을 넘겨도 입력한 인원 모두에 1인당 요금을 적용한다',()=>{
+ const {M}=publicUi();
+ for(const [space,capacity] of [['megaspot-gundae',200],['megaspot-gundae-2',500]]){
+  const {E,D}=M.pricing.forSpace(space);
+  assert.equal(D.people.max,capacity);
+  for(const input of [{date:'2026-11-23',start:7,end:8},{date:'2026-12-07',start:10,end:24}]){
+   const quote=(people,options)=>E.quote({...input,people,options});
+   const before=quote(capacity),after=quote(700),next=quote(701);
+   assert.equal(before.capacityNote,'');
+   assert.match(after.capacityNote,new RegExp('안내 정원은 '+capacity+'명.*입력한 700명 기준'));
+   assert.equal(after.people,700);
+   assert.equal(after.peopleExtra,650);
+   assert.equal(after.peopleFee,6500000);
+   assert.equal(after.total-before.total,(700-capacity)*10000);
+   assert.equal(next.total-after.total,10000);
+   assert.equal(quote('1500',{disposable:true}).options[0].amount,7500000);
+   assert.equal(quote(null).people,50);
+   for(const invalid of [0,'-1','700.5','700명',true,Number.MAX_SAFE_INTEGER])
+    assert.equal(quote(invalid),null,String(invalid));
+  }
+ }
+});
+
+test('정원 초과 문의는 일정 사전확인 없이 전체 인원과 견적을 그대로 제출한다',async()=>{
+ const {M}=publicUi(),{E,D}=M.pricing.forSpace('megaspot-gundae-2');
+ const r=E.quote({date:'2080-02-01',start:13,end:17,people:700});
+ const errors={},button={},form={isConnected:true,querySelectorAll:()=>[],
+  rv_name:{value:'테스트'},rv_phone:{value:'01000000000'},rv_email:{value:''},rv_message:{value:''},
+  rv_purpose:{value:''},website:{value:''}};
+ const calls=[],state={people:700,regular:false,purpose:'event'};
+ const context=vm.createContext({
+  last:r,D,E,st:state,PLAN:null,CC:null,CK:null,SPACE_ID:'megaspot-gundae-2',NAME:D.spaceName,
+  submitting:false,availabilitySeq:0,availabilityAt:0,availabilityTimer:null,location:{pathname:'/inquiry/'},
+  done:null,phase:'form',
+  el:{isConnected:true,querySelector:selector=>selector==='.rv-apply'?form:button},
+  out:()=>errors,read(){},f:()=>({value:String(state.people)}),purLabel:()=>'',options:()=>({}),
+  scheduleChoice:()=>({date:r.date,start:r.start,end:r.end}),reserveText:()=>'',clearTimeout(){},paintDone(){},paintAvailability(){},
+  M:{validate:()=>true,formData:()=>({}),reservations:{checkRange(){throw Error('인원 초과 문의에 일정 조회를 요청했습니다.');}},
+   api:async(path,settings)=>{calls.push([path,settings]);return {ref:'TEST'};}}
+ });
+ const source=read('assets/js/pricing-ui-v3.2.js');
+ vm.runInContext(source.slice(source.indexOf('    function submit(){'),source.indexOf('    function paintDone(){')),context);
+ context.submit();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(calls.length,1);
+ assert.equal(calls[0][0],'/inquiry');
+ assert.equal(calls[0][1].body.headcount,700);
+ assert.equal(calls[0][1].body.total,r.spaceFee+6500000);
+ assert.equal(context.phase,'done');
+});
+
 test('요금표·예약·어드민·결제 화면이 새 경로의 요금 계산기를 참조한다',()=>{
  const script='assets/js/pricing-engine-v3.2.js';
  const hash=createHash('sha256').update(read(script)).digest('hex').slice(0,12);

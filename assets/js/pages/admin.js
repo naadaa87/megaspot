@@ -964,8 +964,9 @@
     });
     NW.last=null;
     if(!date || sh==='' || eh===''){ box.innerHTML='<div class="nw-auto-empty small muted">이용일과 시작·종료 시간을 고르면 요금표(성수기 포함)로 바로 계산합니다.</div>'; nwHint(); return; }
-    var people=Math.max(1, Math.min(D.people.max, parseInt(f.headcount.value,10)||D.people.base));
-    var q=E.quote({ adminHours:true, date:date, start:+sh, end:+eh, packageId:NW.packageId, people:people, purpose:f.purpose.value, regular:f.regular?f.regular.checked:false, options:nwOptions() }); if(!q){ box.innerHTML=''; return; }
+    var people=E.headcount(f.headcount.value,f.headcount.value===''&&!f.headcount.validity?.badInput?D.people.base:null);
+    var q=people&&E.quote({ adminHours:true, date:date, start:+sh, end:+eh, packageId:NW.packageId, people:people, purpose:f.purpose.value, regular:f.regular?f.regular.checked:false, options:nwOptions() });
+    if(!q){ box.innerHTML='<p class="small muted">자동 계산에 사용할 인원과 이용 시간을 확인해 주세요.</p>'; nwHint(); return; }
     NW.last=q;
     var rows=[];
     if(q.pkg) rows.push([q.pkg.label+' 공간료', q.pkg.time+(q.pkg.pct?' · '+q.pkg.pct+'% 할인':''), q.pkg.price]);
@@ -1080,6 +1081,12 @@
   $('#nw-form').addEventListener('submit', function(e){
     e.preventDefault(); var f=e.target; if(!M.validate(f)) return; var d=M.formData(f), m=nwMode();
     d.space_id=spaceOk(d.space_id); useSpace(d.space_id);
+    if((d.headcount!==''&&d.headcount!=null)||f.headcount.validity?.badInput){
+      var headcount=E.headcount(d.headcount);
+      if(!headcount){ note($('#nw-msg'),'행사 인원은 1명 이상의 정수로 입력해 주세요.'); f.headcount.focus(); return; }
+      d.headcount=headcount;
+    }
+    if(m==='auto'&&d.date&&d.start_h!==''&&d.end_h!==''&&!NW.last){ note($('#nw-msg'),'자동 계산에 사용할 인원과 이용 시간을 확인해 주세요.'); return; }
     d.regular=!!(f.regular && f.regular.checked); d.options=nwOptions(); delete d.manager;
     var oxList=nwExtras(), oxSum=oxList.reduce(function(a,x){ return a+x.amount; },0), oxText=oxList.length?'\n기타 옵션: '+oxList.map(function(x){ return x.label+' '+won(x.amount); }).join(', '):'';
     d.option_extras=oxList; d.food_request=typeof nwFood==='function'?nwFood():{}; var foodGo=!NW.edit && $('#nw-food-go') && $('#nw-food-go').checked && Object.keys(d.food_request).length;
@@ -1115,7 +1122,7 @@
     discType:'none', discVal:0, discWhy:'', extras:[], reception_revision:0, receptionExcluded:false, deposit:foodOnly?0:(D?D.deposit.amount:150000), valid:1, note:'', quoteNo:'' }; }
   Q=blankQ();
   function hourOpts(from,to,sel){ var s=''; for(var h=from;h<=to;h++) s+='<option value="'+h+'"'+(h===sel?' selected':'')+'>'+esc(E.hourLabel(h))+'</option>'; return s; }
-  function qSpaceHint(){ var h=$('#q-space-hint'); if(!h||!D||Q.foodOnly) return; h.textContent=(D.version||'')+' · 기준 '+D.people.base+'명 포함 · 최대 '+D.people.max+'명'+(D.surcharge&&D.surcharge.amount?' · 시간제 1건당 '+won(D.surcharge.amount)+' 가산':''); }
+  function qSpaceHint(){ var h=$('#q-space-hint'); if(!h||!D||Q.foodOnly) return; h.textContent=(D.version||'')+' · 기준 '+D.people.base+'명 포함 · 초과 1인당 '+won(D.people.extra)+(D.surcharge&&D.surcharge.amount?' · 시간제 1건당 '+won(D.surcharge.amount)+' 가산':''); }
   function fillForm(){
     Q.space=spaceOk(Q.space); useSpace(Q.space);
     var qs=$('#q-space'); if(qs){ qs.innerHTML=spaceOptions(Q.space); } qSpaceHint();
@@ -1146,7 +1153,9 @@
     renderExtras(); renderLink();
   }
   function renderQuoteRates(){
-    qSpaceHint();$('#q-people').max=Q.foodOnly?999:D.people.max;
+    qSpaceHint();
+    var headcount=$('#q-people');
+    if(Q.foodOnly)headcount.max='999';else headcount.removeAttribute('max');
     $('#q-pkgs').innerHTML=D.packages.map(function(p){ return '<button type="button" class="chip" data-pkg="'+p.id+'">'+esc(p.label)+' '+esc(p.time)+'</button>'; }).join('');
     $('#q-opts').innerHTML=D.options.map(function(o){
       if(o.per==='manager') return '<div class="q-opt"><label class="chk"><input type="checkbox" data-opt="manager"'+(Q.opts.manager.on?' checked':'')+'> '+esc(o.label)+' <small>'+esc(won(o.price))+'/'+esc(o.unit)+'</small></label><span class="q-mini">인원 <input class="input" type="number" min="1" max="10" data-mgr="count" value="'+Q.opts.manager.count+'"> 시간 <input class="input" type="number" min="1" max="24" data-mgr="hours" value="'+Q.opts.manager.hours+'"></span></div>';
@@ -1203,13 +1212,14 @@
     Q.date=$('#q-date').value||todayIso(); Q.start=+$('#q-start').value; Q.end=+$('#q-end').value;
     if(Q.end<=Q.start){ Q.end=Math.min(Q.start+1, ADMIN_HOURS.to); }
     if(Q.packageId) Q.packageId=checkedFullDay(Q.packageId,Q.date,Q.start,Q.end);
-    Q.people=Math.max(1, Math.min(D.people.max, parseInt($('#q-people').value,10)||D.people.base)); Q.purpose=$('#q-purpose').value; Q.regular=$('#q-regular').checked;
+    var headcount=$('#q-people');
+    Q.people=E.headcount(headcount.value,headcount.value===''&&!headcount.validity?.badInput?D.people.base:null); Q.purpose=$('#q-purpose').value; Q.regular=$('#q-regular').checked;
     $$('#q-opts [data-opt]').forEach(function(cb){ if(cb.dataset.opt==='manager') Q.opts.manager.on=cb.checked; else Q.opts[cb.dataset.opt]=cb.checked; });
     var mc=$('#q-opts [data-mgr=count]'), mh=$('#q-opts [data-mgr=hours]'); if(mc) Q.opts.manager.count=Math.max(1,parseInt(mc.value,10)||1); if(mh) Q.opts.manager.hours=Math.max(1,parseInt(mh.value,10)||1);
     Q.discType=$('#q-disc-type').value; Q.discVal=Math.max(0, Number($('#q-disc-val').value)||0); Q.discWhy=$('#q-disc-why').value.trim();
     $$('#q-extras [data-ex]').forEach(function(el){ var x=Q.extras[+el.dataset.i]; if(!x) return; if(el.dataset.ex==='label') x.label=el.value; else x.amount=Math.round(Number(el.value)||0); });
     Q.deposit=Math.max(0, Number($('#q-deposit').value)||0); Q.valid=+$('#q-valid').value||1; Q.note=$('#q-note').value.trim();
-    if(spaceChanged){renderQuoteRates();$('#q-people').value=Q.people;}
+    if(spaceChanged)renderQuoteRates();
   }
   function compute(){
     if(Q.foodOnly){
@@ -1217,6 +1227,7 @@
       return {q:{date:Q.date},lines:[],sub:foodTotal,disc:0,extras:Q.extras,total:foodTotal,deposit:0,
         validUntil:savedQuoteSnapshot?savedQuoteSnapshot.validUntil:E.addDays(todayIso(),Q.valid),refund:[]};
     }
+    if(Q.people==null)return null;
     var opts={}; if(Q.opts.manager.on) opts.manager={count:Q.opts.manager.count, hours:Q.opts.manager.hours}; ['cleaning','disposable','banner','xbanner'].forEach(function(k){ if(Q.opts[k]) opts[k]=true; });
     var q=E.quote({ adminHours:true, date:Q.date, start:Q.start, end:Q.end, packageId:Q.packageId, people:Q.people, purpose:Q.purpose, regular:Q.regular, options:opts }); if(!q) return null;
     if(savedQuoteSnapshot){
@@ -1325,13 +1336,13 @@
     if(!E||!D){ $('#q-result').innerHTML='<div class="empty">요금표를 불러오지 못했습니다.</div>'; return; }
     readForm(); R=compute();
     renderSavedQuoteActions();
-    $('#q-save').disabled=quoteSaving||quoteHistorical||Q.foodOnly&&!R.extras.length;
-    $('#q-copy').disabled=$('#q-print').disabled=Q.foodOnly&&!R.extras.length;
+    $('#q-save').disabled=quoteSaving||quoteHistorical||!R||Q.foodOnly&&!R.extras.length;
+    $('#q-copy').disabled=$('#q-print').disabled=!R||Q.foodOnly&&!R.extras.length;
     $('#q-food-to-booking').hidden=!Q.foodOnly||!Q.quoteNo;
     $('#q-food-to-booking').textContent=Q.foodInquiryRef?'기존 문의에 견적 적용':'기존 문의 선택·새 예약 등록';
     $('#q-reception').disabled=quoteHistorical;
     $('#q-reception').textContent=Q.receptionExcluded&&Q.reception_removed?'케이터링 다시 추가 →':'테이블 케이터링 추가 →';
-    if(!R) return;
+    if(!R){$('#q-result').innerHTML='<p class="small muted">견적을 계산할 수 있도록 대관 인원과 이용 시간을 확인해 주세요.</p>';return;}
     if(Q.foodOnly){renderFoodQuoteResult();return;}
     var q=R.q;
     $$('#q-pkgs [data-pkg]').forEach(function(b){
@@ -1445,7 +1456,7 @@
     var d=it.data||{}, previous=d.quote_input||(lastQuote||((cur && cur.item && cur.item.ref===it.ref && (cur.quotes||[])[0])||{})).data?.input;
     setQuoteHistorical(false);Q=Object.assign(blankQ(),previous?JSON.parse(JSON.stringify(previous)):{}); savedQuoteSnapshot=null; savedQuoteCreatedAt=''; Q.quoteNo=''; Q.ref=it.ref; Q.space=spaceOk(it.space_id||d.space_id); useSpace(Q.space);
     Q.customer=d.name||it.name||''; Q.phone=d.phone||it.phone||''; Q.email=d.email||it.email||'';
-    Q.date=d.date||it.event_date||todayIso(); Q.people=parseInt(d.headcount||it.headcount,10)||D.people.base; Q.purpose=d.purpose||''; Q.regular=!!d.regular||d.inquiry_type==='regular';
+    Q.date=d.date||it.event_date||todayIso(); Q.people=E.headcount(d.headcount||it.headcount,D.people.base); Q.purpose=d.purpose||''; Q.regular=!!d.regular||d.inquiry_type==='regular';
     if(d.amount_mode==='auto'||d.amount_mode==='manual'){Q.discType='none';Q.discVal=0;Q.discWhy='';delete Q.roomAgreement;Q.extras=Q.extras.filter(function(x){return x.kind&&d[x.kind+'_in_quote'];});['reception','catering','cocktail'].forEach(function(k){Q[k+'Requested']=!!d[k+'_in_quote'];Q[k+'Excluded']=!d[k+'_in_quote'];});}
     if(d.price_adjustment){ Q.discType=d.price_adjustment.type||'none'; Q.discVal=d.price_adjustment.value||0; Q.discWhy=d.price_adjustment.reason||''; }
     var hs=parseInt(String(d.t_start||'').slice(0,2),10), he=parseInt(String(d.t_end||'').slice(0,2),10);
@@ -2133,7 +2144,7 @@
       if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 선택한 고객의 견적을 만들까요?')) return;
       CT.standaloneQuote=null;
       var target=CT.target||{}, h=inqHours(target); Q=blankQ(); Q.space=spaceOk(CT.space||target.space_id); useSpace(Q.space); Q.customer=CT.customer; Q.phone=CT.phone;
-      if(CT.date) Q.date=CT.date; if(CT.people) Q.people=Math.max(1,Math.min(D.people.max,CT.people));
+      if(CT.date) Q.date=CT.date; if(CT.people) Q.people=E.headcount(CT.people,D.people.base);
       if(h[0]!=null && h[1]!=null){ Q.start=h[0]; Q.end=h[1]; }
     }
     if(CT.ref && !Q.ref) Q.ref=CT.ref;if(CT.ref&&CT.target&&CT.target.reception_revision!=null)Q.reception_revision=CT.target.reception_revision;
@@ -3488,7 +3499,7 @@
     var fresh=!target.foodQuote&&!target.quoteDraft&&!target.ref && (Q.customer!==target.customer || Q.space!==spaceOk(target.space) || target.date && Q.date!==target.date);
     if(fresh){
       if(quoteDirty && !confirm('작성 중인 견적을 바꾸고 이 고객의 견적을 만들까요?')) return Promise.resolve(false);
-      Q=blankQ(); Q.customer=target.customer; Q.phone=target.phone; Q.space=spaceOk(target.space); useSpace(Q.space); Q.people=Math.min(D.people.max,quote.people); Q.deposit=D.deposit.amount; if(target.date) Q.date=target.date;
+      Q=blankQ(); Q.customer=target.customer; Q.phone=target.phone; Q.space=spaceOk(target.space); useSpace(Q.space); Q.people=E.headcount(quote.people,D.people.base); Q.deposit=D.deposit.amount; if(target.date) Q.date=target.date;
     }
     var row={kind:'reception',label:'도시락·핑거푸드 케이터링 · '+quote.formatName+' '+quote.courseName+' '+quote.people+'명 ('+(quote.feeName||'제공 방식별 비용')+'·부가세 포함)',amount:quote.total,reception:Object.assign({},quote,config)};
     if(target.foodQuote)return Promise.resolve(setFoodQuoteItem(target.foodQuote,row));

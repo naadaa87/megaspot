@@ -35,7 +35,7 @@ import {cancellationAdmin} from '../_cancellation.js';
 import {refundAmountSql} from '../_payapp_refund_history.js';
 import {S,preserveLegacyPayments,settlementFor,settlementsFor,settlementAdmin,settlementRevisionSql} from '../_settlement.js';
 // 운영자 API — 모든 경로는 X-Admin-Key 헤더 검증을 거칩니다.
-import { json, err, hasDb, readJson, str, num, isDate, now, uniqueRef, log, hashPassword, requireAdmin, adminKeyOk, adminCookie,
+import { json, err, hasDb, readJson, str, num, inquiryHeadcount, isDate, now, uniqueRef, log, hashPassword, requireAdmin, adminKeyOk, adminCookie,
   randomToken, sha256, later, getCookie, withCookies, clientIp, sameOrigin, tooMany, hit, clearHits, kstToday, SPACES, spaceOk }
   from '../_lib.js';
 import {readFoodPricing,adminFoodPricing,saveFoodPricing,foodPricingData} from '../_food_pricing.js';
@@ -148,6 +148,7 @@ function fullDayFits(space, date, start, end) {
 function fullDayError() { return err('종일 대관은 할인 적용일의 00:00–24:00을 선택해 주세요.', 400, 'FULL_DAY_CONDITIONS'); }
 function hl(h) { return (h >= 24 ? '다음 날 ' : '') + String(h % 24).padStart(2, '0') + ':00'; }
 function amountOk(v) { const n = num(v); return n !== null && n >= 0 && n <= 1e9 ? Math.round(n) : null; }
+function inquiryAmountOk(v) { const n = num(v); return Number.isSafeInteger(n) && n >= 0 ? n : null; }
 const CH_LABEL = { web: '홈페이지', naver: '네이버', spacecloud: '스페이스클라우드', sns: 'SNS', kakao: '카카오톡', phone: '전화', email: '이메일', visit: '방문', other: '기타' };
 function chText(ch, note) { return (CH_LABEL[ch] || '기타') + (note ? ' · ' + note : ''); }
 const SLOT_OF = { '10-17': 'pkg-day', '10-24': 'pkg-allday', '18-31': 'pkg-allnight' };
@@ -421,13 +422,15 @@ export async function onRequest({ request, env, params, waitUntil }) {
       let start_h = hourOk(d.start_h), end_h = hourOk(d.end_h);
       if (start_h !== null && (end_h === null || end_h <= start_h)) end_h = null;
       if (start_h === null) end_h = null;
-      const total = amountOk(d.total), amount_mode = d.amount_mode === 'manual' ? 'manual' : (d.amount_mode === 'auto' ? 'auto' : '');
+      const total = inquiryAmountOk(d.total), amount_mode = d.amount_mode === 'manual' ? 'manual' : (d.amount_mode === 'auto' ? 'auto' : '');
+      const headcount = inquiryHeadcount(d.headcount);
+      if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
       const space_id = spaceOk(d.space_id), pkg = str(d.pkg, 20);
       if (pkg === 'full-day' && !fullDayFits(space_id, date, start_h, end_h)) return fullDayError();
       const data = { inquiry_type: ['event', 'regular', 'partner'].includes(d.inquiry_type) ? d.inquiry_type : 'event', space_id, channel, channel_note,
         purpose: str(d.purpose, 40), date, start_h, end_h,
         t_start: start_h !== null ? hl(start_h).replace('다음 날 ', '') : str(d.t_start, 5), t_end: end_h !== null ? hl(end_h).replace('다음 날 ', '') : str(d.t_end, 5),
-        slot: start_h !== null ? 'custom' : '', headcount: num(d.headcount), name, phone, phone2, email, regular: !!d.regular, options: cleanOptions(d.options), price_adjustment: d.price_adjustment || null,
+        slot: start_h !== null ? 'custom' : '', headcount, name, phone, phone2, email, regular: !!d.regular, options: cleanOptions(d.options), price_adjustment: d.price_adjustment || null,
         pkg, total, amount_mode: total !== null ? (amount_mode || 'manual') : '', amount_note: str(d.amount_note, 200), estimate: str(d.estimate, 3000),
         org: str(d.org, 120), message: str(d.message, 2000), source: 'admin', summary: '' };
       { const ox = cleanOptionExtras(d.option_extras), fr = cleanFoodRequest(d.food_request);
@@ -486,10 +489,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
     // ---- 견적 저장·목록 ----
     if (path === 'quotes' && method === 'POST') {
       const d = await readJson(request, 128 * 1024);
-      const total = amountOk(d.total); if (total == null) return err('견적 합계를 확인해 주세요.');
       const ref = str(d.inquiry_ref, 20).toUpperCase();
       const data = d.data && typeof d.data === 'object' ? d.data : {};
       const foodOnly = data.input?.foodOnly === true;
+      const total = foodOnly ? amountOk(d.total) : inquiryAmountOk(d.total);
+      if (total == null) return err('견적 합계를 확인해 주세요.');
       if (foodOnly && ref) return err('식음료 단독 예약에서 견적을 다시 열어 주세요.');
       const foodRef = foodOnly ? str(d.food_inquiry_ref, 20).toUpperCase() : '';
       const foodTarget = foodRef ? await foodInquiry(env,foodRef) : null;
@@ -527,6 +531,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         return err('금액이 계산된 식음료 구성을 하나 이상 추가해 주세요.');
       }
       const input = data.input && typeof data.input === 'object' ? data.input : null;
+      if (!foodOnly && Number.isNaN(inquiryHeadcount(input?.people))) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
       if (input?.packageId === 'full-day' && (foodOnly || !fullDayFits(spaceOk(input.space || inquiry?.space_id),
         str(d.event_date, 10) || inquiry?.event_date, hourOk(input.start), hourOk(input.end)))) return fullDayError();
       const related=ref?(await env.DB.prepare('SELECT booking_code,status FROM bookings WHERE inquiry_ref=?').bind(ref).all()).results||[]:[];
@@ -611,8 +616,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const space = input ? spaceOk(input.space || inquiry.space_id) : inquiry.space_id;
         const name = input ? str(d.customer, 80) || inquiry.name : inquiry.name;
         const phone = input ? str(input.phone, 30) : inquiry.phone, email = input ? str(input.email, 120) : inquiry.email;
-        const people = input ? num(input.people) : inquiry.headcount;
-        if (people !== null && (people < 1 || people > 1000)) return err('인원을 확인해 주세요.');
+        const people = input ? inquiryHeadcount(input.people) : inquiry.headcount;
         let sh = input ? hourOk(input.start) : old.start_h ?? null, eh = input ? hourOk(input.end) : old.end_h ?? null;
         if (sh !== null && (eh === null || eh <= sh)) return err('시작·종료 시간을 확인해 주세요.');
         if (input?.packageId === 'full-day') updated.pkg = 'full-day';
@@ -788,8 +792,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
         let start_h = hourOk(d.start_h), end_h = hourOk(d.end_h);
         if (start_h !== null && (end_h === null || end_h <= start_h)) end_h = null;
         if (start_h === null) end_h = null;
-        const headcount = d.headcount === undefined ? row.headcount : num(d.headcount);
-        if (headcount !== null && (headcount < 1 || headcount > 1000)) return err('인원을 확인해 주세요.');
+        const headcount = d.headcount === undefined ? row.headcount : inquiryHeadcount(d.headcount);
+        if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
         const pkg = d.pkg === undefined ? data.pkg || '' : str(d.pkg, 20);
         const fullDayValid = pkg === 'full-day' && fullDayFits(spaceOk(newSpace), date, start_h, end_h);
         if (d.pkg === 'full-day' && !fullDayValid) return fullDayError();
@@ -818,7 +822,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         else if (data.pkg === 'full-day') data.pkg = '';
         const mode = ['auto', 'manual', 'none'].includes(d.amount_mode) ? d.amount_mode : 'keep';
         if (mode === 'auto' || mode === 'manual') {
-          const t = amountOk(d.total); if (t === null) return err('금액을 확인해 주세요.');
+          const t = inquiryAmountOk(d.total); if (t === null) return err('금액을 확인해 주세요.');
           if (data.estimate && data.source !== 'admin' && !data.estimate_admin && !data.estimate_customer) data.estimate_customer = data.estimate;
           if(d.estimate!==undefined)rememberPreviousEstimate(data,data,str(d.estimate,3000));
           Object.assign(data, { total: t, amount_override: true, amount_mode: mode, amount_note: str(d.amount_note, 200), included_catering_amount: 0, catering_in_quote: false, included_reception_amount: 0, reception_in_quote: false, included_cocktail_amount:0,cocktail_in_quote:false,price_adjustment: d.price_adjustment || null });
@@ -853,7 +857,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (d.memo !== undefined) { sets.push('memo = ?'); b.push(str(d.memo, 2000)); }
       const jp = [], jb = [];   // data(JSON) 안의 값은 json_set 하나로 모아 바꿉니다(같은 칸을 두 번 SET 하면 앞의 것이 무시됨)
       if (d.total !== undefined) {
-        const t = d.total === '' || d.total === null ? null : amountOk(d.total);
+        const t = d.total === '' || d.total === null ? null : inquiryAmountOk(d.total);
         if (d.total !== '' && d.total !== null && t === null) return err('금액을 확인해 주세요.');
         jp.push("'$.total', ?", "'$.amount_override', 1", "'$.amount_mode', ?", "'$.amount_note', ?", "'$.included_catering_amount', 0", "'$.catering_in_quote', json('false')", "'$.included_reception_amount', 0", "'$.reception_in_quote', json('false')", "'$.included_cocktail_amount', 0", "'$.cocktail_in_quote', json('false')", "'$.price_adjustment', null"); jb.push(t, t === null ? '' : 'manual', str(d.amount_note, 200));
         statusStatements.push(env.DB.prepare("UPDATE bookings SET amount = ?, confirm_doc = CASE WHEN amount IS NOT ? THEN NULL ELSE confirm_doc END, updated_at = ? WHERE inquiry_ref = ? AND status <> 'cancelled'").bind(t, t, now(), ref));

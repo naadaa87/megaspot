@@ -324,8 +324,8 @@
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
     if(PLAN) q0=PLAN.initial(q0, SPACE_ID);
-    var requestedPeople = E.clampInt(q0.requestedPeople || q0.people, 1, Number.MAX_SAFE_INTEGER, D.people.defaultPick || 30);
-    var st = { date: cfg.date || q0.date || defaultDate(), start: 13, end: 17, requestedPeople: requestedPeople, people: E.clampInt(requestedPeople, 1, D.people.max, D.people.defaultPick || 30), purpose: cfg.purpose || q0.purpose || '', regular: q0.type === 'regular',
+    var initialPeople = q0.requestedPeople ?? q0.people ?? D.people.defaultPick ?? 30;
+    var st = { date: cfg.date || q0.date || defaultDate(), start: 13, end: 17, people: E.headcount(initialPeople), purpose: cfg.purpose || q0.purpose || '', regular: q0.type === 'regular',
                opt: { manager: false, managerCount: 1, managerHours: 0, cleaning: false, disposable: false, banner: false, xbanner: false } };
     var initialPackage = q0.pkg || q0.packageId;
     var pk0 = D.packages.find(function(p){ return p.id === initialPackage; });
@@ -357,9 +357,10 @@
       + '<p class="hint mt-1">새벽 ' + esc(E.hourLabel(D.openFrom)) + '부터 다음 날 ' + esc(E.hourLabel(D.openTo).replace('다음 날 ', '')) + '까지 1시간 단위입니다.' + (D.dawn ? ' ' + esc(D.dawn.note) : '') + ' 조찬 모임은 따로 연락 주시면 추가 협찬·할인을 안내해 드립니다.</p>'
       + '<section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
       // ② 인원
-      + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + ' · 최대 ' + D.people.max + '명</em></h4>'
-      + '<div class="est-row"><div class="f" style="flex:0 1 140px"><label for="' + pid + '-people" class="sr-only">인원</label><input class="input" type="number" inputmode="numeric" id="' + pid + '-people" name="people" min="1" max="' + D.people.max + '" value="' + st.people + '"></div>'
-      + '<div class="pick" data-out="people-pick">' + (D.people.picks || [20, 30, 50, 100, 150, 200]).map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div></section>'
+      + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + '</em></h4>'
+      + '<div class="est-row"><div class="f" style="flex:0 1 140px"><label for="' + pid + '-people" class="sr-only">인원</label><input class="input" type="number" inputmode="numeric" id="' + pid + '-people" name="people" min="1" step="1" required aria-describedby="' + pid + '-capacity" value="' + esc(initialPeople) + '"></div>'
+      + '<div class="pick" data-out="people-pick">' + (D.people.picks || [20, 30, 50, 100, 150, 200]).map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div>'
+      + '<p class="plan-attention hint" id="' + pid + '-capacity" data-out="capacity" role="status" hidden></p></section>'
       // 옵션 (접힘)
       + '<details class="rv-more"><summary>옵션 · 모임 유형 · 정기 이용 <span class="muted">(선택)</span></summary><div class="rv-more-body">'
       + '<div class="est-row"><div class="f" style="flex:1 1 220px"><label for="' + pid + '-purpose">모임 유형</label><select class="select" id="' + pid + '-purpose" name="purpose"><option value="">선택 안 함</option>' + PUR.map(function(p){ return '<option value="' + p.id + '"' + (st.purpose === p.id ? ' selected' : '') + '>' + esc(p.label) + '</option>'; }).join('') + '<option value="other">기타</option></select></div>'
@@ -381,14 +382,13 @@
       + '<div class="est-mini" data-out="mini" hidden><div class="est-mini-summary"><span data-out="minilabel">예상 금액</span><b data-out="minitotal"></b><small data-out="minisub"></small></div><button type="button" class="btn btn-primary btn-sm" data-act="show">전체 견적 보기</button></div>'
       + '</div>';
 
-    if(PLAN){var capacity=document.createElement('p');capacity.className='plan-attention hint';capacity.dataset.out='capacity';capacity.hidden=true;el.querySelector('.rv-head').after(capacity);}
     var f = function(n){ return el.querySelector('[name=' + n + ']'); };
     var out = function(n){ return el.querySelector('[data-out="' + n + '"]'); };
     var last = null, phase = 'calc', member = null, done = null, submitting = false;
     var planFormDraft={};
     function saveForm(){ var fm=el.querySelector('.rv-apply'); if(fm) planFormDraft=PLAN?PLAN.capture(fm):planFormDraft; }
     function restoreForm(){ if(PLAN) PLAN.restore(el.querySelector('.rv-apply'),planFormDraft); }
-    var updateMiniSummary = bindMiniSummary(el, function(){ return phase === 'calc'; });
+    var updateMiniSummary = bindMiniSummary(el, function(){ return phase === 'calc' && !!last; });
 
     function setHours(start, end){
       f('start').value = start;
@@ -398,9 +398,7 @@
       st.date = f('date').value || E.todayIso();
       st.start = +f('start').value; st.end = +f('end').value;
       if (st.end <= st.start){ st.end = Math.min(st.start + 1, D.openTo); f('end').value = st.end; }
-      var enteredPeople = E.clampInt(f('people').value, 1, Number.MAX_SAFE_INTEGER, D.people.base);
-      if (enteredPeople !== st.people) st.requestedPeople = enteredPeople;
-      st.people = E.clampInt(enteredPeople, 1, D.people.max, D.people.base);
+      st.people = E.headcount(f('people').value);
       st.purpose = f('purpose').value; st.regular = f('regular').checked;
       ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ st.opt[k] = f(k).checked; });
       st.opt.managerCount = E.clampInt(f('managerCount').value, 1, 10, 1);
@@ -414,9 +412,26 @@
     }
     function calc(){
       read();
-      var r = E.quote({ date: st.date, start: st.start, end: st.end, people: st.people, purpose: st.purpose, options: options(), regular: st.regular });
-      if(PLAN){ PLAN.saveSpace(st,SPACE_ID); r.plan=PLAN.quote(el,r); }
-      last = r; paint(r); if(PLAN){ PLAN.paint(el,r); var capacity=out('capacity'); if(capacity){capacity.hidden=st.requestedPeople<=D.people.max;capacity.textContent=NAME+'는 최대 '+D.people.max+'명입니다. 요청하신 '+st.requestedPeople+'명은 다른 공간을 선택해 주세요. 비교 금액은 '+D.people.max+'명 기준이며 공간을 바꾸면 요청 인원으로 다시 계산합니다.';} } return r;
+      var r = st.people == null ? null : E.quote({ date: st.date, start: st.start, end: st.end, people: st.people, purpose: st.purpose, options: options(), regular: st.regular });
+      if(r&&PLAN){
+        PLAN.saveSpace(st,SPACE_ID);
+        r.plan=PLAN.quote(el,r);
+        if(!Number.isSafeInteger(r.plan.total))r=null;
+      }
+      var invalidMessage = st.people == null ? '인원은 1명 이상의 정수로 입력해 주세요.' : '이 인원으로 예상 금액을 계산할 수 없습니다. 입력한 인원을 확인해 주세요.';
+      f('people').setCustomValidity(!r&&f('people').value ? invalidMessage : '');
+      last = r;
+      var capacity = out('capacity');
+      capacity.hidden = !r || !r.capacityNote;
+      capacity.textContent = r ? r.capacityNote : '';
+      if(!r){
+        if(phase === 'form'){ saveForm(); phase = 'calc'; }
+        out('result').innerHTML = '<p class="est-card rv-card" role="status">' + esc(invalidMessage) + '</p>';
+        updateMiniSummary(); checkAvailability(false);
+        return null;
+      }
+      paint(r);
+      return r;
     }
     var availabilityKey='',availabilityAt=0,availabilitySeq=0,availabilityTimer,availabilityState='idle',availabilityMessage='',availabilityChoices=[];
     function scheduleChoice(){
@@ -424,10 +439,11 @@
     }
     function dateUnknown(){return !!el.querySelector('[name=event_date_unknown]:checked');}
     function handoff(){
-      var r = last || calc(); if (PLAN) PLAN.saveSpace(st, SPACE_ID);
+      if (!last && !calc()) return;
+      if (PLAN) PLAN.saveSpace(st, SPACE_ID);
       var q = { space: SPACE_ID };
       if (!dateUnknown()) q.date = st.date;
-      q.start = String(st.start); q.end = String(st.end); q.people = String(st.requestedPeople || st.people);
+      q.start = String(st.start); q.end = String(st.end); q.people = String(st.people);
       if (st.purpose) q.purpose = st.purpose; if (st.regular) q.type = 'regular';
       q.reserve = '1';
       location.href = '/inquiry/?' + new URLSearchParams(q).toString() + '#reserve';
@@ -447,7 +463,7 @@
     function checkAvailability(fresh){
       if(!el.isConnected)return;
       var c=scheduleChoice(),key=JSON.stringify(c);
-      if(dateUnknown()||!c.date){availabilitySeq++;clearTimeout(availabilityTimer);availabilityKey='';availabilityState='idle';availabilityMessage='';availabilityChoices=[];paintAvailability();return;}
+      if(!last||last.capacityNote||dateUnknown()||!c.date){availabilitySeq++;clearTimeout(availabilityTimer);availabilityKey='';availabilityState='idle';availabilityMessage='';availabilityChoices=[];paintAvailability();return;}
       if(!fresh&&key===availabilityKey&&(availabilityState==='loading'||Date.now()-availabilityAt<45000)){paintAvailability();return;}
       availabilityKey=key;availabilityAt=Date.now();availabilityState='loading';availabilityMessage='확정 예약과 겹치는지 확인 중…';availabilityChoices=[];
       var token=++availabilitySeq;clearTimeout(availabilityTimer);paintAvailability();
@@ -486,7 +502,7 @@
       var d = r.day;
       out('daytag').innerHTML = '<span class="badge badge-cobalt">' + esc(E.kdate(r.date)) + '</span>' + (d.peak ? '<span class="badge badge-season">' + esc(d.peak.seasonLabel) + ' · ' + esc(d.peak.label) + ' 기준</span>' + (d.peak.people > D.people.base ? '<span class="badge badge-soft">' + d.peak.people + '명 포함</span>' : '') : '<span class="badge badge-soft">' + esc(r.colLabel) + ' 요금</span>') + (d.holiday ? '<span class="badge badge-rust">' + esc(d.holiday) + '</span>' : '') + (d.why ? '<span class="tiny muted" style="flex-basis:100%">' + esc(d.why) + '</span>' : '');
       $$('.slot-btn', out('pkgs')).forEach(function(b){ var p = E.findPkg(b.dataset.pkg); var on = r.pkg && r.pkg.id === p.id; b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', String(!!on)); var em = out('pkg-' + p.id); if (em){ var pp = E.pkgPrice(r.day, p); em.textContent = pp != null ? man(pp) + (r.peak ? ' · 성수기' : '') : ''; } });
-      var pb = out('people-base'); if (pb) pb.textContent = (r.peak && r.peopleBase > D.people.base ? r.peak.seasonLabel + ' 기준 ' + r.peopleBase + '명 포함' : '기준 ' + r.peopleBase + '명 포함') + ' · ' + (r.peopleBase + 1) + '명째부터 1명당 ' + man(D.people.extra) + ' · 최대 ' + D.people.max + '명';
+      var pb = out('people-base'); if (pb) pb.textContent = (r.peak && r.peopleBase > D.people.base ? r.peak.seasonLabel + ' 기준 ' + r.peopleBase + '명 포함' : '기준 ' + r.peopleBase + '명 포함') + ' · ' + (r.peopleBase + 1) + '명째부터 1명당 ' + man(D.people.extra);
       out('hours').innerHTML = '<b>' + r.hours + '시간</b><span>' + esc(E.hourLabel(r.start) + ' – ' + E.hourLabel(r.end)) + '</span>' + (r.pkg ? '<span class="badge badge-ok">' + esc(r.pkg.label) + ' 할인 적용</span>' : '');
       $$('button', out('people-pick')).forEach(function(b){ var on = +b.dataset.n === r.people; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       if (!(r.plan && r.plan.unknownDate) && r.date < E.todayIso()) out('daytag').insertAdjacentHTML('beforeend', '<span class="badge badge-rust">지난 날짜</span><span class="tiny" style="flex-basis:100%;color:var(--rust)">지난 날짜입니다. 이용일을 다시 골라 주세요.</span>');
@@ -578,8 +594,8 @@
       var form = el.querySelector('.rv-apply'), er = out('err'); er.hidden = true;
       if(PLAN && !PLAN.validate(el)){ er.textContent='식사 인원, 식음료 시작 시간과 답사 희망일을 확인해 주세요.'; er.hidden=false; return; }
       if (!M.validate(form)){ er.textContent = '이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; er.hidden = false; return; }
-      read(); var r = last || calc();
-      if (st.requestedPeople > D.people.max){ er.textContent = '요청하신 '+st.requestedPeople+'명은 '+NAME+'의 최대 인원('+D.people.max+'명)을 넘습니다. 다른 공간을 고르거나 인원을 다시 입력해 주세요.'; er.hidden = false; return; }
+      read(); var r = last && last.people === st.people ? last : calc();
+      if (!r){ f('people').reportValidity(); return; }
       if (!(r.plan && r.plan.unknownDate) && r.date < E.todayIso()){ er.textContent = '지난 날짜는 신청할 수 없습니다. 이용일을 다시 골라 주세요.'; er.hidden = false; return; }
       if (!(r.plan && r.plan.unknownDate) && D.opening && r.date < D.opening){ er.textContent = NAME + '은 ' + E.kdateY(D.opening) + ' 오픈합니다. 오픈일 이후 날짜를 골라 주세요.'; er.hidden = false; return; }
       var who = { name: form.rv_name.value.trim(), phone: form.rv_phone.value.trim(), email: form.rv_email.value.trim(), message: form.rv_message.value.trim(), family: [].slice.call(form.querySelectorAll('[name=rv_family]:checked')).map(function(i){ return i.value; }), catering: CC ? CC.read(PLAN?el:form, 'rv_cat', r.people) : null, cocktail: CK ? CK.read(PLAN?el:form) : null, visit: M.visitRead ? M.visitRead(PLAN?el:form, 'rv_visit') : null };
@@ -591,10 +607,10 @@
         agree_privacy: true, estimate: r.plan&&r.plan.unknownDate?'행사 일정 미정 · 상담 후 견적':E.summaryText(r, purLabel(purpose)), source: location.pathname, summary: reserveText(r, who), website: form.website.value, came_from: M.source ? M.source() : null };
       if(r.plan&&r.plan.unknownDate){body.start_h=null;body.end_h=null;body.t_start='';body.t_end='';body.pkg='';}
       var btn = el.querySelector('[data-act=submit]'); submitting = true; btn.disabled = true; btn.textContent = '신청하는 중…';
-      var signature=JSON.stringify([scheduleChoice(),PLAN?PLAN.capture(el):M.formData(form)]);
-      var fresh=!(r.plan&&r.plan.unknownDate)&&M.reservations?M.reservations.checkRange(scheduleChoice(),true):Promise.resolve(null);
+      var signature=JSON.stringify([scheduleChoice(),st.people,PLAN?PLAN.capture(el):M.formData(form)]);
+      var fresh=!r.capacityNote&&!(r.plan&&r.plan.unknownDate)&&M.reservations?M.reservations.checkRange(scheduleChoice(),true):Promise.resolve(null);
       fresh.then(function(status){
-        if(!el.isConnected||!form.isConnected||signature!==JSON.stringify([scheduleChoice(),PLAN?PLAN.capture(el):M.formData(form)]))throw Error('입력한 내용이 바뀌었습니다. 선택한 구성을 확인하고 다시 신청해 주세요.');
+        if(!el.isConnected||!form.isConnected||signature!==JSON.stringify([scheduleChoice(),E.headcount(f('people').value),PLAN?PLAN.capture(el):M.formData(form)]))throw Error('입력한 내용이 바뀌었습니다. 선택한 구성을 확인하고 다시 신청해 주세요.');
         if(status&&(status.closed||status.invalid||status.conflict||status.unknown)){checkAvailability(true);throw Error(status.conflict?'선택한 시간과 겹치는 확정 예약이 있습니다. 1·2호 예약 현황에서 다른 시간이나 공간을 골라 주세요.':'선택한 일정은 시간 확인이 필요합니다. 날짜를 다시 고르거나 카카오톡으로 문의해 주세요.');}
         return M.api('/inquiry', { method: 'POST', body: body });
       }).then(function(res){ submitting = false;availabilitySeq++;clearTimeout(availabilityTimer);availabilityAt=0;availabilityKey='';if(M.reservations&&M.reservations.invalidate)M.reservations.invalidate(); done = { ref: res.ref, live: true, who: who, r: r, purpose: purpose, member: !!res.member }; phase = 'done'; if(PLAN) PLAN.clear(); paintDone(); })
@@ -639,9 +655,9 @@
 
     // 인원·매니저 칸은 입력할 때마다(input) 이미 계산하므로, 칸을 벗어날 때 나는 change 는 건너뜁니다(안 그러면 '금액 구성 보기'를 누르는 순간 카드가 다시 그려져 닫힙니다)
     el.addEventListener('change', function(e){ if(PLAN&&e.target.closest('.plan-fields'))return; var n = e.target.name || ''; if (n.indexOf('rv_') === 0 || n === 'people' || n === 'managerCount' || n === 'managerHours') return; calc(); });
-    el.addEventListener('input', function(e){ if (e.target.name === 'people') st.requestedPeople=E.clampInt(e.target.value,1,Number.MAX_SAFE_INTEGER,D.people.base); if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
+    el.addEventListener('input', function(e){ if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
     out('pkgs').addEventListener('click', function(e){ var b = e.target.closest('.slot-btn'); if (!b) return; api.setPackage(b.dataset.pkg); });
-    out('people-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('people').value = b.dataset.n; st.requestedPeople=+b.dataset.n; calc(); });
+    out('people-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('people').value = b.dataset.n; calc(); });
     el.addEventListener('click', function(e){
       var b = e.target.closest('[data-act]'); if (!b) return;
       var act = b.dataset.act;
@@ -664,12 +680,12 @@
       if (act === 'reserve' && (b.disabled||PLAN&&!PLAN.validate(el)))return;
       // 예약 신청서는 예약/견적 문의 화면 한 곳에서만 받습니다 (2026-11-24). 공간·요금 화면에서는 고른 조건 그대로 넘겨 이어서 신청합니다.
       if (act === 'reserve' && !ON_INQUIRY){ handoff(); return; }
-      if (act === 'reserve'){ phase = 'form'; paintForm(last || calc()); updateMiniSummary(); if (window.matchMedia('(max-width:959px)').matches) el.querySelector('.rv-apply').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
-      if (act === 'back'){ saveForm(); phase = 'calc'; paintResult(last || calc()); updateMiniSummary(); out('result').scrollIntoView({behavior:'smooth',block:'start'}); return; }
+      if (act === 'reserve'){ api.reserve(); var apply = el.querySelector('.rv-apply'); if (apply && window.matchMedia('(max-width:959px)').matches) apply.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (act === 'back'){ saveForm(); phase = 'calc'; calc(); out('result').scrollIntoView({behavior:'smooth',block:'start'}); return; }
       if (act === 'ics'){ if (done) icsDownload(); return; }
-      if (act === 'again'){ phase = 'calc'; done = null; paintResult(calc()); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+      if (act === 'again'){ phase = 'calc'; done = null; calc(); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
       if (act === 'submit') return;
-      if (!last) calc();
+      if (!last && !calc()) return;
       var text = done ? reserveText(done.r, done.who) : (last.plan&&last.plan.unknownDate?NAME+' · 행사 일정 상담 후 결정':E.summaryText(last, purLabel(last.purpose)));
       if(PLAN && last && last.plan) text+='\n\n'+last.plan.text;
       if (act === 'share'){ shareLink(); return; }
@@ -679,15 +695,15 @@
     });
     // 견적 링크 — 같은 조건으로 계산기가 열리는 주소 (2026-11-25). 받은 사람은 예약/견적 문의 화면에서 그대로 보고 이어서 신청할 수 있습니다.
     function shareUrl(){
-      var r = last || calc(), q = { space: SPACE_ID };
+      var q = { space: SPACE_ID };
       if (!dateUnknown()) q.date = st.date;
-      q.start = String(st.start); q.end = String(st.end); q.people = String(st.requestedPeople || st.people);
+      q.start = String(st.start); q.end = String(st.end); q.people = String(st.people);
       if (st.purpose) q.purpose = st.purpose; if (st.regular) q.type = 'regular';
       var o = ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].filter(function(k){ return st.opt[k]; }); if (o.length) q.opts = o.join(',');
       return location.origin + '/inquiry/?' + new URLSearchParams(q).toString() + '#reserve';
     }
     function shareLink(){
-      var url = shareUrl(), r = last || calc(), title = NAME + ' 예상 견적', text = NAME + ' · ' + (dateUnknown() ? '날짜 미정' : st.date) + ' ' + st.start + '–' + st.end + '시 · ' + (st.requestedPeople || st.people) + '명' + (r && r.total ? ' · 예상 ' + won(r.total) : '');
+      var url = shareUrl(), r = last, title = NAME + ' 예상 견적', text = NAME + ' · ' + (dateUnknown() ? '날짜 미정' : st.date) + ' ' + st.start + '–' + st.end + '시 · ' + st.people + '명' + (r && r.total ? ' · 예상 ' + won(r.total) : '');
       if (navigator.share && window.matchMedia('(max-width:959px)').matches) navigator.share({ title: title, text: text, url: url }).catch(function(){});
       else copyText(text + '\n' + url, '견적 링크를 복사했습니다. 받은 분이 열면 같은 조건으로 금액이 보입니다.');
     }
@@ -710,12 +726,13 @@
           if (+o.start >= D.openFrom) f('start').value = o.start;
           if (+o.end > D.openFrom) f('end').value = o.end;
         }
-        if (o.people){ f('people').value = o.people; st.requestedPeople=E.clampInt(o.people,1,Number.MAX_SAFE_INTEGER,D.people.base); } if (o.purpose !== undefined) f('purpose').value = o.purpose;
+        if (o.people != null) f('people').value = o.people;
+        if (o.purpose !== undefined) f('purpose').value = o.purpose;
         if (o.options){ ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ f(k).checked = o.options.indexOf(k) >= 0; }); }
         if (o.regular !== undefined) f('regular').checked = !!o.regular;
         if ((o.options && o.options.length) || o.regular){ var dm = el.querySelector('.rv-more'); if (dm) dm.open = true; }
         calc(); },
-      reserve: function(){ phase = 'form'; paintForm(last || calc()); updateMiniSummary(); },
+      reserve: function(){ var r = last || calc(); if (r){ phase = 'form'; paintForm(r); updateMiniSummary(); } },
       draft: function(){ saveForm(); return {state:st,form:planFormDraft,fields:PLAN?PLAN.capture(el.querySelector('.plan-fields')):{}}; },
       calc: calc, state: function(){ return st; }, last: function(){ return last; }
     };
