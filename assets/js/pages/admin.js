@@ -2972,7 +2972,7 @@
       $('#cd-sum').innerHTML='<div><b>'+esc(bk.name||'')+'</b> <span class="st '+(bk.status==='cancelled'?'st-cancel':bk.status==='completed'?'st-done':'st-ok')+'">'+esc(stl)+'</span></div>'
         +'<div class="small">'+esc(CDX.dateText(bk.date))+' · '+esc(CDX.timeText(bk))+(bk.headcount?' · '+bk.headcount+'명':'')+'</div>'
         +'<div class="tiny muted">예약번호 '+esc(bk.code)+(r.inquiry&&r.inquiry.ref?' · 문의 '+esc(r.inquiry.ref):'')+' · '+esc(bk.phone||'')+'</div>';
-      cdFill(r.doc&&r.doc.issued_at?Object.assign({},r.doc,r.doc.food_needs_reissue?{customer:bk.name}:{},{items:r.needs_reissue?r.preview.items:r.doc.items,amount:bk.amount,paid:r.settlement.net,pay_status:r.settlement.status==='unpriced'?'pending':r.settlement.status}):cdDefaults(r)); cdDirty=!!r.needs_reissue; cdState();
+      cdFill(r.doc&&r.doc.issued_at?Object.assign({},r.doc,r.doc.food_needs_reissue&&bk.food_event?{customer:bk.name}:{},{items:r.needs_reissue?r.preview.items:r.doc.items,amount:bk.amount,paid:r.settlement.net,pay_status:r.settlement.status==='unpriced'?'pending':r.settlement.status}):cdDefaults(r)); cdDirty=!!r.needs_reissue; cdState();
       if(r.needs_reissue&&!r.doc?.food_needs_reissue)note($('#cd-msg'),'이전 확정서에 최신 식음료·수납 상세 기록이 없습니다. 저장·다운로드하면 선택한 구성과 금액을 넣어 다시 발급합니다.');
       var off=bk.status==='cancelled'; ['#cd-save','#cd-pdf','#cd-png','#cd-share','#cd-link','#cd-text'].forEach(function(s){ $(s).disabled=off; });
       if(off) note($('#cd-msg'), '취소된 예약은 확정서를 발급할 수 없습니다.');

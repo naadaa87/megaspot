@@ -119,7 +119,7 @@ async function changeMealTime(env,{type,ref,kind,booking,inquiry,data,order,valu
  const liveBuffet=kind==='catering'&&!foodOnly&&included>0;
  const wasIssued=await env.DB.prepare("SELECT 1 AS issued FROM bookings WHERE "+bookingTarget+" AND json_extract(confirm_doc,'$.issued_at') IS NOT NULL LIMIT 1").bind(targetRef).first();
  const doc=liveBuffet?buffetDocumentSql(nextValue,included,time):{
-  sql:foodOnly?"CASE WHEN json_extract(confirm_doc,'$.issued_at') IS NOT NULL THEN json_set(confirm_doc,'$.food_needs_reissue',1) ELSE confirm_doc END":'NULL',
+  sql:"CASE WHEN json_extract(confirm_doc,'$.issued_at') IS NOT NULL THEN json_set(confirm_doc,'$.food_needs_reissue',1) ELSE confirm_doc END",
   args:[]
  };
  statements.push(env.DB.prepare('UPDATE bookings SET confirm_doc='+doc.sql+',updated_at=? WHERE '+bookingTarget+' AND '+guard)

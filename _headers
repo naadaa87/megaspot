@@ -20,6 +20,7 @@
 /confirm/*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
+  Cache-Control: no-store
 
 /my-booking/*
   X-Robots-Tag: noindex, nofollow, noarchive

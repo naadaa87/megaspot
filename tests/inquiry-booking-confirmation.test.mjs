@@ -39,3 +39,50 @@ test('확정서 화면을 열어 둔 상태에서 문의 조건이 바뀌면 발
  await f.api('inquiries/MS-TEST','PATCH',{...input,options:{manager:{count:3,hours:5},banner:true},purpose:'seminar',amount_mode:'keep'});
  await assert.rejects(ui.ctx.cdSave(),/최신 내용을 반영/);assert.equal(puts,0);assert.match(values.event,/세미나/);assert.ok(values.items.includes('현장 매니저 3명 × 5시간'));assert.ok(values.items.includes('현수막'));assert.ok(!values.items.includes('뒷정리·청소'));assert.equal(values.amount,900000);
 });
+
+test('확정서 발급 도중 시작 시간이 바뀌면 이전 시간으로 고객 링크를 갱신하지 않는다', async t => {
+ const f = fixture({booking:true});
+ t.after(() => f.db.close());
+ const {reception} = await f.api('inquiries/MS-TEST', 'PATCH', {
+  reception:{course:'cf-light', people:50, format:'table', meal_time:'18:00'}
+ });
+ const path = 'bookings/BK-TEST/confirm-doc';
+ const initial = await f.api(path);
+ const issued = await f.api(path, 'PUT', {doc:{show_amount:false,note:'맞춤 행사 안내'},reception_revision:initial.inquiry.reception_revision});
+ const before = await f.api(path);
+ const servicePath = 'reservation-services/booking/BK-TEST/reception';
+ const service = await f.api(servicePath);
+ const prepare = f.env.DB.prepare;
+ let intervened = false;
+ f.env.DB.prepare = function(sql) {
+  const statement = prepare(sql);
+  if (!intervened && sql.startsWith('UPDATE bookings AS b SET confirm_doc=')) {
+   const run = statement.run.bind(statement);
+   statement.run = async function() {
+    intervened = true;
+    await f.api(servicePath,'PUT',{meal_time:'18:30',expected_revision:service.revision});
+    return run();
+   };
+  }
+  return statement;
+ };
+ const settings = {
+  doc:issued.doc,
+  conditions_revision:before.conditions_revision,
+  reception_revision:before.inquiry.reception_revision,
+  settlement_revision:before.settlement.revision
+ };
+ await f.api(path,'PUT',settings,409);
+ assert.equal(intervened,true);
+ const latest = await f.api(path);
+ assert.equal(latest.preview.reception.meal_time,'18:30');
+ assert.equal(latest.reception.total,reception.total);
+ assert.equal((await customer(f,'BK-TEST',before.token)).status,404);
+ const reissued = await f.api(path,'PUT',{doc:latest.doc,reception_revision:latest.inquiry.reception_revision});
+ assert.equal(reissued.link,issued.link);
+ const reopened = await customer(f,'BK-TEST',before.token);
+ assert.equal(reopened.status,200);
+ assert.equal(reopened.doc.reception.meal_time,'18:30');
+ assert.equal(reopened.doc.show_amount,false);
+ assert.equal(reopened.doc.note,'맞춤 행사 안내');
+});

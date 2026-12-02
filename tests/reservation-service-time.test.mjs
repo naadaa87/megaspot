@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DAY,fixture,quoteInput} from './helpers/admin-fixture.mjs';
+import {onRequestGet as publicConfirmation} from '../functions/api/confirm.js';
 
 const configs={
  catering:{course:'classic',people:60,fee:135000,status:'pending',meal_time:'17:00'},
@@ -12,6 +13,7 @@ const reservationPath='reservations?from='+DAY+'&to='+DAY;
 const servicePath=(kind,type='booking',ref='BK-TEST')=>'reservation-services/'+type+'/'+ref+'/'+kind;
 const docPath=code=>'bookings/'+code+'/confirm-doc';
 const receiptAmount=155000;
+const confirmationSettings={show_amount:false,note:'기존 안내 메모',time_note:'사전 협의 안내',items:['기존 추가 안내']};
 function setup(t,booking=true){
  const f=fixture({booking});
  t.after(()=>f.db.close());
@@ -58,6 +60,46 @@ async function saveTime(f,path,meal_time){
  return f.api(path,'PUT',{meal_time,expected_revision:current.revision});
 }
 
+async function readPublicConfirmation(f,link){
+ const url=new URL(link);
+ url.pathname='/api/confirm';
+ const response=await publicConfirmation({env:f.env,request:new Request(url)});
+ assert.equal(response.headers.get('cache-control'),'no-store');
+ return {status:response.status,...await response.json()};
+}
+
+function assertPublicServiceTime(publicResult,kind,mealTime){
+ assert.equal(publicResult.status,200);
+ const {doc}=publicResult;
+ const service=kind==='reception'?doc.reception:doc.food_services.find(row=>row.kind===kind);
+ assert.equal(service.meal_time,mealTime);
+ if(kind==='cocktail'){
+  assert.equal(service.subtotal,null);
+  assert.equal(service.bartender_fee,null);
+ }
+ assert.equal(doc.show_amount,false);
+ assert.equal(doc.amount,null);
+ assert.equal(doc.paid,null);
+ assert.equal(doc.settlement,null);
+ assert.equal(doc.note,confirmationSettings.note);
+ assert.equal(doc.time_note,confirmationSettings.time_note);
+ assert.deepEqual(doc.items,confirmationSettings.items);
+}
+
+async function reissueWithSameLink(f,path,before,link,kind,mealTime){
+ const edited=await f.api(path,'PUT',{
+  doc:before.doc,reception_revision:before.inquiry.reception_revision,
+  conditions_revision:before.conditions_revision,settlement_revision:before.settlement.revision
+ });
+ assert.equal(edited.link,link);
+ assert.equal(edited.doc.issued_at,before.doc.issued_at);
+ assert.equal(edited.doc.issue_no,before.doc.issue_no+1);
+ assert.equal(edited.doc.food_needs_reissue,undefined);
+ const originalUrl=await readPublicConfirmation(f,link);
+ assert.equal(originalUrl.k,new URL(link).searchParams.get('k'));
+ assertPublicServiceTime(originalUrl,kind,mealTime);
+}
+
 test('대관 예약의 세 식음료는 판매가와 원가를 올린 뒤 시간만 수정해도 합의 금액·수납·할인과 원본 견적을 유지한다',async t=>{
  const f=setup(t);
  const order=(await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config:configs.catering,meal_time:'17:00'})).item;
@@ -67,7 +109,9 @@ test('대관 예약의 세 식음료는 판매가와 원가를 올린 뒤 시간
  const amount=originalDetails.item.effective_amount;
  recordReceipt(f,'BK-TEST');
  const payment=(await f.api('bookings/BK-TEST/settlement')).settlement;
- await f.api(docPath('BK-TEST'),'PUT',{doc:{amount},reception_revision:originalDetails.item.data.reception_revision});
+ const issued=await f.api(docPath('BK-TEST'),'PUT',{doc:{...confirmationSettings,amount},reception_revision:originalDetails.item.data.reception_revision});
+ const link=issued.link;
+ assertPublicServiceTime(await readPublicConfirmation(f,link),'catering',configs.catering.meal_time);
  await raisePrices(f);
  const initial=await f.api(servicePath('catering'));
  assert.equal(initial.meal_time,'17:00');
@@ -76,7 +120,7 @@ test('대관 예약의 세 식음료는 판매가와 원가를 올린 뒤 시간
  await f.api(servicePath('catering'),'PUT',{meal_time:'19:30',status:'cancelled',expected_revision:initial.revision},400);
 
  let last=quote_no;
- for(const [kind,meal_time] of [['catering','19:30'],['reception','20:00'],['cocktail','']]){
+ for(const [kind,meal_time] of [['catering','19:30'],['reception','20:00'],['cocktail','18:30'],['cocktail','']]){
   const path=servicePath(kind), updated=await saveTime(f,path,meal_time);
   assert.notEqual(updated.quote_no,last);
   assert.equal(updated.meal_time,meal_time);
@@ -102,15 +146,22 @@ test('대관 예약의 세 식음료는 판매가와 원가를 올린 뒤 시간
   assert.equal(item.meal_time,meal_time);
   assert.equal(doc.settlement.net,receiptAmount);
   assert.equal(doc.settlement.balance,payment.balance);
+  assert.notEqual(doc.doc.issued_at,'');
+  assert.equal(doc.doc.show_amount,false);
+  assert.equal(doc.doc.note,confirmationSettings.note);
+  const originalUrl=await readPublicConfirmation(f,link);
   if(kind==='catering'){
    const savedOrder=(await f.api('catering/orders/'+order.ref)).item;
    assert.equal(savedOrder.meal_time,'19:30');
    assert.equal(savedOrder.total,order.total);
-   assert.equal(doc.doc.issued_at!=null,true);
+   assertPublicServiceTime(originalUrl,kind,meal_time);
+   assert.equal(doc.needs_reissue,false);
   }else{
-   assert.equal(doc.doc,null);
-   await f.api(docPath('BK-TEST'),'PUT',{doc:{amount},reception_revision:updated.revision});
+   assert.equal(doc.needs_reissue,true);
+   assert.equal(originalUrl.status,404);
+   assert.equal(originalUrl.code,'NEEDS_REISSUE');
   }
+  await reissueWithSameLink(f,docPath('BK-TEST'),doc,link,kind,meal_time);
   const repeated=await f.api(path,'PUT',{meal_time,expected_revision:updated.revision});
   assert.equal(repeated.unchanged,true);
   assert.equal(repeated.revision,updated.revision);
@@ -132,7 +183,9 @@ test('식음료 단독 예약의 시간 변경은 적용 견적만 개정하고 
  const order=(await f.api('catering/orders','POST',{inquiry_ref:ref,config:configs.catering,meal_time:'17:00',status:'confirmed'})).item;
  const before=await f.api('inquiries/'+ref),old=before.quotes[0];
  recordReceipt(f,code);
- await f.api(docPath(code),'PUT',{doc:{amount:total}});
+ const issued=await f.api(docPath(code),'PUT',{doc:{...confirmationSettings,amount:total}});
+ const link=issued.link;
+ assertPublicServiceTime(await readPublicConfirmation(f,link),'catering',configs.catering.meal_time);
  await raisePrices(f);
  const status=await f.api(servicePath('catering','booking',code));
  assert.equal(status.can_edit_status,false);
@@ -157,6 +210,12 @@ test('식음료 단독 예약의 시간 변경은 적용 견적만 개정하고 
   assert.equal(doc.booking.amount,total);
   const item=kind==='reception'?doc.preview.reception:doc.preview.food_services.find(row=>row.kind===kind);
   assert.equal(item.meal_time,meal_time);
+  assert.equal(doc.doc.show_amount,false);
+  assert.equal(doc.doc.note,confirmationSettings.note);
+  const originalUrl=await readPublicConfirmation(f,link);
+  assert.equal(originalUrl.status,404);
+  assert.equal(originalUrl.code,'NEEDS_REISSUE');
+  await reissueWithSameLink(f,docPath(code),doc,link,kind,meal_time);
   quoteNo=quote.quote_no;
  }
  const orderAfter=(await f.api('catering/orders/'+order.ref)).item;

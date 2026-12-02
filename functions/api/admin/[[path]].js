@@ -1180,9 +1180,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const ord = await cateringOrderFor(env,row.inquiry_ref||'',code),foodData=await confirmationFoodData(env,row,ord);
       if (method === 'GET') {
         const idata = foodData;
-        // Full saved buffet configuration is also available for direct bookings.
-           // 출장뷔페 진행 건 (문의 없이 등록한 예약도)
-        const cat = idata.catering || ord || null;
+        const cat = idata.catering || (row.space_id===FOOD_SPACE?null:ord);
         const settlement=await settlementFor(env,code),pref=await env.DB.prepare('SELECT show_amount FROM booking_reconfirmations WHERE booking_code=? ORDER BY id DESC LIMIT 1').bind(code).first();
         const inq = { ref: row.inquiry_ref || '', name: idata.name || '', org: idata.org || '', purpose: idata.purpose || '', options: idata.options || {}, reception_revision:receptionRevision(idata), catering: cat, cocktail:idata.cocktail||null, reception: idata.reception || null, included_reception_amount: idata.included_reception_amount || 0,included_cocktail_amount:idata.included_cocktail_amount||0, t_start: idata.t_start || '', t_end: idata.t_end || '', start_h: idata.start_h ?? null, end_h: idata.end_h ?? null };
         const doc = withBuffetSettlement(parseDoc(row.confirm_doc),settlement), currentReception = receptionDocument(idata, row.effective_amount), currentFoods=foodDocuments({...idata,catering:cat},row.effective_amount);
@@ -1191,7 +1189,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const previewDoc = {...(doc||{}),settlement:row.space_id===FOOD_SPACE||settlement.venue_reservation_fee>0||doc?.settlement?.venue_reservation_fee>0||!doc?.settlement?settlement:doc.settlement,
           reception:foodNeedsReissue||!doc||!Object.hasOwn(doc,'reception')?currentReception:doc.reception,
           food_services:foodNeedsReissue||!doc||!Object.hasOwn(doc,'food_services')?currentFoods:doc.food_services};
-        if(foodNeedsReissue) Object.assign(previewDoc,{customer:row.customer_name,amount:row.effective_amount,
+        if(foodNeedsReissue) Object.assign(previewDoc,{...(row.space_id===FOOD_SPACE?{customer:row.customer_name}:{}),amount:row.effective_amount,
           paid:settlement.net,pay_status:settlement.status,issued_at:''});
         if(needs_reissue)previewDoc.items=stripFoodItems(withoutReceptionItems(previewDoc.items||[]));
         return json({ ok: true, conditions_revision:confirmationConditions(row,idata), settlement, document_preferences:pref?{show_amount:!!pref.show_amount}:null, needs_reissue, reception:currentReception, food_services:currentFoods, booking: { code, space_id: row.space_id, name: row.customer_name, phone: row.phone, date: row.date, slot: row.slot, headcount: row.headcount, status: row.status, amount: row.effective_amount, start_h: row.start_h, end_h: row.end_h, order_status: row.order_status || '', paid_amount:settlement.net, ...(row.space_id===FOOD_SPACE ? {food_event:foodEvent(row.idata)?.food_event} : {}) },
@@ -1211,12 +1209,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
         doc.reception = receptionDocument(currentData,doc.amount);doc.food_services=foodDocuments(currentData,doc.amount);
         if(doc.food_services.length)doc.items=stripFoodItems(doc.items);
         if(doc.reception)doc.items=withoutReceptionItems(doc.items);
-        const foodOnly=row.space_id===FOOD_SPACE;
-        const foodGuard=foodOnly?` AND status=? AND confirm_doc IS ? AND updated_at IS ?
-          AND EXISTS(SELECT 1 FROM inquiries WHERE ref=b.inquiry_ref AND data=?) AND ${settlementRevisionSql()}=?`:'';
-        const updated=await env.DB.prepare('UPDATE bookings AS b SET confirm_doc=?,updated_at=? WHERE booking_code=?'+foodGuard)
-          .bind(JSON.stringify(doc),t,code,...(foodOnly?[row.status,row.confirm_doc,row.updated_at,row.idata,settlement.revision]:[])).run();
-        if(foodOnly&&!Number(updated.meta?.changes??updated.changes))return err('예약이나 수납 내역이 변경됐습니다. 최신 정보를 다시 열어 주세요.',409,'CONDITIONS_CHANGED');
+        // Keep concurrent changes from publishing a document built from an older reservation.
+        const guard=` AND status=? AND confirm_doc IS ? AND updated_at IS ?
+          AND (SELECT data FROM inquiries WHERE ref=b.inquiry_ref) IS ?
+          AND (COALESCE(b.inquiry_ref,'')<>'' OR COALESCE((SELECT CAST(value AS INTEGER) FROM settings WHERE key=?),0)=?)
+          AND ${settlementRevisionSql()}=?`;
+        const updated=await env.DB.prepare('UPDATE bookings AS b SET confirm_doc=?,updated_at=? WHERE booking_code=?'+guard)
+          .bind(JSON.stringify(doc),t,code,row.status,row.confirm_doc,row.updated_at,row.idata,'food_revision:'+code,receptionRevision(currentData),settlement.revision).run();
+        if(!Number(updated.meta?.changes??updated.changes))return err('예약이나 수납 내역이 변경됐습니다. 최신 정보를 다시 열어 주세요.',409,'CONDITIONS_CHANGED');
         await log(env, prev.issued_at ? 'booking.confirm_doc.updated' : 'booking.confirm_doc.issued', code, 'admin', { issue_no: doc.issue_no });
         return json({ ok: true, doc, preview: publicDoc(row, doc), link });
       }
