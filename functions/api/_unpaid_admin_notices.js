@@ -1,4 +1,4 @@
-import {mobilePhone} from './_contacts.js';
+import {depositIntakeRecipients} from './_deposit_intake.js';
 import {refundBooking,initialDepositAmount} from './_deposit_refunds.js';
 import {SPACES,now} from './_lib.js';
 import {dayAt,paymentSchedule,shiftDay} from './_booking_payment_schedule.js';
@@ -9,12 +9,7 @@ export const unpaidAdminTitles={
  deposit_unpaid_admin:'보증금 미납 확인'
 };
 
-export async function unpaidAdminPhones(env){
- const {results}=await env.DB.prepare(`SELECT j.value AS phone FROM settings s,
-  json_each(CASE WHEN json_valid(s.value) THEN s.value ELSE '{}' END,'$.phones') j
-  WHERE s.key='parking_admin_alerts'`).all();
- return [...new Set((results||[]).map(row=>mobilePhone(row.phone)).filter(Boolean))];
-}
+export const unpaidAdminPhones=depositIntakeRecipients;
 
 async function depositAmountUnpaid(env,code){
  const b=await refundBooking(env,code);

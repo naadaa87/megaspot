@@ -125,3 +125,14 @@ test('입점 호스트 알림은 정해진 머리말·호스트센터 주소로 
  await f.send(valid);assert.equal(f.calls.length,1,'같은 요청 ID는 다시 보내지 않음');
  assert.equal((await send({receiver:'01011112222',msg:msg.replace('#b=HB-2611-ABCD','')})).status,200,'주소 뒤 위치 표시는 없어도 됨');
 });
+
+test('환급 계좌 접수 문자는 허용된 담당자에게 고정된 내부 안내로만 전송한다',async t=>{
+ const f=fixture(t);
+ f.env.ALIGO_PARKING_ADMIN_RECEIVERS='01011112222';
+ const {DEPOSIT_INTAKE_MESSAGE}=await import('../functions/api/_deposit_intake.js');
+ const send=(receiver,msg)=>f.send(f.input({path:'transaction/admin/send',data:{receiver,msg}}));
+ assert.equal((await send('01099999999',DEPOSIT_INTAKE_MESSAGE)).status,400);
+ assert.equal((await send('01011112222',DEPOSIT_INTAKE_MESSAGE+'\n고객명')).status,400);
+ assert.equal((await send('01011112222',DEPOSIT_INTAKE_MESSAGE)).status,200);
+ assert.equal(f.calls.length,1);
+});

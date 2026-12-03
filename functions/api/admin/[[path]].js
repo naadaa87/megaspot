@@ -53,7 +53,7 @@ import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, wi
 import { inquiryAmountSql, bookingAmountSql, amountOverrideSql } from '../_amounts.js';
 import {F,foodExtras,updateFood,syncFoodInput,cocktailAdmin,stripFoodItems,confirmationFoodData,foodDocuments} from '../_food_services.js';
 import { receptionAdmin, receptionExtra, receptionDocument, receptionChanged, withoutReceptionItems, receptionRevision, syncReceptionInput, receptionConflict } from '../_reception.js';
-import { batch, bookingClashes, conflictResponse, linkedBookingChanges, bookingStatusStatements } from '../_admin_booking.js';
+import { depositPaidStatements, batch, bookingClashes, conflictResponse, linkedBookingChanges, bookingStatusStatements } from '../_admin_booking.js';
 import { guideAdmin, confirmedGuide, guideSummary, guideInquiryChecks } from '../_guide_messages.js';
 import { platformAdmin, platformCounts } from '../_platform_admin.js';   // 입점·공간 등록·광고 신청, 등록 공간, 모임, 배너 광고
 import { visitsAdmin, createVisit, visitsForInquiry, visitCounts, timeOk } from '../_visits.js';   // 현장답사 일정
@@ -272,21 +272,6 @@ function rememberPreviousEstimate(updated,previous,nextText){
   if(previous.source!=='admin'&&!previous.estimate_admin)return; // customer originals are kept separately
   const text=str(previous.estimate,3000),total=amountOk(previous.total);
   if(text||total!==null)updated.estimate_before_requote={text,total};
-}
-
-// Keep the outer writes free of conflict clauses so SQLite honors the outbox trigger's INSERT OR IGNORE.
-function depositPaidStatements(env, { ref, code, paid, at }) {
-  if (ref) {
-    const value = paid ? 'true' : 'false';
-    return [
-      env.DB.prepare("UPDATE inquiry_checks SET checks=json_set(checks,'$.guarantee_paid',json(?)), updated_at=? WHERE ref=?").bind(value, at, ref),
-      env.DB.prepare("INSERT INTO inquiry_checks(ref,checks,updated_at) SELECT ?,json_object('guarantee_paid',json(?)),? WHERE NOT EXISTS (SELECT 1 FROM inquiry_checks WHERE ref=?)").bind(ref, value, at, ref)
-    ];
-  }
-  return [
-    env.DB.prepare('UPDATE booking_deposit_checks SET paid=?, updated_at=? WHERE booking_code=?').bind(Number(paid), at, code),
-    env.DB.prepare('INSERT INTO booking_deposit_checks(booking_code,paid,updated_at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM booking_deposit_checks WHERE booking_code=?)').bind(code, Number(paid), at, code)
-  ];
 }
 
 export async function onRequest({ request, env, params, waitUntil }) {

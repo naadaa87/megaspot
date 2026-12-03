@@ -13,7 +13,7 @@ function setup(t,{space='megaspot-gundae',issued=true,showAmount=true,deposit=23
   const response=await customer({env:f.env,params:{path:[path.split('?')[0]]},request:new Request('https://local.test/api/booking-portal/'+path,{method,headers:{origin,Authorization:'Bearer '+key,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})})});
   return {status:response.status,headers:response.headers,json:await response.json()};
  };
- const input=(extra={})=>({bank:'081',account:'001234567890',account_confirm:'001234567890',holder:'가상 예금주',agree:true,consent_version:CONSENT_VERSION,version:0,...extra});
+ const input=(extra={})=>({depositor:'가상 입금자',transferred:true,bank:'081',account:'001234567890',account_confirm:'001234567890',holder:'가상 예금주',agree:true,consent_version:CONSENT_VERSION,version:0,...extra});
  const ready=async()=>{if(issued)f.db.prepare("INSERT INTO orders(oid,product_id,title,event_date,price,buyer_name,buyer_phone,data,status,booking_code,test,created_at) VALUES('PORTAL-FIXTURE','fixture','가상 공간',?,500000,'검증 고객','01012345678','{}','paid','BK-TEST',0,'now')").run(DAY);if(issued)await f.api('bookings/BK-TEST/confirm-doc','PUT',{doc:{amount:500000,deposit,show_amount:showAmount,pay_status:'paid'}});return issue();};
  return {...f,issue,call,input,ready,token:()=>token,network:()=>network};
 }
@@ -60,7 +60,8 @@ test('계좌 등록은 기존 검증·동의·암호화·마스킹·버전을 �
  const r=await f.call('account',{method:'POST',body:f.input()});assert.equal(r.status,200);assert.equal(r.json.item.account_mask,'•••• 7890');assert.equal((await f.call()).json.deposit.account.registered,true);
  const row=f.db.prepare("SELECT * FROM booking_refunds WHERE booking_code='BK-TEST'").get();assert.ok(!JSON.stringify(row).includes('001234567890'));assert.ok(!JSON.stringify(row).includes('가상 예금주'));
  const response=JSON.stringify((await f.call()).json)+JSON.stringify(r.json);for(const s of ['001234567890','가상 예금주','link_cipher','token_hash'])assert.ok(!response.includes(s));
- assert.equal((await f.call('account',{method:'POST',body:f.input()})).status,409);assert.equal(f.network(),0);
+ assert.equal((await f.call('account',{method:'POST',body:f.input()})).status,200);
+ assert.equal((await f.call('account',{method:'POST',body:f.input({depositor:'다른 입금자'})})).status,409);assert.equal(f.network(),0);
 });
 test('링크 재발급은 이전 통합 링크만 폐기하고 계좌·기존 계좌 링크를 유지한다',async t=>{
  const f=setup(t);const first=await f.ready(),old=f.token();await f.call('account',{method:'POST',body:f.input()});const refundBefore=f.db.prepare('SELECT token_hash,account_cipher FROM booking_refunds').get();

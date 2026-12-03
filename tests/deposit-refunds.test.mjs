@@ -5,7 +5,7 @@ import {refundDate,eventTime,cleanAccount,seal,unseal,CONSENT_VERSION,purgeAccou
 const PATH='deposit-refunds/bookings/BK-TEST';
 function setup(t){
  const f=fixture({booking:true,date:'2026-11-01'});t.after(()=>f.db.close());f.env.DEPOSIT_ACCOUNT_KEY='12'.repeat(32);t.mock.method(Date,'now',()=>Date.parse('2026-11-03T14:00:00+09:00'));
- let token;const input=(extra={})=>({bank:'081',account:'001234567890',account_confirm:'001234567890',holder:'홍길동',agree:true,consent_version:CONSENT_VERSION,version:0,...extra});
+ let token;const input=(extra={})=>({depositor:'가상 입금자',transferred:true,bank:'081',account:'001234567890',account_confirm:'001234567890',holder:'홍길동',agree:true,consent_version:CONSENT_VERSION,version:0,...extra});
  async function call(method='GET',body,key=token,origin='https://megaspot-guide.pages.dev'){
   return customer({env:f.env,params:{path:['customer']},request:new Request('https://local.test/api/deposit-refunds/customer',{method,headers:{origin,'CF-Connecting-IP':'127.0.0.1','content-type':'application/json',...(key?{authorization:'Bearer '+key}:{})},...(body?{body:JSON.stringify(body)}:{})})});
  }
@@ -22,8 +22,8 @@ test('다음 주 수요일 계산은 이용 종료일·자정·익일·연말 �
  assert.equal(eventTime({date:'2026-11-01',slot:'pkg-allnight'}).end_date,'2026-11-02');assert.equal(refundDate({date:'2026-11-01'}),null);
 });
 test('형식·동의·확인 계좌·은행 코드·금액 변조 검증',()=>{
- const valid={bank:'081',account:'00123456789',account_confirm:'00123456789',holder:'주식회사 테스트',agree:true,consent_version:CONSENT_VERSION,version:0};assert.equal(cleanAccount(valid).account,valid.account);
- for(const d of [{bank:'__proto__'},{account:'123abc45678'},{agree:'true'},{holder:'<script>'},{account_confirm:'999999999'},{version:'0'},{consent_version:'old'}])assert.ok(cleanAccount({...valid,...d}).error);
+ const valid={depositor:'가상 입금자',transferred:true,bank:'081',account:'00123456789',account_confirm:'00123456789',holder:'주식회사 테스트',agree:true,consent_version:CONSENT_VERSION,version:0};assert.equal(cleanAccount(valid).account,valid.account);
+ for(const d of [{bank:'__proto__'},{account:'123abc45678'},{agree:'true'},{holder:'<script>'},{account_confirm:'999999999'},{version:'0'},{consent_version:'old'},{depositor:' '},{transferred:false}])assert.ok(cleanAccount({...valid,...d}).error);
 });
 test('관리자 인증·동일 출처·암호화 미설정·시간 미정·취소 예약 차단',async t=>{
  const f=setup(t);const response=await f.handle(new Request('https://local.test/api/admin/deposit-refunds'));assert.equal(response.status,401);
@@ -38,7 +38,7 @@ test('전용 토큰만 허용·CORS 제한·응답 마스킹·계좌 원문 암�
  await f.register();const row=f.db.prepare('SELECT * FROM booking_refunds').get();assert.ok(!row.account_cipher.includes('001234567890'));assert.ok(!JSON.stringify(row).includes('홍길동'));assert.ok(!JSON.stringify(row).includes(f.token()));
  const data=await(await f.call()).json();assert.equal(data.item.account_mask,'•••• 7890');for(const s of ['001234567890','홍길동','account_cipher','token_hash'])assert.ok(!JSON.stringify(data).includes(s));
  const rv=await f.api(PATH+'/reveal','POST',{revision:(await f.item()).revision});assert.equal(rv.account.account,'001234567890');assert.equal(rv.account.holder,'홍길동');
- assert.equal((await f.call('POST',f.input())).status,409);await f.register({version:1,account:'009876543210',account_confirm:'009876543210'});assert.equal((await f.item()).account_version,2);
+ assert.equal((await f.call('POST',f.input({holder:'다른 예금주'}))).status,409);await f.register({version:1,account:'009876543210',account_confirm:'009876543210'});assert.equal((await f.item()).account_version,2);
  const logs=JSON.stringify(f.db.prepare('SELECT detail FROM event_log').all());assert.ok(!logs.includes('001234567890'));assert.ok(!logs.includes(f.token()));
 });
 test('암호문은 다른 예약·용도에 재사용 불가',async t=>{const f=setup(t),c=await seal(f.env,'BK-TEST','account',{value:'secret'});assert.deepEqual(await unseal(f.env,'BK-TEST','account',c),{value:'secret'});await assert.rejects(()=>unseal(f.env,'BK-OTHER','account',c));await assert.rejects(()=>unseal(f.env,'BK-TEST','link',c));});
@@ -124,4 +124,61 @@ test('로그인 만료·담당자 변경 후 은행 결과 대조를 거쳐 잠�
  await f.api(PATH+'/resume','POST',{revision:b.revision,reason:'은행 결과 확인',operator:'다음 담당자'},400);
  const r=await f.handle(new Request('https://local.test/api/admin/'+PATH+'/resume',{method:'POST',headers:{origin:'https://local.test','x-admin-key':f.env.ADMIN_KEY,cookie:'ms_admin=next-session'},body:JSON.stringify({revision:b.revision,reason:'은행 송금 성공 대조 완료',operator:'다음 담당자',confirm_reconciled:true})}));assert.equal(r.status,200);assert.equal((await f.item()).state,'processing');assert.equal((await f.call('POST',f.input({version:1}))).status,409);
  b=await f.item();const complete=await f.handle(new Request('https://local.test/api/admin/'+PATH+'/complete',{method:'POST',headers:{origin:'https://local.test','x-admin-key':f.env.ADMIN_KEY,cookie:'ms_admin=next-session'},body:JSON.stringify({revision:b.revision,paid_amount:150000,confirm_payee:true,confirm_transfer:true})}));assert.equal(complete.status,200);
+});
+
+test('입금자명 접수는 예약과 연결하고 고객 응답·로그에는 노출하지 않으며 담당자 알림만 한 번 등록한다',async t=>{
+ const f=setup(t);await f.link();
+ f.db.prepare("INSERT INTO settings(key,value,updated_at) VALUES('parking_admin_alerts',?,datetime('now'))").run(JSON.stringify({phones:['010-1234-9999','01012349999']}));
+ const [a,b]=await Promise.all([f.call('POST',f.input()),f.call('POST',f.input())]);
+ assert.ok([a.status,b.status].includes(200));
+ assert.equal((await f.register()).item.deposit_paid,false);
+ const intake=f.db.prepare('SELECT * FROM deposit_intake').get(),staff=f.db.prepare("SELECT * FROM transaction_notifications WHERE kind='deposit_intake_admin'").all();
+ assert.equal(staff.length,1);assert.equal(staff[0].audience,'admin');assert.equal(staff[0].receiver,'01012349999');
+ assert.ok(!JSON.stringify(intake).includes('가상 입금자'));
+ assert.ok(!(await (await f.call()).text()).includes('가상 입금자'));
+ assert.ok(!JSON.stringify(f.db.prepare('SELECT detail FROM event_log').all()).includes('가상 입금자'));
+ const query=await f.api('deposit-refunds/intake','POST',{q:'가상입금자'});
+ assert.equal(query.pending,1);
+ assert.equal(query.items[0].depositor,'가상 입금자');
+ for(const secret of ['001234567890','홍길동','payer_cipher','payer_lookup'])assert.ok(!JSON.stringify(query).includes(secret));
+ const v=await f.item(),review=PATH+'/intake-review';
+ await f.api(review,'POST',{action:'mismatch',reason:'amount',revision:v.revision,account_version:v.account_version});
+ assert.equal((await f.api('deposit-refunds/intake','POST',{status:'mismatch'})).items[0].mismatch_code,'amount');
+ await f.register({version:1,depositor:'새 입금자'});
+ assert.equal((await f.api('deposit-refunds/intake','POST',{})).items[0].depositor,'새 입금자');
+ assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM transaction_notifications WHERE kind='deposit_intake_admin'").get().n,1);
+ await f.api(review,'POST',{action:'confirm',received:150000,bank_confirmed:true,revision:v.revision,account_version:v.account_version},409);
+ const current=await f.item();
+ await f.api(review,'POST',{action:'confirm',received:149000,bank_confirmed:true,revision:current.revision,account_version:current.account_version},400);
+ await f.api(review,'POST',{action:'confirm',received:150000,bank_confirmed:true,revision:current.revision,account_version:current.account_version});
+ assert.equal((await f.item()).paid,true);
+ assert.equal((await f.api('deposit-refunds/intake')).pending,0);
+ assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM deposit_notifications WHERE kind='account' AND status='queued'").get().n,0);
+});
+
+test('은행 거래 대조는 후보만 제공하고 검증한 거래번호를 한 번만 연결한다',async t=>{
+ const f=setup(t);await f.link();await f.register();
+ const row={name:'가상입금자',at:'2026-11-03 13:00:00',amount:150000,ref:'BANK-TXN-100'};
+ const preview=(rows,status=200)=>f.api('deposit-refunds/intake/bank-preview','POST',{blank_account:true,rows},status);
+ assert.equal((await preview([row,row])).items[0].status,'ambiguous');
+ assert.equal((await preview([{...row,ref:''}])).items[0].status,'no_reference');
+ const result=(await preview([row])).items[0];
+ assert.equal(result.status,'candidate');assert.equal(result.match.code,'BK-TEST');
+ assert.equal((await f.item()).paid,false);
+ assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM deposit_bank_matches').get().n,0);
+ const v=await f.item(),form={action:'confirm',received:150000,bank_confirmed:true,revision:v.revision,account_version:v.account_version};
+ await f.api(PATH+'/intake-review','POST',{...form,evidence:result.evidence+'bad'},409);
+ await f.api(PATH+'/intake-review','POST',{...form,evidence:result.evidence});
+ const match=f.db.prepare('SELECT * FROM deposit_bank_matches').get();
+ assert.ok(!JSON.stringify(match).includes(row.ref));assert.equal(match.booking_code,'BK-TEST');
+ assert.equal((await preview([row])).items[0].status,'used');
+ assert.equal((await f.item()).paid,true);
+});
+
+test('한 문의에 예약이 여러 개면 단일 접수로 입금 확인을 바꾸지 않는다',async t=>{
+ const f=setup(t);await f.link();await f.register();
+ f.db.prepare("INSERT INTO bookings(booking_code,space_id,inquiry_ref,customer_name,phone,phone_last4,date,status,start_h,end_h,created_at) VALUES('BK-OTHER','megaspot-gundae','MS-TEST','다른 예약','01000001111','1111','2026-11-02','confirmed',10,17,datetime('now'))").run();
+ const v=await f.item();
+ await f.api(PATH+'/intake-review','POST',{action:'confirm',received:150000,bank_confirmed:true,revision:v.revision,account_version:v.account_version},409);
+ assert.equal((await f.item()).paid,false);
 });

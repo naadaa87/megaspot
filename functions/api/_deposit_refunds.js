@@ -1,8 +1,10 @@
 // Deposit accounts never enter static assets, query strings, or event-log detail.
+import {depositPaidStatements} from './_admin_booking.js';
 import {purgeEnabled} from './_retention.js';
 import {json,err,readJson,now,str,isDate,sha256,randomToken,SPACES,kstToday,getCookie,log} from './_lib.js';
 import {depositPayappAccounts,saveDepositMethod} from './_deposit_payment_methods.js';
-export const CONSENT_VERSION='deposit-refund-20261124-v2';   // 2026-11-24 보유기간 문구 변경(삭제 요청 시까지 보관)
+import {DEPOSIT_INTAKE_NOTICE,INTAKE_MISMATCH,bankReferenceLookup,depositIntakeRecipients,payerLookup,payerName} from './_deposit_intake.js';
+export const CONSENT_VERSION='deposit-refund-20261203-v3';
 export const RETENTION_DAYS=30;
 export const BANKS=[['004','KB국민은행'],['088','신한은행'],['020','우리은행'],['081','하나은행'],['011','NH농협은행'],['012','지역농축협'],['003','IBK기업은행'],['023','SC제일은행'],['027','한국씨티은행'],['090','카카오뱅크'],['089','케이뱅크'],['092','토스뱅크'],['002','KDB산업은행'],['007','Sh수협은행'],['045','새마을금고'],['048','신협'],['071','우체국'],['031','iM뱅크'],['032','부산은행'],['039','경남은행'],['034','광주은행'],['037','전북은행'],['035','제주은행'],['064','산림조합'],['050','저축은행']];
 const GUIDE='https://megaspot.kr/arrival/space1/';
@@ -35,12 +37,21 @@ const SELECT=`SELECT b.*,dm.method AS deposit_method,dm.merchant_userid AS depos
  FROM bookings b LEFT JOIN booking_refunds r ON r.booking_code=b.booking_code LEFT JOIN inquiry_checks ic ON ic.ref=b.inquiry_ref LEFT JOIN booking_deposit_checks dc ON dc.booking_code=b.booking_code LEFT JOIN booking_deposit_methods dm ON dm.booking_code=b.booking_code`;
 const one=(env,code)=>env.DB.prepare(SELECT+' WHERE b.booking_code=?').bind(code).first();
 // 2026-11-24부터 기본은 보관(계좌 암호문을 지우지 않음) — CUSTOMER_DATA_PURGE='on' 일 때만 지웁니다.
-export async function purgeAccounts(env){if(!purgeEnabled(env))return {meta:{changes:0}};return env.DB.prepare("UPDATE booking_refunds SET account_cipher=NULL,account_mask=NULL,bank_code=NULL,link_cipher=NULL,token_hash=NULL,link_expires_at=NULL,purged_at=?,revision=revision+1 WHERE account_expires_at IS NOT NULL AND account_expires_at<=? AND purged_at IS NULL").bind(now(),Date.now()).run();}
+export async function purgeAccounts(env){
+ if(!purgeEnabled(env))return {meta:{changes:0}};
+ const cutoff=Date.now();
+ const clearPayers=env.DB.prepare(`UPDATE deposit_intake SET payer_cipher=NULL,payer_lookup=NULL WHERE payer_cipher IS NOT NULL
+  AND booking_code IN (SELECT booking_code FROM booking_refunds WHERE account_expires_at<=? OR purged_at IS NOT NULL)`).bind(cutoff);
+ const clearAccounts=env.DB.prepare("UPDATE booking_refunds SET account_cipher=NULL,account_mask=NULL,bank_code=NULL,link_cipher=NULL,token_hash=NULL,link_expires_at=NULL,purged_at=?,revision=revision+1 WHERE account_expires_at IS NOT NULL AND account_expires_at<=? AND purged_at IS NULL").bind(now(),cutoff);
+ if(typeof env.DB.batch==='function')return (await env.DB.batch([clearPayers,clearAccounts]))[1];
+ await clearPayers.run();
+ return clearAccounts.run();
+}
 function available(b){return b&&Object.hasOwn(SPACES,b.space_id)&&['confirmed','completed'].includes(b.status);}
 function publicItem(b,admin=false){
  const expired=b.account_expires_at&&b.account_expires_at<=Date.now();const exists=!!b.account_cipher&&!expired;
  const state=b.state||'pending',amount=b.deposit_amount??initialDepositAmount(b);
- const out={code:b.booking_code,date:b.date,space:SPACES[b.space_id]||b.space_id,refund_date:b.settled_refund_date||refundDate(b),state,registered:exists,account_mask:exists?b.account_mask:'',bank:exists?(BANKS.find(x=>x[0]===b.bank_code)?.[1]||''):'',account_version:b.account_version||0,submitted_at:b.submitted_at||null,account_updated_at:b.account_updated_at||null,editable:available(b)&&b.deposit_method!=='card'&&state==='pending'&&!b.legacy_returned&&!b.purged_at&&!expired,completed_at:b.completed_at||null,purged:!!b.purged_at||!!expired};
+ const out={deposit_paid:!!b.deposit_paid,code:b.booking_code,date:b.date,space:SPACES[b.space_id]||b.space_id,refund_date:b.settled_refund_date||refundDate(b),state,registered:exists,account_mask:exists?b.account_mask:'',bank:exists?(BANKS.find(x=>x[0]===b.bank_code)?.[1]||''):'',account_version:b.account_version||0,submitted_at:b.submitted_at||null,account_updated_at:b.account_updated_at||null,editable:available(b)&&b.deposit_method!=='card'&&state==='pending'&&!b.legacy_returned&&!b.purged_at&&!expired,completed_at:b.completed_at||null,purged:!!b.purged_at||!!expired};
  if(admin)Object.assign(out,{payment_method:b.deposit_method||'',card_cancellation_received:!!b.card_cancellation_received,name:b.customer_name,phone:b.phone,booking_status:b.status,inquiry_ref:b.inquiry_ref||'',paid:!!b.deposit_paid,legacy_returned:!!b.legacy_returned,amount,deduction:b.deduction||0,deduction_reason:b.deduction_reason||'',deduction_notified:!!b.deduction_notified,refund_amount:b.paid_amount??amount-(b.deduction||0),inspected:!!b.inspected,operator:b.operator||'',note:b.note||'',revision:b.revision??0,has_record:!!b.refund_code,claimed_at:b.claimed_at||null,can_resume:!!b.settlement_snapshot,account_expires_at:b.account_expires_at||null,ended:!!eventTime(b)&&eventTime(b).end<=Date.now()});
  else out.name=String(b.customer_name||'').slice(0,1)+'○'.repeat(Math.max(1,Math.min(3,String(b.customer_name||'').length-1)));
  return out;
@@ -69,6 +80,8 @@ export async function refundWorkItems(env, booking = '') {
 }
 export function cleanAccount(d){
  if(!d||typeof d!=='object'||Array.isArray(d)||d.agree!==true||d.consent_version!==CONSENT_VERSION)return {error:'개인정보 수집·이용 안내를 확인하고 동의해 주세요.'};
+ const depositor=payerName(d.depositor);
+ if(!depositor||d.transferred!==true)return {error:'실제 송금에 사용한 입금자명을 입력하고 이체 완료에 체크해 주세요.'};
  const bank=typeof d.bank==='string'&&BANKS.some(x=>x[0]===d.bank)?d.bank:'';
  const raw=typeof d.account==='string'?d.account:'';
  const account=raw.replace(/[ -]/g,'');
@@ -78,7 +91,7 @@ export function cleanAccount(d){
  if(!holder||holder.length>50||/[\p{Cc}<>]/u.test(holder))return {error:'예금주명을 50자 이내로 정확하게 입력해 주세요.'};
  if(d.account_confirm!==account)return {error:'확인용 계좌번호가 일치하지 않습니다.'};
  if(!Number.isSafeInteger(d.version)||d.version<0)return {error:'화면을 새로고침한 뒤 다시 등록해 주세요.'};
- return {bank,account,holder};
+ return {bank,account,holder,depositor};
 }
 async function actor(request){return sha256('deposit-operator:'+ (getCookie(request,'ms_admin')||request.headers.get('x-admin-key')||''));}
 function snapshot(b){return JSON.stringify({date:b.date,start_h:b.start_h,end_h:b.end_h,slot:b.slot,space:b.space_id,ref:b.inquiry_ref||'',phone:b.phone,status:b.status,paid:!!b.deposit_paid,returned:!!b.legacy_returned,amount:b.deposit_amount,deduction:b.deduction,account_version:b.account_version,due:refundDate(b)});}
@@ -89,9 +102,144 @@ async function initialize(env,b){
  return null;
 }
 const stale=()=>err('다른 화면에서 내용이 변경되었습니다. 새로고침 후 다시 확인해 주세요.',409,'STALE');
+
+const INTAKE_FROM=`FROM booking_refunds r JOIN bookings b ON b.booking_code=r.booking_code
+ LEFT JOIN deposit_intake di ON di.booking_code=b.booking_code
+ LEFT JOIN inquiry_checks ic ON ic.ref=b.inquiry_ref
+ LEFT JOIN booking_deposit_checks dc ON dc.booking_code=b.booking_code
+ LEFT JOIN booking_deposit_methods dm ON dm.booking_code=b.booking_code`;
+const INTAKE_PAID="(CASE WHEN b.inquiry_ref IS NOT NULL THEN COALESCE(json_extract(ic.checks,'$.guarantee_paid'),0) ELSE COALESCE(dc.paid,0) END)";
+const INTAKE_ACTIVE="b.status IN ('confirmed','completed') AND b.space_id IN ('megaspot-gundae','megaspot-gundae-2') AND r.state='pending' AND COALESCE(dm.method,'')<>'card' AND COALESCE(json_extract(ic.checks,'$.guarantee_returned'),0)=0";
+const INTAKE_WAITING=`${INTAKE_ACTIVE} AND ${INTAKE_PAID}=0`;
+
+async function intakeList(env,filters){
+ if(!filters){
+  const total=await env.DB.prepare(`SELECT COUNT(*) AS n ${INTAKE_FROM} WHERE r.submitted_at IS NOT NULL AND ${INTAKE_WAITING} AND di.mismatch_code IS NULL`).first();
+  return json({ok:true,pending:total?.n||0});
+ }
+ const filter=filters.status||'waiting',q=str(filters.q,100),page=Number(filters.page||1),size=40;
+ if(!Number.isSafeInteger(page)||page<1||page>10000)return err('페이지를 확인해 주세요.');
+ const byStatus={
+  waiting:`${INTAKE_WAITING} AND di.mismatch_code IS NULL`,
+  mismatch:`${INTAKE_WAITING} AND di.mismatch_code IS NOT NULL`,
+  paid:`${INTAKE_PAID}<>0 AND r.state<>'completed'`,
+  refunded:"(r.state='completed' OR COALESCE(json_extract(ic.checks,'$.guarantee_returned'),0)<>0)",
+  all:'1'
+ };
+ if(!Object.hasOwn(byStatus,filter))return err('입금 확인 상태를 확인해 주세요.');
+ const clauses=['r.submitted_at IS NOT NULL',byStatus[filter]],args=[];
+ if(q){
+  const name=payerName(q);
+  clauses.push("(instr(lower(b.customer_name),lower(?))>0 OR instr(upper(b.booking_code),upper(?))>0 OR (r.purged_at IS NULL AND r.account_expires_at>? AND di.payer_lookup=?))");
+  args.push(q,q,Date.now(),name&&keyReady(env)?await payerLookup(env,name):'');
+ }
+ const [{results},totals,recipients]=await Promise.all([
+  env.DB.prepare(`SELECT b.booking_code AS code,b.customer_name AS name,b.date,b.space_id,b.status,r.state,r.amount,r.operator,
+   r.submitted_at,COALESCE(di.updated_at,r.account_updated_at,r.submitted_at) AS latest_at,r.account_version,r.account_expires_at,
+   r.purged_at,di.payer_cipher,di.mismatch_code,di.reviewed_at,${INTAKE_PAID} AS paid,(${INTAKE_ACTIVE}) AS active,
+   COALESCE(json_extract(ic.checks,'$.guarantee_returned'),0) AS returned ${INTAKE_FROM}
+   WHERE ${clauses.join(' AND ')} ORDER BY latest_at DESC,b.booking_code DESC LIMIT ? OFFSET ?`).bind(...args,size+1,(page-1)*size).all(),
+  env.DB.prepare(`SELECT COUNT(*) AS n ${INTAKE_FROM} WHERE r.submitted_at IS NOT NULL AND ${INTAKE_WAITING} AND di.mismatch_code IS NULL`).first(),
+  depositIntakeRecipients(env)
+ ]);
+ const items=await Promise.all((results||[]).slice(0,size).map(async ({payer_cipher,account_expires_at,purged_at,space_id,...row})=>{
+  let depositor='';
+  if(payer_cipher&&!purged_at&&account_expires_at>Date.now()&&keyReady(env)){
+   try{depositor=await unseal(env,row.code,'depositor',payer_cipher);}catch{}
+  }
+  return {...row,space:SPACES[space_id]||space_id,depositor,payer_status:depositor?'registered':payer_cipher?'expired':'unavailable'};
+ }));
+ return json({ok:true,items,page,has_more:(results||[]).length>size,pending:totals?.n||0,staff_recipients:recipients.length});
+}
+
+
+async function bankPreview(env,request){
+ if(!keyReady(env))return err('입금 대조를 준비 중입니다.',503);
+ const d=await readJson(request,96*1024),rows=d.rows;
+ if(d.blank_account!==true||!Array.isArray(rows)||rows.length<1||rows.length>300)return err('블랭크 계좌 거래내역을 한 번에 300건 이하로 올려 주세요.');
+ const lines=[];
+ for(const [i,row] of rows.entries()){
+  const name=payerName(row?.name),at=String(row?.at||''),ref=String(row?.ref||'').trim();
+  if(!name||!money(row.amount)||row.amount<=0||!isDate(at.slice(0,10))||!/^20\d{2}-\d{2}-\d{2} (?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(at)||ref.length>80||/[\p{C}<>]/u.test(ref))return err((i+1)+'번째 입금 거래의 일시·입금자명·입금액을 확인해 주세요.');
+  lines.push({row:i+1,name,at,amount:row.amount,lookup:await payerLookup(env,name),bankKey:ref?await bankReferenceLookup(env,ref):''});
+ }
+ const options=new Map(),used=new Set(),keys=[...new Set(lines.map(row=>row.lookup))],refs=[...new Set(lines.map(row=>row.bankKey).filter(Boolean))];
+ for(let i=0;i<keys.length;i+=70){
+  const group=keys.slice(i,i+70);
+  const {results}=await env.DB.prepare(`SELECT b.booking_code AS code,b.customer_name AS name,b.date,r.revision,r.account_version,r.amount,di.payer_lookup ${INTAKE_FROM}
+   WHERE ${INTAKE_WAITING} AND r.account_expires_at>? AND r.purged_at IS NULL AND di.payer_lookup IN (${group.map(()=>'?').join(',')})`).bind(Date.now(),...group).all();
+  for(const booking of results||[]){
+   const key=booking.payer_lookup+':'+booking.amount;
+   if(!options.has(key))options.set(key,[]);
+   options.get(key).push(booking);
+  }
+ }
+ for(let i=0;i<refs.length;i+=70){
+  const group=refs.slice(i,i+70),{results}=await env.DB.prepare("SELECT bank_key FROM deposit_bank_matches WHERE bank_key IN ("+group.map(()=>'?').join(',')+")").bind(...group).all();
+  for(const row of results||[])used.add(row.bank_key);
+ }
+ const counts=new Map(),refCounts=new Map();
+ for(const line of lines){
+  const key=line.lookup+':'+line.amount;
+  counts.set(key,(counts.get(key)||0)+1);
+  if(line.bankKey)refCounts.set(line.bankKey,(refCounts.get(line.bankKey)||0)+1);
+ }
+ const items=await Promise.all(lines.map(async ({lookup,bankKey,...line})=>{
+  const key=lookup+':'+line.amount,choices=options.get(key)||[];
+  const ambiguous=choices.length>1||counts.get(key)>1||!!bankKey&&refCounts.get(bankKey)>1;
+  const status=used.has(bankKey)?'used':ambiguous?'ambiguous':choices.length===0?'unmatched':bankKey?'candidate':'no_reference';
+  const match=choices.length===1&&!ambiguous&&!used.has(bankKey)?choices[0]:null;
+  const evidence=status==='candidate'&&match?await seal(env,match.code,'bank-preview',{key:bankKey,amount:line.amount,at:line.at,revision:match.revision,version:match.account_version,expires:Date.now()+15*60000}):'';
+  return {...line,status,match:match?{code:match.code,name:match.name,date:match.date}:null,evidence};
+ }));
+ return json({ok:true,items});
+}
+
+async function intakeReview(env,b,d){
+ const code=b.booking_code,at=now(),reviewId=crypto.randomUUID(),confirm=d.action==='confirm';
+ if(!confirm&&!(d.action==='mismatch'&&Object.hasOwn(INTAKE_MISMATCH,d.reason)))return err('입금 대조 결과를 선택해 주세요.');
+ if(confirm&&(d.bank_confirmed!==true||!money(d.received)||d.received<=0||d.received!==b.deposit_amount))return err('은행에서 확인한 보증금액과 입금 내역을 다시 확인해 주세요.');
+ if(!Number.isSafeInteger(d.revision)||!Number.isSafeInteger(d.account_version)||d.revision!==b.revision||d.account_version!==b.account_version)return stale();
+ let bankMatch=null;
+ if(confirm&&d.evidence){
+  try{bankMatch=await unseal(env,code,'bank-preview',d.evidence);}catch{return err('은행 대조 결과를 다시 불러와 주세요.',409,'BANK_PREVIEW');}
+  if(!bankMatch||bankMatch.expires<=Date.now()||bankMatch.revision!==d.revision||bankMatch.version!==d.account_version||bankMatch.amount!==d.received)return err('은행 대조 결과가 갱신되었습니다. 거래내역을 다시 대조해 주세요.',409,'BANK_PREVIEW');
+ }
+ if(typeof env.DB.batch!=='function')return err('입금 확인을 저장할 수 없습니다.',503);
+ if(confirm&&b.inquiry_ref&&await env.DB.prepare("SELECT 1 FROM bookings WHERE inquiry_ref=? AND booking_code<>? AND status IN ('confirmed','completed')").bind(b.inquiry_ref,code).first())return err('한 문의에 여러 예약이 연결되어 있습니다. 예약별 보증금을 먼저 확인해 주세요.',409,'MULTIPLE_BOOKINGS');
+ const review=env.DB.prepare(`UPDATE deposit_intake SET mismatch_code=?,review_id=?,reviewed_at=? WHERE booking_code=? AND account_version=?
+  AND payer_cipher IS NOT NULL
+  AND EXISTS(SELECT 1 ${INTAKE_FROM} WHERE b.booking_code=? AND r.revision=? AND r.account_version=? AND r.account_expires_at>? AND r.purged_at IS NULL
+    AND ${INTAKE_WAITING}
+    AND (?=0 OR b.inquiry_ref IS NULL OR NOT EXISTS(SELECT 1 FROM bookings sibling WHERE sibling.inquiry_ref=b.inquiry_ref AND sibling.booking_code<>b.booking_code AND sibling.status IN ('confirmed','completed'))))`)
+  .bind(confirm?null:d.reason,reviewId,at,code,d.account_version,code,d.revision,d.account_version,Date.now(),Number(confirm));
+ const guard={sql:'EXISTS(SELECT 1 FROM deposit_intake WHERE booking_code=? AND review_id=?)',args:[code,reviewId]};
+ const writes=[review];
+ if(bankMatch)writes.push(env.DB.prepare(`INSERT INTO deposit_bank_matches(bank_key,booking_code,received_at,amount,confirmed_at)
+  SELECT ?,?,?,?,? WHERE ${guard.sql}`).bind(bankMatch.key,code,bankMatch.at,bankMatch.amount,at,...guard.args));
+ if(confirm){
+  writes.push(...depositPaidStatements(env,{ref:b.inquiry_ref,code,paid:true,at},guard));
+  writes.push(env.DB.prepare(`UPDATE deposit_notifications SET status='cancelled',error='환급 계좌 접수 후 입금 확인',updated_at=?
+   WHERE booking_code=? AND kind IN ('account','payment') AND mode='live'
+    AND status IN ('queued','review') AND request_id IS NULL AND provider_mid IS NULL AND ${guard.sql}`).bind(at,code,...guard.args));
+ }
+ let saved;
+ try{[saved]=await env.DB.batch(writes);}
+ catch(error){
+  if(bankMatch&&/UNIQUE constraint failed: deposit_bank_matches/.test(String(error?.message)))return err('이미 다른 확인에 연결된 거래입니다. 거래내역을 다시 대조해 주세요.',409,'BANK_ALREADY_MATCHED');
+  throw error;
+ }
+ if(!changed(saved))return stale();
+ await log(env,confirm?'deposit.intake_confirmed':'deposit.intake_mismatch',code,'admin',{version:d.account_version,...(confirm?{amount:d.received}:{reason:d.reason})});
+ return json({ok:true,paid:confirm});
+}
+
 export async function refundAdmin({env,request,url,path,method}){
  if(path==='deposit-refunds/config'&&method==='GET')return json({ok:true,key_ready:keyReady(env),retention_days:RETENTION_DAYS,consent_version:CONSENT_VERSION});
  await purgeAccounts(env);
+ if(path==='deposit-refunds/intake'&&method==='GET')return intakeList(env,null);
+ if(path==='deposit-refunds/intake'&&method==='POST')return intakeList(env,(await readJson(request,4096))||{});
+ if(path==='deposit-refunds/intake/bank-preview'&&method==='POST')return bankPreview(env,request);
  if(path==='deposit-refunds'&&method==='GET'){
   const filter=url.searchParams.get('filter')||'due',q=str(url.searchParams.get('q'),100),due=url.searchParams.get('due')||'',from=url.searchParams.get('from')||'',to=url.searchParams.get('to')||'';
   const where=[],args=[];
@@ -117,7 +265,7 @@ export async function refundAdmin({env,request,url,path,method}){
   let items=(results||[]).map(b=>publicItem(b,true));if(due)items=items.filter(b=>b.refund_date===due);if(filter==='due')items=items.filter(b=>!b.refund_date||b.refund_date<=kstToday((3-new Date(kstToday()+'T00:00Z').getUTCDay()+7)%7));
   return json({ok:true,items:items.slice(0,1000),truncated:(results||[]).length>1000,today:kstToday(),key_ready:keyReady(env)});
  }
- const m=path.match(/^deposit-refunds\/bookings\/([A-Z0-9-]+)(?:\/(link|rotate-link|settlement|reveal|claim|complete|hold|release|resume|history|payment-method))?$/);
+ const m=path.match(/^deposit-refunds\/bookings\/([A-Z0-9-]+)(?:\/(link|rotate-link|settlement|reveal|claim|complete|hold|release|resume|history|payment-method|intake-review))?$/);
  if(!m)return err('경로를 찾을 수 없습니다.',404);
  const code=m[1],action=m[2]||'',b=await one(env,code);if(!b)return err('예약을 찾을 수 없습니다.',404);
  const methodItem=row=>{
@@ -127,10 +275,18 @@ export async function refundAdmin({env,request,url,path,method}){
    transaction_no:row.deposit_transaction||'',method_editable:['confirmed','completed','cancelled'].includes(row.status)
     &&(!row.state||row.state==='pending')&&!row.legacy_returned&&!row.card_cancellation_received};
  };
- if(method==='GET'&&!action)return json({ok:true,item:methodItem(b)});
+ if(method==='GET'&&!action){
+  const intake=await env.DB.prepare('SELECT payer_cipher,mismatch_code,reviewed_at FROM deposit_intake WHERE booking_code=?').bind(code).first();
+  let depositor='';
+  if(intake?.payer_cipher&&!b.purged_at&&b.account_expires_at>Date.now()&&keyReady(env)){
+   try{depositor=await unseal(env,code,'depositor',intake.payer_cipher);}catch{}
+  }
+  return json({ok:true,item:{...methodItem(b),intake:depositor?{depositor,mismatch_code:intake.mismatch_code,reviewed_at:intake.reviewed_at}:null}});
+ }
  if(method==='GET'&&action==='history'){const {results}=await env.DB.prepare("SELECT kind,actor,detail,created_at FROM event_log WHERE ref=? AND kind LIKE 'deposit.%' ORDER BY id DESC LIMIT 60").bind(code).all();return json({ok:true,items:results||[]});}
  if(method!=='POST')return err('허용되지 않은 요청입니다.',405);
  const d=await readJson(request,8192);if(!d||typeof d!=='object'||Array.isArray(d))return err('입력 내용을 확인해 주세요.');
+ if(action==='intake-review')return intakeReview(env,b,d);
  if(action==='payment-method'){
   if(!Number.isSafeInteger(d.revision)||!Number.isSafeInteger(d.method_version)||d.revision<0||d.method_version<0)return stale();
   const denied=await saveDepositMethod(env,b,d,b.deposit_amount??initialDepositAmount(b));if(denied)return denied;
@@ -216,12 +372,36 @@ export async function refundCustomer({env,request,portalGuard=null}){
  if(request.method!=='POST')return err('허용되지 않은 요청입니다.',405);
  if(b.state!=='pending'||b.legacy_returned)return err('환급 처리 중이거나 완료된 예약은 계좌를 수정할 수 없습니다.',409);
  const d=await readJson(request,4096),input=cleanAccount(d);if(input.error)return err(input.error);
+ const {depositor,...account}=input, lookup=await payerLookup(env,depositor);
+ const previous=await env.DB.prepare('SELECT payer_lookup FROM deposit_intake WHERE booking_code=?').bind(b.booking_code).first();
+ if(previous?.payer_lookup===lookup&&b.account_cipher&&[b.account_version,b.account_version-1].includes(d.version)){
+  const saved=await unseal(env,b.booking_code,'account',b.account_cipher);
+  if(saved.bank===account.bank&&saved.account===account.account&&saved.holder===account.holder)return json({ok:true,item:publicItem(b)});
+ }
  if(d.version!==b.account_version)return stale();
- const encrypted=await seal(env,b.booking_code,'account',input),t=now();
- // A revision CAS also arbitrates submission versus a concurrent operator claim/link rotation.
+ if(typeof env.DB.batch!=='function')return err('등록을 준비 중입니다. 잠시 후 다시 시도해 주세요.',503);
+ const encrypted=await seal(env,b.booking_code,'account',account),payerCipher=await seal(env,b.booking_code,'depositor',depositor),t=now();
+ // The account update and intake/outbox rows commit together. The random ciphertext binds
+ // both inserts to this write even when another writer already took the same revision.
  const guard=portalGuard?" AND EXISTS(SELECT 1 FROM booking_portal_links pl JOIN bookings pb ON pb.booking_code=pl.booking_code WHERE pl.booking_code=booking_refunds.booking_code AND pl.token_hash=? AND pl.version=? AND pl.recipient_hash=? AND pl.expires_at>? AND pb.phone IS ? AND pb.customer_name IS ? AND pb.status IN ('confirmed','completed'))":"";
- const r=await env.DB.prepare("UPDATE booking_refunds SET account_cipher=?,account_mask=?,bank_code=?,account_version=account_version+1,submitted_at=COALESCE(submitted_at,?),account_updated_at=?,consent_version=?,consent_at=?,account_expires_at=?,revision=revision+1,updated_at=? WHERE booking_code=? AND revision=? AND account_version=? AND token_hash=? AND state='pending'"+guard).bind(encrypted,'•••• '+input.account.slice(-4),input.bank,t,t,CONSENT_VERSION,t,Math.max(Date.now(),eventTime(b)?.end||Date.now())+90*864e5,t,b.booking_code,b.revision,b.account_version,await sha256(token),...(portalGuard?[portalGuard.hash,portalGuard.version,portalGuard.recipient_hash,Date.now(),portalGuard.phone,portalGuard.name]:[])).run();
- if(!changed(r))return stale();
+ const update=env.DB.prepare(`UPDATE booking_refunds SET account_cipher=?,account_mask=?,bank_code=?,account_version=account_version+1,submitted_at=COALESCE(submitted_at,?),account_updated_at=?,consent_version=?,consent_at=?,account_expires_at=?,revision=revision+1,updated_at=?
+  WHERE booking_code=? AND revision=? AND account_version=? AND token_hash=? AND state='pending'
+   AND EXISTS(SELECT 1 FROM bookings pb WHERE pb.booking_code=booking_refunds.booking_code AND pb.status IN ('confirmed','completed') AND pb.space_id=?)
+   AND NOT EXISTS(SELECT 1 FROM booking_deposit_methods dm WHERE dm.booking_code=booking_refunds.booking_code AND dm.method='card')`+guard)
+  .bind(encrypted,'•••• '+account.account.slice(-4),account.bank,t,t,CONSENT_VERSION,t,Math.max(Date.now(),eventTime(b)?.end||Date.now())+90*864e5,t,b.booking_code,b.revision,b.account_version,await sha256(token),b.space_id,...(portalGuard?[portalGuard.hash,portalGuard.version,portalGuard.recipient_hash,Date.now(),portalGuard.phone,portalGuard.name]:[]));
+ const intake=env.DB.prepare(`INSERT INTO deposit_intake(booking_code,payer_cipher,payer_lookup,first_at,updated_at,account_version)
+  SELECT booking_code,?,?,?,?,account_version FROM booking_refunds WHERE booking_code=? AND account_cipher=?
+  ON CONFLICT(booking_code) DO UPDATE SET payer_cipher=excluded.payer_cipher,payer_lookup=excluded.payer_lookup,updated_at=excluded.updated_at,
+   account_version=excluded.account_version,mismatch_code=CASE WHEN deposit_intake.payer_lookup=excluded.payer_lookup THEN deposit_intake.mismatch_code END,
+   reviewed_at=CASE WHEN deposit_intake.payer_lookup=excluded.payer_lookup THEN deposit_intake.reviewed_at END`).bind(payerCipher,lookup,t,t,b.booking_code,encrypted);
+ const alerts=[];
+ if(!previous)for(const phone of await depositIntakeRecipients(env)){
+  alerts.push(env.DB.prepare(`INSERT OR IGNORE INTO transaction_notifications(event_key,kind,audience,ref,booking_code,receiver,occurred_at)
+   SELECT 'deposit-intake:'||booking_code,?,'admin',booking_code,booking_code,?,?
+   FROM booking_refunds WHERE booking_code=? AND account_cipher=?`).bind(DEPOSIT_INTAKE_NOTICE,phone,t,b.booking_code,encrypted));
+ }
+ const [saved]=await env.DB.batch([update,intake,...alerts]);
+ if(!changed(saved))return stale();
  await log(env,'deposit.account_registered',b.booking_code,'customer',{version:b.account_version+1,consent:CONSENT_VERSION});
  return json({ok:true,item:publicItem(await one(env,b.booking_code))});
 }

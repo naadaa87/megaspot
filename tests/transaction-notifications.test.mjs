@@ -176,3 +176,25 @@ test('문의 접수의 두 번호는 번호별 거래 알림을 한 번씩 보�
  await transactionNoticeTick(f.env);f.db.exec("UPDATE inquiries SET data=json_set(data,'$.phone2','') WHERE ref='MS-REMOVED'");await transactionNoticeTick(f.env);
  assert.equal(sent.filter(x=>x.receiver_1==='01077778888').length,0);assert.equal(f.db.prepare("SELECT status FROM transaction_notifications WHERE ref='MS-REMOVED' AND receiver='01077778888'").get().status,'cancelled');
 });
+
+test('계좌 제출 알림은 릴레이 규칙 반영 뒤 승인된 담당자에게만 한 번 요청한다',async t=>{
+ const {fixture}=await import('./helpers/admin-fixture.mjs');
+ const {DEPOSIT_INTAKE_MESSAGE}=await import('../functions/api/_deposit_intake.js');
+ const f=fixture({booking:true});t.after(()=>f.db.close());
+ Object.assign(f.env,{ALIGO_LIVE_ENABLED:'true',ALIGO_RELAY_URL:'https://relay.naranhistory.com/megaspot/aligo',ALIGO_RELAY_SECRET:'local-notification-fixture-secret-at-least-32'});
+ f.db.prepare("INSERT INTO settings(key,value,updated_at) VALUES('parking_admin_alerts',?,datetime('now'))").run(JSON.stringify({phones:['01011112222']}));
+ f.db.prepare("INSERT INTO booking_refunds(booking_code,amount,account_expires_at,created_at,updated_at) VALUES('BK-TEST',150000,?,datetime('now'),datetime('now'))").run(Date.now()+60000);
+ f.db.exec("INSERT INTO deposit_intake(booking_code,first_at,updated_at,account_version) VALUES('BK-TEST',datetime('now'),datetime('now'),1)");
+ f.db.exec("INSERT INTO transaction_notifications(event_key,kind,audience,ref,booking_code,receiver,occurred_at) VALUES('deposit-intake:BK-TEST','deposit_intake_admin','admin','BK-TEST','BK-TEST','01011112222',datetime('now'))");
+ let ready=false,sent=0;
+ t.mock.method(globalThis,'fetch',async (_url,init)=>{
+  const {path,data}=JSON.parse(init.body);
+  if(path==='transaction/status')return Response.json({ready:true,deposit_intake:ready});
+  assert.equal(path,'transaction/admin/send');assert.equal(data.msg,DEPOSIT_INTAKE_MESSAGE);assert.equal(data.receiver,'01011112222');
+  sent++;return Response.json({result_code:1,msg_id:'123',success_cnt:1,error_cnt:0});
+ });
+ await transactionNoticeTick(f.env);assert.equal(sent,0);
+ ready=true;await transactionNoticeTick(f.env);await transactionNoticeTick(f.env);
+ assert.equal(sent,1);
+ assert.equal(f.db.prepare("SELECT status FROM transaction_notifications WHERE event_key='deposit-intake:BK-TEST'").get().status,'accepted');
+});

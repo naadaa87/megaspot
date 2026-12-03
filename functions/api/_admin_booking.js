@@ -8,6 +8,22 @@ export async function batch(env, statements) {
   for (const statement of statements) await statement.run();
 }
 
+// Keep the outer writes free of conflict clauses so SQLite honors the outbox trigger's INSERT OR IGNORE.
+export function depositPaidStatements(env, { ref, code, paid, at }, guard=null) {
+  const clause=guard?' AND '+guard.sql:'', args=guard?.args||[];
+  if (ref) {
+    const value = paid ? 'true' : 'false';
+    return [
+      env.DB.prepare(`UPDATE inquiry_checks SET checks=json_set(checks,'$.guarantee_paid',json(?)), updated_at=? WHERE ref=?${clause}`).bind(value, at, ref,...args),
+      env.DB.prepare(`INSERT INTO inquiry_checks(ref,checks,updated_at) SELECT ?,json_object('guarantee_paid',json(?)),? WHERE NOT EXISTS (SELECT 1 FROM inquiry_checks WHERE ref=?)${clause}`).bind(ref, value, at, ref,...args)
+    ];
+  }
+  return [
+    env.DB.prepare(`UPDATE booking_deposit_checks SET paid=?, updated_at=? WHERE booking_code=?${clause}`).bind(Number(paid), at, code,...args),
+    env.DB.prepare(`INSERT INTO booking_deposit_checks(booking_code,paid,updated_at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM booking_deposit_checks WHERE booking_code=?)${clause}`).bind(code, Number(paid), at, code,...args)
+  ];
+}
+
 // Compare adjacent dates too: an overnight booking can extend to the next afternoon.
 export async function bookingClashes(env, space, date, start, end, exclude = []) {
   const { results } = await env.DB.prepare("SELECT booking_code, customer_name, date, start_h, end_h FROM bookings WHERE space_id = ? AND date BETWEEN date(?, '-1 day') AND date(?, '+1 day') AND status = 'confirmed'").bind(space, date, date).all();

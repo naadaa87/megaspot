@@ -11,6 +11,7 @@ export async function onRequest(context) {
   const path=new URL(context.request.url).pathname;
   if (path === "/api/internal/spacecloud-auto") return response;
   if (/^\/api\/admin\/payout-tasks(?:\/|$)/.test(path)) return response;
+  if (/^\/api\/admin\/deposit-refunds\/intake(?:\/bank-preview)?$/.test(path)) return response;
   const readOnlyRevenue=/^\/api\/admin\/revenue(?:\/|$)/.test(path);
   const readOnlyPortal=path==='/api/feedback'||path.startsWith('/api/admin/feedback')||/^\/api\/pay\/availability\/?$/.test(path)||/^\/api\/reservation-calendar\/?$/.test(path)||path.startsWith('/api/booking-portal/')||path.startsWith('/api/my-booking/')||/^\/api\/admin\/bookings\/[^/]+\/portal-link/.test(path)||/^\/api\/admin\/guide-messages\/(portal-preview|portal-test|portal-template|portal-check-template)$/.test(path);
   const paymentLinks=path.startsWith('/api/payment-links/')||path==='/api/admin/payment-links'||path.startsWith('/api/admin/payment-links/');

@@ -15,8 +15,9 @@
  function next(r){var d=r.deposit,b=r.booking,a=d.account,title,description,href,button;
   if(d.returned){title='이용해 주셔서 감사합니다.';description='보증금 환급 처리가 완료되었습니다. 정산 내용이 궁금하시면 운영팀으로 문의해 주세요.';href='#refund';button='환급 상태 보기';}
   else if(r.payment&&r.payment.amount_visible&&r.payment.balance>0){title='이용료 잔금을 확인해 주세요.';description='남은 이용료 '+won(r.payment.balance)+' · 납부 기한 '+date(r.payment.due_date)+'입니다. 반환 보증금은 별도입니다.';href='#payment';button='이용료 납부 내역 보기';}
+  else if(a.registered&&!d.paid){title='보증금 입금을 확인하고 있습니다.';description='보내주신 입금자명과 환급 계좌를 접수했습니다. 추가 입금 없이 기다려 주세요.';href='#refund';button='접수 상태 보기';}
   else if(d.amount_visible&&d.amount>0&&!d.paid){title='보증금 입금 정보를 확인해 주세요.';description='입금 기한은 '+date(d.due_date)+'입니다. 이미 입금하셨다면 운영팀 확인 후 상태가 반영됩니다.';href='#deposit';button='입금 안내 보기';}
-  else if(a.available&&!a.registered){title='환급 계좌를 등록해 주세요.';description='이용 후 보증금을 돌려받으실 은행·계좌번호·예금주를 미리 등록해 주세요.';href='#refund';button='계좌 등록하기';}
+  else if(a.available&&!a.registered){title='환급 계좌를 등록해 주세요.';description='보증금을 이체한 뒤 입금자명과 환급 계좌를 등록해 주세요.';href='#refund';button='입금 후 환급 계좌 등록';}
   else if(b.ended){title='환급 진행을 확인해 주세요.';description='시설 확인과 정산 후 '+date(d.refund_date)+'에 환급할 예정입니다.';href='#refund';button='환급 상태 보기';}
   else {title='방문 전 입실 안내를 확인해 주세요.';description='예약한 공간의 위치와 이용 시간을 확인해 주세요. 준비와 정리 시간도 이용 시간에 포함됩니다.';href='#arrival';button='입실 안내 보기';}
   $('#bp-next-title').textContent=title;$('#bp-next-description').textContent=description;$('#bp-next-link').href=href;$('#bp-next-link').textContent=button;
@@ -41,10 +42,10 @@
   $('#bp-payment').innerHTML=html;
  }
  function drawDeposit(r){var d=r.deposit,amount=d.amount;
-  badge('#bp-deposit-badge',d.returned?'환급 완료':amount===0?'보증금 없음':d.paid?'입금 확인 완료':'입금 확인 전',d.returned||d.paid||amount===0?'good':'wait');
+  badge('#bp-deposit-badge',d.returned?'환급 완료':amount===0?'보증금 없음':d.paid?'입금 확인 완료':d.account.registered?'입금 확인 대기':'입금 확인 전',d.returned||d.paid||amount===0?'good':'wait');
   var content=d.amount_visible?'<p class="bp-amount">'+Number(amount||0).toLocaleString('ko-KR')+'<span>원</span></p>':'<p class="bp-notice">이 예약은 금액 비공개로 안내되고 있습니다. 보증금 조건은 운영팀에 확인해 주세요.</p>';
   if(d.amount_visible&&amount>0)content+='<p class="bp-due">'+(d.returned?'환급 처리가 완료되었습니다.':d.paid?'보증금 입금이 확인되었습니다.':'입금 기한 · '+esc(date(d.due_date)))+'</p>';
-  if(d.bank){content+='<div class="bp-bank"><small>보증금 입금 계좌 · '+esc(d.bank.name)+'</small><strong>'+esc(d.bank.account)+'</strong><p>예금주 · '+esc(d.bank.holder)+'</p><button id="bp-copy-bank" class="bp-secondary" type="button">입금 계좌번호 복사</button></div><p class="bp-small">이미 입금하셨다면 추가로 입금하지 마세요. 운영팀에서 입금 내역을 확인한 뒤 상태를 반영합니다.</p>';}
+  if(d.bank){content+='<div class="bp-bank"><small>보증금 입금 계좌 · '+esc(d.bank.name)+'</small><strong>'+esc(d.bank.account)+'</strong><p>예금주 · '+esc(d.bank.holder)+'</p><button id="bp-copy-bank" class="bp-secondary" type="button">입금 계좌번호 복사</button></div><p class="bp-small">이미 입금하셨다면 추가로 입금하지 마세요. 운영팀에서 입금 내역을 확인한 뒤 상태를 반영합니다.</p>'+(d.account.available&&!d.account.registered?'<p><a class="bp-secondary" href="#refund">입금 후 환급 계좌 등록</a></p>':'');}
   if(amount!==0||!d.amount_visible)content+='<div class="bp-refund-date"><span>환급 예정일</span><strong>'+esc(date(d.refund_date))+'</strong></div><p class="bp-small">이용 종료일이 속한 주의 다음 주 수요일에 환급합니다. 시설 상태와 정리 여부를 확인하고 차감 사유가 있으면 사전에 안내합니다.</p>';
   $('#bp-deposit').innerHTML=content;
   if($('#bp-copy-bank'))$('#bp-copy-bank').onclick=function(){if(!navigator.clipboard){notice('계좌번호를 직접 복사해 주세요.');return;}navigator.clipboard.writeText(d.bank.account).then(function(){notice('입금 계좌번호를 복사했습니다.');}).catch(function(){notice('계좌번호를 직접 복사해 주세요.');});};
@@ -63,7 +64,7 @@
  }
  function draw(r,refreshAccount){var b=r.booking,d=r.deposit;$('#bp-test-notice').hidden=!b.test;data=r;$('#bp-gate').hidden=true;$('#bp-content').hidden=false;$('#bp-error').hidden=true;
   $('#bp-greeting').textContent=b.name+'님,\n모임 준비를 함께 확인해요.';$('#bp-greeting').style.whiteSpace='pre-line';$('#bp-code').textContent=b.code;badge('#bp-status',b.status==='completed'?'이용 완료':'예약 확정','good');
-  $('#bp-overview').innerHTML=step('예약','예약 확정',true)+step('이용료',r.payment&&r.payment.complete?'전액 납부':r.payment&&r.payment.amount_visible&&r.payment.balance!=null?'잔금 '+won(r.payment.balance):'금액 확인',!!r.payment&&r.payment.complete)+step('보증금',d.returned?'환급 완료':d.amount_visible&&d.amount===0?'해당 없음':d.paid?'입금 확인 완료':'입금 확인 전',d.returned||d.paid||d.amount_visible&&d.amount===0)+step('환급 계좌',d.returned?'처리 완료':d.account.registered?'등록 완료':d.amount_visible&&d.amount===0?'해당 없음':'등록 확인',d.returned||d.account.registered||d.amount_visible&&d.amount===0)+step('입실 안내',r.arrival.ready?'확인 가능':'준비 중',false);
+  $('#bp-overview').innerHTML=step('예약','예약 확정',true)+step('이용료',r.payment&&r.payment.complete?'전액 납부':r.payment&&r.payment.amount_visible&&r.payment.balance!=null?'잔금 '+won(r.payment.balance):'금액 확인',!!r.payment&&r.payment.complete)+step('보증금',d.returned?'환급 완료':d.amount_visible&&d.amount===0?'해당 없음':d.paid?'입금 확인 완료':d.account.registered?'입금 확인 대기':'입금 확인 전',d.returned||d.paid||d.amount_visible&&d.amount===0)+step('환급 계좌',d.returned?'처리 완료':d.account.registered?'등록 완료':d.amount_visible&&d.amount===0?'해당 없음':'등록 확인',d.returned||d.account.registered||d.amount_visible&&d.amount===0)+step('입실 안내',r.arrival.ready?'확인 가능':'준비 중',false);
   $('#bp-booking-summary').innerHTML='<p class="bp-booking-date">'+esc(date(b.date))+'</p><p class="bp-booking-hours">'+esc(time(b))+'</p><dl class="bp-details"><div><dt>예약 공간</dt><dd>'+esc(b.space.name)+'</dd></div><div><dt>예약자</dt><dd>'+esc(b.name)+'</dd></div><div><dt>이용 인원</dt><dd>'+esc(b.headcount?b.headcount+'명':'운영팀 확인 중')+'</dd></div><div><dt>담당자 연락처</dt><dd>'+esc(b.phone)+'</dd></div></dl>';
   drawDocument(r);drawPayment(r);drawDeposit(r);drawAccount(r,refreshAccount);drawArrival(r);next(r);
   var hub=$('#bp-hub');if(hub){hub.hidden=!r.my_booking_url;if(r.my_booking_url)hub.href=r.my_booking_url;}

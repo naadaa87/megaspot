@@ -84,3 +84,17 @@
 
 .rf-result-button{border-color:#2354dd;background:#edf2ff;color:#214bb4;font-weight:700}#rf-refresh-result:focus{outline:2px solid #2354dd;outline-offset:3px}#rf-refresh-result{scroll-margin-block:20px}
 @media(max-width:600px){#view-deposit-refunds .rf-result-button{width:100%;min-height:48px}}
+
+.rf-intake { margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--line, #d7d3ca); border-radius: 12px; }
+.rf-intake > summary { font-weight: 750; cursor: pointer; }
+.rf-intake > summary .rf-tag { margin-inline-start: .35rem; }
+.rf-intake .rf-toolbar { align-items: end; }
+.rf-intake .rf-toolbar label { display: flex; flex-direction: column; gap: .3rem; font-size: .85rem; }
+.rf-intake-scroll { overflow-x: auto; }
+.rf-intake-scroll table { width: 100%; min-width: 840px; border-collapse: collapse; text-align: left; }
+.rf-intake-scroll th, .rf-intake-scroll td { padding: .6rem .55rem; border-block-end: 1px solid var(--line, #d7d3ca); }
+.rf-intake-scroll th { font-size: .83rem; background: var(--paper, #f4f2ee); }
+.rf-intake-scroll td, .rf-intake-scroll small { font-size: .86rem; }
+.rf-bank-import { margin-block-start: 1rem; border-block-start: 1px solid var(--line, #d7d3ca); padding-block-start: .8rem; }
+.rf-bank-import summary { cursor: pointer; font-weight: 700; }
+.rf-bank-import input[type=file] { max-width: 100%; }

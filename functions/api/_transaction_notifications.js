@@ -1,3 +1,4 @@
+import {DEPOSIT_INTAKE_NOTICE,DEPOSIT_INTAKE_MESSAGE,depositIntakeRecipients} from './_deposit_intake.js';
 import {overdueBalancePrefix} from './_overdue_balance_operation.js';
 import {unpaidAdminTitles,currentUnpaidAdminNotice,unpaidAdminTrial,unpaidAdminPhones} from './_unpaid_admin_notices.js';
 import {CUSTOMER_ALIMTALK} from './_customer_alimtalk_templates.js';
@@ -19,6 +20,7 @@ const ADMIN_URL='https://megaspot.kr/admin/#transaction-notifications';
 const HELP_URL='https://pf.kakao.com/_LnxbmX/chat';
 const TITLES={
  ...unpaidAdminTitles,
+ [DEPOSIT_INTAKE_NOTICE]:'보증금 확인 요청',
  booking_confirmed:'예약 확정 안내',balance_reminder:'이용료 잔금 안내',rental_paid:'이용료 납부 완료',booking_arrival:'방문 전 안내',
  inquiry:'문의 접수',reservation_request:'예약 신청 접수',payment_review:'결제 완료 · 예약 확정 보류',
  booking_cancelled:'공간 예약 취소',rental_refund:'이용료 환불 완료',parking_partial_refund:'주차권 부분 환불 완료'
@@ -29,6 +31,7 @@ function configured(env){
 }
 
 export function transactionMessage(row){
+ if(row.kind===DEPOSIT_INTAKE_NOTICE&&row.audience==='admin')return DEPOSIT_INTAKE_MESSAGE;
  const amount=row.amount==null?'':Number(row.amount).toLocaleString('ko-KR')+'원';
  const ref='번호: '+row.ref;
  let body;
@@ -108,6 +111,14 @@ async function dispatch(env,row){
  }
  const receiver=guidePhone(row.receiver);
  if(!receiver)return state(env,row.id,'failed',row.audience==='admin'?'관리자 문자 수신 번호를 확인해 주세요.':'문자 수신 가능한 휴대폰 번호를 확인해 주세요.');
+ if(row.kind===DEPOSIT_INTAKE_NOTICE){
+  const current=await env.DB.prepare(`SELECT 1 FROM deposit_intake di JOIN bookings b USING(booking_code)
+   JOIN booking_refunds r USING(booking_code) LEFT JOIN booking_deposit_methods dm USING(booking_code)
+   WHERE di.booking_code=? AND r.purged_at IS NULL AND r.account_expires_at>? AND b.status IN ('confirmed','completed')
+    AND COALESCE(dm.method,'')<>'card'`).bind(row.booking_code,Date.now()).first();
+  if(row.audience!=='admin'||!current||!(await depositIntakeRecipients(env)).includes(receiver))
+   return state(env,row.id,'cancelled','예약 상태 또는 관리자 문자 수신번호가 변경되었습니다.');
+ }
  if(Object.hasOwn(unpaidAdminTitles,row.kind)){
   const trial=unpaidAdminTrial(row);
   const h=new Date(Date.now()+9*3600000).getUTCHours();if(!trial&&(h<9||h>=21))return;
@@ -224,7 +235,7 @@ export async function transactionNoticeTick(env){
  if(!queued?.length)return;
  const ready=await aligoProvider(env,'transaction/status');
  if(!ready?.ready)return;
- await Promise.allSettled(queued.map(row=>dispatch(env,row)));
+ await Promise.allSettled(queued.filter(row=>row.kind!==DEPOSIT_INTAKE_NOTICE||ready.deposit_intake===true).map(row=>dispatch(env,row)));
 }
 
 export async function transactionNoticeStatus(env,{checkCustomerTemplates=false}={}){
@@ -232,15 +243,15 @@ export async function transactionNoticeStatus(env,{checkCustomerTemplates=false}
   WHERE name='transaction_notifications' OR (type='trigger' AND name GLOB 'transaction_notify_*')`).first();
  const staff=await env.DB.prepare(`SELECT COUNT(DISTINCT j.value) AS n FROM settings s,json_each(s.value,'$.phones') j
   WHERE s.key='parking_admin_alerts'`).first();
- let relayReady=false;
+ let relayReady=false,depositIntakeReady=false;
  if(configured(env)){
-  try{relayReady=(await aligoProvider(env,'transaction/status')).ready===true;}catch{}
+  try{const status=await aligoProvider(env,'transaction/status');relayReady=status.ready===true;depositIntakeReady=status.deposit_intake===true;}catch{}
  }
  const customer=checkCustomerTemplates?{customer_channel:'alimtalk',sms_fallback:true,
   templates:await customerTemplateStatus(env,(path,data)=>aligoProvider(env,path,data))}:{};
  const journey=await env.DB.prepare("SELECT json_extract(value,'$.enabled') AS enabled FROM settings WHERE key='booking_journey'").first();
  return json({ok:true,booking_journey_enabled:journey?.enabled===1,schema_ready:schema?.n===7,enabled:env.ALIGO_LIVE_ENABLED==='true'&&configured(env),
-  relay_ready:relayReady,admin_recipients:staff?.n||0,...customer});
+  relay_ready:relayReady,deposit_intake_ready:depositIntakeReady,admin_recipients:staff?.n||0,...customer});
 }
 
 export async function transactionNoticeAdmin(env,request){
