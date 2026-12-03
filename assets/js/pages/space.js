@@ -404,7 +404,7 @@
 
   /* ---------- 후기 ---------- */
   (function(){
-    var list=$('#review-list'), form=$('#review-form'); if(!list) return;
+    var list=$('#review-list'), form=$('#review-form'); if(!list || list.closest('[hidden]')) return;
     var rvType=$('#rv-type'); if(rvType){ rvType.insertAdjacentHTML('beforeend', (window.MEGASPOT_PURPOSES||[]).map(function(p){ return '<option>'+esc(p.label)+'</option>'; }).join('')+'<option>기타</option>'); }
     function stars(n){ var s=''; for(var i=1;i<=5;i++) s+= i<=n?'★':'☆'; return s; }
     function renderList(items){

@@ -18,8 +18,8 @@
       +'<h3>'+esc(c.title)+'</h3><p>'+esc(c.summary)+'</p><div class="cs-meta">'+esc(meta(c))+'</div></div></a>';
   }
   function empty(){
-    return '<div class="card cs-empty"><b>아직 공개된 사례가 없습니다</b><p class="small muted mt-1">주최 측 동의를 받은 행사부터 하나씩 소개할 예정입니다. 그동안 실제 행사 준비 현장 사진과 이용 후기를 먼저 둘러보세요.</p>'
-      +'<div class="row mt-2" style="gap:8px;flex-wrap:wrap"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/#event-gallery">현장 사진 보기</a><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/#reviews">이용 후기 보기</a></div></div>';
+    return '<div class="card cs-empty"><b>아직 공개된 사례가 없습니다</b><p class="small muted mt-1">주최 측 동의를 받은 행사부터 하나씩 소개할 예정입니다. 그동안 실제 행사 준비 현장 사진을 먼저 둘러보세요.</p>'
+      +'<div class="row mt-2" style="gap:8px;flex-wrap:wrap"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/#event-gallery">현장 사진 보기</a><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/#reviews" hidden>이용 후기 보기</a></div></div>';
   }
 
   // ---------- 목록 ----------
