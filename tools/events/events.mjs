@@ -133,7 +133,7 @@ export const EVENTS = [
     title: 'THE TABLE 2026 · 청년 네트워킹 디너쇼', host: '6·3청년연대 WAVE',
     summary: '전국에서 모인 청년들이 저녁을 함께하며 교류한 네트워킹 디너쇼입니다. 스피치와 공개 대담, 공연, 플리마켓, 사진전을 한 홀에서 다섯 시간 동안 진행했습니다.',
     facts: [['구성', '긴 테이블 디너 · 스크린 앞 무대와 패널 좌석 · 뷔페 · 부스'], ['참가', '개별 초청·사전 참석 확정']],
-    cover: { src: '/assets/img/events/20261128-dinner/guide-banner.webp', thumb: '/assets/img/events/20261128-dinner/guide-banner-thumb.webp', alt: '1층 엘리베이터 앞에 세운 THE TABLE 2026 안내 배너 — 2층 행사장 안내', pos: 'left center' },
+    cover: { dir: '20261128-dinner', n: 1, alt: 'THE TABLE 2026 행사에서 건대 1호점 메인 홀에 모인 참석자들의 단체 사진' },
     hero: { src: '/assets/img/events/20261128-dinner/poster-wide.webp', alt: 'THE TABLE 2026 청년 네트워킹 디너쇼 포스터 — 청년 스피치·공개 대담·공연·플리마켓·사진전·네트워킹' },
     sources: [
       { kind: '주최 측 안내', label: '행사 안내와 프로그램', where: 'Instagram · 6.3청년연대 WAVE', date: '2026-11-17', url: `${IG}/p/Df3D47mmjEo/` },
