@@ -250,7 +250,12 @@
   margin-top: 4px;
   transform: rotate(225deg);
 }
-:is(.venue-advanced, .venue-faq .acc > details) > summary:hover { color: var(--cobalt-2); background: var(--concrete-3); }
+@media (hover: hover) {
+  :is(.venue-advanced:not(.venue-booking-details[open]), .venue-faq .acc > details) > summary:hover {
+    color: var(--cobalt-2);
+    background: var(--concrete-3);
+  }
+}
 :is(.venue-advanced, .venue-faq .acc > details, .venue-event-more) > summary:focus-visible { outline-offset: -3px; }
 .acc:has(> .venue-advanced) { border: 0; }
 .venue-advanced[open] > summary,
@@ -260,6 +265,14 @@
 .venue-advanced > :not(summary):empty { padding: 0; }
 .venue-advanced > .vf-grid { padding-top: 6px; }
 .venue-booking-details { margin-top: 8px; }
+.venue-booking-details > summary { border-bottom: 1px solid transparent; }
+.venue-booking-details[open] > summary { border-bottom-color: var(--concrete-2); }
+.venue-booking-details > .venue-booking-details-body {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+}
+.venue-booking-details-body > p { margin: 0; }
 .venue-advanced + .venue-advanced { margin-top: 8px; }
 .venue-guide .venue-advanced { border-color: var(--concrete); }
 

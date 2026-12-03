@@ -84,6 +84,38 @@
   margin-top: 6px;
 }
 [data-price="estimator"] .rv-schedule-fields .rv-hours { margin-top: 10px; }
+@media (min-width: 1000px) {
+  /* The date field already has an 8px gap between its children. */
+  [data-price="estimator"] .rv-schedule-fields .est-daytag { margin-top: 2px; }
+  [data-price="estimator"] .rv-hours {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--concrete-3);
+  }
+  [data-price="estimator"] .rv-hours-range {
+    grid-area: 1 / 1;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-price="estimator"] .rv-hours-total {
+    grid-area: 1 / 2;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--cobalt-soft);
+    color: var(--cobalt-2);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  [data-price="estimator"] .rv-hours > .badge {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+@media (max-width: 999px) {
+  [data-price="estimator"] .rv-hours-total > span { display: none; }
+}
 @media (max-width: 599px) {
   [data-price="estimator"] .rv-schedule-fields > * { flex-basis: 100%; }
   [data-price="estimator"] .rv-date-controls {
