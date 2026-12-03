@@ -130,3 +130,9 @@
 @media(max-width:1050px){.apl-editor{grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:18px}.apl-form,.apl-preview{padding:21px}.apl-preview-amount strong{font-size:30px}}
 @media(max-width:760px){.apl-editor{grid-template-columns:minmax(0,1fr)}.apl-preview-wrap{position:static}.apl-form{padding:20px}.apl-preview{padding:24px}.apl-view .adm-head{flex-wrap:wrap}.apl-link-top{flex-direction:column;gap:8px}.apl-link-amount{font-size:21px}.apl-history{margin-top:28px}.apl-close{margin-left:0}}
 @media(max-width:420px){.apl-fields{grid-template-columns:minmax(0,1fr)}.apl-card-head{flex-wrap:wrap}.apl-inquiry{padding:12px}.apl-inquiry-controls .btn{padding-inline:10px}.apl-inquiry-option{gap:6px}.apl-preview h3{font-size:21px}.apl-actions .btn{flex:1 1 auto}.apl-customer-brand img{width:130px}.apl-link-row{padding:18px}}
+
+.apl-link-edit{margin-top:16px;padding-top:14px;border-top:1px solid #e0e5ee}
+.apl-link-edit h4{margin:0 0 4px;font-size:15px}
+.apl-link-edit .apl-fields{margin:12px 0}
+.apl-link-edit textarea{display:block;resize:vertical}
+.apl-link-edit .apl-actions{margin-top:12px}

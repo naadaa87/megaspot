@@ -150,13 +150,29 @@ function view(env,row,request,admin=false){
  }
  return out;
 }
-function normalize(d){
- if(!UUID.test(d.request_id||''))return {error:'다시 불러온 뒤 결제 링크를 만들어 주세요.'};
- if(!Object.hasOwn(SERVICES,d.service)||!Object.hasOwn(PURPOSES,d.purpose))return {error:'결제 항목과 예약금·잔금·전액 구분을 선택해 주세요.'};
+const terms=(row)=>[row.title,row.description,row.amount];
+const termsRevision=(row)=>sha256(JSON.stringify([row.id,...terms(row)]));
+const linkUpdated=()=>err('결제 안내가 변경되었습니다. 최신 내용과 금액을 확인한 뒤 결제해 주세요.',409,'LINK_UPDATED');
+const linkEditConflict=()=>err('다른 화면에서 링크 내용이 바뀌었습니다. 최근 결제링크를 새로고침해 주세요.',409,'LINK_UPDATED');
+const linkUnavailable=()=>err('사용 기한이 지났거나 종료된 결제 링크입니다. 담당자에게 문의해 주세요.',409,'LINK_UNAVAILABLE');
+const paymentStarted=()=>err('이미 결제 요청이 시작된 링크입니다. 페이앱에서 결제 상태를 확인해 주세요.',409,'PAYMENT_STARTED');
+async function versionedView(env,row,request,admin=false){
+ const link=view(env,row,request,admin);
+ if(link.status==='open')link.revision=await termsRevision(row);
+ if(admin)link.can_edit=link.can_close;
+ return link;
+}
+function normalizeTerms(d){
  const title=text(d.title,100),description=text(d.description,3000);
  if(!title||/[\r\n\u0000-\u001f]/.test(title)||/(?:\b[a-z][a-z\d+.-]*:|www\.)/i.test(title))return {error:'결제명은 링크 주소 없이 100자 이내로 입력해 주세요.'};
  if(!description||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(description))return {error:'고객에게 표시할 상세 설명을 3,000자 이내로 입력해 주세요.'};
  if(!Number.isSafeInteger(d.amount)||d.amount<1000||d.amount>100000000)return {error:'결제 금액은 1,000원부터 100,000,000원 사이의 정수로 입력해 주세요.'};
+ return {title,description,amount:d.amount};
+}
+function normalize(d){
+ if(!UUID.test(d.request_id||''))return {error:'다시 불러온 뒤 결제 링크를 만들어 주세요.'};
+ if(!Object.hasOwn(SERVICES,d.service)||!Object.hasOwn(PURPOSES,d.purpose))return {error:'결제 항목과 예약금·잔금·전액 구분을 선택해 주세요.'};
+ const content=normalizeTerms(d);if(content.error)return content;
  const event_date=d.event_date||null,space_id=d.space_id||null,booking_code=d.booking_code||null,expires_on=d.expires_on||null,inquiry_ref=d.inquiry_ref||null;
  if(event_date&&!isDate(event_date))return {error:'이용일을 확인해 주세요.'};
  if(space_id&&!Object.hasOwn(SPACES,space_id))return {error:'메가스팟 건대 1호 또는 2호를 선택해 주세요.'};
@@ -166,19 +182,19 @@ function normalize(d){
  const headcount=optionalInt(d.headcount,1,10000),start_h=hour(d.start_h,0,30.5),end_h=hour(d.end_h,0.5,31);
  if([headcount,start_h,end_h].some(Number.isNaN)||(start_h==null)!==(end_h==null)||(start_h!=null&&end_h<=start_h))return {error:'인원과 이용 시작·종료 시간을 확인해 주세요.'};
  if(expires_on&&!isDate(expires_on))return {error:'링크 사용 기한을 확인해 주세요.'};
- return {request_id:d.request_id.toLowerCase(),service:d.service,purpose:d.purpose,title,description,amount:d.amount,event_date,space_id,headcount,start_h,end_h,booking_code,expires_on,...(inquiry_ref?{inquiry_ref}:{})};
+ return {request_id:d.request_id.toLowerCase(),service:d.service,purpose:d.purpose,...content,event_date,space_id,headcount,start_h,end_h,booking_code,expires_on,...(inquiry_ref?{inquiry_ref}:{})};
 }
 export async function paymentLinksAdmin({env,request,path,method}){
  if(path==='payment-links/inquiries'&&method==='GET')return inquiryTargets(env,request);
  if(path==='payment-links/settlement'&&method==='GET')return linkSettlement(env,request);
  if(path==='payment-links'&&method==='GET'){
   const rows=await env.DB.prepare(SELECT+' ORDER BY l.created_at DESC,l.id DESC LIMIT 200').all(),C=payappConfig(env);
-  return json({ok:true,items:(rows.results||[]).map(row=>view(env,row,request,true)),payment:{enabled:C.live,configured:C.configured}});
+  return json({ok:true,items:await Promise.all((rows.results||[]).map(row=>versionedView(env,row,request,true))),payment:{enabled:C.live,configured:C.configured}});
  }
  if(path==='payment-links'&&method==='POST'){
   const d=normalize(await readJson(request,16000));if(d.error)return err(d.error);
   const fingerprint=JSON.stringify(d),old=await env.DB.prepare(SELECT+' WHERE l.request_id=?').bind(d.request_id).first();
-  if(old)return old.request_fingerprint===fingerprint?json({ok:true,duplicate:true,link:view(env,old,request,true)}):err('다른 내용의 결제 링크에 사용한 요청번호입니다. 새로 만들어 주세요.',409,'LINK_CONFLICT');
+  if(old)return old.request_fingerprint===fingerprint?json({ok:true,duplicate:true,link:await versionedView(env,old,request,true)}):err('다른 내용의 결제 링크에 사용한 요청번호입니다. 새로 만들어 주세요.',409,'LINK_CONFLICT');
   if(d.expires_on&&(d.expires_on<kstToday()||d.expires_on>kstToday(90)))return err('링크 사용 기한은 오늘부터 90일 이내로 선택해 주세요.');
   let inquiry=null,b=null;
   if(d.inquiry_ref){
@@ -203,15 +219,37 @@ export async function paymentLinksAdmin({env,request,path,method}){
   const saved=await env.DB.prepare(SELECT+' WHERE l.request_id=?').bind(d.request_id).first();
   if(!saved||saved.request_fingerprint!==fingerprint)return err('다른 내용의 링크가 먼저 만들어졌습니다.',409,'LINK_CONFLICT');
   if(saved.id===id)await log(env,'payment_link.created',id,'admin',{service:d.service,purpose:d.purpose,amount:d.amount,booking_code:bookingCode,inquiry_ref:inquiry?.ref||null});
-  return json({ok:true,link:view(env,saved,request,true)});
+  return json({ok:true,link:await versionedView(env,saved,request,true)});
+ }
+ const edit=path.match(/^payment-links\/([0-9a-f-]{36})$/i);
+ if(edit&&method==='PATCH'){
+  const d=(await readJson(request,16000))||{},content=normalizeTerms(d);
+  if(content.error)return err(content.error);
+  const row=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(edit[1]).first();
+  if(!row)return err('결제 링크를 찾을 수 없습니다.',404);
+  if(row.order_oid)return paymentStarted();
+  if(status(row)!=='open')return linkUnavailable();
+  if(JSON.stringify(terms(content))===JSON.stringify(terms(row)))return json({ok:true,link:await versionedView(env,row,request,true)});
+  if(d.expected_revision!==await termsRevision(row))return linkEditConflict();
+  const saved=await env.DB.prepare(`UPDATE payment_links SET title=?,description=?,amount=?,updated_at=?
+   WHERE id=? AND status='open' AND order_oid IS NULL AND expires_at>? AND title=? AND description=? AND amount=? RETURNING *`)
+   .bind(...terms(content),now(),row.id,Date.now(),...terms(row)).first();
+  if(!saved){
+   const current=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(row.id).first();
+   if(!current||current.order_oid)return paymentStarted();
+   return status(current)==='open'?linkEditConflict():linkUnavailable();
+  }
+  await log(env,'payment_link.updated',row.id,'admin',{previous_amount:row.amount,amount:saved.amount});
+  return json({ok:true,link:await versionedView(env,saved,request,true)});
  }
  const close=path.match(/^payment-links\/([0-9a-f-]{36})\/close$/i);
  if(close&&method==='POST'){
   const row=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(close[1]).first();if(!row)return err('결제 링크를 찾을 수 없습니다.',404);
   if(row.order_oid)return err('이미 결제를 요청한 링크입니다. 실제 결제·취소 상태를 페이앱에서 확인해 주세요.',409,'PAYMENT_STARTED');
-  await env.DB.prepare("UPDATE payment_links SET status='closed',updated_at=? WHERE id=? AND order_oid IS NULL").bind(now(),row.id).run();
+  const closed=await env.DB.prepare("UPDATE payment_links SET status='closed',updated_at=? WHERE id=? AND status='open' AND order_oid IS NULL").bind(now(),row.id).run();
   const saved=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(row.id).first();if(saved.order_oid)return err('결제 요청이 먼저 시작되었습니다. 페이앱에서 확인해 주세요.',409,'PAYMENT_STARTED');
-  return json({ok:true,link:view(env,saved,request,true)});
+  if(changes(closed))await log(env,'payment_link.closed',row.id,'admin',{});
+  return json({ok:true,link:await versionedView(env,saved,request,true)});
  }
  return err('경로를 찾을 수 없습니다.',404);
 }
@@ -219,7 +257,7 @@ export async function paymentLinksPublic({env,request,params}){
  const parts=params.path||[],token=parts[0],checkout=parts.length===2&&parts[1]==='checkout',method=request.method.toUpperCase();
  if(!TOKEN.test(token||'')||parts.length>2||parts.length===2&&!checkout)return err('결제 링크를 확인해 주세요.',404);
  const row=await env.DB.prepare(SELECT+' WHERE l.token_hash=?').bind(await sha256(token)).first();if(!row)return err('결제 링크를 찾을 수 없습니다.',404);
- if(method==='GET'&&!checkout)return json({ok:true,link:view(env,row,request)},200,{'referrer-policy':'no-referrer'});
+ if(method==='GET'&&!checkout)return json({ok:true,link:await versionedView(env,row,request)},200,{'referrer-policy':'no-referrer'});
  if(method!=='POST'||!checkout)return err('허용되지 않은 요청입니다.',405);
  if(!sameOrigin(request))return err('허용되지 않은 요청입니다.',403);
  const ip='payment-link:'+clientIp(request);if(await tooMany(env,ip,20,10))return err('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);await hit(env,ip,10);
@@ -232,7 +270,9 @@ export async function paymentLinksPublic({env,request,params}){
   if(row.attempt_state==='requested'&&['created','pending'].includes(row.order_status)&&payappUrl(row.payurl)&&paymentEnabled(env,row))return json({ok:true,oid:row.order_oid,payurl:row.payurl});
   return pending();
  }
- if(status(row)!=='open')return err('사용 기한이 지났거나 종료된 결제 링크입니다. 담당자에게 문의해 주세요.',409,'LINK_UNAVAILABLE');
+ if(status(row)!=='open')return linkUnavailable();
+ // Tabs opened with the previous page script may proceed only if the original terms still match.
+ if(d.revision===undefined?JSON.stringify(terms(row))!==JSON.stringify(terms(parse(row.request_fingerprint))):d.revision!==await termsRevision(row))return linkUpdated();
  const C=payappConfig(env);if(!C.live)return err('온라인 결제를 준비 중입니다. 담당자에게 문의해 주세요.',503,'PAYMENT_UNAVAILABLE');
  const booking=bookingTarget(row);
  const inquiry=!row.booking_code&&row.service==='rental'&&row.inquiry_ref?inquiryGuard(row,{unbooked:true}):null;
@@ -244,11 +284,19 @@ export async function paymentLinksPublic({env,request,params}){
  const oid='MS'+new Date(Date.now()+9*36e5).toISOString().replace(/[-:T]/g,'').slice(0,14)+(await sha256(randomToken())).slice(0,6).toUpperCase(),nonce=randomToken(),at=now();
  const data=JSON.stringify({kind:'admin_payment_link',payment_link_id:row.id,service:row.service,purpose:row.purpose,description:row.description,provider:'payapp',lines:[{id:row.service,label:row.title,desc:row.description,amount:row.amount,qty:1}]});
  const claimed=await env.DB.batch([
-  env.DB.prepare("UPDATE payment_links SET order_oid=?,attempt_state='requesting',updated_at=? WHERE id=? AND status='open' AND order_oid IS NULL AND expires_at>?"+(target?` AND ${target.sql}`:'')).bind(oid,at,row.id,Date.now(),...(target?.args||[])),
+  env.DB.prepare("UPDATE payment_links SET order_oid=?,attempt_state='requesting',updated_at=? WHERE id=? AND status='open' AND order_oid IS NULL AND expires_at>? AND title=? AND description=? AND amount=?"+(target?` AND ${target.sql}`:'')).bind(oid,at,row.id,Date.now(),...terms(row),...(target?.args||[])),
   env.DB.prepare(`INSERT INTO orders(oid,product_id,title,event_date,people,price,buyer_name,buyer_phone,buyer_email,data,status,test,created_at) SELECT ?,'admin-payment-'||service,title,event_date,headcount,amount,?,?,?,?,'created',0,? FROM payment_links WHERE id=? AND order_oid=?`).bind(oid,name,phone,email,data,at,row.id,oid),
   env.DB.prepare('INSERT INTO payapp_payments(oid,nonce,merchant_userid,created_at) SELECT oid,?,?,? FROM orders WHERE oid=?').bind(nonce,C.userid,at,oid)
  ]);
- if(!changes(claimed[0]))return pending();
+ if(!changes(claimed[0])){
+  const current=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(row.id).first();
+  if(!current)return linkUnavailable();
+  if(!current.order_oid){
+   if(status(current)!=='open')return linkUnavailable();
+   if(JSON.stringify(terms(row))!==JSON.stringify(terms(current)))return linkUpdated();
+  }
+  return pending();
+ }
  let r;const origin=originFor(env,request);
  try{r=await requestPayment(C,{goodname:row.title,price:String(row.amount),recvphone:phone,...(email?{recvemail:email}:{}),memo:'메가스팟 '+SERVICES[row.service]+' '+PURPOSES[row.purpose],smsuse:'n',reqaddr:'0',checkretry:'y',skip_cstpage:'y',feedbackurl:origin+'/api/pay/feedback',returnurl:origin+'/api/pay/return?oid='+oid,var1:oid,var2:nonce});}
  catch{await env.DB.prepare("UPDATE payment_links SET attempt_state='unknown',updated_at=? WHERE id=? AND EXISTS(SELECT 1 FROM orders WHERE oid=? AND status IN ('created','pending'))").bind(now(),row.id,oid).run();return err('결제 요청 결과를 확인하고 있습니다. 중복 결제하지 말고 담당자에게 문의해 주세요.',502,'PAYAPP_UNAVAILABLE');}

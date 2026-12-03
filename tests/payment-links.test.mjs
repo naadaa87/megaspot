@@ -60,6 +60,41 @@ test('생성·조회는 PG호출 없이 멱등 링크만 만들고 같은 요청
  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM orders').get().n,0);assert.equal(f.network.length,0);
 });
 
+test('보낸 출장뷔페 링크를 수정하면 같은 주소에서 새 안내를 표시하고 이전 화면의 결제를 막는다',async t=>{
+ const f=fixture(t);f.mock();const ref=f.inquiry(),{link,token,payload}=await f.create({inquiry_ref:ref,service:'catering'});
+ const path='payment-links/'+link.id;
+ const edit={title:'출장뷔페 잔금',description:'메뉴 변경 · 프리미엄 코스 60명',amount:85000,expected_revision:link.revision};
+ assert.equal((await f.admin(path,'PATCH',edit,{'x-admin-key':''})).status,401);
+ const changed=await f.admin(path,'PATCH',edit);assert.equal(changed.status,200,JSON.stringify(changed.data));
+ const current=changed.data.link;
+ assert.equal(current.url,link.url);assert.equal(current.inquiry_ref,ref);assert.equal(current.expires_at,link.expires_at);
+ assert.equal(current.description,edit.description);assert.equal(current.amount,edit.amount);assert.notEqual(current.revision,link.revision);
+ assert.equal((await f.admin(path,'PATCH',edit)).data.link.revision,current.revision);
+ assert.equal((await f.admin(path,'PATCH',{...edit,amount:93000})).data.code,'LINK_UPDATED');
+ assert.equal((await f.admin('payment-links','POST',payload)).data.link.url,link.url);
+ assert.equal((await f.pub(token)).data.link.description,edit.description);
+ for(const body of [{revision:link.revision},{}])assert.equal((await f.checkout(token,body)).data.code,'LINK_UPDATED');
+ assert.equal(f.network.length,0);
+ const paidRequest=await f.checkout(token,{revision:current.revision});assert.equal(paidRequest.status,200);
+ const order=f.order(paidRequest.data.oid);assert.equal(order.price,85000);assert.equal(JSON.parse(order.data).description,edit.description);
+ assert.equal((await f.admin(path,'PATCH',{...edit,expected_revision:current.revision})).data.code,'PAYMENT_STARTED');
+ assert.equal((await f.admin(path+'/close','POST',{})).data.code,'PAYMENT_STARTED');
+ assert.equal(f.network.length,1);
+});
+
+test('결제 접수 직전에 내용이 바뀌면 주문을 만들지 않고, 종료 후에는 수정과 결제를 차단한다',async t=>{
+ const f=fixture(t);f.mock();const {link,token}=await f.create();
+ f.race(()=>f.db.prepare('UPDATE payment_links SET amount=amount+1000 WHERE id=?').run(link.id));
+ assert.equal((await f.checkout(token,{revision:link.revision})).data.code,'LINK_UPDATED');
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM orders').get().n,0);
+ const path='payment-links/'+link.id;
+ assert.equal((await f.admin(path+'/close','POST',{})).data.link.status,'closed');
+ assert.equal((await f.admin(path,'PATCH',{title:'결제 안내',description:'변경 안내',amount:70000,expected_revision:link.revision})).data.code,'LINK_UNAVAILABLE');
+ assert.equal((await f.pub(token)).data.link.state,'closed');
+ assert.equal((await f.checkout(token,{revision:link.revision})).data.code,'LINK_UNAVAILABLE');
+ assert.equal(f.network.length,0);
+});
+
 test('관리자 검색은 최근 문의와 기존 예약을 선택하고 과거 조회, 상태 제외, 정보 범위를 지킴',async t=>{
  const f=fixture(t);f.mock();const oldRef=f.inquiry({ref:'MS-OLD',name:'기존 행사 고객',createdAt:'2022-01-01 00:00:00'});
  for(let i=0;i<45;i++)f.inquiry({ref:'MS-RECENT-'+i});

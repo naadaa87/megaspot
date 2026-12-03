@@ -93,13 +93,17 @@
       return r.json().then(function(j){if(!r.ok||j.ok!==true){var e=new Error(j.error||'요청을 처리하지 못했습니다. 상태를 확인하거나 담당자에게 문의해 주세요.');e.status=r.status;e.code=j.code;throw e;}return j;});
     }).finally(function(){clearTimeout(timer);});
   }
-  function load(){
+  function load(notice){
     if(!tokenOK){status('error','결제 안내 링크를 확인해 주세요','전달받으신 링크 전체를 다시 열거나 담당자에게 문의해 주세요.');$('pl-load-error').hidden=false;$('pl-load-retry').hidden=true;$('pl-status').setAttribute('aria-busy','false');return Promise.resolve();}
     if(checking||payBusy||leaving)return Promise.resolve();
     checking=true;paintControls();
     return readApi(endpoint,'GET').then(function(r){
       if(!r.link||!Number.isSafeInteger(r.link.amount)||r.link.amount<1000)throw Error('결제 안내 내용을 확인하지 못했습니다. 담당자에게 문의해 주세요.');
-      link=r.link;uncertain=false;readFailed=false;error('');paintLink();
+      if(link&&link.revision!==r.link.revision){
+        agreements.forEach(function(input){input.checked=false;});
+        $('pl-agree-all').checked=false;$('pl-agree-all').indeterminate=false;
+      }
+      link=r.link;uncertain=false;readFailed=false;paintLink();error(typeof notice==='string'?notice:'');
     }).catch(function(e){
       readFailed=true;status('error','결제 안내를 불러오지 못했습니다',e.status===404?'전달받으신 링크를 확인하거나 담당자에게 문의해 주세요.':'연결 상태를 확인한 뒤 다시 불러와 주세요. 결제를 마쳤다면 다시 결제하지 마세요.');
       $('pl-checkout').hidden=true;$('pl-load-error').hidden=false;
@@ -119,14 +123,15 @@
     if(!/^01[016789]\d{7,8}$/.test(buyer.phone)){error('휴대폰 번호를 확인해 주세요.');$('pl-phone').focus();return;}
     if(buyer.email&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(buyer.email)){error('이메일 주소를 확인해 주세요.');$('pl-email').focus();return;}
     if(!agreements.every(function(x){return x.checked;})){error('필수 내용을 확인하고 동의해 주세요.');return;}
-    payBusy=true;paintControls();
-    return readApi(endpoint+'/checkout','POST',{buyer:buyer,agree_terms:true,agree_privacy:true,agree_refund:true}).then(function(r){
+    var reloadMessage='';payBusy=true;paintControls();
+    return readApi(endpoint+'/checkout','POST',{buyer:buyer,agree_terms:true,agree_privacy:true,agree_refund:true,revision:link.revision}).then(function(r){
       var url=payUrl(r.payurl);if(!url)throw Error('결제창 주소를 확인하지 못했습니다. 상태를 다시 확인해 주세요.');
       leaving=true;location.assign(url);
     }).catch(function(e){
-      leaving=false;uncertain=!(e.status===400||e.status===422||e.code==='BUYER_MISMATCH');
+      leaving=false;if(e.code==='LINK_UPDATED'||e.code==='LINK_UNAVAILABLE'){reloadMessage=e.message;return;}
+      uncertain=!(e.status===400||e.status===422||e.code==='BUYER_MISMATCH');
       error(e.name==='AbortError'?'결제 요청 결과를 확인하지 못했습니다. 다시 결제하지 말고 상태를 확인해 주세요.':e.message||'결제 요청 결과를 확인해 주세요.');
-    }).finally(function(){payBusy=false;paintControls();});
+    }).finally(function(){payBusy=false;paintControls();}).then(function(){if(reloadMessage)return load(reloadMessage);});
   });
   $('pl-refresh').addEventListener('click',load);$('pl-load-retry').addEventListener('click',load);
   window.addEventListener('pageshow',function(event){if(event.persisted){checking=false;payBusy=false;leaving=false;load();}});

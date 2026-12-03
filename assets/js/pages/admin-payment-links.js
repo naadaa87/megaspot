@@ -164,7 +164,7 @@
     +'<p id="apl-error" class="apl-error" role="alert" hidden></p><div class="apl-submit-row"><button class="btn btn-primary" id="apl-create" type="submit">결제링크 생성</button><span id="apl-save-state" class="small" role="status"></span></div><p class="apl-help">문자·카카오톡은 자동으로 발송하지 않습니다. 만든 링크를 복사해 직접 전달해 주세요.</p></form>'
     +'<aside class="apl-preview-wrap"><div class="apl-preview-heading"><h2>고객 화면 미리보기</h2><span>입력하면 바로 반영됩니다</span></div><div id="apl-preview" class="apl-preview" aria-label="고객 결제 안내 미리보기"></div></aside></div>'
     +'<section id="apl-created" class="adm-card apl-created" hidden aria-live="polite"><h2>전달할 링크가 준비되었습니다</h2><p class="small muted">아래 링크를 복사해 고객에게 전달해 주세요. 새 링크가 필요하면 ‘새 양식’을 눌러 주세요.</p><label class="apl-field">고객 결제 링크<input id="apl-created-url" class="input" readonly></label><div class="apl-actions"><button type="button" class="btn btn-primary btn-sm" id="apl-copy-created">링크 복사</button><a class="btn btn-light btn-sm" id="apl-open-created" target="_blank" rel="noopener noreferrer">고객 화면 열기 ↗</a><span id="apl-copy-state" class="small" role="status"></span></div></section>'
-    +'<section class="apl-history"><div class="apl-history-head"><div><h2>최근 결제링크</h2><p class="small muted">고객 결제 상태를 확인하고 링크를 다시 복사할 수 있습니다. 날짜·시간은 한국 기준입니다.</p></div><button type="button" class="btn btn-light btn-sm" id="apl-refresh">새로고침</button></div><p id="apl-list-state" class="small muted" role="status"></p><div id="apl-list" class="apl-list"></div></section>';
+    +'<section class="apl-history"><div class="apl-history-head"><div><h2>최근 결제링크</h2><p class="small muted">결제 요청 전에는 보낸 주소 그대로 내용을 수정하거나 링크를 종료할 수 있습니다. 날짜·시간은 한국 기준입니다.</p></div><button type="button" class="btn btn-light btn-sm" id="apl-refresh">새로고침</button></div><p id="apl-list-state" class="small muted" role="status"></p><div id="apl-list" class="apl-list"></div></section>';
   main.appendChild(V);
   var q=function(s){return V.querySelector(s);},form=q('#apl-form'),items=[],loadSeq=0,lastTitle='',lastPreset='',saving=false;
   var inquiryQuery=q('#apl-inquiry-q'),inquiryResults=q('#apl-inquiry-results'),inquiryStatus=q('#apl-inquiry-status');
@@ -273,8 +273,8 @@
     if(link.event_date)meta.push(link.event_date);if(link.space_name||SPACES[link.space_id])meta.push(link.space_name||SPACES[link.space_id]);if(link.inquiry_ref)meta.push('문의 '+link.inquiry_ref);if(link.booking_code)meta.push('예약 '+link.booking_code);
     return '<article class="adm-card apl-link-row" data-link-id="'+esc(link.id)+'"><div class="apl-link-top"><div><span class="apl-status apl-status-'+esc(Object.prototype.hasOwnProperty.call(STATUSES,link.status)?link.status:'attention')+'">'+esc(status)+'</span>'+(link.needs_review?'<span class="apl-status apl-status-attention apl-link-review">연결 확인 필요</span>':'')+'<h3>'+esc(link.title)+'</h3><p class="small muted">'+meta.map(esc).join(' · ')+'</p></div><strong class="apl-link-amount">'+esc(won(link.amount))+'</strong></div>'
       +'<p class="apl-link-dates">생성 '+esc(kstLabel(link.created_at,false))+' · 만료 '+esc(kstLabel(link.expires_at,true))+(link.order_oid?' · 주문 '+esc(link.order_oid):'')+'</p>'
-      +(url?'<label class="apl-sr-only" for="apl-url-'+esc(link.id)+'">고객 결제 링크</label><input id="apl-url-'+esc(link.id)+'" class="input apl-row-url" readonly value="'+esc(url)+'"><div class="apl-actions"><button type="button" class="btn btn-light btn-sm" data-apl="copy">링크 복사</button><a class="btn btn-light btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">고객 화면 열기 ↗</a>'+(link.can_close===true?'<button type="button" class="btn btn-light btn-sm apl-close" data-apl="ask-close">링크 종료</button>':'')+'</div>':'<p class="apl-error">고객 링크 주소를 확인하지 못했습니다. 새로고침해 주세요.</p>')
-      +'<div class="apl-close-confirm" hidden><p>링크를 종료하면 고객이 결제를 시작할 수 없습니다. 종료할까요?</p><button type="button" class="btn btn-primary btn-sm" data-apl="close">종료하기</button> <button type="button" class="btn btn-light btn-sm" data-apl="keep">계속 사용</button></div><p class="apl-row-state small" role="status"></p></article>';
+      +(url?'<label class="apl-sr-only" for="apl-url-'+esc(link.id)+'">고객 결제 링크</label><input id="apl-url-'+esc(link.id)+'" class="input apl-row-url" readonly value="'+esc(url)+'"><div class="apl-actions"><button type="button" class="btn btn-light btn-sm" data-apl="copy">링크 복사</button><a class="btn btn-light btn-sm" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">고객 화면 열기 ↗</a>'+(link.can_edit===true?'<button type="button" class="btn btn-light btn-sm" data-apl="edit">내용 수정</button>':'')+(link.can_close===true?'<button type="button" class="btn btn-light btn-sm apl-close" data-apl="ask-close">링크 종료</button>':'')+'</div>':'<p class="apl-error">고객 링크 주소를 확인하지 못했습니다. 새로고침해 주세요.</p>')
+      +'<div class="apl-edit-slot"></div><div class="apl-close-confirm" hidden><p>링크를 종료하면 고객이 결제를 시작할 수 없습니다. 종료할까요?</p><button type="button" class="btn btn-primary btn-sm" data-apl="close">종료하기</button> <button type="button" class="btn btn-light btn-sm" data-apl="keep">계속 사용</button></div><p class="apl-row-state small" role="status"></p></article>';
   }
   function drawList(){q('#apl-list').innerHTML=items.length?items.map(row).join(''):'<div class="adm-card apl-empty">아직 생성한 결제링크가 없습니다. 위에서 받을 금액과 내용을 입력해 주세요.</div>';}
   function load(){
@@ -322,15 +322,53 @@
   });
   q('#apl-copy-created').addEventListener('click',function(){copy(q('#apl-created-url').value,q('#apl-copy-state'),q('#apl-created-url'));});
   q('#apl-refresh').addEventListener('click',load);
+  function openLinkEdit(card,link){
+    var slot=card.querySelector('.apl-edit-slot');
+    if(!slot.firstChild)slot.innerHTML='<form class="apl-link-edit"><h4>고객 결제 안내 수정</h4><p class="apl-help">저장하면 이미 보낸 링크에 새 내용이 표시됩니다.</p>'
+      +'<div class="apl-fields"><label>결제명<input class="input" name="title" required maxlength="100" value="'+esc(link.title)+'"></label>'
+      +'<label>결제 금액 (원)<input class="input" name="amount" type="number" min="1000" max="100000000" step="1" required value="'+esc(link.amount)+'"></label></div>'
+      +'<label class="apl-field">상세 설명<textarea class="input" name="description" rows="5" maxlength="3000" required>'+esc(link.description)+'</textarea></label>'
+      +'<div class="apl-actions"><button class="btn btn-primary btn-sm" type="submit">변경사항 저장</button><button class="btn btn-light btn-sm" type="button" data-apl="cancel-edit">취소</button></div></form>';
+    card.querySelector('.apl-close-confirm').hidden=true;
+    slot.querySelector('input[name="title"]').focus();
+  }
+  function replaceLink(card,previous,saved,message){
+    items=items.map(function(link){return link===previous?saved:link;});
+    if(!card.isConnected)return;
+    var template=document.createElement('template');template.innerHTML=row(saved);
+    var replacement=template.content.firstElementChild,state=replacement.querySelector('.apl-row-state');
+    card.replaceWith(replacement);state.textContent=message;state.tabIndex=-1;state.focus();
+  }
+  q('#apl-list').addEventListener('submit',function(e){
+    var editor=e.target.closest('.apl-link-edit');if(!editor)return;e.preventDefault();
+    var card=editor.closest('[data-link-id]'),link=items.find(function(item){return item.id===card.dataset.linkId;});
+    if(!link||link.can_edit!==true||card.getAttribute('aria-busy')==='true')return;
+    var state=card.querySelector('.apl-row-state'),fields=editor.elements;
+    var body={title:fields.title.value,description:fields.description.value,amount:Number(fields.amount.value),expected_revision:link.revision};
+    card.setAttribute('aria-busy','true');Array.from(fields).forEach(function(field){field.disabled=true;});state.textContent='저장하고 있습니다…';
+    X.A('/payment-links/'+encodeURIComponent(link.id),{method:'PATCH',body:body}).then(function(response){
+      replaceLink(card,link,response.link,'저장했습니다. 기존 주소에서 변경된 내용을 확인할 수 있습니다.');
+    }).catch(function(error){
+      if(!X.guard(error))state.textContent=error.message||'저장하지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+    }).finally(function(){
+      card.removeAttribute('aria-busy');Array.from(fields).forEach(function(field){field.disabled=false;});
+    });
+  });
   q('#apl-list').addEventListener('click',function(e){
     var button=e.target.closest('[data-apl]');if(!button)return;var card=button.closest('[data-link-id]');if(!card)return;
     var link=items.filter(function(item){return String(item.id)===card.dataset.linkId;})[0],status=card.querySelector('.apl-row-state'),panel=card.querySelector('.apl-close-confirm');if(!link)return;
     if(button.dataset.apl==='copy'){copy(safeUrl(link.url,root.location.origin),status,card.querySelector('.apl-row-url'));return;}
-    if(button.dataset.apl==='ask-close'){if(link.can_close===true){panel.hidden=false;status.textContent='';}return;}
-    if(button.dataset.apl==='keep'){panel.hidden=true;return;}
+    if(card.getAttribute('aria-busy')==='true')return;
+    if(button.dataset.apl==='edit'){if(link.can_edit===true){openLinkEdit(card,link);status.textContent='';}return;}
+    if(button.dataset.apl==='cancel-edit'){card.querySelector('.apl-edit-slot').replaceChildren();card.querySelector('[data-apl="edit"]').focus();status.textContent='';return;}
+    if(button.dataset.apl==='ask-close'){if(link.can_close===true){panel.hidden=false;status.textContent='';panel.querySelector('[data-apl="keep"]').focus();}return;}
+    if(button.dataset.apl==='keep'){panel.hidden=true;card.querySelector('[data-apl="ask-close"]').focus();return;}
     if(button.dataset.apl!=='close'||link.can_close!==true||card.getAttribute('aria-busy')==='true')return;
     card.setAttribute('aria-busy','true');card.querySelectorAll('button').forEach(function(b){b.disabled=true;});status.textContent='링크를 종료하고 있습니다…';
-    X.A('/payment-links/'+encodeURIComponent(link.id)+'/close',{method:'POST',body:{}}).then(function(){link.status='closed';link.can_close=false;drawList();q('#apl-list-state').textContent='링크를 종료했습니다.';}).catch(function(error){if(!X.guard(error))status.textContent=error.message||'링크를 종료하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.';}).finally(function(){card.removeAttribute('aria-busy');card.querySelectorAll('button').forEach(function(b){b.disabled=false;});});
+    X.A('/payment-links/'+encodeURIComponent(link.id)+'/close',{method:'POST',body:{}}).then(function(response){
+      if(q('#apl-created-url').value===link.url)q('#apl-created').hidden=true;
+      replaceLink(card,link,response.link,'링크를 종료했습니다.');
+    }).catch(function(error){if(!X.guard(error))status.textContent=error.message||'링크를 종료하지 못했습니다. 최신 상태를 확인한 뒤 다시 시도해 주세요.';}).finally(function(){card.removeAttribute('aria-busy');card.querySelectorAll('button').forEach(function(b){b.disabled=false;});});
   });
   reset();X.register('payment-links',load);
   if(X.visible()&&X.current()==='payment-links')X.go('payment-links');

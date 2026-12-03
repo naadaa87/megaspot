@@ -20,6 +20,21 @@ function fixture(link={...open},search='?link='+token){
  return {node,calls,redirects,fill,flush,submit:()=>node('pl-form').emit('submit'),refresh:()=>node('pl-refresh').emit('click'),get:reply=>getReplies.push(reply),post:reply=>postReplies.push(reply),pageShow:()=>events.get('pageshow')?.({persisted:true})};
 }
 
+test('이전 화면으로 결제를 누르면 변경 안내를 다시 받고 동의를 새로 받아야 한다',async()=>{
+ const f=fixture({...open,revision:'old'});await f.flush();f.fill();
+ f.post(Response.json({ok:false,code:'LINK_UPDATED',error:'결제 안내가 변경되었습니다.'},{status:409}));
+ f.get({ok:true,link:{...open,amount:350000,description:'변경된 출장뷔페 메뉴',revision:'fresh'}});
+ await f.submit();
+ assert.equal(f.node('pl-amount').textContent,'350,000');
+ assert.equal(f.node('pl-description').textContent,'변경된 출장뷔페 메뉴');
+ assert.match(f.node('pl-error').textContent,/변경/);
+ assert.equal(f.node('pl-agree-terms').checked,false);
+ await f.submit();
+ assert.equal(f.calls.filter(x=>x.options.method==='POST').length,1);
+ assert.equal(JSON.parse(f.calls[1].options.body).revision,'old');
+ assert.equal(f.redirects.length,0);
+});
+
 test('고객 안내 GET은 결제를 생성하지 않고 설명을 텍스트로 표시하며 한국 시간으로 고정한다',async()=>{
  const f=fixture({...open,description:'<img src=x onerror=alert(1)>\n두 번째 줄'});await f.flush();
  assert.equal(f.calls.length,1);assert.equal(f.calls[0].options.method,'GET');assert.equal(f.calls[0].path,'/api/payment-links/'+token);
@@ -98,7 +113,7 @@ test('조회 실패나 잘못된 토큰에서는 금액을 추정하지 않고 �
 
 test('개인 결제 페이지는 추적 스크립트와 외부 폰트 없이 noindex·no-referrer·no-store를 유지한다',()=>{
  assert.match(html,/<meta name="robots" content="noindex,nofollow,noarchive">/);assert.match(html,/<meta name="referrer" content="no-referrer">/);
- const scripts=[...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]);assert.deepEqual(scripts,['/assets/js/pages/payment-link.js?v=20261127']);
+ const scripts=[...html.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m=>m[1]);assert.equal(scripts.length,1);assert.match(scripts[0],/^\/assets\/js\/pages\/payment-link\.js\?v=[a-f0-9]+$/);
  assert.doesNotMatch(html,/googletag|google-analytics|choisijun\.com\/k1|cdn\.jsdelivr|fonts\.google/);assert.doesNotMatch(source,/localStorage|sessionStorage|console\./);
  const headers=readFileSync(new URL('../_headers',import.meta.url),'utf8');assert.match(headers,/\/payment\/\*[\s\S]*?Referrer-Policy: no-referrer[\s\S]*?Cache-Control: no-store/);
  const robots=readFileSync(new URL('../robots.txt',import.meta.url),'utf8');for(const block of robots.split('User-agent: ').slice(1))assert.match(block,/Disallow: \/payment\//);
