@@ -1,0 +1,53 @@
+.location-map {
+  display: block;
+  min-width: 0;
+  align-self: start;
+  overflow: hidden;
+  border: 1px solid var(--concrete-2);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+}
+.location-map img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center 42%;
+}
+.location-map-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  line-height: 1.5;
+}
+.location-map-caption strong,
+.location-map-caption small {
+  display: block;
+}
+.location-map-caption strong { color: var(--cobalt-2); }
+.location-map-caption small {
+  margin-top: 2px;
+  color: var(--ink-2);
+}
+.location-map-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--cobalt-soft);
+  color: var(--cobalt-2);
+  font-weight: 700;
+}
+.location-map:hover { border-color: var(--cobalt); }
+.location-map:hover .location-map-arrow { background: var(--cobalt); color: var(--white); }
+@media (min-width: 720px) {
+  .parking-location-map {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .parking-location-map .location-map-caption { padding-inline: clamp(20px, 6vw, 80px); }
+}
