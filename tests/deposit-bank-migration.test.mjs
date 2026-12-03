@@ -42,11 +42,12 @@ async function setup(t){
  return {...f,legacyHash,saved,put,prove,tick,booking,sent,history,queries,setReview:value=>{review=value;},api:(path='',method='GET',data,status=200)=>f.api('deposit-notifications'+path,method,data,status)};
 }
 
-test('기존 입금 템플릿 지문은 고정하고 저장된 UN_2759만 새 기본 코드로 해석하며 설정은 수정하지 않음',async t=>{
+test('기존 입금 템플릿 지문은 고정하고 저장된 UN_8363만 새 기본 코드로 해석하며 설정은 수정하지 않음',async t=>{
  const f=await setup(t),before=f.db.prepare("SELECT value FROM settings WHERE key='deposit_alimtalk'").get().value;
- assert.ok(Object.isFrozen(OLD_TEMPLATE));assert.ok(Object.isFrozen(OLD_TEMPLATE.buttons));assert.match(OLD_TEMPLATE.content,/하나은행 298-910064-39104/);
- assert.equal(await sha256(JSON.stringify(OLD_TEMPLATE)),'9503ccb0b6bef29f714f5d37576d072dc83d80a4f956997dc059820030274ebe');
- assert.notEqual(C.payment,OLD_CODE);assert.match(T.payment.content,/기업은행 064-179058-04018/);assert.match(T.payment.content,/주식회사 지유공간개발/);
+ assert.ok(Object.isFrozen(OLD_TEMPLATE));assert.ok(Object.isFrozen(OLD_TEMPLATE.buttons));assert.match(OLD_TEMPLATE.content,/기업은행 064-179058-04018/);
+ assert.match(T.payment.content,/하나은행 298-910064-39104/);
+ assert.equal(await sha256(JSON.stringify(T.payment)),'9503ccb0b6bef29f714f5d37576d072dc83d80a4f956997dc059820030274ebe');
+ assert.notEqual(C.payment,OLD_CODE);assert.match(T.payment.content,/주식회사 블랭크/);
  const cfg=await depositMessageConfig(f.env);assert.equal(cfg.codes.payment,C.payment);assert.equal(cfg.codes.account,C.account);assert.equal(cfg.codes.refunded,C.refunded);
  assert.notEqual(await depositMessageHash(f.env,cfg),f.legacyHash);
  assert.equal(f.db.prepare("SELECT value FROM settings WHERE key='deposit_alimtalk'").get().value,before);
@@ -79,11 +80,11 @@ test('기존 입금 대기는 새 지문의 시험 수신과 승인 후 새 은�
  const f=await setup(t);f.booking('BK-WAIT');await f.tick();assert.equal(f.sent.length,0);
  const hash=await depositMessageHash(f.env,await depositMessageConfig(f.env));f.prove('payment',hash);f.setReview('REQ');await f.tick();assert.equal(f.sent.length,0);
  f.setReview('APR');await f.tick();assert.equal(f.sent.length,1);assert.equal(f.sent[0].tpl_code,C.payment);
- assert.match(f.sent[0].message_1,/기업은행 064-179058-04018/);assert.match(f.sent[0].message_1,/주식회사 지유공간개발/);assert.doesNotMatch(f.sent[0].message_1,/하나은행|298-910064-39104|블랭크/);
- assert.match(f.sent[0].fmessage_1,/기업은행 064-179058-04018/);await f.tick();assert.equal(f.sent.length,1);
+ assert.match(f.sent[0].message_1,/하나은행 298-910064-39104/);assert.match(f.sent[0].message_1,/주식회사 블랭크/);assert.doesNotMatch(f.sent[0].message_1,/기업은행|064-179058-04018|지유공간개발/);
+ assert.match(f.sent[0].fmessage_1,/하나은행 298-910064-39104/);await f.tick();assert.equal(f.sent.length,1);
 });
 
-for(const status of ['accepted','unknown'])test('변경 전 입금 '+status+' 결과는 이전 UN_2759 코드로 확인하고 재발송하지 않음',async t=>{
+for(const status of ['accepted','unknown'])test('변경 전 입금 '+status+' 결과는 이전 UN_8363 코드로 확인하고 재발송하지 않음',async t=>{
  const f=await setup(t),mid='501';
  f.history.set(mid,{type:'AT',phone:'01011112222',tpl_code:OLD_CODE,senderKey:f.env.ALIGO_SENDER_KEY,rsltdate:now(),rslt:'0',msgid:'123'});
  f.db.prepare("INSERT INTO deposit_notifications(booking_code,kind,event_key,occurred_at,payload,mode,status,config_hash,provider_mid,phone_hash) VALUES('TEST','payment',?,?,'{}','test',?,?,?,?)").run('old-result:'+status,now(),status,f.legacyHash,mid,await sha256('01011112222'));
