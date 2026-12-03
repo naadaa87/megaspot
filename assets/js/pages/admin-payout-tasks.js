@@ -19,6 +19,11 @@
   view.innerHTML = `
     <header class="adm-head"><div><h1>지급·환급 할 일</h1><p class="small muted">업체에 보낸 대금을 기록하고, 고객 보증금의 환급 상태를 확인합니다.</p></div>
       <button type="button" class="btn btn-light btn-sm" id="payout-reload">새로고침</button></header>
+    <details class="adm-card payout-account-settings">
+      <summary>업체 입금처 관리</summary>
+      <div class="payout-account-forms"></div>
+      <p class="small muted payout-settings-message" role="status"></p>
+    </details>
     <div class="payout-counts" aria-label="처리 상태별 건수"></div>
     <form class="adm-card payout-filters">
       <label>구분<select class="select" name="kind"><option value="">전체</option>${Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
@@ -47,6 +52,8 @@
   const $ = selector => view.querySelector(selector);
   const $m = selector => modal.querySelector(selector);
   const form = $('.payout-filters'), status = $('[name="status"]');
+  const accountsPanel = $('.payout-account-settings'), accountsMessage = $('.payout-settings-message');
+  let accountsVersion = '';
   let page = 1, booking = '', request = 0, detailRequest = 0, record = null, busy = false, retry = null;
 
   function countButtons(counts, dashboard = false) {
@@ -78,10 +85,13 @@
     const meta = [day(item.event_date), spaceName(item.space), item.booking || item.inquiry || ''].filter(Boolean).join(' · ');
     const amount = isRefund ? `<span>환급액 <b>${money(item.amount)}</b></span>`
       : `<span>지급 예정액 <b>${money(item.amount)}</b></span><span>지급 기록 <b>${money(item.paid)}</b></span>`;
+    const shortStatus = item.status_label || statuses[item.lane];
+    const urgentBalance = item.kind === 'reception' && item.can_record && item.status_label && ['today', 'overdue'].includes(item.lane);
     return `<article class="adm-card payout-row">
       <div class="payout-row-head"><div><small>${esc(labels[item.kind])}${item.vendor ? ' · ' + esc(item.vendor) : ''}</small>
         <h2>${esc(item.name || '예약자 이름 미등록')}</h2><p class="small muted">${esc(meta)}</p></div>
-        <span class="payout-state" data-lane="${item.lane}">${statuses[item.lane]}</span></div>
+        <div class="payout-row-status"><span class="payout-state" data-lane="${item.lane}">${esc(shortStatus)}</span>
+        ${urgentBalance ? `<small>잔금 ${statuses[item.lane]}</small>` : ''}</div></div>
       <div class="payout-amounts">${amount}
         ${item.due ? `<span>환급 예정 <b>${esc(day(item.due))}</b></span>` : ''}
         ${item.completed_on ? `<span>완료 기록 <b>${esc(item.completed_on)}</b></span>` : ''}
@@ -136,7 +146,7 @@
     return `<details class="payout-detail-section" ${item.lane === 'review' ? 'open' : ''}>
       <summary>${item.plan ? '업체 지급 조건 수정' : '업체 지급 조건 등록'}</summary>
       <form data-payout-action="configure" class="rf-fields">
-        ${field('업체명', 'vendor', item.vendor, 'text', 'required maxlength="100"')}
+        ${field('업체명', 'vendor', item.vendor || item.suggested_vendor, 'text', 'required maxlength="100"')}
         ${field('업체와 합의한 총 지급액 (원)', 'amount', item.amount, 'number', 'required min="0" max="1000000000" step="1"')}
         ${item.kind === 'reception' ? field('예약금 마감일 (선택)', 'advance_due', item.plan?.advance_due, 'date') : ''}
         ${field(item.kind === 'reception' ? '잔금 마감일 (선택)' : '지급 마감일 (선택)', 'due', item.plan?.due, 'date')}
@@ -167,6 +177,93 @@
     </details>`;
   }
 
+  function draftText(item, stage, today) {
+    const { vendor, bank, number, type } = item.payout_account;
+    const future = stage.eligible && stage.eligible > today;
+    const when = future ? stage.eligible + '부터' : stage.due >= today ? stage.due + '까지' : '';
+    const booking = item.booking || item.inquiry;
+    const event = [item.event_date, spaceName(item.space), booking].filter(Boolean).join(' · ');
+    return [
+      '대표님, 아래 행사 ' + labels[item.kind] + ' ' + phaseNames[stage.phase] + ' 이체 부탁드립니다.',
+      '',
+      event ? '행사: ' + event : '',
+      '보내실 금액: ' + money(stage.remaining),
+      '입금처: ' + bank + ' ' + number,
+      '예금주: ' + vendor + (type ? ' (' + type + ')' : ''),
+      ...(when ? ['이체 요청일: ' + when] : []),
+      '',
+      '이체하시면 알려주세요. 확인 후 지급 완료로 기록하겠습니다.',
+    ].join('\n');
+  }
+
+  function payoutRequest(item, today) {
+    if (!item.can_record || !['catering', 'reception'].includes(item.kind)) return '';
+    if (!item.payout_account) {
+      return '<p class="small muted payout-detail-section">업체명과 일치하는 계좌를 입금처 관리에 등록하면 대표님께 보낼 카톡을 만들 수 있습니다.</p>';
+    }
+    const pending = item.stages.filter(stage => stage.remaining > 0);
+    const first = pending[0];
+    return `<section class="payout-detail-section payout-request">
+      <h3>대표님께 이체 요청</h3>
+      ${pending.length > 1 ? `<label>요청할 지급 단계<select class="select" data-payout-draft-phase>
+        ${pending.map(stage => `<option value="${stage.phase}">${esc(stage.label)} · ${money(stage.remaining)}</option>`).join('')}
+      </select></label>` : ''}
+      <label>카톡 안내문<textarea class="textarea" rows="9" data-payout-draft readonly>${esc(draftText(item, first, today))}</textarea></label>
+      <button type="button" class="btn btn-primary btn-sm" data-payout-copy>카톡 안내문 복사</button>
+    </section>`;
+  }
+
+  function accountsForm(data) {
+    accountsVersion = data.version;
+    $('.payout-account-forms').innerHTML = ['catering', 'reception'].map(kind => {
+      const value = data.accounts[kind];
+      return `<form class="rf-fields" data-payout-account="${kind}">
+        <h3 class="rf-wide">${labels[kind]}</h3>
+        ${field('예금주', 'vendor', value?.vendor, 'text', 'required maxlength="100"')}
+        ${field('은행', 'bank', value?.bank, 'text', 'required maxlength="40"')}
+        ${field('계좌번호', 'number', value?.number, 'text', 'required inputmode="tel" maxlength="24"')}
+        ${field('계좌 구분 (선택)', 'type', value?.type, 'text', 'maxlength="20"')}
+        <div class="rf-wide">${actionButton(labels[kind] + ' 입금처 저장')}</div>
+      </form>`;
+    }).join('');
+  }
+
+  async function loadAccounts() {
+    accountsMessage.textContent = '입금처를 불러오는 중입니다.';
+    $('.payout-account-forms').replaceChildren();
+    try {
+      accountsForm(await X.A('/payout-tasks/accounts'));
+      accountsMessage.textContent = '';
+    } catch (error) {
+      if (!X.guard(error)) accountsMessage.textContent = error.message;
+    }
+  }
+
+  accountsPanel.addEventListener('toggle', () => {
+    if (accountsPanel.open) loadAccounts();
+    else $('.payout-account-forms').replaceChildren();
+  });
+
+  accountsPanel.addEventListener('submit', async event => {
+    const form = event.target.closest('[data-payout-account]');
+    if (!form) return;
+    event.preventDefault();
+    const account = Object.fromEntries(new FormData(form));
+    const buttons = [...accountsPanel.querySelectorAll('button[type=submit]')];
+    for (const button of buttons) button.disabled = true;
+    try {
+      const data = await X.A('/payout-tasks/accounts', {
+        method: 'PUT', body: { account, kind: form.dataset.payoutAccount, version: accountsVersion },
+      });
+      accountsVersion = data.version;
+      accountsMessage.textContent = '입금처를 저장했습니다.';
+    } catch (error) {
+      if (!X.guard(error)) accountsMessage.textContent = error.message;
+    } finally {
+      for (const button of buttons) button.disabled = false;
+    }
+  });
+
   function historyHtml(history) {
     if (!history.length) return '<p class="small muted">기록한 업체 이체 내역이 없습니다.</p>';
     return history.slice().reverse().map(payment => `<article class="payout-payment">
@@ -185,7 +282,7 @@
       <p class="rf-callout">업체 합의액 ${money(item.amount)} · 지급 기록 ${money(item.paid)} · 남은 금액 ${money(item.remaining)}
         ${item.reason ? '<br><b>' + esc(item.reason) + '</b>' : ''}</p>
       ${item.stages.length ? `<div class="payout-stages">${stagesHtml(item, today)}</div>` : ''}
-      ${setup(item)}${transfer(item, today)}
+      ${setup(item)}${payoutRequest(item, today)}${transfer(item, today)}
       <section class="payout-detail-section"><h3>지급 이력</h3>${historyHtml(item.history)}</section>`;
   }
 
@@ -274,6 +371,21 @@
     if (!payout) return;
     if (event.target.name === 'phase') payout.elements.amount.value = payout.elements.phase.selectedOptions[0].dataset.remaining;
     payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= Number(payout.elements.phase.selectedOptions[0].dataset.remaining);
+  });
+  modal.addEventListener('change', event => {
+    if (!event.target.matches('[data-payout-draft-phase]') || !record) return;
+    const stage = record.item.stages.find(stage => stage.phase === event.target.value);
+    if (stage) $m('[data-payout-draft]').value = draftText(record.item, stage, record.today);
+  });
+  modal.addEventListener('click', async event => {
+    if (!event.target.closest('[data-payout-copy]')) return;
+    const draft = $m('[data-payout-draft]');
+    if (await M.copy(draft.value)) M.toast('카톡 안내문을 복사했습니다.');
+    else {
+      draft.focus();
+      draft.select();
+      M.toast('선택한 안내문을 직접 복사해 주세요.');
+    }
   });
   $m('#payout-close').addEventListener('click', () => { if (!busy) modal.close(); });
   modal.addEventListener('cancel', event => { if (busy) event.preventDefault(); });

@@ -80,9 +80,11 @@ test('supplier payment rounds the 50% split, applies partials, and never records
   const prepaid = (await f.api(receptionPath, 'POST', bill(payment('advance', 300001), duplicate.item))).item;
   assert.equal(prepaid.stages[0].lane, 'completed');
   assert.equal(prepaid.lane, 'upcoming');
+  assert.equal(prepaid.status_label, '예약금 지급 완료 · 잔금 대기');
   // The feature records actual transfers even when the operator sent one early.
   const done = (await f.api(receptionPath, 'POST', bill(payment('balance', 400000), prepaid))).item;
   assert.equal(done.lane, 'completed');
+  assert.equal(done.status_label, '지급 완료');
   assert.equal(done.remaining, 0);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n, 0);
 
@@ -148,6 +150,7 @@ test('deposit work uses existing refund due date, completion, and masks account 
   assert.equal((await f.api(listPath + '?kind=refund')).total, 0);
   const completed = (await f.api(listPath + '?kind=refund&status=completed')).items[0];
   assert.equal(completed.reason, '기존 반환 완료 기록');
+  assert.equal(completed.status_label, '환급 완료');
 });
 
 test('simultaneous records against the same balance only save one transfer', async () => {
@@ -161,4 +164,23 @@ test('simultaneous records against the same balance only save one transfer', asy
   const responses = await Promise.all(requests.map(f.handle));
   assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
   assert.equal((await f.api(receptionPath)).item.history.length, 1);
+});
+
+test('account profiles are private, use revision checks and match the vendor on the pending payout', async () => {
+  const f = fixture({ booking: true, date: kstToday() });
+  food(f, 'reception', {});
+  const accountsPath = listPath + '/accounts';
+  const original = await f.api(accountsPath);
+  const first = { vendor: '검증 케이터링', bank: '검증은행', number: '000-000-0000', type: '법인계좌' };
+  const second = { ...first, vendor: '검증 출장뷔페' };
+  const put = (kind, account, version, status = 200) => f.api(accountsPath, 'PUT', { kind, account, version }, status);
+  const saved = await put('reception', first, original.version);
+  await put('catering', second, original.version, 409);
+  const updated = await put('catering', second, saved.version);
+  assert.deepEqual(updated.accounts, { catering: second, reception: first });
+  assert.equal((await f.handle(new Request('https://local.test/api/admin/' + accountsPath))).status, 401);
+  assert.equal((await f.api(receptionPath)).item.suggested_vendor, first.vendor);
+  assert.equal((await plan(f, { vendor: '다른 케이터링' })).payout_account, undefined);
+  assert.deepEqual((await plan(f, { vendor: '주식회사 검증 케이터링' })).payout_account, first);
+  assert.equal((await f.api(listPath)).items[0].payout_account, undefined);
 });

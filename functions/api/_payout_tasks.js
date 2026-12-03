@@ -7,6 +7,8 @@ const kinds = { reception: '케이터링', catering: '출장뷔페', cocktail: '
 const phases = { advance: '예약금 50%', balance: '잔금', full: '업체 대금' };
 const laneOrder = ['overdue', 'today', 'review', 'payable', 'upcoming', 'completed'];
 const requiredCutover = '2026-12-03';
+const accountSettingsKey = 'vendor_payout_accounts';
+const accountKinds = ['catering', 'reception'];
 
 const sourceSql = `WITH buffet AS (
   SELECT co.*, ROW_NUMBER() OVER (
@@ -144,6 +146,11 @@ async function supplierItem(key, row, events, today, detail = false) {
     }
     item.can_record = pending.length > 0;
   }
+  if (item.lane === 'completed') item.status_label = item.paid > 0 ? '지급 완료' : '0원 정산 완료';
+  if (item.can_record && source.kind === 'reception' && item.stages[0].paid > 0
+      && item.stages[0].remaining === 0 && item.stages[1].remaining > 0) {
+    item.status_label = '예약금 지급 완료 · 잔금 대기';
+  }
   return item;
 }
 
@@ -168,6 +175,7 @@ function refundItem(item, today) {
   }
   return { key: 'refund:' + item.booking, kind: 'refund', booking: item.booking, space: item.space,
     event_date: item.event_date, name: item.name, lane, reason, amount: item.amount, due: item.due,
+    status_label: lane === 'completed' ? '환급 완료' : '',
     completed_on: item.completed_on, stages: [] };
 }
 
@@ -265,16 +273,65 @@ function buildPayload(d, item, today) {
   return { error: '지원하지 않는 작업입니다.' };
 }
 
+function cleanAccountProfile(value) {
+  const vendor = str(value?.vendor, 100), bank = str(value?.bank, 40);
+  const number = str(value?.number, 24), type = str(value?.type, 20);
+  if (!vendor || !bank || !/^\d+(?:-\d+)*$/.test(number) || !/^\d{7,20}$/.test(number.replaceAll('-', ''))) return null;
+  return { vendor, bank, number, type };
+}
+
+async function accountProfiles(env) {
+  const row = await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(accountSettingsKey).first();
+  const raw = row?.value ?? null, saved = parse(raw);
+  return { raw, version: await sha256(raw ?? ''), accounts: Object.fromEntries(
+    accountKinds.map(kind => [kind, cleanAccountProfile(saved[kind])])
+  ) };
+}
+
+async function accountsAdmin(env, request, method) {
+  const current = await accountProfiles(env);
+  if (method === 'GET') return json({ ok: true, accounts: current.accounts, version: current.version });
+  if (method !== 'PUT') return err('허용되지 않은 요청입니다.', 405);
+  let data;
+  try { data = await readJson(request, 4096); } catch (error) { return err(error.message); }
+  const changed = () => err('입금처 정보가 변경됐습니다. 다시 열어 확인해 주세요.', 409, 'STALE');
+  if (current.version !== data?.version) return changed();
+  const kind = data.kind;
+  if (!accountKinds.includes(kind)) return err('입금처를 등록할 식음료 서비스를 선택해 주세요.');
+  const profile = cleanAccountProfile(data.account);
+  if (!profile) return err('예금주, 은행과 계좌번호를 확인해 주세요.');
+  const accounts = { ...current.accounts, [kind]: profile };
+  const raw = JSON.stringify(accounts);
+  const result = await env.DB.prepare(`INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at
+    WHERE settings.value IS ?`).bind(accountSettingsKey, raw, now(), current.raw).run();
+  if (!Number(result.meta?.changes ?? result.changes)) return changed();
+  return json({ ok: true, accounts, version: await sha256(raw) });
+}
+
+const vendorKey = name => name.normalize('NFKC').replace(/\(\s*주\s*\)|주식회사|\s/g, '').toLowerCase();
+
+async function supplierResponse(env, item, today, duplicate = false) {
+  if (accountKinds.includes(item.kind)) {
+    const { accounts } = await accountProfiles(env);
+    const profile = accounts[item.kind];
+    if (!item.vendor && profile) item.suggested_vendor = profile.vendor;
+    if (item.can_record && profile && vendorKey(item.vendor) === vendorKey(profile.vendor)) item.payout_account = profile;
+  }
+  return json({ ok: true, today, item, ...(duplicate ? { duplicate: true } : {}) });
+}
+
 export async function payoutTasksAdmin({ env, request, url, path, method }) {
   const today = kstToday();
   if (path === 'payout-tasks') return method === 'GET' ? workList(env, url, today) : err('허용되지 않은 요청입니다.', 405);
+  if (path === 'payout-tasks/accounts') return accountsAdmin(env, request, method);
   let key;
   try { key = decodeURIComponent(path.slice('payout-tasks/'.length)); } catch { return err('업체 지급 건을 찾을 수 없습니다.', 404); }
   if (!validKey.test(key)) return err('업체 지급 건을 찾을 수 없습니다.', 404);
 
   const current = await findSupplier(env, key, today);
   if (!current) return err('확정된 식음료 지급 건을 찾을 수 없습니다.', 404);
-  if (method === 'GET') return json({ ok: true, today, item: current.item });
+  if (method === 'GET') return supplierResponse(env, current.item, today);
   if (method !== 'POST') return err('허용되지 않은 요청입니다.', 405);
 
   let d;
@@ -286,7 +343,7 @@ export async function payoutTasksAdmin({ env, request, url, path, method }) {
   const signature = await sha256(JSON.stringify(d));
   const duplicate = current.events.find(event => event.request_id === d.request_id);
   const stale = () => err('다른 화면에서 내용이 변경됐습니다. 은행 이체 여부를 확인하고 새로고침해 주세요.', 409, 'STALE');
-  if (duplicate) return duplicate.request_hash === signature ? json({ ok: true, duplicate: true, today, item: current.item }) : stale();
+  if (duplicate) return duplicate.request_hash === signature ? supplierResponse(env, current.item, today, true) : stale();
   if (d.revision !== current.item.revision || d.token !== current.item.token) return stale();
 
   const result = buildPayload(d, current.item, today);
@@ -303,7 +360,7 @@ export async function payoutTasksAdmin({ env, request, url, path, method }) {
   if (Number(saved.meta?.changes ?? saved.changes) !== 1) {
     const retry = updated?.events.find(event => event.request_id === d.request_id);
     if (retry?.request_hash !== signature) return stale();
-    return json({ ok: true, duplicate: true, today, item: updated.item });
+    return supplierResponse(env, updated.item, today, true);
   }
-  return json({ ok: true, today, item: updated.item });
+  return supplierResponse(env, updated.item, today);
 }

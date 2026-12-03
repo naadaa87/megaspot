@@ -30,3 +30,15 @@
 .payout-message:not(:empty){padding:10px 12px;background:var(--concrete-3);border-radius:var(--radius);margin-top:12px}
 @media(max-width:480px){.payout-row-head{flex-wrap:wrap}.payout-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.payout-count{flex-grow:1;justify-content:space-between}}
 @media(max-width:350px){.payout-filters{grid-template-columns:minmax(0,1fr)}}
+
+.payout-account-settings{margin-bottom:16px}
+.payout-account-settings summary{cursor:pointer;font-weight:700}
+.payout-account-forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.payout-account-forms .input{box-sizing:border-box;min-width:0;max-width:100%}
+.payout-account-forms h3,.payout-request h3{margin:0}
+.payout-settings-message:not(:empty){margin-top:12px}
+.payout-row-status{min-width:0;max-width:100%;display:grid;justify-items:end;gap:3px;text-align:right}
+.payout-request{display:grid;gap:10px;justify-items:start}
+.payout-request label{width:100%}
+.payout-request textarea{width:100%;resize:vertical}
+@media(max-width:480px){.payout-row-status{justify-items:start;text-align:left}}
