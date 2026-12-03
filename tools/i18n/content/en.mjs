@@ -236,7 +236,7 @@ export default {
         ['Is there parking?', 'Yes, about {park} spaces in the building car park (paid). Tickets start at {park1h} for 1 hour; a same-day pass is {parkDay}. You can buy tickets online with your car number.'],
         ['How early or late can we start?', 'From 05:00 until 07:00 the next day, in one-hour units. Hours from 05:00 to 07:00 are charged at the late-night rate. For breakfast meetings, contact us about extra discounts.'],
         ['Do you offer discounts for regular events?', 'Yes. Regular events booked four or more times in advance, breakfast meetings and partnership events can get extra discounts and support. Contact us with your plan.'],
-        ['Can we put up banners or decorations?', 'Yes. We can print banners ({banner}, design included) and X-banners ({xbanner}). In Gundae 1 the banner areas are 5,000 × 2,000 mm (wall) and 6,000 mm wide × up to 2,400 mm high (window side). Please remove anything you attach before you leave.'],
+        ['Can we put up banners or decorations?', 'Yes. We can print banners ({banner}, design included) and X-banners ({xbanner}). In Gundae 1, the measured sizes are 7,450 × 2,370 mm in the corridor, 5,300 × 1,700 mm on the interior wall, and 1,720 × 2,180 mm per interior window panel. In Gundae 2, the right large window is 8,020 mm wide and 2,800–2,850 mm high, and the left large window is 3,630 mm wide. Please remove anything you attach before you leave.'],
         ['Is there Wi-Fi?', 'Yes, fast Wi-Fi and wired LAN, good for presentations and live streaming. We give you the connection details on the day.'],
       ],
     },

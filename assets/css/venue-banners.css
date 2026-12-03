@@ -1,6 +1,11 @@
 /* Brand banner installation examples: consistent frames with full-photo links. */
 .venue-banner-examples{margin-top:48px;padding-top:32px;border-top:1px solid var(--concrete);scroll-margin-top:calc(var(--header-h) + env(safe-area-inset-top) + 72px)}
 .venue-banner-heading{margin-bottom:22px}
+.venue-banner-specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin:0}
+.venue-banner-specs>div{padding:14px 16px;border:1px solid var(--concrete);border-radius:var(--radius);background:var(--white)}
+.venue-banner-specs dt{font-size:14px;color:var(--ink-2)}
+.venue-banner-specs dd{margin:4px 0 0;font-weight:700;color:var(--graphite)}
+.venue-banner-specs+.venue-banner-grid{margin-top:20px}
 .venue-banner-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
 .venue-banner-card{margin:0;min-width:0;overflow:hidden;border:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white)}
 .venue-banner-media{display:block;position:relative;aspect-ratio:4/3;overflow:hidden;background:var(--graphite)}
@@ -10,6 +15,5 @@
 .venue-banner-media:focus-visible{outline:3px solid var(--cobalt);outline-offset:-3px}
 .venue-banner-card figcaption{padding:20px 22px}
 .venue-banner-card h4{margin:0;font-size:18px;line-height:1.5;overflow-wrap:anywhere}
-.venue-banner-card figcaption p{margin:7px 0 0;font-size:14px;line-height:1.7;color:var(--ink-2)}
 .venue-banner-note{margin:16px 0 0;font-size:13px;line-height:1.8;color:var(--ink-3)}
 @media(max-width:719px){.venue-banner-examples{margin-top:32px;padding-top:26px}.venue-banner-grid{grid-template-columns:1fr;gap:18px}.venue-banner-card figcaption{padding:17px 18px}.venue-banner-card h4{font-size:17px}}
