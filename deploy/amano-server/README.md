@@ -99,3 +99,15 @@
 차량별 무료 우선 또는 같은 입차의 기존 무료 사용, 아마노 할인 이력·실제 차감·시간 증빙·메가스팟 완료와 고객 등록 안내/두 관리자 결제 문자의 전달 결과를 대조합니다. 즉시 등록으로 결제 안내가 등록 완료 안내로 대체될 수 있어 결제 알림톡 도착을 따로 성공으로 주장하지 않습니다. 전달 대기는 계속 확인하고, 실패·부족한 증빙은 확인 필요로 보고합니다.
 
 결과는 기존 두 관리자 번호로만 보내고 고정 요청 ID로 중복 발송을 막습니다. 두 결과 문자의 전달 완료 후 암호화된 `next-offhours-watch`를 completed로 저장하고 `offhours-watch.done` 표식을 남겨 이후 서비스 실행을 건너뜁니다. 대상 없음은 성공으로 처리하지 않으며 가짜 주문·추가 결제·할인 등록·시험 문자를 만들지 않습니다. 기존 일반 결제/여러 차량 검증기와 별도 상태를 사용합니다.
+
+## 아마노 잔액 20만 원 미만 알림 (2026-12-03)
+
+`megaspot-amano-balance-watch.timer`가 매일 한국시간 5분 간격(매 0·5·10…분 45초)에 잔액을 확인합니다. 별도 서버 서비스이므로 컴퓨터나 Chrome 연결 없이 동작하고, 주차권 주문·입차 기록이 없어도 정상 로그인 화면의 충전 잔액(`lblRemainTimeCharge`)을 읽습니다. 기존 자동 등록·소셜팩토리 처리기는 변경하거나 재시작하지 않습니다.
+
+잔액이 **200,000원 미만**이면 기존 `ALIGO_PARKING_ADMIN_RECEIVERS` 두 번호로 LMS를 각 한 번 보냅니다. 200,000원은 알림 대상이 아닙니다. 처음 켤 때 이미 기준 미만이면 안내하고, 계속 낮은 상태에서는 날짜나 서버 재시작이 바뀌어도 중복 안내하지 않습니다. 정상 조회에서 200,000원 이상 회복을 확인한 뒤 다시 기준 미만이 되면 새 알림을 보냅니다. 문자는 기존 알리고 계정에서 과금됩니다. 실제 주차 등록 실패·원가 부족 오류 문자는 기존 정책으로 별도로 동작합니다.
+
+`balance-watch-state.enc`에 관측 잔액·확인 시각·하락 구간을, `balance-watch-alert-journal.enc`에 수신자별 고정 요청 ID와 문자 접수·전달 결과를 암호화 보관합니다. 기존 등록 원장·계정·다른 알림 원장을 건드리지 않습니다. 잔액 표시를 찾지 못하거나 응답이 올바르지 않으면 0원으로 처리하지 않습니다. 일시적 통신 오류는 기존 읽기 재시도 정책(최대 3회)을 사용하고, 실패 시 최근 정상 관측과 하락 구간을 보존한 채 다음 주기에 다시 확인합니다. 할인 등록·충전·환불 요청은 실행하지 않습니다.
+
+설치: 새 `balance-watch.mjs`만 `/opt/megaspot-amano/`에, 두 unit 파일만 `/etc/systemd/system/`에 추가한 뒤 `systemctl daemon-reload` 및 `systemctl enable --now megaspot-amano-balance-watch.timer`를 실행합니다. 기존 root 환경 파일을 shell-source하지 말고 unit의 `EnvironmentFile`로 읽습니다. `node balance-watch.mjs --check-only`는 실제 잔액과 마스킹된 수신 번호만 확인하며 문자나 감시 상태를 만들지 않습니다.
+
+운영 확인: `systemctl status megaspot-amano-balance-watch.timer megaspot-amano-balance-watch.service`, `journalctl -u megaspot-amano-balance-watch.service`를 사용합니다. 서비스 로그에는 계정·인증정보와 전체 수신 번호를 출력하지 않습니다. 중지하려면 해당 잔액 timer만 중지하고, 기존 주차 등록 timer는 유지합니다.
