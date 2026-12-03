@@ -2,6 +2,7 @@
 // and deposit refunds keep their existing ledgers and completion workflows.
 import { err, isDate, json, kstToday, now, readJson, sha256, str } from './_lib.js';
 import { refundWorkItems } from './_deposit_refunds.js';
+import { payoutPrices, suggestedPayout } from './_payout_pricing.js';
 
 const kinds = { reception: '케이터링', catering: '출장뷔페', cocktail: '칵테일' };
 const phases = { advance: '예약금 50%', balance: '잔금', full: '업체 대금' };
@@ -22,23 +23,23 @@ const sourceSql = `WITH buffet AS (
   ) THEN co.inquiry_ref ELSE co.ref END AS key,
     'catering' AS kind, co.inquiry_ref AS inquiry, co.booking_code AS direct_booking,
     co.event_date AS event_date, co.space_id AS space, co.customer AS customer,
-    co.status AS food_status, co.created_at AS created, co.data AS details
+    co.status AS food_status, co.created_at AS created, co.data AS details, co.total AS saved_total
   FROM buffet co WHERE co.latest=1
   UNION ALL
   SELECT f.key||':'||i.ref, f.key, i.ref, NULL, i.event_date, i.space_id, i.name,
-    json_extract(f.value,'$.status'), i.created_at, f.value
+    json_extract(f.value,'$.status'), i.created_at, f.value, json_extract(f.value,'$.total')
   FROM inquiries i, json_each(CASE WHEN json_valid(i.data) THEN i.data ELSE '{}' END) f
   WHERE f.key IN ('catering','reception','cocktail') AND f.type='object'
     AND (f.key<>'catering' OR NOT EXISTS (SELECT 1 FROM buffet co WHERE co.inquiry_ref=i.ref))
 ), payout_sources AS (
-  SELECT f.key,f.kind,f.inquiry,f.created,f.details,
+  SELECT f.key,f.kind,f.inquiry,f.created,f.details,f.saved_total,
     COALESCE(b.date,f.event_date,'') AS event_date, COALESCE(b.space_id,f.space,'') AS space,
     COALESCE(f.customer,b.customer_name,i.name,'') AS customer, COALESCE(b.booking_code,'') AS booking,
     CASE WHEN b.status='cancelled' OR i.status IN ('취소·환불','대기 취소','삭제됨')
       OR f.food_status='cancelled'
       OR (json_valid(f.details) AND json_extract(f.details,'$.removed')) THEN 'cancelled'
       ELSE f.food_status END AS source_status,
-    json_array(f.details,f.event_date,f.space,f.food_status,
+    json_array(f.details,f.saved_total,f.event_date,f.space,f.food_status,
                b.booking_code,b.date,b.status,b.space_id,i.status) AS stamp
   FROM food f LEFT JOIN inquiries i ON i.ref=f.inquiry
   LEFT JOIN bookings b ON b.booking_code=COALESCE(NULLIF(f.direct_booking,''),(
@@ -53,6 +54,10 @@ const parse = (text) => {
   try { return JSON.parse(text || '{}') || {}; } catch { return {}; }
 };
 const intMoney = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 1000000000;
+const storedAmount = value => {
+  const amount = typeof value === 'string' && /^\d+$/.test(value.trim()) ? Number(value) : value;
+  return intMoney(amount) ? amount : null;
+};
 const validKey = /^(?:catering|reception|cocktail):[A-Z0-9-]{1,50}$/;
 
 function sourceDetails(row) {
@@ -61,6 +66,7 @@ function sourceDetails(row) {
   return {
     kind: row.kind, inquiry: row.inquiry || '', booking: row.booking, name: row.customer,
     space: row.space, event_date: row.event_date, created: row.created, summary,
+    customer_total: storedAmount(row.saved_total) ?? storedAmount(details.total),
     source_status: row.source_status || 'not_confirmed',
     confirmation: isDate(details.confirmed_on) ? details.confirmed_on : '',
   };
@@ -96,7 +102,7 @@ function supplierStage(phase, amount, eligible, due, paid, today) {
   return { phase, label: phases[phase], amount, paid, remaining, eligible, due, lane };
 }
 
-async function supplierItem(key, row, events, today, detail = false) {
+async function supplierItem(key, row, events, today, prices, detail = false) {
   const latest = events.at(-1), config = events.findLast(event => event.action === 'configure')?.payload;
   const source = row ? sourceDetails(row) : { ...config?.source, source_status: 'unavailable' };
   const token = await sourceToken(source, row);
@@ -104,7 +110,10 @@ async function supplierItem(key, row, events, today, detail = false) {
   const paid = { advance: 0, balance: 0, full: 0 };
   for (const payment of history) if (!payment.correction) paid[payment.phase] += payment.amount;
   const totalPaid = paid.advance + paid.balance + paid.full;
-  const item = { ...source, key, kind: source.kind || key.split(':')[0], revision: latest?.revision || 0,
+  const estimate = row?.source_status === 'confirmed' && (!config || config.token !== token)
+    ? suggestedPayout(row.kind, parse(row.details), prices) : null;
+  const item = { ...source, customer_total: source.customer_total ?? null, suggested_amount: estimate,
+    key, kind: source.kind || key.split(':')[0], revision: latest?.revision || 0,
     token, vendor: config?.vendor || '', amount: config?.amount ?? null, paid: totalPaid,
     remaining: config ? Math.max(0, config.amount - totalPaid) : null, stages: [],
     lane: 'review', reason: '', can_record: false };
@@ -122,6 +131,7 @@ async function supplierItem(key, row, events, today, detail = false) {
     return item;
   }
   if (config.token !== token) {
+    item.needs_recheck = true;
     item.reason = source.source_status === 'cancelled' ? '취소 후 업체 정산 확인 필요' : '일정·구성이 변경되어 업체 지급액 확인 필요';
     return item;
   }
@@ -188,7 +198,8 @@ async function findSupplier(env, key, today) {
   ]);
   const events = (log.results || []).map(savedEvent);
   if (row?.source_status !== 'confirmed' && !events.length) return null;
-  return { row, events, item: await supplierItem(key, row, events, today, true) };
+  const prices = row?.source_status === 'confirmed' ? await payoutPrices(env, [row.kind]) : {};
+  return { row, events, item: await supplierItem(key, row, events, today, prices, true) };
 }
 
 function compareRows(a, b) {
@@ -216,7 +227,8 @@ async function workList(env, url, today) {
     events.get(row.source_key).push(savedEvent(row));
   }
   const keys = new Set([...sources.keys(), ...events.keys()]);
-  const suppliers = await Promise.all([...keys].map(key => supplierItem(key, sources.get(key), events.get(key) || [], today)));
+  const prices = get('summary') === '1' ? {} : await payoutPrices(env, [...sources.values()].filter(row => row.source_status === 'confirmed').map(row => row.kind));
+  const suppliers = await Promise.all([...keys].map(key => supplierItem(key, sources.get(key), events.get(key) || [], today, prices)));
   const all = [...suppliers, ...refunds.map(row => refundItem(row, today))].filter(item =>
     (!booking || item.booking === booking) && (!space || item.space === space) && (!kind || item.kind === kind) &&
     (!isDate(from) || item.event_date >= from) && (!isDate(to) || (item.event_date && item.event_date <= to)) &&
@@ -225,8 +237,17 @@ async function workList(env, url, today) {
   const counts = Object.fromEntries(laneOrder.map(lane => [lane, all.filter(item => item.lane === lane).length]));
   const status = get('status') || 'open';
   const selected = all.filter(item => status === 'all' || (status === 'open' ? item.lane !== 'completed' : item.lane === status));
+  const service_totals = {};
+  if (get('summary') !== '1') {
+    for (const item of selected) {
+      if (!Object.hasOwn(kinds, item.kind)) continue;
+      const total = service_totals[item.kind] ||= { amount: 0, priced: 0, missing: 0 };
+      if (item.customer_total == null) total.missing++;
+      else { total.amount += item.customer_total; total.priced++; }
+    }
+  }
   const page = Math.min(100000, Math.max(1, Number.parseInt(get('page'), 10) || 1)), pageSize = 40;
-  return json({ ok: true, today, counts, total: selected.length, page, pageSize,
+  return json({ ok: true, today, counts, total: selected.length, page, pageSize, service_totals,
     items: get('summary') === '1' ? [] : selected.sort(compareRows).slice((page - 1) * pageSize, page * pageSize) });
 }
 
@@ -251,7 +272,7 @@ function buildPayload(d, item, today) {
     return { payload: { vendor, amount, advance, advance_due: item.kind === 'reception' ? advanceDue : '', due, note,
       token: item.token, recorded_on: today, source: { kind: item.kind, inquiry: item.inquiry, booking: item.booking,
         name: item.name, space: item.space, event_date: item.event_date, created: item.created, summary: item.summary,
-        confirmation: item.confirmation } } };
+        confirmation: item.confirmation, customer_total: item.customer_total } } };
   }
   if (d.action === 'record') {
     const stage = item.stages.find(stage => stage.phase === d.phase);

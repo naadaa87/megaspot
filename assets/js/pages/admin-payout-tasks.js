@@ -38,6 +38,7 @@
       <button class="btn btn-light btn-sm" type="button" id="payout-clear-booking" hidden></button>
     </div>
     <p class="small muted" id="payout-result" role="status"></p>
+    <div class="payout-service-totals" aria-label="조회 결과 서비스 총액" hidden></div>
     <div class="payout-list"></div>
     <nav class="payout-pages" aria-label="지급·환급 목록 페이지"></nav>`;
   document.querySelector('.adm-main').appendChild(view);
@@ -80,11 +81,33 @@
     }).join('');
   }
 
+  const metric = (label, value) => `<span>${label} <b>${money(value)}</b></span>`;
+
+  function serviceTotals(totals) {
+    const entries = Object.entries(totals || {});
+    if (!entries.length) return '';
+    const combined = entries.reduce((sum, [, row]) => ({
+      amount: sum.amount + row.amount, priced: sum.priced + row.priced, missing: sum.missing + row.missing,
+    }), { amount: 0, priced: 0, missing: 0 });
+    const value = row => money(row.priced ? row.amount : null)
+      + (row.missing ? ` <small>금액 미확인 ${row.missing}건</small>` : '');
+    return `<div><strong>조회 결과 서비스 총액 합계</strong> <b>${value(combined)}</b></div>`
+      + entries.map(([kind, row]) => `<span>${esc(labels[kind])} <b>${value(row)}</b></span>`).join('');
+  }
+
+  function payoutMetrics(item, detail = false) {
+    const estimated = item.amount == null && item.suggested_amount != null;
+    const remaining = item.needs_recheck ? null : estimated ? Math.max(0, item.suggested_amount - item.paid) : item.remaining;
+    return metric('서비스 총액', item.customer_total)
+      + metric(estimated ? '업체 지급 예상액' : detail ? '업체 합의액' : '업체 지급액', item.amount ?? item.suggested_amount)
+      + metric('지급 기록', item.paid)
+      + (detail || remaining != null ? metric(estimated ? '남은 지급 예상액' : '남은 지급액', remaining) : '');
+  }
+
   function row(item, today) {
     const isRefund = item.kind === 'refund';
     const meta = [day(item.event_date), spaceName(item.space), item.booking || item.inquiry || ''].filter(Boolean).join(' · ');
-    const amount = isRefund ? `<span>환급액 <b>${money(item.amount)}</b></span>`
-      : `<span>지급 예정액 <b>${money(item.amount)}</b></span><span>지급 기록 <b>${money(item.paid)}</b></span>`;
+    const amount = isRefund ? metric('환급액', item.amount) : payoutMetrics(item);
     const shortStatus = item.status_label || statuses[item.lane];
     const urgentBalance = item.kind === 'reception' && item.can_record && item.status_label && ['today', 'overdue'].includes(item.lane);
     return `<article class="adm-card payout-row">
@@ -118,6 +141,7 @@
     $('.payout-list').replaceChildren();
     $('.payout-pages').replaceChildren();
     $('.payout-counts').replaceChildren();
+    $('.payout-service-totals').hidden = true;
     try {
       const data = await X.A('/payout-tasks?' + params);
       if (seq !== request) return;
@@ -126,6 +150,9 @@
         return load();
       }
       $('.payout-counts').innerHTML = countButtons(data.counts);
+      const totals = $('.payout-service-totals');
+      totals.innerHTML = serviceTotals(data.service_totals);
+      totals.hidden = !totals.innerHTML;
       $('.payout-list').innerHTML = data.items.map(item => row(item, data.today)).join('');
       result.textContent = data.total ? data.total.toLocaleString('ko-KR') + '건' : '조건에 해당하는 지급·환급 건이 없습니다.';
       $('.payout-pages').innerHTML = (page > 1 ? '<button type="button" class="btn btn-light btn-sm" data-payout-page="-1">이전</button>' : '')
@@ -143,11 +170,22 @@
   const memo = (label, value = '') => `<label class="rf-wide">${label}<textarea class="textarea" name="note" rows="2" maxlength="240">${esc(value)}</textarea></label>`;
 
   function setup(item) {
+    const amount = item.amount ?? item.suggested_amount;
+    let estimateNote = '';
+    if (item.amount == null) {
+      estimateNote = item.suggested_amount == null
+        ? '저장된 구성과 공급가표에 지급액 계산에 필요한 정보가 부족합니다. 업체 합의액을 입력해 주세요.'
+        : '저장된 서비스 구성과 업체 공급가표로 계산한 부가세 포함 예상액입니다. 업체와 합의한 금액으로 수정할 수 있습니다.';
+    } else if (item.needs_recheck && item.suggested_amount != null) {
+      estimateNote = '현재 서비스 구성으로 계산한 부가세 포함 예상액은 ' + money(item.suggested_amount) + '입니다.';
+    }
     return `<details class="payout-detail-section" ${item.lane === 'review' ? 'open' : ''}>
       <summary>${item.plan ? '업체 지급 조건 수정' : '업체 지급 조건 등록'}</summary>
       <form data-payout-action="configure" class="rf-fields">
         ${field('업체명', 'vendor', item.vendor || item.suggested_vendor, 'text', 'required maxlength="100"')}
-        ${field('업체와 합의한 총 지급액 (원)', 'amount', item.amount, 'number', 'required min="0" max="1000000000" step="1"')}
+        ${field('업체와 합의한 총 지급액 (원)', 'amount', amount, 'number', 'required min="0" max="1000000000" step="1"')}
+        ${estimateNote ? `<p class="rf-wide small muted">${esc(estimateNote)}</p>` : ''}
+        <p class="rf-wide small payout-draft-remaining">입력 기준 남은 지급액 <output>${money(amount == null ? null : Math.max(0, amount - item.paid))}</output></p>
         ${item.kind === 'reception' ? field('예약금 마감일 (선택)', 'advance_due', item.plan?.advance_due, 'date') : ''}
         ${field(item.kind === 'reception' ? '잔금 마감일 (선택)' : '지급 마감일 (선택)', 'due', item.plan?.due, 'date')}
         ${operatorField()}
@@ -279,8 +317,8 @@
     record = { item, today, operator: record?.operator || '' };
     $m('#payout-detail').innerHTML = `<h3>${esc(item.name || '예약자 이름 미등록')} · ${esc(labels[item.kind])}</h3>
       <p class="small muted">${esc([day(item.event_date), spaceName(item.space), item.booking || item.inquiry, item.summary].filter(Boolean).join(' · '))}</p>
-      <p class="rf-callout">업체 합의액 ${money(item.amount)} · 지급 기록 ${money(item.paid)} · 남은 금액 ${money(item.remaining)}
-        ${item.reason ? '<br><b>' + esc(item.reason) + '</b>' : ''}</p>
+      <div class="rf-callout"><div class="payout-amounts">${payoutMetrics(item, true)}</div>
+        ${item.reason ? '<p class="payout-reason">' + esc(item.reason) + '</p>' : ''}</div>
       ${item.stages.length ? `<div class="payout-stages">${stagesHtml(item, today)}</div>` : ''}
       ${setup(item)}${payoutRequest(item, today)}${transfer(item, today)}
       <section class="payout-detail-section"><h3>지급 이력</h3>${historyHtml(item.history)}</section>`;
@@ -367,6 +405,13 @@
     if (editForm) { event.preventDefault(); save(editForm); }
   });
   modal.addEventListener('input', event => {
+    const configure = event.target.closest('[data-payout-action="configure"]');
+    if (configure && event.target.name === 'amount') {
+      const amount = event.target.valueAsNumber;
+      configure.querySelector('.payout-draft-remaining output').textContent =
+        money(event.target.validity.valid && Number.isInteger(amount) ? Math.max(0, amount - record.item.paid) : null);
+      return;
+    }
     const payout = event.target.closest('[data-payout-action="record"]');
     if (!payout) return;
     if (event.target.name === 'phase') payout.elements.amount.value = payout.elements.phase.selectedOptions[0].dataset.remaining;

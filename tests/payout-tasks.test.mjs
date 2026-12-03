@@ -184,3 +184,67 @@ test('account profiles are private, use revision checks and match the vendor on 
   assert.deepEqual((await plan(f, { vendor: '주식회사 검증 케이터링' })).payout_account, first);
   assert.equal((await f.api(listPath)).items[0].payout_account, undefined);
 });
+
+test('shows saved food sales and separate editable supplier defaults for buffet, reception and cocktails', async t => {
+  const f = fixture({ booking: true, date: kstToday(1) });
+  t.after(() => f.db.close());
+  const buffetDetails = { course: 'classic', people: 60, bill_people: 60, bbq: '', beer: 2, soju: 0, fee: 250000, total: 3333000 };
+  f.db.prepare('INSERT INTO catering_orders (ref,inquiry_ref,booking_code,space_id,event_date,customer,status,total,data,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run('CO-TEST', 'MS-TEST', 'BK-TEST', 'megaspot-gundae', kstToday(1), '검증 고객', 'confirmed', 3300000, JSON.stringify(buffetDetails), now());
+  food(f, 'reception', { course: 'light', format: 'table', people: 50, total: 1300000 });
+  food(f, 'cocktail', { cups: 100, total: '1500000', bartender_fee: 200000 });
+
+  const result = await f.api(listPath + '?booking=BK-TEST');
+  assert.deepEqual(result.service_totals, {
+    catering: { amount: 3300000, priced: 1, missing: 0 },
+    reception: { amount: 1300000, priced: 1, missing: 0 },
+    cocktail: { amount: 1500000, priced: 1, missing: 0 },
+  });
+  const { readFoodPricing } = await import('../functions/api/_food_pricing.js');
+  const buffetRates = new Map((await readFoodPricing(f.env, 'catering')).rows.map(row => [row.id, row.vendor_supply]));
+  const buffetSupply = buffetRates.get('course.classic') * 60 + buffetRates.get('beer') * 2 + buffetRates.get('delivery');
+  const byKind = Object.fromEntries(result.items.map(item => [item.kind, item]));
+  assert.equal(byKind.catering.suggested_amount, buffetSupply + Math.round(buffetSupply / 10));
+  assert.equal(byKind.reception.suggested_amount, 1320000);
+  assert.equal(byKind.cocktail.suggested_amount, 880000);
+  for (const item of result.items) {
+    assert.equal(item.amount, null);
+    assert.equal(item.can_record, false);
+    const detail = (await f.api(listPath + '/' + encodeURIComponent(item.key))).item;
+    assert.equal(detail.customer_total, item.customer_total);
+    assert.equal(detail.suggested_amount, item.suggested_amount);
+  }
+  assert.deepEqual((await f.api(listPath + '?kind=catering')).service_totals, { catering: result.service_totals.catering });
+  const agreed = await plan(f, { amount: 1110000 });
+  assert.equal(agreed.amount, 1110000);
+  assert.equal(agreed.suggested_amount, null);
+  assert.equal(agreed.remaining, 1110000);
+  assert.equal(agreed.customer_total, 1300000);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM vendor_payout_events').get().n, 1);
+});
+
+test('does not substitute customer sales or partial costs for an unknown supplier amount', async t => {
+  const f = fixture({ booking: true });
+  t.after(() => f.db.close());
+  food(f, 'catering', { course: 'classic', people: 60, fee: 300000, soju: 5, total: 3180000 });
+  food(f, 'reception', { course: 'cf-manual', format: 'table', people: 60, fee: 300000 });
+  const result = await f.api(listPath);
+  assert.deepEqual(result.service_totals, {
+    catering: { amount: 3180000, priced: 1, missing: 0 },
+    reception: { amount: 0, priced: 0, missing: 1 },
+  });
+  assert.ok(result.items.every(item => item.suggested_amount === null && item.amount === null && !item.can_record));
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM vendor_payout_events').get().n, 0);
+});
+
+test('current reception estimates include setup bands and above-300 increments without repricing sales', async t => {
+  const f = fixture({ booking: true });
+  t.after(() => f.db.close());
+  food(f, 'reception', { course: 'cf-classic', format: 'table', people: 351, total: 12000000 });
+  const { item } = await f.api(receptionPath);
+  const { readFoodPricing } = await import('../functions/api/_food_pricing.js');
+  const rates = new Map((await readFoodPricing(f.env, 'reception')).rows.map(row => [row.id, row.vendor_supply]));
+  const supply = rates.get('course.cf-classic') * 351 + rates.get('fee.cf-table.300') + 2 * rates.get('fee.cf-table.step50');
+  assert.equal(item.customer_total, 12000000);
+  assert.equal(item.suggested_amount, supply + Math.round(supply / 10));
+});

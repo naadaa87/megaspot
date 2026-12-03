@@ -42,3 +42,9 @@
 .payout-request label{width:100%}
 .payout-request textarea{width:100%;resize:vertical}
 @media(max-width:480px){.payout-row-status{justify-items:start;text-align:left}}
+
+.payout-service-totals:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 20px;margin:8px 0 14px;padding:12px 16px;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius);font-size:14px}
+.payout-service-totals small{font-weight:400;color:var(--ink-2)}
+.payout-modal .rf-callout .payout-amounts,.payout-modal .rf-callout .payout-reason,.payout-draft-remaining{margin:0}
+.payout-modal .rf-callout .payout-reason{margin-top:8px}
+.payout-draft-remaining output{font-weight:700}
