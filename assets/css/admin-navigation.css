@@ -6,7 +6,10 @@
 .adm-nav-group > summary:hover{background:rgba(255,255,255,.06);color:#fff}
 .adm-nav-group.has-current > summary{color:#fff}
 .adm-nav-step{font-size:10px;font-variant-numeric:tabular-nums;color:#969fa7}
-.adm-nav-chevron{margin-left:auto;transition:transform .15s}
+/* Draw the arrow independently of the current font's glyph coverage. */
+.adm-nav-chevron{display:grid;place-items:center;flex:0 0 16px;height:16px;margin-left:auto;font-size:0;transition:transform .15s}
+.adm-nav-chevron::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+@media(prefers-reduced-motion:reduce){.adm-nav-chevron{transition:none}}
 .adm-nav-group[open] .adm-nav-chevron{transform:rotate(180deg)}
 .page-admin .adm-nav .adm-group-count{margin-left:auto;min-width:18px;height:18px;line-height:18px;font-size:10px}
 .adm-group-count:not([hidden]) + .adm-nav-chevron{margin-left:0}

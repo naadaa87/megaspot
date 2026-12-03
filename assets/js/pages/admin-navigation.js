@@ -28,7 +28,7 @@
   nav.appendChild(button('revenue','매출'));
   groups.forEach(function(g,i){
     var d=document.createElement('details');d.className='adm-nav-group';d.dataset.navGroup=g.id;d.open=Object.prototype.hasOwnProperty.call(saved,g.id)?saved[g.id]===true:!!g.open;
-    var summary=document.createElement('summary');summary.innerHTML='<span class="adm-nav-step" aria-hidden="true">'+('0'+(i+1)).slice(-2)+'</span><span>'+g.label+'</span><em class="adm-group-count" hidden></em><span class="adm-nav-chevron" aria-hidden="true">⌄</span>';
+    var summary=document.createElement('summary');summary.innerHTML='<span class="adm-nav-step" aria-hidden="true">'+('0'+(i+1)).slice(-2)+'</span><span>'+g.label+'</span><em class="adm-group-count" hidden></em><span class="adm-nav-chevron" aria-hidden="true"></span>';
     d.appendChild(summary);var list=document.createElement('div');list.className='adm-nav-items';
     g.items.forEach(function(item){labels[item[0]]=item[1];list.appendChild(button(item[0],item[1]));});d.appendChild(list);nav.appendChild(d);sections[g.id]=d;
     d.addEventListener('toggle',function(){saved[g.id]=d.open;try{localStorage.setItem(storageKey,JSON.stringify(saved));}catch(e){}});
