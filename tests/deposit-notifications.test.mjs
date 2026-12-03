@@ -180,3 +180,35 @@ test('카드 환급 안내 전환은 운영자 수신 확인을 요구하며 대
  assert.equal(f.db.prepare("SELECT status FROM deposit_notifications WHERE booking_code='BK-OLD-ACCEPTED'").get().status,'delivered');
  assert.deepEqual((await f.api()).tested,{payment:true,account:true,refunded:true});
 });
+
+for (const linked of [true,false]) test('입금 완료 복구는 기존 알림과 충돌하지 않으며 무발송 저장은 대기 건을 취소한다: '+(linked?'문의 연결':'직접 예약'), async t=>{
+ const f=base({booking:true,date:'2026-12-31'});t.after(()=>f.db.close());
+ if(!linked)f.db.exec("UPDATE bookings SET inquiry_ref=NULL WHERE booking_code='BK-TEST'");
+ const unrelated='BK-OTHER';
+ f.db.prepare("INSERT INTO bookings(booking_code,space_id,customer_name,phone,phone_last4,date,status,start_h,end_h,created_at) VALUES(?,'megaspot-gundae','다른 고객','01000001234','1234','2026-12-30','confirmed',10,17,?)").run(unrelated,now());
+ f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)').run('deposit_alimtalk',JSON.stringify({enabled:true,types:{account:true,payment:true}}),now());
+ const endpoint='bookings/BK-TEST/deposit-paid', put=(paid,notify)=>f.api(endpoint,'PUT',{paid,notify});
+ const notices=()=>f.db.prepare("SELECT event_key,status FROM deposit_notifications WHERE booking_code='BK-TEST' ORDER BY id").all().map(row=>[row.event_key,row.status]);
+ await put(true);
+ await put(false);
+ await put(true);
+ assert.deepEqual(notices(),[['BK-TEST:account','queued']]);
+ await put(false);
+ const add=f.db.prepare("INSERT INTO deposit_notifications(booking_code,kind,event_key,occurred_at,status) VALUES(?,?,?,?,?)");
+ add.run('BK-TEST','payment','BK-TEST:payment',now(),'queued');
+ add.run(unrelated,'account',unrelated+':account',now(),'queued');
+ assert.deepEqual(await put(true,false),{ok:true,paid:true,notification_suppressed:true,previously_processing:0});
+ assert.equal((await f.api('bookings')).items.find(item=>item.booking_code==='BK-TEST').deposit_paid,1);
+ assert.deepEqual(notices(),[['BK-TEST:account','cancelled'],['BK-TEST:payment','cancelled']]);
+ assert.equal(f.db.prepare('SELECT status FROM deposit_notifications WHERE booking_code=?').get(unrelated).status,'queued');
+});
+
+test('최초 무발송 입금 확인은 새 계좌 안내를 같은 저장에서 취소하고 과거 접수 이력을 보존한다',async t=>{
+ const f=base({booking:true,date:'2026-12-31'});t.after(()=>f.db.close());
+ f.db.prepare('INSERT INTO settings(key,value,updated_at) VALUES(?,?,?)').run('deposit_alimtalk',JSON.stringify({enabled:true,types:{account:true}}),now());
+ f.db.prepare("INSERT INTO deposit_notifications(booking_code,kind,event_key,occurred_at,status,provider_mid) VALUES('BK-TEST','payment','BK-TEST:payment',?,'accepted','123')").run(now());
+ const result=await f.api('bookings/BK-TEST/deposit-paid','PUT',{paid:true,notify:false});
+ assert.equal(result.previously_processing,1);
+ const notices=f.db.prepare('SELECT kind,status,provider_mid FROM deposit_notifications ORDER BY id').all();
+ assert.deepEqual(notices.map(n=>[n.kind,n.status,n.provider_mid]),[['payment','accepted','123'],['account','cancelled',null]]);
+});

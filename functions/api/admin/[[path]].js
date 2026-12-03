@@ -273,6 +273,21 @@ function rememberPreviousEstimate(updated,previous,nextText){
   if(text||total!==null)updated.estimate_before_requote={text,total};
 }
 
+// Keep the outer writes free of conflict clauses so SQLite honors the outbox trigger's INSERT OR IGNORE.
+function depositPaidStatements(env, { ref, code, paid, at }) {
+  if (ref) {
+    const value = paid ? 'true' : 'false';
+    return [
+      env.DB.prepare("UPDATE inquiry_checks SET checks=json_set(checks,'$.guarantee_paid',json(?)), updated_at=? WHERE ref=?").bind(value, at, ref),
+      env.DB.prepare("INSERT INTO inquiry_checks(ref,checks,updated_at) SELECT ?,json_object('guarantee_paid',json(?)),? WHERE NOT EXISTS (SELECT 1 FROM inquiry_checks WHERE ref=?)").bind(ref, value, at, ref)
+    ];
+  }
+  return [
+    env.DB.prepare('UPDATE booking_deposit_checks SET paid=?, updated_at=? WHERE booking_code=?').bind(Number(paid), at, code),
+    env.DB.prepare('INSERT INTO booking_deposit_checks(booking_code,paid,updated_at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM booking_deposit_checks WHERE booking_code=?)').bind(code, Number(paid), at, code)
+  ];
+}
+
 export async function onRequest({ request, env, params, waitUntil }) {
   if (!hasDb(env)) return err('데이터베이스가 연결되어 있지 않습니다.', 503, 'NO_DB');
   const path = (params.path || []).join('/');
@@ -496,8 +511,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const i = await env.DB.prepare('SELECT status FROM inquiries WHERE ref = ?').bind(mInquiryDeposit[1]).first();
       if (!i) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
       if (['삭제됨', '대기 취소', '취소·환불'].includes(i.status)) return err('취소·삭제된 문의는 변경할 수 없습니다.');
-      await env.DB.prepare("INSERT INTO inquiry_checks (ref, checks, updated_at) VALUES (?, json_object('guarantee_paid', json(?)), ?) ON CONFLICT(ref) DO UPDATE SET checks = json_set(inquiry_checks.checks, '$.guarantee_paid', json(?)), updated_at = excluded.updated_at")
-        .bind(mInquiryDeposit[1], d.paid ? 'true' : 'false', now(), d.paid ? 'true' : 'false').run();
+      await batch(env, depositPaidStatements(env, { ref:mInquiryDeposit[1], paid:d.paid, at:now() }));
       await log(env, 'inquiry.deposit_paid', mInquiryDeposit[1], 'admin', { paid: d.paid });
       return json({ ok: true, paid: d.paid });
     }
@@ -513,7 +527,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if(!Object.hasOwn(checks,'deposit_paid')&&saved.deposit_paid!==undefined)checks.deposit_paid=saved.deposit_paid;
       // Only the explicitly changed guide checkbox may mark every currently linked booking.
       if(d.changed_check && d.changed_check!=='guide_sent' && saved.guide_sent!==undefined)checks.guide_sent=saved.guide_sent;
-      const statements=[env.DB.prepare('INSERT INTO inquiry_checks (ref, checks, updated_at) VALUES (?,?,?) ON CONFLICT(ref) DO UPDATE SET checks = excluded.checks, updated_at = excluded.updated_at').bind(mChk[1], JSON.stringify(checks), now())];
+      const ref=mChk[1], value=JSON.stringify(checks), at=now();
+      const statements=[
+        env.DB.prepare('UPDATE inquiry_checks SET checks=?, updated_at=? WHERE ref=?').bind(value,at,ref),
+        env.DB.prepare('INSERT INTO inquiry_checks(ref,checks,updated_at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM inquiry_checks WHERE ref=?)').bind(ref,value,at,ref)
+      ];
       if(d.changed_check==='guide_sent')statements.push(env.DB.prepare("UPDATE booking_guide_state SET manual_sent=?,manual_revision=revision WHERE booking_code IN (SELECT booking_code FROM bookings WHERE inquiry_ref=? AND status<>'cancelled')").bind(d.checks?.guide_sent?now():null,mChk[1]));
       await batch(env,statements);
       return json({ ok: true, checks:await guideInquiryChecks(env,mChk[1],checks) });
@@ -1220,17 +1238,29 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (mDeposit && method === 'PUT') {
       const d = await readJson(request);
       if (typeof d.paid !== 'boolean') return err('보증금 입금 여부를 확인해 주세요.');
-      const b = await env.DB.prepare('SELECT inquiry_ref, status FROM bookings WHERE booking_code = ?').bind(mDeposit[1]).first();
+      const code=mDeposit[1], silent=d.paid && d.notify===false;
+      const b = await env.DB.prepare('SELECT inquiry_ref, status FROM bookings WHERE booking_code = ?').bind(code).first();
       if (!b) return err('예약을 찾을 수 없습니다.', 404, 'NOT_FOUND');
       if (b.status === 'cancelled') return err('취소된 예약은 변경할 수 없습니다.');
-      if (b.inquiry_ref) {
-        await env.DB.prepare("INSERT INTO inquiry_checks (ref, checks, updated_at) VALUES (?, json_object('guarantee_paid', json(?)), ?) ON CONFLICT(ref) DO UPDATE SET checks = json_set(inquiry_checks.checks, '$.guarantee_paid', json(?)), updated_at = excluded.updated_at")
-          .bind(b.inquiry_ref, d.paid ? 'true' : 'false', now(), d.paid ? 'true' : 'false').run();
-      } else {
-        await env.DB.prepare('INSERT INTO booking_deposit_checks (booking_code, paid, updated_at) VALUES (?,?,?) ON CONFLICT(booking_code) DO UPDATE SET paid = excluded.paid, updated_at = excluded.updated_at')
-          .bind(mDeposit[1], d.paid ? 1 : 0, now()).run();
+      if (silent && typeof env.DB.batch!=='function') return err('알림톡 없이 입금 상태를 저장할 수 없습니다.',503);
+
+      const at=now(), statements=depositPaidStatements(env, {ref:b.inquiry_ref, code, paid:d.paid, at});
+      const noticeScope=b.inquiry_ref ? 'booking_code IN (SELECT booking_code FROM bookings WHERE inquiry_ref=?)' : 'booking_code=?';
+      const noticeOwner=b.inquiry_ref||code;
+      if (silent) {
+        // The payment status, its outbox trigger and suppression commit together.
+        statements.push(env.DB.prepare(`UPDATE deposit_notifications
+          SET status='cancelled', error='운영자 확인 · 알림톡 없이 입금 저장', updated_at=?
+          WHERE ${noticeScope} AND kind IN ('payment','account') AND mode='live'
+            AND status IN ('queued','review') AND request_id IS NULL AND provider_mid IS NULL`).bind(at,noticeOwner));
       }
-      await log(env, 'booking.deposit_paid', mDeposit[1], 'admin', { paid: d.paid });
+      await batch(env,statements);
+      await log(env, 'booking.deposit_paid', code, 'admin', silent ? {paid:true,notify:false} : {paid:d.paid});
+      if (silent) {
+        const pending = await env.DB.prepare(`SELECT COUNT(*) AS n FROM deposit_notifications WHERE ${noticeScope}
+          AND kind IN ('payment','account') AND mode='live' AND status IN ('sending','accepted','unknown')`).bind(noticeOwner).first();
+        return json({ ok:true, paid:true, notification_suppressed:true, previously_processing:Number(pending?.n||0) });
+      }
       return json({ ok: true, paid: d.paid });
     }
     const mCd = path.match(/^bookings\/([A-Z0-9-]+)\/confirm-doc$/);

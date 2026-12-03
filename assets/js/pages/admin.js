@@ -90,6 +90,7 @@
     var b=e.target.closest('[data-deposit-code],[data-deposit-ref]'); if(!b) return false;
     e.stopPropagation(); if(b.disabled) return true;
     var paid=b.dataset.paid!=='1', path=b.dataset.depositCode?'/bookings/'+encodeURIComponent(b.dataset.depositCode):'/inquiries/'+encodeURIComponent(b.dataset.depositRef);
+    if(!paid&&!window.confirm('입금 완료 기록을 취소하고 보증금 미입금으로 바꿀까요?')) return true;
     b.disabled=true;
     A(path+'/deposit-paid',{method:'PUT',body:{paid:paid}}).then(function(){
       M.toast(paid?'보증금 입금 완료로 저장했습니다.':'보증금 미입금으로 저장했습니다.');

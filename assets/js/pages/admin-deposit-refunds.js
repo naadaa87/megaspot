@@ -62,12 +62,13 @@
  }
  function detail(p){
   current=p;dirty=false;var done=p.state==='completed'||p.legacy_returned,editable=p.has_record&&p.state==='pending'&&!done,needs=requirements(p),ready=needs.every(function(x){return x[0];}),card=p.payment_method==='card';
+  var canConfirmDeposit=!done&&['confirmed','completed'].includes(p.booking_status)&&(!p.has_record||editable);
   $('#rf-detail').innerHTML='<h2>'+esc(p.name)+' · '+esc(p.space)+'</h2><p class="rf-small">'+esc(p.code)+' · '+esc(p.phone)+'<br>이용일 '+esc(p.date)+' · 환급 예정일 '+esc(p.refund_date||'예약의 이용 시간을 먼저 확인해 주세요.')+'</p><div class="rf-callout"><b>'+esc(status(p))+'</b><br>'+esc(p.paid?'보증금 입금 확인 완료':'보증금 입금 확인 전')+' · '+esc(card?'카드 결제':p.registered?p.bank+' '+p.account_mask:p.purged?'계좌 보유기간 종료':'환급 계좌 미등록')+(p.account_version>1?'<br><b>고객이 계좌를 변경한 이력이 있습니다.</b>':'')+'</div><p id="rf-detail-error" class="rf-error" role="alert" hidden></p>'
    +paymentMethod(p)
    +(!card?(
    (!done?'<div class="rf-actions"><button type="button" class="btn btn-primary btn-sm" data-rfact="link">고객 전용 링크 복사</button><button type="button" class="btn btn-light btn-sm" data-rfact="message">고객 안내문 복사</button>'+(p.has_record&&p.state!=='processing'?'<button type="button" class="btn btn-light btn-sm" data-rfact="rotate-link">기존 링크 폐기·재발급</button>':'')+'</div><div id="rf-link-result" class="rf-small"></div>':'')
    +(p.registered?'<div class="rf-actions"><button type="button" class="btn btn-light btn-sm" data-rfact="reveal">은행·전체 계좌·예금주 확인</button><button type="button" class="btn btn-light btn-sm" data-rfact="copy-account">계좌번호 복사</button></div><div id="rf-revealed" class="rf-callout" hidden></div>':'')
-   +(editable?'<section class="rf-section"><h3>1. 보증금 입금 확인 '+required+'</h3>'+(p.paid?'<p class="rf-small rf-success">입금 확인이 저장되어 있습니다.</p>':'<p class="rf-small">계좌 등록과 입금 확인은 별개입니다. 은행에서 실제 입금을 확인한 뒤 저장해 주세요.</p>'+check('실제 보증금 입금을 확인했습니다.','confirm_deposit_paid',false,false,true)+'<button type="button" class="btn btn-light rf-main-action" data-rfact="deposit-paid">입금 확인 저장</button>')+'</section>':'')
+   +(canConfirmDeposit?'<section class="rf-section"><h3>1. 보증금 입금 확인 '+required+'</h3>'+(p.paid?'<p class="rf-small rf-success">입금 확인이 저장되어 있습니다.</p>':'<p class="rf-small">계좌 등록과 입금 확인은 별개입니다. 은행에서 실제 입금을 확인한 뒤 저장해 주세요.</p>'+check('실제 보증금 입금을 확인했습니다.','confirm_deposit_paid',false,false,true)+'<div class="rf-actions"><button type="button" class="btn btn-light" data-rfact="deposit-paid">입금 확인 저장</button><button type="button" class="btn btn-light" data-rfact="deposit-paid-silent">알림톡 없이 입금 확인 저장</button></div>')+'</section>':'')
    +(p.has_record?'<section class="rf-section"><h3>2. 금액·시설 확인</h3><p class="rf-small">필수 항목을 입력한 뒤 저장해 주세요. 차감이 없으면 0원을 입력합니다.</p><div class="rf-fields" id="rf-fields">'+field('보증금액 (원)','amount',p.amount,'number','min="0" max="10000000" step="1"'+(!editable?' disabled':''),true)+field('차감액 (원)','deduction',p.deduction,'number','min="0" max="10000000" step="1"'+(!editable?' disabled':''),true)+'<div id="rf-deduction-fields" class="rf-wide rf-stack">'+textarea('차감 사유','deduction_reason',p.deduction_reason,500,!editable,true)+check('차감 사유와 금액을 고객에게 사전 안내했습니다.','deduction_notified',p.deduction_notified,!editable,true)+'</div><div class="rf-wide">'+field('처리 담당자','operator',p.operator,'text','maxlength="40"'+(!editable?' disabled':''),true)+'</div><div class="rf-wide">'+check('이용 종료 후 시설 상태와 정리를 확인했습니다.','inspected',p.inspected,!editable,true)+'</div>'+textarea('운영 메모 (선택)','note',p.note,1000,!editable,false)+'</div><div class="rf-callout rf-amount"><span>최종 환급액</span><b>'+esc(won(p.refund_amount))+'</b>'+(p.completed_at?'<small>완료 기록 '+esc(p.completed_at)+' UTC</small>':'')+'</div>'+(editable?'<button type="button" class="btn btn-primary rf-main-action" data-rfact="settlement">금액·시설 확인 저장</button>':'')+'</section>':'<p class="rf-small">고객 전용 링크를 발급하면 예약별 환급 관리가 시작됩니다. 아직 고객에게 발송되지는 않습니다.</p>')
    +(editable?'<section class="rf-section"><h3>3. 송금 처리 시작</h3><ul class="rf-checklist">'+needs.map(function(x){return '<li class="'+(x[0]?'is-done':'is-missing')+'"><span>'+esc(x[1])+'</span><b>'+(x[0]?'확인 완료':'확인 필요')+'</b></li>';}).join('')+'</ul>'+(!ready?'<p class="rf-small">위의 확인 필요 항목을 완료하면 송금을 시작할 수 있습니다.</p>':'')+check('입금·시설·차감 안내를 확인했고, 지금 은행 송금을 처리하겠습니다.','confirm_start',false,false,true)+'<button type="button" class="btn btn-primary rf-main-action" data-rfact="claim"'+(!ready?' disabled':'')+'>송금 처리 시작 · 계좌 수정 잠금</button></section>':'')
    +(p.state==='processing'?'<section class="rf-section"><h3>3. 실제 송금·완료 기록</h3><div class="rf-callout">고객의 계좌 수정과 다른 화면의 중복 처리가 잠겨 있습니다. 은행에서 계좌·예금주·금액을 확인하고 직접 송금해 주세요. <b>결과가 불확실하면 완료 처리하지 말고 보류하세요.</b></div><div class="rf-stack">'+field('실제 송금액 재입력 (원)','paid_amount','','number','min="0" max="10000000" step="1"',true)+field('은행 이체 식별번호·메모 (선택)','reference','','text','maxlength="100"')+check('은행 화면의 예금주와 위 계좌 정보를 대조했습니다. (환급액 0원은 차감 내역 대조)','confirm_payee',false,false,true)+check('은행 송금 성공을 확인했습니다. (환급액 0원은 전액 차감 정산 확인)','confirm_transfer',false,false,true)+'</div><button type="button" class="btn btn-primary rf-main-action" data-rfact="complete">'+(p.refund_amount===0?'전액 차감 정산 완료':'송금 확인 · 환급 완료 기록')+'</button></section>':'')
@@ -82,7 +83,7 @@
  async function copy(text){var ok=await M.copy(text);M.toast(ok?'복사했습니다.':'복사하지 못했습니다. 화면의 내용을 직접 복사해 주세요.');}
  function requireValue(name,ok,message){if(ok)return;var input=$('#rf-detail [name="'+name+'"]');if(input){input.setAttribute('aria-invalid','true');input.focus();}throw Error(message);}
  function validate(act,d){
-  if(act==='deposit-paid')requireValue('confirm_deposit_paid',d.confirm_deposit_paid===true,'은행에서 실제 보증금 입금을 확인한 뒤 필수 항목을 체크해 주세요.');
+  if(act==='deposit-paid'||act==='deposit-paid-silent')requireValue('confirm_deposit_paid',d.confirm_deposit_paid===true,'은행에서 실제 보증금 입금을 확인한 뒤 필수 항목을 체크해 주세요.');
   if(act==='settlement'){
    requireValue('amount',Number.isSafeInteger(d.amount)&&d.amount>=0&&d.amount<=10000000,'보증금액을 0~10,000,000원 사이의 정수로 입력해 주세요.');
    requireValue('deduction',Number.isSafeInteger(d.deduction)&&d.deduction>=0&&d.deduction<=d.amount,'차감액을 입력해 주세요. 차감이 없으면 0원이며, 보증금액을 넘을 수 없습니다.');
@@ -101,7 +102,7 @@
  });
  $('#rf-detail').addEventListener('input',function(e){e.target.removeAttribute('aria-invalid');if(e.target.closest('#rf-fields')){dirty=true;syncDeduction();var a=$('#rf-fields [name="amount"]'),d=$('#rf-fields [name="deduction"]'),n=Number(a.value)-Number(d.value);if(a.value!==''&&d.value!==''&&Number.isSafeInteger(n)&&n>=0)$('#rf-detail .rf-amount b').textContent=won(n);}});
  $('#rf-detail').addEventListener('click',async function(e){var b=e.target.closest('[data-rfact]');if(!b||busy)return;var act=b.dataset.rfact,code=current.code,data=values();$('#rf-detail-error').hidden=true;
-  if(['claim','complete','link','message','rotate-link','deposit-paid','payment-method'].includes(act)&&dirty){fail(Error('수정한 금액·시설 확인 내용을 먼저 저장해 주세요.'));return;}
+  if(['claim','complete','link','message','rotate-link','deposit-paid','deposit-paid-silent','payment-method'].includes(act)&&dirty){fail(Error('수정한 금액·시설 확인 내용을 먼저 저장해 주세요.'));return;}
   if(act==='rotate-link'&&!confirm('기존 고객 링크를 사용할 수 없게 바꾸고 새 링크를 발급할까요? 기존 계좌 등록 정보는 유지됩니다.'))return;
   busy=true;b.disabled=true;
   try{
@@ -112,7 +113,14 @@
     detail(saved.item);if(X.current()==='deposit-refunds')load();
     window.dispatchEvent(new CustomEvent('admin-deposit-method-saved'));M.toast('보증금 결제수단을 저장했습니다.');return;
    }
-   if(act==='deposit-paid'){await X.A('/bookings/'+encodeURIComponent(code)+'/deposit-paid',{method:'PUT',body:{paid:true}});var refreshed=await api('/bookings/'+code);detail(refreshed.item);load();M.toast('보증금 입금 확인을 저장했습니다.');return;}
+   if(act==='deposit-paid'||act==='deposit-paid-silent'){
+    var silent=act==='deposit-paid-silent';
+    var receipt=await X.A('/bookings/'+encodeURIComponent(code)+'/deposit-paid',{method:'PUT',body:{paid:true,notify:!silent}});
+    var refreshed=await api('/bookings/'+code);detail(refreshed.item);load();
+    M.toast(silent?'새 알림톡 없이 입금 확인을 저장했습니다.':'보증금 입금 확인을 저장했습니다.');
+    if(receipt.previously_processing)fail(Error('이미 처리 중이던 알림톡이 있습니다. 보증금 알림톡에서 기존 발송 결과를 확인해 주세요.'));
+    return;
+   }
    var r;if(act==='history'){r=await api('/bookings/'+code+'/history');$('#rf-history').textContent=r.items.map(function(h){return h.created_at+' UTC · '+h.actor+' · '+h.kind+'\n'+h.detail;}).join('\n\n')||'아직 처리 이력이 없습니다.';return;}
    if(act==='reveal'||act==='copy-account'){r=await api('/bookings/'+code+'/reveal',{revision:current.revision});var box=$('#rf-revealed');box.hidden=false;box.innerHTML='<b>'+esc(r.account.bank_name)+'</b><div class="rf-account-reveal">'+esc(r.account.account)+'</div><span>예금주 '+esc(r.account.holder)+'</span><p class="rf-small">은행의 예금주 조회 결과와 대조해 주세요.</p>';if(act==='copy-account')await copy(r.account.account);return;}
    if(act==='message'||act==='link'||act==='rotate-link'){
