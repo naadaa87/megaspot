@@ -14,7 +14,6 @@
 .ev-stats b{font-family:var(--font-body);font-weight:700;font-size:34px;line-height:1;color:var(--cobalt);font-variant-numeric:tabular-nums}
 .ev-hero-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .ev-hero-photos figure{margin:0;position:relative;border-radius:var(--radius-lg);overflow:hidden;background:var(--concrete-2);aspect-ratio:4/5;box-shadow:var(--shadow)}
-.ev-hero-photos figure:nth-child(2){margin-top:28px}
 .ev-hero-photos figure > a{display:block;height:100%}
 .ev-hero-photos figure > a:focus-visible{outline-offset:-3px}
 .ev-hero-photos img{width:100%;height:100%;object-fit:cover;display:block}
@@ -95,7 +94,6 @@
     aspect-ratio:auto;
     box-shadow:none;
   }
-  .ev-hero-photos figure:nth-child(2){margin:0}
   .ev-hero-photos figure > a{height:auto;aspect-ratio:4/3}
   .ev-hero-photos figcaption{
     position:static;
