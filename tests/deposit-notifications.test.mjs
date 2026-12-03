@@ -1,14 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {DatabaseSync} from 'node:sqlite';
 import {fixture as base} from './helpers/admin-fixture.mjs';import {onRequest as cron} from '../functions/api/deposit-notifications/[[path]].js';
-import {DEPOSIT_TEMPLATES as T,DEPOSIT_TEMPLATE_CODES as C,CARD_REFUND_ACCOUNT_CODE,depositTemplateFor} from '../functions/api/_deposit_templates.js';
+import {DEPOSIT_TEMPLATES as T,DEPOSIT_TEMPLATE_CODES as C,CARD_REFUND_ACCOUNT_CODE,PAYMENT_REGISTRATION_CODE,PAYMENT_REGISTRATION_TEMPLATE,depositTemplateFor} from '../functions/api/_deposit_templates.js';
 import {depositNoticeTick,depositMessageHash,depositMessageConfig,depositTemplateMatches,depositNoticeRender,depositNoticeVariables} from '../functions/api/_deposit_notifications.js';
 import {parkingSign} from '../functions/api/_parking_notifications.js';import {now,kstToday} from '../functions/api/_lib.js';
 function setup(t){
  t.mock.method(Date,'now',()=>Date.parse('2026-11-03T12:00:00+09:00'));const f=base({booking:true});t.after(()=>f.db.close());
  Object.assign(f.env,{ALIGO_LIVE_ENABLED:'true',ALIGO_RELAY_URL:'https://relay.naranhistory.com/megaspot/aligo',ALIGO_RELAY_SECRET:'test-deposit-relay-secret-more-than-32',ALIGO_SENDER_KEY:'test-profile',ALIGO_SENDER:'01012345678',DEPOSIT_ACCOUNT_KEY:'cd'.repeat(32)});
- let review='APR',broken=false,result='0',onSend=null;const sent=[];
+ let review='APR',buttonReview='APR',broken=false,result='0',onSend=null;const sent=[];
  t.mock.method(globalThis,'fetch',async(url,opts)=>{assert.equal(url,f.env.ALIGO_RELAY_URL);const request=JSON.parse(opts.body),d=request.data;assert.equal(opts.headers['X-Megaspot-Signature'],await parkingSign(f.env.ALIGO_RELAY_SECRET,opts.body));
-  if(request.path==='template/list'){const k=d.tpl_code===CARD_REFUND_ACCOUNT_CODE?'account':Object.keys(C).find(k=>C[k]===d.tpl_code),t=depositTemplateFor(k,d.tpl_code);return Response.json({code:0,list:[{templtCode:d.tpl_code,inspStatus:review,status:'R',templtContent:t.content,buttons:t.buttons}]});}
+  if(request.path==='template/list'){const k=d.tpl_code===CARD_REFUND_ACCOUNT_CODE?'account':d.tpl_code===PAYMENT_REGISTRATION_CODE?'payment':Object.keys(C).find(k=>C[k]===d.tpl_code),t=depositTemplateFor(k,d.tpl_code);return Response.json({code:0,list:[{templtCode:d.tpl_code,inspStatus:d.tpl_code===PAYMENT_REGISTRATION_CODE?buttonReview:review,status:'R',templtContent:t.content,buttons:t.buttons}]});}
   if(request.path==='alimtalk/send'){sent.push(d);if(onSend)await onSend(d);if(broken)throw Error('transport unknown');return Response.json({code:0,info:{mid:String(sent.length),scnt:1,fcnt:0}});}
   if(request.path==='history/detail'){const previous=sent[Number(d.mid)-1];return Response.json({code:0,list:[{type:'AT',phone:previous.receiver_1,tpl_code:previous.tpl_code,senderKey:f.env.ALIGO_SENDER_KEY,rsltdate:now(),rslt:result,msgid:'12345'}]});}assert.fail(request.path);
  });
@@ -18,7 +18,7 @@ function setup(t){
  async function tests(){await api('/settings','PUT',cfg);for(const kind of Object.keys(T)){f.db.exec("UPDATE deposit_notifications SET occurred_at=datetime('now','-2 minutes') WHERE mode='test'");await api('/test','POST',{phone:'01011112222',kind,confirm_test:true});await tick(false);}}
  async function enable(){await tests();await api('/settings','PUT',{...cfg,enabled:true});}
  function booking(code='BK-NEW',extra={}){const p={date:kstToday(20),name:'보증금 시험 고객',ref:null,...extra};f.db.prepare('INSERT INTO bookings(booking_code,space_id,inquiry_ref,customer_name,phone,phone_last4,date,status,start_h,end_h,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(code,'megaspot-gundae',p.ref,p.name,'01099998888','8888',p.date,'confirmed',10,17,now());}
- return {...f,api,cfg,tick,tests,enable,booking,sent,setReview:x=>review=x,setBroken:()=>broken=true,setResult:x=>result=x,onSend:f=>onSend=f};
+ return {...f,api,cfg,tick,tests,enable,booking,sent,setReview:x=>review=x,setButtonReview:x=>buttonReview=x,setBroken:()=>broken=true,setResult:x=>result=x,onSend:f=>onSend=f};
 }
 test('기본 OFF·관리자 인증·서명 없는 cron 차단·승인과 종류별 시험 수신 필수',async t=>{
  const f=setup(t);assert.equal((await f.api()).enabled,false);f.booking();assert.equal(f.db.prepare("SELECT COUNT(*) n FROM deposit_notifications").get().n,0);
@@ -211,4 +211,57 @@ test('최초 무발송 입금 확인은 새 계좌 안내를 같은 저장에서
  assert.equal(result.previously_processing,1);
  const notices=f.db.prepare('SELECT kind,status,provider_mid FROM deposit_notifications ORDER BY id').all();
  assert.deepEqual(notices.map(n=>[n.kind,n.status,n.provider_mid]),[['payment','accepted','123'],['account','cancelled',null]]);
+});
+
+test('보증금 입금 안내 버튼은 승인과 신규 시험 수신 뒤에만 전환되며 대기 발송과 다른 안내를 보존',async t=>{
+ const f=setup(t);await f.enable();
+ const owner='01011112222';
+ f.db.prepare("INSERT INTO settings(key,value,updated_at) VALUES('parking_admin_alerts',?,datetime('now'))").run(JSON.stringify({phones:[owner]}));
+ const candidate=(action,body={},status=200)=>f.api('/payment-button/'+action,'POST',body,status);
+ f.setButtonReview('REQ');
+ assert.deepEqual(await candidate('check'),{ok:true,code:PAYMENT_REGISTRATION_CODE,review:'REQ',approved:false,tested:false,active:false});
+ await candidate('activate',{},409);
+ f.booking('BK-OLD');await f.tick();assert.equal(f.sent.at(-1).tpl_code,C.payment);
+ f.setButtonReview('APR');
+ await candidate('activate',{},409);
+ f.db.exec("UPDATE deposit_notifications SET occurred_at=datetime('now','-2 minutes') WHERE mode='test'");
+ await candidate('test',{phone:'01055554444',confirm_test:true},403);
+ await candidate('test',{phone:owner,confirm_test:true});
+ const trial=f.sent.at(-1);assert.equal(trial.tpl_code,PAYMENT_REGISTRATION_CODE);
+ assert.equal(trial.failover,'N');assert.equal(trial.receiver_1,owner);
+ assert.equal(JSON.parse(trial.button_1).button[0].linkMo,'https://megaspot.kr/deposit/#refund-account=DEMO');
+ await candidate('activate',{},409);
+ assert.equal((await f.api()).codes.payment,C.payment);
+ await f.tick(false);
+ assert.equal((await candidate('check')).tested,true);
+ f.booking('BK-NEXT');f.booking('BK-OTHER');
+ f.db.prepare("INSERT INTO booking_deposit_methods(booking_code,method,updated_at) VALUES(?,'card',?)").run('BK-OTHER',now());
+ await candidate('activate');
+ assert.deepEqual((await f.api()).tested,{payment:true,account:true,refunded:true});
+ assert.equal(f.db.prepare("SELECT status FROM deposit_notifications WHERE event_key='BK-NEXT:payment'").get().status,'queued');
+ const before=f.sent.length;
+ await f.tick();
+ assert.equal(f.sent.length,before+1);
+ const live=f.sent.at(-1),button=JSON.parse(live.button_1).button[0];
+ assert.equal(live.tpl_code,PAYMENT_REGISTRATION_CODE);
+ assert.match(live.message_1,/하나은행 298-910064-39104/);
+ assert.equal(button.name,'입금 후 환급 계좌 등록');
+ assert.equal(button.linkMo,button.linkPc);
+ assert.match(button.linkMo,/^https:\/\/megaspot\.kr\/deposit\/#refund-account=[A-Za-z0-9_-]{43}$/);
+ assert.ok(live.fmessage_1.includes(button.linkMo));
+ assert.equal(f.db.prepare("SELECT status FROM deposit_notifications WHERE event_key='BK-OTHER:payment'").get().status,'cancelled');
+ const token=button.linkMo.split('=')[1];
+ const {refundCustomer}=await import('../functions/api/_deposit_refunds.js');
+ const reply=await refundCustomer({env:f.env,request:new Request('https://megaspot.kr/api/deposit-refunds/customer',{headers:{authorization:'Bearer '+token}})});
+ assert.equal(reply.status,200);
+ const customer=(await reply.json()).item;
+ assert.equal(customer.code,'BK-NEXT');assert.equal(customer.deposit_paid,false);assert.equal(customer.editable,true);
+});
+
+test('새 결제 버튼 후보의 승인 문구와 모바일·PC 버튼 주소가 모두 일치해야 한다',()=>{
+ const t=PAYMENT_REGISTRATION_TEMPLATE;
+ const saved={templtCode:PAYMENT_REGISTRATION_CODE,templtContent:t.content,buttons:t.buttons};
+ assert.ok(depositTemplateMatches('payment',saved));
+ assert.equal(depositTemplateMatches('payment',{...saved,buttons:[]}),false);
+ assert.equal(depositTemplateMatches('payment',{...saved,buttons:[{...t.buttons[0],linkPc:'https://megaspot.kr/deposit/'}]}),false);
 });

@@ -6,7 +6,7 @@ import {customerFallback,customerFallbackResult} from './_customer_alimtalk.js';
 // Information-only notices. DB triggers create an outbox in the booking transaction.
 import {json,err,now,str,readJson,sha256,SPACES,log} from './_lib.js';
 import {aligoProvider,guidePhone,guideDelivery} from './_guide_messages.js';
-import {DEPOSIT_TEMPLATES as T,DEPOSIT_TEMPLATE_CODES as C,CARD_REFUND_ACCOUNT_CODE,depositTemplateFor} from './_deposit_templates.js';
+import {DEPOSIT_TEMPLATES as T,DEPOSIT_TEMPLATE_CODES as C,CARD_REFUND_ACCOUNT_CODE,PAYMENT_REGISTRATION_CODE,depositTemplateFor} from './_deposit_templates.js';
 import {LEGACY_DEPOSIT_PAYMENT_CODE,LEGACY_DEPOSIT_PAYMENT_TEMPLATE} from './_deposit_template_legacy.js';
 import {refundAdmin,keyReady,eventTime,refundDate} from './_deposit_refunds.js';
 import {parkingSign} from './_parking_notifications.js';
@@ -21,17 +21,22 @@ const messageCodes=codes=>Object.fromEntries(kinds.map(k=>{const code=str(codes?
 export async function depositMessageConfig(env){const s=parse((await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(KEY).first())?.value);return {enabled:s.enabled===true,types:Object.fromEntries(kinds.map(k=>[k,s.types?.[k]!==false])),codes:messageCodes(s.codes),hash:s.hash||''};}
 const configured=env=>env.ALIGO_RELAY_URL==='https://relay.naranhistory.com/megaspot/aligo'&&String(env.ALIGO_RELAY_SECRET||'').length>=32&&!!env.ALIGO_SENDER_KEY&&!!env.ALIGO_SENDER&&keyReady(env);
 async function messageHash(env,templates,codes){return sha256(JSON.stringify([templates,codes,env.ALIGO_RELAY_URL||'',env.ALIGO_RELAY_SECRET||'',env.ALIGO_SENDER_KEY||'',env.ALIGO_SENDER||'',await sha256(env.DEPOSIT_ACCOUNT_KEY||'')]));}
-export async function depositMessageHash(env,s){return messageHash(env,{...T,account:depositTemplateFor('account',s.codes.account)},s.codes);}
+export async function depositMessageHash(env,s){return messageHash(env,{...T,payment:depositTemplateFor('payment',s.codes.payment),account:depositTemplateFor('account',s.codes.account)},s.codes);}
 export async function depositLegacyMessageHash(env,s){return messageHash(env,{...T,account:depositTemplateFor('account',s.codes.account),payment:LEGACY_DEPOSIT_PAYMENT_TEMPLATE},{...s.codes,payment:LEGACY_DEPOSIT_PAYMENT_CODE});}
 async function messageHashes(env,s){
  const current=await depositMessageHash(env,s),legacy=await depositLegacyMessageHash(env,s);
  const alternatives=[];
- if(s.codes.account===CARD_REFUND_ACCOUNT_CODE){
-  const prior={...s,codes:{...s.codes,account:C.account}};
-  alternatives.push({hash:await depositMessageHash(env,prior),codes:prior.codes});
-  alternatives.push({hash:await depositLegacyMessageHash(env,prior),codes:{...prior.codes,payment:LEGACY_DEPOSIT_PAYMENT_CODE}});
+ const accounts=s.codes.account===CARD_REFUND_ACCOUNT_CODE?[s.codes.account,C.account]:[s.codes.account];
+ const payments=[C.payment,PAYMENT_REGISTRATION_CODE].includes(s.codes.payment)
+  ?[C.payment,PAYMENT_REGISTRATION_CODE,LEGACY_DEPOSIT_PAYMENT_CODE]
+  :[s.codes.payment,LEGACY_DEPOSIT_PAYMENT_CODE];
+ for(const account of accounts)for(const payment of payments){
+  if(account===s.codes.account&&[s.codes.payment,LEGACY_DEPOSIT_PAYMENT_CODE].includes(payment))continue;
+  const codes={...s.codes,account,payment},prior={...s,codes};
+  const hash=payment===LEGACY_DEPOSIT_PAYMENT_CODE?await depositLegacyMessageHash(env,prior):await depositMessageHash(env,prior);
+  alternatives.push({hash,codes});
  }
- return {current,legacy,alternatives};
+ return {current,legacy,alternatives,codes:s.codes};
 }
 const settingsMatch=(s,hashes)=>s.hash===hashes.current||s.hash===hashes.legacy;
 export function depositTemplateMatches(kind,t){if(!Object.hasOwn(T,kind)||!t)return false;const expected=depositTemplateFor(kind,t.templtCode),want=expected.buttons,bs=t.buttons||[];return normalize(t.templtContent)===expected.content&&bs.length===want.length&&want.every((b,i)=>bs[i].name===b.name&&bs[i].linkType==='WL'&&(bs[i].linkMo||bs[i].linkM)===b.linkMo&&(bs[i].linkPc||bs[i].linkP)===b.linkPc);}
@@ -41,9 +46,7 @@ async function approvals(env,s){const out=[];for(const kind of kinds){try{const 
 async function tested(env,kind,hashes){
  const acceptable=[hashes.current];
  if(kind!=='payment')acceptable.push(hashes.legacy);
- if(kind!=='account')for(const prior of hashes.alternatives){
-  if(kind!=='payment'||prior.codes.payment!==LEGACY_DEPOSIT_PAYMENT_CODE)acceptable.push(prior.hash);
- }
+ for(const prior of hashes.alternatives)if(prior.codes[kind]===hashes.codes[kind])acceptable.push(prior.hash);
  return !!await env.DB.prepare("SELECT id FROM deposit_notifications WHERE mode='test' AND kind=? AND status='delivered' AND config_hash IN ("+acceptable.map(()=>'?').join(',')+") LIMIT 1").bind(kind,...acceptable).first();
 }
 const BOOKING_SELECT=`SELECT b.*,(SELECT method FROM booking_deposit_methods WHERE booking_code=b.booking_code) AS deposit_method,${depositConfirmedSql()} AS confirmed_day,${bookingPhone2Sql()} AS phone2,r.state AS refund_state,r.account_cipher,r.purged_at,r.completion_id,r.paid_amount,r.deduction,r.completed_at,r.account_version,
@@ -64,7 +67,7 @@ export function noticeObsolete(b,e,at=Date.now(),scheduledPayment=false){
  if(p.start!==b.start_h||p.end!==b.end_h||p.slot!==b.slot)return '예약 이용 시간이 변경되었습니다.';
  if(Number(p.amount)!==Number(b.deposit_amount)||b.deposit_amount<=0)return '보증금액이 변경되었거나 보증금이 없는 예약입니다.';
  if(b.returned||b.refund_state==='completed')return '보증금 반환이 완료되었습니다.';
- if(e.kind==='payment'){if(b.deposit_paid)return '이미 보증금 입금이 확인되었습니다.';if(end.end<=at)return '이용이 종료되어 입금 안내를 보내지 않습니다.';}
+ if(e.kind==='payment'){if(b.deposit_method==='card')return '카드 보증금은 계좌이체 입금 안내 대상이 아닙니다.';if(b.deposit_paid)return '이미 보증금 입금이 확인되었습니다.';if(end.end<=at)return '이용이 종료되어 입금 안내를 보내지 않습니다.';}
  if(e.kind==='account'){if(b.deposit_method==='card')return '카드 보증금은 환급계좌 등록이 필요하지 않습니다.';if(!b.deposit_paid)return '보증금 입금 확인이 취소되었습니다.';if(b.account_cipher)return '환급 계좌가 이미 등록되었습니다.';if(['processing','hold'].includes(b.refund_state)||b.purged_at)return '계좌 등록을 받을 수 없는 처리 상태입니다.';if(end.end+90*864e5<=at)return '계좌 등록 안내 유효기간이 지났습니다.';}
  if(!scheduledPayment&&at-utc(e.occurred_at)>7*864e5)return '안내 발생 후 7일이 지나 자동 발송하지 않습니다.';
  return '';
@@ -87,7 +90,9 @@ async function accountToken(env,code){
  // Reuse the same invitation issuer as the admin. Never persist the rendered link in outbox/history.
  const url=new URL('https://megaspot.kr/api/admin/deposit-refunds/bookings/'+code+'/link');
  const r=await refundAdmin({env,url,path:'deposit-refunds/bookings/'+code+'/link',method:'POST',request:new Request(url,{method:'POST',body:'{}'})});
- const j=await r.json();if(!r.ok||!j.url)throw Error('계좌 등록 링크를 준비하지 못했습니다.');return j.url.split('#refund-account=')[1];
+ const j=await r.json(),token=j.url?.split('#refund-account=')[1];
+ if(!r.ok||!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw Error('계좌 등록 링크를 준비하지 못했습니다.');
+ return token;
 }
 // A guarantee check saved in the same confirmation action is covered by the unified link.
 const initialConfirmationSql=(alias='n',states="('queued','sending','accepted','unknown','delivered')")=>`SELECT tn.status FROM transaction_notifications tn JOIN booking_journey_state js ON js.booking_code=tn.booking_code WHERE tn.booking_code=${alias}.booking_code AND tn.kind='booking_confirmed' AND tn.event_key='journey-confirm:'||tn.booking_code||':'||js.confirm_version AND js.confirm_version>0 AND tn.status IN ${states} AND abs((julianday(js.confirmed_at)-julianday(${alias}.occurred_at,'+9 hours'))*86400)<=120 LIMIT 1`;
@@ -103,9 +108,11 @@ async function dispatch(env,e,candidate){
  const receiver=guidePhone(parse(e.payload).delivery_phone||b.phone);if(!receiver)return state(env,e.id,'failed','알림톡 수신 가능한 휴대폰 번호를 확인해 주세요.');
  const t=await template(env,s,e.kind);if(!usable(e.kind,t)){await env.DB.prepare('UPDATE deposit_notifications SET error=? WHERE id=? AND status=\'queued\'').bind('승인·본문·버튼 확인 대기',e.id).run();return;}
  // A new configuration must be confirmed again immediately before any external delivery.
- const fresh=await depositMessageConfig(env);if(JSON.stringify(candidate?{...fresh,codes:{...fresh.codes,account:CARD_REFUND_ACCOUNT_CODE}}:fresh)!==JSON.stringify(s))return;
- const id=crypto.randomUUID(),r=await env.DB.prepare("UPDATE deposit_notifications SET status='sending',request_id=?,phone_hash=?,config_hash=?,updated_at=? WHERE id=? AND status='queued'").bind(id,await sha256(receiver),hash,now(),e.id).run();if(!changes(r))return;
- let token='';try{if(e.kind==='account')token=e.mode==='test'?'DEMO':await accountToken(env,e.booking_code);}catch{return state(env,e.id,'failed','계좌 등록 링크 발급 실패 · 관리자 확인 필요');}
+ const fresh=await depositMessageConfig(env);if(JSON.stringify(candidate?{...fresh,codes:{...fresh.codes,[e.kind]:s.codes[e.kind]}}:fresh)!==JSON.stringify(s))return;
+ const id=crypto.randomUUID(),r=await env.DB.prepare(`UPDATE deposit_notifications SET status='sending',request_id=?,phone_hash=?,config_hash=?,updated_at=?
+  WHERE id=? AND status='queued' AND (?=0 OR EXISTS(SELECT 1 FROM settings WHERE key=? AND json_extract(value,'$.hash')=?))`).bind(id,await sha256(receiver),hash,now(),e.id,Number(e.mode==='live'),KEY,s.hash).run();if(!changes(r))return;
+ const needsAccountToken=e.kind==='account'||(e.kind==='payment'&&s.codes.payment===PAYMENT_REGISTRATION_CODE);
+ let token='';try{if(needsAccountToken)token=e.mode==='test'?'DEMO':await accountToken(env,e.booking_code);}catch{return state(env,e.id,'failed','계좌 등록 링크 발급 실패 · 관리자 확인 필요');}
  // Recheck the booking after issuing the link and taking the sending lock.
  if(e.mode==='live'){const latest=await booking(env,e.booking_code),reason=noticeObsolete(latest,e,Date.now(),scheduled);if(reason)return state(env,e.id,'cancelled',reason);b=latest;if(scheduled&&!depositPaymentWindow(b))return state(env,e.id,'cancelled','보증금 안내 발송 시점 또는 납부 기한이 변경되었습니다.');const latestSettings=await depositMessageConfig(env);if(!latestSettings.enabled||!latestSettings.types[e.kind]||JSON.stringify(latestSettings)!==JSON.stringify(s)||!settingsMatch(latestSettings,hashes)||env.ALIGO_LIVE_ENABLED!=='true')return state(env,e.id,'cancelled','고객 발송 중지·설정 변경');}
  if(e.kind==='account'&&e.mode==='live'&&e.event_key.startsWith('account-reminder:')){const other=await env.DB.prepare("SELECT id FROM deposit_notifications WHERE booking_code=? AND mode='live' AND kind='account' AND id<>? AND COALESCE(json_extract(payload,'$.delivery_phone'),json_extract(payload,'$.phone'))=? AND (status IN ('queued','sending','accepted','unknown','review') OR (status='delivered' AND updated_at>?)) LIMIT 1").bind(e.booking_code,e.id,parse(e.payload).delivery_phone||parse(e.payload).phone,new Date(Date.now()-3600000).toISOString().slice(0,19).replace('T',' ')).first();if(other)return state(env,e.id,'cancelled','다른 계좌 안내가 처리 중이거나 최근 수신 완료되었습니다.');}
@@ -178,6 +185,8 @@ export async function depositNoticeCron(request,env,readOnly=false){
 }
 export async function depositNoticeAdmin({request,env,path,method}){
  const s=await depositMessageConfig(env),hashes=await messageHashes(env,s),hash=hashes.current;
+ const buttonAction=path.match(/^deposit-notifications\/payment-button\/(check|test|activate)$/);
+ if(buttonAction&&method==='POST')return paymentButtonAdmin(env,request,s,buttonAction[1]);
  if(path.startsWith('deposit-notifications/account-reminders'))return accountReminderAdmin({request,env,path,method,url:new URL(request.url)},{booking,bookings,bookingSelect:BOOKING_SELECT,accountTemplate:depositTemplateFor('account',s.codes.account),hash,refresh:async e=>configured(env)?refresh(env,e):{checked:false,reason:'알리고 서버 연결 설정을 확인해 주세요.'},ready:configured(env)&&env.ALIGO_LIVE_ENABLED==='true'&&s.enabled&&s.types.account&&settingsMatch(s,hashes)&&await tested(env,'account',hashes),approve:async()=>usable('account',await template(env,s,'account')),obsolete:noticeObsolete,render:depositNoticeRender,variables:depositNoticeVariables});
  if(path==='deposit-notifications'&&method==='GET'){
   const {results}=await env.DB.prepare(`SELECT COALESCE(json_extract(n.payload,'$.delivery_phone'),json_extract(n.payload,'$.phone'),'') AS receiver,n.id,n.booking_code,n.kind,n.mode,n.status,n.provider_mid,n.error,n.occurred_at,n.updated_at,b.customer_name AS name,b.date FROM deposit_notifications n LEFT JOIN bookings b ON b.booking_code=n.booking_code ORDER BY n.id DESC LIMIT 100`).all();
@@ -224,6 +233,43 @@ export async function depositConsoleContext(env,code){
  const s=await depositMessageConfig(env),hashes=await messageHashes(env,s),hash=hashes.current,b=await booking(env,code);
  const ready=Object.fromEntries(await Promise.all(kinds.map(async kind=>[kind,configured(env)&&env.ALIGO_LIVE_ENABLED==='true'&&s.enabled&&s.types[kind]&&settingsMatch(s,hashes)&&await tested(env,kind,hashes)])));
  return {b,ready,hash,codes:s.codes};
+}
+
+async function paymentButtonAdmin(env,request,current,action){
+ const code=PAYMENT_REGISTRATION_CODE,kind='payment',candidate={...current,codes:{...current.codes,payment:code}};
+ const active=current.codes.payment===code,hashes=await messageHashes(env,candidate);
+ let approved=false,review='unavailable';
+ try{
+  const t=await template(env,candidate,kind);
+  review=t?.inspStatus||'missing';approved=usable(kind,t);
+ }catch{}
+ const hasProof=await tested(env,kind,hashes);
+ if(action==='check')return json({ok:true,code,review,approved,tested:hasProof,active});
+ if(!configured(env)||env.ALIGO_LIVE_ENABLED!=='true'||!current.enabled||!current.types.payment||![C.payment,code].includes(current.codes.payment))
+  return err('기존 보증금 입금 안내의 운영 설정을 확인해 주세요.',409);
+ if(!approved)return err('새 템플릿의 승인·본문·버튼 일치를 확인해 주세요.',409);
+ if(action==='test'){
+  const d=await readJson(request),phone=guidePhone(d.phone);
+  if(d.confirm_test!==true||!phone||!(await unpaidAdminPhones(env)).includes(phone))return err('관리자 알림에 등록된 운영자 번호와 시험 발송 동의를 확인해 주세요.',403);
+  const key='payment-button-test:'+crypto.randomUUID();
+  const saved=await env.DB.prepare(`INSERT INTO deposit_notifications(booking_code,kind,event_key,occurred_at,payload,mode)
+   SELECT 'TEST',?,?,?,?, 'test' WHERE NOT EXISTS(SELECT 1 FROM deposit_notifications WHERE mode='test' AND occurred_at>=datetime('now','-1 minute'))`).bind(kind,key,now(),JSON.stringify({test_phone:phone,amount:150000})).run();
+  if(!changes(saved))return err('시험 발송은 1분 뒤 다시 요청해 주세요.',429);
+  const e=await env.DB.prepare('SELECT * FROM deposit_notifications WHERE event_key=?').bind(key).first();
+  await dispatch(env,e,candidate);
+  await env.DB.prepare("UPDATE deposit_notifications SET payload=json_remove(payload,'$.test_phone') WHERE id=? AND status<>'queued'").bind(e.id).run();
+  return json({ok:true,id:e.id,code});
+ }
+ if(!hasProof)return err('새 템플릿의 시험 수신 성공을 확인해 주세요.',409);
+ if(active)return json({ok:true,code,active:true});
+ const old=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind(KEY).first();
+ if(!old||JSON.stringify(await depositMessageConfig(env))!==JSON.stringify(current))return err('운영 설정이 변경되었습니다. 다시 확인해 주세요.',409);
+ const next={...parse(old.value),codes:candidate.codes,hash:hashes.current};
+ const saved=await env.DB.prepare(`UPDATE settings SET value=?,updated_at=? WHERE key=? AND value=?
+  AND NOT EXISTS(SELECT 1 FROM deposit_notifications WHERE mode='live' AND kind='payment' AND status='sending')`).bind(JSON.stringify(next),now(),KEY,old.value).run();
+ if(!changes(saved))return err('입금 안내를 처리 중이거나 운영 설정이 바뀌었습니다. 잠시 후 다시 확인해 주세요.',409);
+ await log(env,'deposit.payment_button_activated','','admin',{code});
+ return json({ok:true,code,active:true});
 }
 
 export async function cardDepositAccountOperation(env,d){

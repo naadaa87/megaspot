@@ -46,6 +46,16 @@ export const DEPOSIT_TEMPLATES={
 이용해 주셔서 감사합니다.`,buttons:[]}
 };
 
+export const PAYMENT_REGISTRATION_CODE='UO_7437';
+export const PAYMENT_REGISTRATION_TEMPLATE=Object.freeze({
+ name:'메가스팟_보증금_입금안내_환급계좌등록_v3',
+ content:DEPOSIT_TEMPLATES.payment.content.replace(
+  '\n\n시설 상태',
+  '\n\n입금하신 뒤 아래 버튼에서 송금에 사용한 입금자명과 환급받을 계좌를 등록해 주세요.\n예약 담당자 전용 링크이므로 다른 분께 공유하지 말아 주세요.\n\n시설 상태'
+ ),
+ buttons:Object.freeze([Object.freeze({...DEPOSIT_BUTTON,name:'입금 후 환급 계좌 등록'})])
+});
+
 export const CARD_REFUND_ACCOUNT_CODE='UO_0282';
 export const CARD_REFUND_ACCOUNT_TEMPLATE={
  name:"메가스팟_보증금_환급방법안내_v2",
@@ -66,5 +76,7 @@ export const CARD_REFUND_ACCOUNT_TEMPLATE={
  buttons:[DEPOSIT_BUTTON]
 };
 export function depositTemplateFor(kind,code){
- return kind==='account'&&code===CARD_REFUND_ACCOUNT_CODE?CARD_REFUND_ACCOUNT_TEMPLATE:DEPOSIT_TEMPLATES[kind];
+ if(kind==='payment'&&code===PAYMENT_REGISTRATION_CODE)return PAYMENT_REGISTRATION_TEMPLATE;
+ if(kind==='account'&&code===CARD_REFUND_ACCOUNT_CODE)return CARD_REFUND_ACCOUNT_TEMPLATE;
+ return DEPOSIT_TEMPLATES[kind];
 }
