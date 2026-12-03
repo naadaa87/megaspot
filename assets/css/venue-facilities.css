@@ -213,7 +213,7 @@
   gap: 12px;
   min-height: 52px;
   padding: 10px var(--venue-disclosure-padding);
-  border-radius: inherit;
+  border-radius: var(--radius);
   color: var(--ink);
   font-weight: 750;
   line-height: 1.45;
@@ -251,28 +251,31 @@
   transform: rotate(225deg);
 }
 @media (hover: hover) {
-  :is(.venue-advanced:not(.venue-booking-details[open]), .venue-faq .acc > details) > summary:hover {
+  :is(.venue-advanced, .venue-faq .acc > details):not([open]) > summary:hover {
     color: var(--cobalt-2);
     background: var(--concrete-3);
   }
 }
 :is(.venue-advanced, .venue-faq .acc > details, .venue-event-more) > summary:focus-visible { outline-offset: -3px; }
 .acc:has(> .venue-advanced) { border: 0; }
-.venue-advanced[open] > summary,
-.venue-faq .acc > details[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
+:is(.venue-advanced, .venue-faq .acc > details)[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
 .venue-advanced > :not(summary),
 .venue-faq .acc > details > .body { margin: 0; padding: 0 var(--venue-disclosure-padding) 16px; }
 .venue-advanced > :not(summary):empty { padding: 0; }
 .venue-advanced > .vf-grid { padding-top: 6px; }
 .venue-booking-details { margin-top: 8px; }
-.venue-booking-details > summary { border-bottom: 1px solid transparent; }
-.venue-booking-details[open] > summary { border-bottom-color: var(--concrete-2); }
+.venue-event-conditions { margin-top: clamp(16px, 2vw, 24px); }
+:is(.venue-booking-details, .venue-event-conditions) > summary { border-bottom: 1px solid transparent; }
+:is(.venue-booking-details, .venue-event-conditions)[open] > summary { border-bottom-color: var(--concrete-2); }
+:is(.venue-booking-details > .venue-booking-details-body, .venue-event-conditions > .bullets) {
+  padding-top: 12px;
+}
 .venue-booking-details > .venue-booking-details-body {
   display: grid;
   gap: 4px;
-  padding-top: 12px;
 }
 .venue-booking-details-body > p { margin: 0; }
+.venue-event-conditions > .bullets li::before { left: 0; }
 .venue-advanced + .venue-advanced { margin-top: 8px; }
 .venue-guide .venue-advanced { border-color: var(--concrete); }
 
