@@ -14,11 +14,15 @@
 .cdoc-tbl thead th{background:#F1EFEB;font-weight:800;text-align:center}
 .cdoc-tbl tbody th{background:#F7F5F1;font-weight:700;width:120px;white-space:nowrap}
 .cdoc-party td{width:38%}
-.cdoc-cb{display:inline-block;width:13px;height:13px;border:1.5px solid #1E2225;border-radius:2px;vertical-align:middle;margin:-2px 4px 0 0;position:relative;background:#fff}
-.cdoc-cb.on{background:#1F53D5;border-color:#1F53D5}
-.cdoc-cb.on::after{content:"";position:absolute;left:3.5px;top:0;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
-.cdoc-gap{display:inline-block;width:14px}
-.cdoc-cbs{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px}
+.cdoc-cbs{display:flex;flex-wrap:wrap;align-items:flex-start;gap:4px 14px}
+.cdoc-cbs:not(:first-child){margin-top:4px}
+.cdoc-choice{display:inline-flex;align-items:flex-start;gap:5px;max-width:100%;min-width:0}
+.cdoc-cb{
+  flex:none;display:grid;place-items:center;box-sizing:border-box;width:14px;height:14px;
+  margin-block-start:calc((1.7em - 14px)/2);border:1px solid #1E2225;border-radius:2px;background:#fff
+}
+.cdoc-cb.on{background:#1F53D5;border-color:#1F53D5;color:#fff}
+.cdoc-cbl{min-width:0}
 .cdoc-blank{display:inline-block;border-bottom:1px solid #8A8F94;height:1em;vertical-align:-2px}
 .cdoc-note{font-size:12.5px;color:#5B6168;margin-top:6px}
 .cdoc-clause{margin:0 0 10px}
@@ -26,7 +30,9 @@
 .cdoc-clause li{margin:0 0 2px}
 .cdoc-refund{max-width:440px;margin:4px 0 8px}
 .cdoc-refund td:last-child{text-align:center;width:120px}
-.cdoc-special{border:1px solid #C9C4BB;border-radius:4px;padding:10px 12px;min-height:54px;white-space:normal}
+.cdoc-special{border:1px solid #C9C4BB;border-radius:4px;padding:10px 12px;min-height:54px;text-align:start;white-space:normal}
+.cdoc-special + .cdoc-note{margin-top:6px}
+.page-contract .ct-agree > input[type=checkbox]{margin:1px 0 0}
 .cdoc-muted{color:#8A8F94}
 .cdoc-date{text-align:center;margin:12px 0}
 .cdoc-signs td{width:50%;padding:12px;line-height:2}
@@ -54,4 +60,5 @@
 @media print{
   body.page-contract > #main{display:block!important}
   .cdoc-estimate tfoot{display:table-row-group}
+  .cdoc-cb.on{background:none;border-color:#1E2225;color:#1E2225}
 }

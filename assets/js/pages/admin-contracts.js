@@ -176,7 +176,7 @@
       '<fieldset class="act-required-group" data-required-payment aria-describedby="act-payment-help"><legend>결제 방법 ' + requiredWhenDue + '</legend>' +
       '<p class="act-required-note" id="act-payment-help">잔금이 있으면 한 가지 이상 선택해 주세요.</p>' + checks('f_methods', C.METHODS, fe.methods) + '</fieldset>' +
       '<div class="act-3">' + inp('b_bank', '입금 은행', bank.bank, 'maxlength="20"') + inp('b_number', '계좌번호', bank.number, 'maxlength="30"') + inp('b_holder', '예금주', bank.holder, 'maxlength="40"') + '</div></div>' +
-      '<div class="adm-card"><h3 id="act-special-title">5. 특약 사항</h3><textarea class="input" aria-labelledby="act-special-title" name="special" rows="3" maxlength="1000" placeholder="없으면 비워 두세요. 특약은 계약 조항보다 우선합니다.">' + esc(d.special || '') + '</textarea>' +
+      '<div class="adm-card"><h3 id="act-special-title">5. 특약 사항</h3><textarea class="input act-special-input" aria-labelledby="act-special-title" name="special" rows="3" maxlength="1000" placeholder="없으면 비워 두세요. 특약은 계약 조항보다 우선합니다.">' + esc(d.special || '') + '</textarea>' +
       '<p class="small muted">4. 계약 조항과 6. 서명란은 정해진 양식이 그대로 들어갑니다. 계약일은 대관자가 확인한 날로 적힙니다.</p></div></form>';
     footer.innerHTML = '<p class="small act-err" id="act-form-error" data-err role="alert"></p><div class="act-footer-actions" role="group" aria-label="계약서 작성">' +
       (id ? '<button class="btn btn-light" type="button" data-back>취소</button>' : '') +

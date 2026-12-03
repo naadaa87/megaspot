@@ -56,6 +56,9 @@
 .act-form[data-cf] input:is([type=date],[type=time])::-webkit-datetime-edit{min-width:0;padding:0}
 .act-form[data-cf] input:is([type=date],[type=time])::-webkit-date-and-time-value{min-height:1.45em;margin:0;text-align:left}
 .act-form[data-cf] textarea{display:block;min-height:96px;resize:vertical}
+.act-form[data-cf] .act-special-input{padding:10px 13px;line-height:1.55;text-align:start}
+.act-special-input::placeholder{color:var(--ink-3);opacity:1}
+.act-special-input + p{margin:8px 0 0}
 .act-form[data-cf] [data-hours]{margin:6px 0 0}
 .act-form[data-cf] [data-hours]:empty{display:none}
 @media (min-width:360px) and (max-width:640px){
@@ -63,8 +66,11 @@
   .act-schedule .act-date{grid-column:1/-1}
 }
 .act-checks{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px}
-.act-checks label{flex-direction:row;align-items:center;gap:6px;margin:0;font-weight:600}
-.act-checks input,.act-recips input{width:18px;height:18px;accent-color:var(--cobalt)}
+.act-checks label,.act-recips label{
+  display:flex;flex-direction:row;align-items:center;gap:8px;margin:0;max-width:100%;line-height:1.5;cursor:pointer
+}
+.act-checks label{min-height:32px;font-weight:600}
+.act-checks input,.act-recips input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--cobalt)}
 .act-required-badge{
   display:inline-block;vertical-align:.08em;margin-inline-start:4px;padding:1px 6px;border-radius:4px;
   background:var(--cobalt-soft);color:var(--cobalt-2);font-size:11px;font-weight:800;line-height:1.55;white-space:nowrap
@@ -75,8 +81,6 @@
 }
 .act-required-group legend{max-width:100%;padding-inline:4px;color:var(--graphite);font-size:13px;font-weight:700}
 .act-required-group .act-checks{gap:2px 16px}
-.act-required-group .act-checks label{min-height:32px}
-.act-required-group .act-checks input{flex:none}
 .act-required-group :is(input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
 .act-required-group[hidden],.act-required-note[hidden],.act-required-badge[hidden]{display:none}
 .act-form[data-cf] .act-required-group.act-field-invalid{border-color:var(--act-input-error);background:#FFF9F6}
@@ -130,7 +134,7 @@
 @media (min-width:900px){.act-grid{grid-template-columns:1fr 1fr}}
 .act-box{border:1px solid var(--concrete-2);border-radius:var(--radius);padding:14px;background:#fff}
 .act-recips{display:grid;gap:6px;margin-bottom:10px}
-.act-recips label{display:flex;align-items:center;gap:8px;font-size:14px}
+.act-recips label{font-size:14px}
 .act-inline{display:flex;gap:8px;margin-bottom:8px}
 .act-inline .input{flex:1;min-height:38px}
 .act-log{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}

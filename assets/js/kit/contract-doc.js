@@ -96,7 +96,11 @@
       }).join('') + '</tbody><tfoot><tr><td><b>합계 (부가세 포함)</b></td><td><b>' + won(t.total) + '</b></td></tr></tfoot></table>';
   }
   function blank(v, w) { return v ? esc(v) : '<span class="cdoc-blank" style="min-width:' + (w || 6) + 'em"></span>'; }
-  function cb(on, label) { return '<span class="cdoc-cb' + (on ? ' on' : '') + '" aria-hidden="true"></span><span class="cdoc-cbl">' + (on ? '<span class="sr-only">선택: </span>' : '') + esc(label) + '</span>'; }
+  function cb(on, label) {
+    var mark = on ? '<svg viewBox="0 0 12 12" width="10" height="10" focusable="false"><path d="m2.5 6 2.25 2.25 4.75-4.75" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
+    return '<span class="cdoc-choice"><span class="cdoc-cb' + (on ? ' on' : '') + '" aria-hidden="true">' + mark + '</span><span class="cdoc-cbl">' + (on ? '<span class="sr-only">선택: </span>' : '') + esc(label) + '</span></span>';
+  }
+  function checkGroup(choices) { return '<div class="cdoc-cbs">' + choices.join('') + '</div>'; }
 
   // c: 계약 내용 { id, renter, space, date, start, end, event, headcount, booking_code, fee, special }
   // o: { seal: 운영자 도장 그림, signature: 대관자 서명 그림, signed_at, signer, hash, contract_date, draft }
@@ -115,7 +119,7 @@
         .map(function (x) { return '<tr><th scope="row">' + x[0] + '</th><td>' + esc(x[1]) + '</td><td' + (o.renterSlots ? ' data-renter="' + x[0] + '"' : '') + '>' + (x[2] ? esc(x[2]) : '') + '</td></tr>'; }).join('') + '</tbody></table></section>';
     // 2. 대관 내용
     h += '<section class="cdoc-sec"><h2>2. 대관 내용</h2><table class="cdoc-tbl cdoc-kv"><tbody>' +
-      row('대관 공간', Object.keys(SPACES).map(function (k) { return cb(c.space === k, SPACES[k]); }).join('<span class="cdoc-gap"></span>')) +
+      row('대관 공간', checkGroup(Object.keys(SPACES).map(function (k) { return cb(c.space === k, SPACES[k]); }))) +
       row('공간 주소', esc(SPACE_ADDRESS)) +
       row('이용일', c.date ? esc(dateText(c.date)) : '20　　년　　월　　일 (　　요일)') +
       row('이용 시간', (c.start && c.end ? esc(c.start + ' ~ ' + (hours(c.start, c.end) && c.end <= c.start ? '다음 날 ' : '') + c.end) : '　　:　　 ~ 　　:　　') + ' (총 ' + (hrs != null ? hrs : '　　') + '시간, 준비·정리 시간 포함)') +
@@ -124,15 +128,15 @@
       row('예약번호', blank(c.booking_code, 8)) + '</tbody></table></section>';
     // 3. 대관료와 결제
     h += '<section class="cdoc-sec"><h2>3. 대관료와 결제</h2><table class="cdoc-tbl cdoc-kv"><tbody>' +
-      row('공간 이용료', won(f.space) + ' (' + cb(f.type !== 'package', '시간제') + '<span class="cdoc-gap"></span>' + cb(f.type === 'package', '패키지' + (f.type === 'package' && f.pkg ? ': ' + f.pkg : '')) + ')') +
+      row('공간 이용료', won(f.space) + checkGroup([cb(f.type !== 'package', '시간제'), cb(f.type === 'package', '패키지' + (f.type === 'package' && f.pkg ? ': ' + f.pkg : ''))])) +
       row('추가 인원', '기본 포함 ' + (f.base_people ? n(f.base_people).toLocaleString('ko-KR') : '　　') + '명 초과 ' + n(f.extra_people) + '명 × 10,000원 = ' + won(t.extra_amount)) +
-      row('부가 옵션', won(f.options_amount) + (!estimate && (f.option_items || []).length ? '<ul class="cdoc-items">' + f.option_items.map(function (x) { return '<li><span>' + esc(x.label) + '</span><span>' + won(x.amount) + '</span></li>'; }).join('') + '</ul>' : '') + '<div class="cdoc-cbs">' + OPTIONS.map(function (x) { return '<span>' + cb(opts.indexOf(x[0]) >= 0, x[0] === 'etc' && f.options_etc ? '기타: ' + f.options_etc : x[1]) + '</span>'; }).join('') + '</div>') +
+      row('부가 옵션', won(f.options_amount) + (!estimate && (f.option_items || []).length ? '<ul class="cdoc-items">' + f.option_items.map(function (x) { return '<li><span>' + esc(x.label) + '</span><span>' + won(x.amount) + '</span></li>'; }).join('') + '</ul>' : '') + checkGroup(OPTIONS.map(function (x) { return cb(opts.indexOf(x[0]) >= 0, x[0] === 'etc' && f.options_etc ? '기타: ' + f.options_etc : x[1]); }))) +
       row('할인·협찬', '−' + won(f.discount)) +
       row('대관료 합계', '<b>' + won(t.total) + ' (부가세 포함)</b>') +
       row('예약금', won(f.deposit) + ' (결제일 ' + (f.deposit_date ? esc(dotDate(f.deposit_date)) : '　　.　　.　　') + ')') +
       row('잔금', esc(balanceText(f, c.date, t)) + (!t.paid_full && f.balance_note ? '<br><small>' + esc(f.balance_note) + '</small>' : '')) +
       row('이용 보증금', won(security) + ' (대관료와 별도, 이용 후 반환)') +
-      row('결제 방법', METHODS.map(function (x) { return cb(methods.indexOf(x[0]) >= 0, x[1]); }).join('<span class="cdoc-gap"></span>')) +
+      row('결제 방법', checkGroup(METHODS.map(function (x) { return cb(methods.indexOf(x[0]) >= 0, x[1]); }))) +
       row('입금 계좌', esc(bank.bank) + ' ' + esc(bank.number) + ' (예금주: ' + esc(bank.holder) + ')') + '</tbody></table>' +
       (estimate || '<p class="cdoc-note">세부 금액은 함께 보낸 견적서를 따른다.</p>') + '</section>';
     // 4. 계약 조항
