@@ -117,16 +117,23 @@ def event_photo_grid(asset_dir, photos, featured, caption=''):
 
 def second_venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
     preview, more = event_photo_grid(asset_dir, photos, featured)
-    cover = featured[0]
+    remaining = len(photos) - len(featured)
+    reveal = ''
+    if more:
+        reveal = f'''
+  <details class="venue-event-more">
+    <summary class="venue-event-album-toggle">사진 {remaining}장 더 보기</summary>
+    <div class="event-photo-grid">{more}</div>
+  </details>'''
     footer = f'\n  {extra}' if extra else ''
     return f'''<!-- {marker}_GALLERY_START -->
-<details class="venue-event-album" id="{album_id}" data-event-gallery data-event-caption="{escape(caption)}">
-  <summary class="venue-event-album-toggle">
-    <img src="{asset_dir}/thumb-{cover:02}.webp" alt="" width="720" height="540" loading="lazy" decoding="async">
-    <span><strong>{escape(title)}</strong><small>{escape(note)} · 사진 {len(photos)}장</small></span>
-  </summary>
-  <div class="event-photo-grid">{preview}{more}</div>{footer}
-</details>
+<section class="venue-event-album" id="{album_id}" aria-labelledby="{album_id}-title" data-event-gallery data-event-caption="{escape(caption)}">
+  <header class="venue-event-album-head">
+    <h3 class="h-m" id="{album_id}-title">{escape(title)}</h3>
+    <p class="small muted">{escape(note)} · 사진 {len(photos)}장</p>
+  </header>
+  <div class="event-photo-grid venue-event-preview">{preview}</div>{reveal}{footer}
+</section>
 <!-- {marker}_GALLERY_END -->'''
 
 

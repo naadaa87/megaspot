@@ -245,13 +245,13 @@
   transform: rotate(45deg);
   transition: none;
 }
-:is(.venue-advanced, .venue-faq .acc > details, .venue-event-album)[open] > summary::after {
+:is(.venue-advanced, .venue-faq .acc > details, .venue-event-more)[open] > summary::after {
   content: "";
   margin-top: 4px;
   transform: rotate(225deg);
 }
 :is(.venue-advanced, .venue-faq .acc > details) > summary:hover { color: var(--cobalt-2); background: var(--concrete-3); }
-:is(.venue-advanced, .venue-faq .acc > details, .venue-event-album) > summary:focus-visible { outline-offset: -3px; }
+:is(.venue-advanced, .venue-faq .acc > details, .venue-event-more) > summary:focus-visible { outline-offset: -3px; }
 .acc:has(> .venue-advanced) { border: 0; }
 .venue-advanced[open] > summary,
 .venue-faq .acc > details[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
@@ -299,50 +299,28 @@
   }
   .page-space:has(.venue-section-nav) .venue-hero-gallery .gallery > button:nth-child(n + 4) { display: none; }
 }
-.venue-event-album {
+.venue-event-album + .venue-event-album {
+  margin-top: clamp(28px, 4vw, 48px);
+  padding-top: clamp(20px, 3vw, 32px);
   border-block-start: 1px solid var(--concrete-2);
 }
-.venue-event-album:last-child {
-  border-block-end: 1px solid var(--concrete-2);
-}
+.venue-event-album-head { margin-bottom: 14px; }
+.venue-event-album-head p { margin-top: 5px; }
+.venue-event-more { margin-top: 12px; }
+.venue-event-more > .event-photo-grid { margin-top: 14px; }
 .venue-event-album-toggle {
-  grid-template-columns: clamp(64px, 12vw, 112px) minmax(0, 1fr) 28px;
-  gap: clamp(12px, 2vw, 24px);
-  padding: 14px 0;
-}
-.venue-event-album-toggle img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 7px 11px 7px 14px;
+  border: 1px solid var(--concrete-2);
   border-radius: var(--radius);
+  background: var(--white);
+  font-size: 14px;
 }
-.venue-event-album-toggle strong,
-.venue-event-album-toggle small {
-  display: block;
-}
-.venue-event-album-toggle strong {
-  font-size: clamp(16px, 2vw, 20px);
-  line-height: 1.35;
-}
-.venue-event-album-toggle small {
-  margin-top: 4px;
-  color: var(--ink-2);
-  font-size: 13px;
-  line-height: 1.5;
-}
-.venue-event-album-toggle:hover strong {
-  color: var(--cobalt-2);
-}
-.venue-event-album > .event-photo-grid {
-  margin-block: 4px 20px;
-}
-.venue-event-album .event-photo-sources {
-  margin-bottom: 20px;
-}
-@media (min-width: 561px) {
-  .venue-event-album#navy-linen-gallery > .event-photo-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.venue-event-album-toggle:hover { background: var(--concrete-3); color: var(--cobalt-2); }
+#navy-linen-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) {
+  .venue-event-album .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .venue-event-preview > .event-photo:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }
