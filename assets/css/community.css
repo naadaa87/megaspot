@@ -23,7 +23,7 @@
 .cm-hot li{counter-increment:hot;border-bottom:1px solid var(--concrete-2)}
 .cm-hot li:last-child{border-bottom:0}
 .cm-hot a{display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 8px;padding:12px 0;color:var(--graphite)}
-.cm-hot a::before{content:counter(hot);grid-row:1/3;font-family:var(--font-display);font-size:20px;line-height:1.2;color:var(--cobalt)}
+.cm-hot a::before{content:counter(hot);grid-row:1/3;font-family:var(--font-body);font-weight:700;font-size:20px;line-height:1.2;color:var(--cobalt);font-variant-numeric:tabular-nums}
 .cm-hot b{font-size:14.5px;line-height:1.45;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cm-hot a:hover b{text-decoration:underline}
 .cm-hot small{font-size:12.5px;color:var(--ink-3)}
@@ -156,7 +156,7 @@
 /* ---------- 댓글 ---------- */
 .cm-comments{margin-top:28px}
 .cm-comments h2{font-size:19px;letter-spacing:-.02em;margin-bottom:12px}
-.cm-ccount{font-family:var(--font-display);font-weight:400;color:var(--cobalt);margin-left:4px}
+.cm-ccount{font-family:var(--font-body);font-weight:700;color:var(--cobalt);margin-left:4px;font-variant-numeric:tabular-nums}
 .cm-clist{list-style:none;margin:0;padding:0;border-top:1px solid var(--concrete)}
 .cm-cm{padding:14px 2px;border-bottom:1px solid var(--concrete-2)}
 .cm-cm.is-off{background:#F6F8FE;padding-left:12px;padding-right:12px}

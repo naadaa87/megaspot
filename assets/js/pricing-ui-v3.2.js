@@ -186,7 +186,7 @@
 
   /* ---------- 보증금·환불·별도 협의 ---------- */
   R.deposit = function(el){
-    el.innerHTML = '<div class="card pad-s"><div class="row between"><b style="font-size:17px">' + esc(D.deposit.label) + '</b><b style="font-family:var(--font-display);font-size:26px;color:var(--cobalt);letter-spacing:.01em">' + esc(man(D.deposit.amount)) + '</b></div><p class="small muted mt-1">' + esc(D.deposit.note) + '</p><p class="small mt-2" style="padding-top:10px;border-top:1px dashed var(--concrete)">' + esc(D.corporate) + '</p></div>';
+    el.innerHTML = '<div class="card pad-s"><div class="row between"><b style="font-size:17px">' + esc(D.deposit.label) + '</b><b style="font-variant-numeric:tabular-nums;font-size:26px;color:var(--cobalt)">' + esc(man(D.deposit.amount)) + '</b></div><p class="small muted mt-1">' + esc(D.deposit.note) + '</p><p class="small mt-2" style="padding-top:10px;border-top:1px dashed var(--concrete)">' + esc(D.corporate) + '</p></div>';
   };
   R['refund-table'] = function(el){
     el.innerHTML = tbl(['취소 시점', '환불'], D.refund.map(function(r){ return [esc(r.k) + (r.note ? ' <span class="tiny muted">' + esc(r.note) + '</span>' : ''), '<b style="color:' + (r.rate === 0 ? 'var(--rust)' : r.rate === 1 ? 'var(--ok)' : 'var(--graphite)') + '">' + Math.round(r.rate * 100) + '% 환불</b>']; }), 'tbl-fit')
@@ -501,7 +501,20 @@
     function paint(r){
       var d = r.day;
       out('daytag').innerHTML = '<span class="badge badge-cobalt">' + esc(E.kdate(r.date)) + '</span>' + (d.peak ? '<span class="badge badge-season">' + esc(d.peak.seasonLabel) + ' · ' + esc(d.peak.label) + ' 기준</span>' + (d.peak.people > D.people.base ? '<span class="badge badge-soft">' + d.peak.people + '명 포함</span>' : '') : '<span class="badge badge-soft">' + esc(r.colLabel) + ' 요금</span>') + (d.holiday ? '<span class="badge badge-rust">' + esc(d.holiday) + '</span>' : '') + (d.why ? '<span class="tiny muted" style="flex-basis:100%">' + esc(d.why) + '</span>' : '');
-      $$('.slot-btn', out('pkgs')).forEach(function(b){ var p = E.findPkg(b.dataset.pkg); var on = r.pkg && r.pkg.id === p.id; b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', String(!!on)); var em = out('pkg-' + p.id); if (em){ var pp = E.pkgPrice(r.day, p); em.textContent = pp != null ? man(pp) + (r.peak ? ' · 성수기' : '') : ''; } });
+      $$('.slot-btn', out('pkgs')).forEach(function(button){
+        var pkg = E.findPkg(button.dataset.pkg), selected = r.pkg && r.pkg.id === pkg.id;
+        button.classList.toggle('on', !!selected);
+        button.setAttribute('aria-pressed', String(!!selected));
+        var amount = out('pkg-' + pkg.id), value = E.pkgPrice(r.day, pkg);
+        if (!amount) return;
+        amount.textContent = value == null ? '' : man(value);
+        if (value != null && r.peak) {
+          var season = document.createElement('small');
+          season.className = 'slot-price-season';
+          season.textContent = '성수기';
+          amount.append(' ', season);
+        }
+      });
       var pb = out('people-base'); if (pb) pb.textContent = (r.peak && r.peopleBase > D.people.base ? r.peak.seasonLabel + ' 기준 ' + r.peopleBase + '명 포함' : '기준 ' + r.peopleBase + '명 포함') + ' · ' + (r.peopleBase + 1) + '명째부터 1명당 ' + man(D.people.extra);
       out('hours').innerHTML = '<b>' + r.hours + '시간</b><span>' + esc(E.hourLabel(r.start) + ' – ' + E.hourLabel(r.end)) + '</span>' + (r.pkg ? '<span class="badge badge-ok">' + esc(r.pkg.label) + ' 할인 적용</span>' : '');
       $$('button', out('people-pick')).forEach(function(b){ var on = +b.dataset.n === r.people; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
