@@ -194,6 +194,9 @@ table{border-collapse:collapse;width:100%}
 /* ---------- footer ---------- */
 .site-footer{background:var(--graphite);color:#C9CDD2;padding:56px 0 32px;font-size:14px}
 .site-footer a:hover{color:#fff}
+.site-footer .logo{background:var(--white);padding:8px 10px;border-radius:var(--radius)}
+.site-footer .logo,.site-footer .logo:hover{color:var(--graphite)}
+.site-footer .logo .ko{color:var(--ink-2)}
 .footer-grid{display:grid;gap:32px;grid-template-columns:1fr}
 @media (min-width:860px){.footer-grid{grid-template-columns:1.4fr 1fr 1fr 1.2fr}}
 .site-footer h4{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:#8E959C;font-family:var(--font-display);font-weight:400;margin-bottom:14px}
