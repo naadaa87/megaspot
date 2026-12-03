@@ -12,7 +12,14 @@
 .cocktail-home-band .cat-band-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 45%}
 @media(max-width:1000px){.cocktail-field-grid{columns:2}}
 @media(max-width:899px){.cocktail-home-band .cat-band-ph{height:380px;min-height:380px}}
-@media(max-width:560px){.cocktail-field-grid{columns:1}.cocktail-home-band .cat-band-ph{height:340px;min-height:340px}}
+@media(max-width:560px){
+  .cocktail-field-grid{columns:1}
+  .cocktail-field-grid figure{margin-bottom:12px;border-radius:var(--radius)}
+  .cocktail-field-grid a{border-radius:var(--radius) var(--radius) 0 0}
+  .cocktail-field-grid figcaption{padding:10px 12px}
+  .cocktail-home-band .cat-band-ph{height:auto;min-height:0;aspect-ratio:4/3}
+  .page-cocktail .cocktail-hero-photo img{height:auto;aspect-ratio:4/5}
+}
 @media(prefers-reduced-motion:reduce){.cocktail-field-grid img{transition:none}}
 
 /* Keep menu artwork inside its frame, regardless of the source proportions. */

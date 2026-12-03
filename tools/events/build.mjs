@@ -185,7 +185,7 @@ function card(e) {
   const title = e.story ? `<a href="/events/${e.slug}/">${esc(e.title)}</a>` : esc(e.title);
   const facts = [['시간', e.timeText], ...e.facts];
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
-      <div class="ev-date"><b>${p.day}</b><span>${p.m}월 · ${p.dow}</span><small>${p.y}</small></div>
+      <div class="ev-date"><b>${p.day}</b><span>${p.m}월 · ${p.dow}</span><small>${p.y}</small></div>${c ? `\n      <a class="ev-cover" href="/events/${e.slug}/" aria-label="${esc(e.title)} 행사 기록 보기"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540" loading="lazy" decoding="async"></a>` : ''}
       <div class="ev-body">
         <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag d" data-ev-dday></span></div>
         <h3>${title}</h3>
@@ -193,7 +193,7 @@ function card(e) {
         <p class="ev-sum">${esc(e.summary)}</p>
         <dl class="ev-facts">${facts.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>${e.venueNote ? `\n        <p class="ev-note">${esc(e.venueNote)}</p>` : ''}
         <p class="ev-links">${e.story ? `<a class="go" href="/events/${e.slug}/">행사 기록 보기 <span aria-hidden="true">→</span></a>` : ''}${sourceLinks(e, e.story ? 2 : 3)}</p>
-      </div>${c ? `\n      <a class="ev-cover" href="/events/${e.slug}/" aria-label="${esc(e.title)} 행사 기록 보기"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540" loading="lazy" decoding="async"></a>` : ''}
+      </div>
     </article>`;
 }
 

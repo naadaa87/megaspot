@@ -50,7 +50,13 @@
 .reception-photo-zoom{position:absolute;right:12px;bottom:12px;background:rgba(25,28,30,.8);color:white;padding:5px 10px;font-size:12px;border-radius:var(--radius-sm,6px)}
 .reception-field-gallery figcaption{display:flex;gap:12px;align-items:center;padding:14px 16px;font-size:14px;font-weight:700}.reception-field-gallery figcaption span{color:var(--cobalt);font-size:11px}
 @media(max-width:1000px){.reception-field-gallery{columns:2}}
-@media(max-width:560px){.reception-field-gallery{columns:1}}
+@media(max-width:560px){
+  .reception-hero img{aspect-ratio:16/9}
+  .reception-field-gallery{columns:1}
+  .reception-field-gallery figure{margin-bottom:12px;border-radius:var(--radius)}
+  .reception-field-gallery a{border-radius:var(--radius) var(--radius) 0 0}
+  .reception-field-gallery figcaption{padding:10px 12px}
+}
 @media(prefers-reduced-motion:reduce){.reception-field-gallery img{transition:none}}
 /* Active supplier page: formats, consultation and a selectable menu gallery. */
 .cf-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:540px;margin:24px 0}.cf-facts>span{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-width:0;min-height:96px;padding:12px 8px;background:var(--cobalt-soft);text-align:center;box-sizing:border-box}.cf-facts b{font-size:23px;line-height:28px;color:var(--cobalt)}.cf-facts small{display:block;font-size:13px;line-height:20px;word-break:keep-all}
