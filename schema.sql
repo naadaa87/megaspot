@@ -1644,3 +1644,17 @@ CREATE TABLE IF NOT EXISTS food_quote_links (
 CREATE INDEX IF NOT EXISTS idx_food_quote_links_inquiry ON food_quote_links(inquiry_ref);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_food_inquiry_registration ON inquiries(json_extract(data,'$.food_event.registration_key'))
   WHERE space_id='food-only';
+
+-- 업체 지급 설정·실제 지급·기록 정정의 순차 이력. 고객 수납 및 보증금 환급 장부와 별도입니다.
+CREATE TABLE IF NOT EXISTS vendor_payout_events (
+  source_key TEXT NOT NULL,
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  request_id TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('configure','record','void')),
+  payload TEXT NOT NULL CHECK (json_valid(payload)),
+  request_hash TEXT NOT NULL,
+  operator TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (source_key, revision),
+  UNIQUE (source_key, request_id)
+);

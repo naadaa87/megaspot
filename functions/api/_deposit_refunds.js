@@ -45,6 +45,28 @@ function publicItem(b,admin=false){
  else out.name=String(b.customer_name||'').slice(0,1)+'○'.repeat(Math.max(1,Math.min(3,String(b.customer_name||'').length-1)));
  return out;
 }
+// The work list only needs the existing refund state, never account or contact details.
+export async function refundWorkItems(env, booking = '') {
+ const {results} = await env.DB.prepare(SELECT + `
+  WHERE b.space_id IN ('megaspot-gundae','megaspot-gundae-2')
+    AND (?='' OR b.booking_code=?)
+    AND (b.status IN ('confirmed','completed') OR r.state='completed')
+    AND (deposit_paid<>0 OR legacy_returned<>0 OR r.account_cipher IS NOT NULL
+      OR r.state IN ('processing','hold','completed') OR card_cancellation_received)`).bind(booking, booking).all();
+ return (results || []).flatMap(row => {
+  const item = publicItem(row, true);
+  if (item.amount === 0 && item.state !== 'completed') return [];
+  const completion = Date.parse((item.completed_at || '').replace(' ', 'T') + 'Z');
+  return [{
+   booking: item.code, name: item.name, space: row.space_id, event_date: item.date,
+   due: item.refund_date, state: item.state, paid: item.paid, legacy_returned: item.legacy_returned,
+   registered: item.registered, ended: item.ended, inspected: item.inspected,
+   method: item.payment_method, card_cancellation_received: item.card_cancellation_received,
+   amount: item.paid || item.state === 'completed' ? item.refund_amount : null,
+   completed_on: Number.isFinite(completion) ? new Date(completion + 9 * 3600e3).toISOString().slice(0, 10) : null,
+  }];
+ });
+}
 export function cleanAccount(d){
  if(!d||typeof d!=='object'||Array.isArray(d)||d.agree!==true||d.consent_version!==CONSENT_VERSION)return {error:'개인정보 수집·이용 안내를 확인하고 동의해 주세요.'};
  const bank=typeof d.bank==='string'&&BANKS.some(x=>x[0]===d.bank)?d.bank:'';

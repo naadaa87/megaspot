@@ -8,7 +8,7 @@
     {id:'consult',label:'문의·상담',open:true,items:[['inq','문의 관리'],['quote','견적 계산'],['visits','현장답사']].concat(document.getElementById('view-visit-requests')?[['visit-requests','사전답사 신청']]:[])},
     {id:'booking',label:'예약·일정',open:true,items:[['orders','주문·결제 확인'],['payment-links','결제링크 생성'],['resv','예약 현황']].concat(document.getElementById('view-collections')?[['collections','수납 관리']]:[]).concat(document.getElementById('view-ledger')?[['ledger','수납 장부']]:[]).concat([['contracts','대관 계약서'],['spacecloud-blocks','스페이스클라우드 외부예약'],['booking-readiness','미안내·미발급'],['transaction-notifications','거래 알림'],['guide-messages','예약별 알림']])},
     {id:'event',label:'행사·부가서비스',items:[['catering','식음료 서비스']].concat(document.getElementById('view-talent')?[['talent','MC·강사 섭외']]:[]).concat([['parking','주차권 관리'],['invites','모임 초대장']])},
-    {id:'after',label:'정산·사후관리',items:[['deposit-refunds','보증금 환급'],['feedback','이용 의견'],['reviews','후기 관리']].concat(document.getElementById('view-proof-requests')?[['proof-requests','증빙 요청']]:[]).concat(document.getElementById('view-event-cases')?[['event-cases','행사 사례']]:[])},
+    {id:'after',label:'정산·사후관리',items:[['payout-tasks','지급·환급 할 일'],['deposit-refunds','보증금 환급'],['feedback','이용 의견'],['reviews','후기 관리']].concat(document.getElementById('view-proof-requests')?[['proof-requests','증빙 요청']]:[]).concat(document.getElementById('view-event-cases')?[['event-cases','행사 사례']]:[])},
     {id:'platform',label:'고객·플랫폼',items:[['members','회원'],['meetups','모임 관리'],['community','커뮤니티 관리'],['hosts','입점·광고 신청'],['listings','등록 공간'],['ads','배너 광고']]},
     {id:'hostplat',label:'입점 플랫폼',items:[['hp-spaces','입점 심사·공간'],['hp-assist','공간 등록 대행'],['hp-bookings','호스트 예약·문의'],['hp-addons','본사 부가서비스'],['hp-planning','행사 준비 요청'],['hp-billing','입점 이용료'],['hp-notices','호스트 알림']]},
     {id:'settings',label:'운영 설정',items:[['prices-catering','공급가·판매가'],['guide-settings','알림톡·자동 발송'],['parking-settings','주차 판매·연결 설정']].concat(document.getElementById('view-notify-center')?[['notify-center','알림 센터']]:[])}
@@ -91,8 +91,9 @@
   action('parking','parking','주차 주문으로').classList.add('adm-settings-block');
   action('guide-delivery','guide-delivery','이용 안내 업무로').classList.add('adm-settings-block');
   action('deposit-notifications','deposit-notifications','보증금 안내 내역으로').classList.add('adm-settings-block');
-  // 오늘 할 일에서 환급 업무로 바로 이동합니다. 기존 조회·등록 기능은 그대로 사용합니다.
-  var refundCard=document.createElement('div');refundCard.className='adm-card adm-refund-shortcut';refundCard.innerHTML='<div><h2>이용 후 보증금 환급</h2><p class="small muted">환급 대기·계좌 등록·시설 확인과 송금 완료 기록을 확인하세요.</p></div><button type="button" class="btn btn-light btn-sm" data-go="deposit-refunds">환급 관리 →</button>';$('#dash-kpis').after(refundCard);
+  var payoutCard=document.createElement('div');payoutCard.className='adm-card adm-refund-shortcut';
+  payoutCard.innerHTML='<div><h2>업체 지급·보증금 환급</h2><div class="payout-counts" id="dash-payout-counts" aria-live="polite"></div></div><button type="button" class="btn btn-light btn-sm" data-go="payout-tasks">지급·환급 할 일 →</button>';
+  $('#dash-kpis').after(payoutCard);
   function badges(){groups.forEach(function(g){var d=sections[g.id],n=0;d.querySelectorAll('.adm-nav-items em').forEach(function(em){if(!em.hidden)n+=parseInt(em.textContent,10)||0;});var badge=d.querySelector('.adm-group-count'),value=n>99?'99+':String(n);if(badge.textContent!==value)badge.textContent=value;if(badge.hidden!==!n)badge.hidden=!n;badge.setAttribute('aria-label','관련 항목 '+n+'건');});}
   new MutationObserver(function(records){if(records.some(function(r){var el=r.target.nodeType===1?r.target:r.target.parentElement;return el&&el.closest('.adm-nav-items');}))badges();}).observe(nav,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']});badges();
   var baseTitles={};['guide-delivery','deposit-notifications','parking'].forEach(function(id){baseTitles[id]=$('#view-'+id+' h1').textContent;});

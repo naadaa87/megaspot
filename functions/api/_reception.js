@@ -1,6 +1,6 @@
 // Use the very same calculator and fee bands as the public reception page.
 import C from '../../assets/js/reception-calc.js';
-import { str } from './_lib.js';
+import { kstToday, str } from './_lib.js';
 import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
 
 export function receptionAdmin(value,data,previous,original) {
@@ -10,15 +10,18 @@ export function receptionAdmin(value,data,previous,original) {
   if (!time) return null;
   const status = value.status || 'pending';
   if (!['pending', 'confirmed', 'cancelled'].includes(status)) return null;
+  const confirmed_on = status === 'confirmed'
+    ? previous?.status === 'confirmed' ? previous.confirmed_on || '' : kstToday()
+    : '';
   if(calc.isActive(value.course)&&!calc.compatible(value.course,value.format)){
     // Existing mixed-format quotes retain their agreed amount, but cannot be newly constructed.
-    if(previous&&previous.course===value.course&&previous.format===value.format&&(status==='cancelled'||Number(previous.people)===Number(value.people))){const preferences=calc.selection(value);if(!preferences)return null;return {...previous,...time,removed:false,menu_ids:preferences.menu_ids,menuNames:preferences.menuNames,budget_per_person:preferences.budget_per_person,request_note:preferences.request_note,status,by:'admin',note:str(value.note,500)};}
+    if(previous&&previous.course===value.course&&previous.format===value.format&&(status==='cancelled'||Number(previous.people)===Number(value.people))){const preferences=calc.selection(value);if(!preferences)return null;return {...previous,...time,removed:false,menu_ids:preferences.menu_ids,menuNames:preferences.menuNames,budget_per_person:preferences.budget_per_person,request_note:preferences.request_note,status,confirmed_on,by:'admin',note:str(value.note,500)};}
     return null;
   }
   const q = status === 'confirmed' ? calc.quote(value.people,value.format,value.course,value.unit_price) : calc.selection({...value,course:value.course===undefined?'classic':value.course});
   if (!q || (status === 'confirmed' && !q.ok)) return null;
   const selected=calc.selection(value);if(String(q.course).startsWith('cf-')&&!selected)return null;
-  return { ...q, ...time, ...(selected&&String(q.course).startsWith('cf-')?{menu_ids:selected.menu_ids,menuNames:selected.menuNames,budget_per_person:selected.budget_per_person,request_note:selected.request_note,provider:selected.provider,providerName:selected.providerName,catalog_version:selected.catalog_version}:{}), status, by: 'admin', note: str(value.note, 500), menuNote: selected?.menuNote||calc.data.menuNote,
+  return { ...q, ...time, ...(selected&&String(q.course).startsWith('cf-')?{menu_ids:selected.menu_ids,menuNames:selected.menuNames,budget_per_person:selected.budget_per_person,request_note:selected.request_note,provider:selected.provider,providerName:selected.providerName,catalog_version:selected.catalog_version}:{}), status, confirmed_on, by: 'admin', note: str(value.note, 500), menuNote: selected?.menuNote||calc.data.menuNote,
     summary: q.total == null ? q.summary : `${q.courseName} ${q.people}명 · ${q.formatName} · 메뉴 ${calc.won(q.food)} + ${q.feeName} ${calc.won(q.fee)}`, tax_pending: false };
 }
 

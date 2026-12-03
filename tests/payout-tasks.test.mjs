@@ -1,0 +1,164 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fixture } from './helpers/admin-fixture.mjs';
+import { kstToday, now } from '../functions/api/_lib.js';
+import { refundDate } from '../functions/api/_deposit_refunds.js';
+
+const listPath = 'payout-tasks';
+const receptionKey = 'reception:MS-TEST';
+const receptionPath = listPath + '/' + encodeURIComponent(receptionKey);
+const basePlan = { action: 'configure', vendor: '케이터링 공급사', amount: 800001,
+  operator: '운영팀', confirmed: true };
+
+function food(f, kind, details) {
+  f.db.prepare(`UPDATE inquiries SET data=json_set(data,?,json(?)) WHERE ref='MS-TEST'`)
+    .run('$.' + kind, JSON.stringify({ status: 'confirmed', ...details }));
+}
+function bill(body, detail, requestId = crypto.randomUUID()) {
+  return { ...body, revision: detail.revision, token: detail.token, request_id: requestId };
+}
+function payment(phase, amount) {
+  return { action: 'record', phase, amount, paid_on: kstToday(), operator: '운영팀', confirmed: true };
+}
+async function plan(f, overrides = {}, path = receptionPath) {
+  const { item } = await f.api(path);
+  return (await f.api(path, 'POST', bill({ ...basePlan, ...overrides }, item))).item;
+}
+
+test('confirmed catering, buffet and cocktail appear separately; unapplied legacy totals stay unclassified', async () => {
+  const f = fixture({ booking: true, date: kstToday(-1) });
+  food(f, 'reception', { total: 1200000, summary: '테이블 케이터링' });
+  food(f, 'catering', { total: 1500000 });
+  food(f, 'cocktail', { total: 2000000 });
+  f.db.prepare('INSERT INTO catering_orders (ref,inquiry_ref,booking_code,space_id,event_date,customer,status,total,data,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+    .run('CO-TEST', 'MS-TEST', 'BK-TEST', 'megaspot-gundae', kstToday(-1), '검증 고객', 'confirmed', 1500000, '{}', now());
+  const data = await f.api(listPath + '?booking=BK-TEST');
+  assert.equal(data.total, 3);
+  const byKind = Object.fromEntries(data.items.map(item => [item.kind, item]));
+  assert.equal(byKind.reception.reason, '기존 지급 내역 확인 필요');
+  assert.equal(byKind.catering.key, 'catering:CO-TEST');
+  assert.equal(byKind.cocktail.reason, '지급 조건 미정');
+  for (const item of data.items) {
+    assert.equal(item.amount, null);
+    assert.equal(item.lane, 'review');
+  }
+
+  const buffet = await plan(f, { vendor: '출장뷔페 공급사', amount: 1500000 }, listPath + '/catering:CO-TEST');
+  assert.equal(buffet.lane, 'payable');
+  assert.equal(buffet.stages[0].eligible, kstToday(-1));
+  assert.equal(buffet.stages[0].due, '');
+  assert.equal((await f.api(listPath + '?status=overdue')).total, 0);
+});
+
+test('new catering confirmation sets the advance payment date on the actual confirmation day', async () => {
+  const f = fixture({ booking: true, date: kstToday(7) });
+  f.db.prepare("UPDATE inquiries SET created_at=? WHERE ref='MS-TEST'").run('2026-11-20');
+  const reception = { course: 'light', format: 'table', people: 50, status: 'confirmed' };
+  await f.api('inquiries/MS-TEST', 'PATCH', { reception });
+  const original = (await f.api(receptionPath)).item;
+  assert.equal(original.confirmation, kstToday());
+  await f.api('inquiries/MS-TEST', 'PATCH', { reception: { ...reception, note: '추가 확인' } });
+  const item = await plan(f);
+  assert.equal(item.stages[0].eligible, original.confirmation);
+  assert.equal(item.stages[1].eligible, kstToday(7));
+});
+
+test('supplier payment rounds the 50% split, applies partials, and never records the same transfer twice', async () => {
+  const f = fixture({ booking: true, date: kstToday(2) });
+  food(f, 'reception', { total: 1200000 });
+  const initial = await plan(f, { advance_due: kstToday(-1) });
+  assert.deepEqual(initial.stages.map(stage => [stage.phase, stage.amount]), [['advance',400001],['balance',400000]]);
+  assert.equal(initial.lane, 'overdue');
+  assert.equal(initial.stages[1].lane, 'upcoming');
+  const submitted = bill(payment('advance', 100000), initial);
+  const first = await f.api(receptionPath, 'POST', submitted);
+  const duplicate = await f.api(receptionPath, 'POST', submitted);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(first.item.stages[0].remaining, 300001);
+  assert.equal(duplicate.item.history.length, 1);
+  await f.api(receptionPath, 'POST', bill(payment('advance', 100000), initial), 409);
+  const prepaid = (await f.api(receptionPath, 'POST', bill(payment('advance', 300001), duplicate.item))).item;
+  assert.equal(prepaid.stages[0].lane, 'completed');
+  assert.equal(prepaid.lane, 'upcoming');
+  // The feature records actual transfers even when the operator sent one early.
+  const done = (await f.api(receptionPath, 'POST', bill(payment('balance', 400000), prepaid))).item;
+  assert.equal(done.lane, 'completed');
+  assert.equal(done.remaining, 0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get().n, 0);
+
+  const corrected = (await f.api(receptionPath, 'POST', bill({
+    action: 'void', payment: done.history.at(-1).id, operator: '운영팀', note: '중복 입력 정정',
+  }, done))).item;
+  assert.equal(corrected.stages[1].remaining, 400000);
+  assert.equal(corrected.history.at(-1).correction.reason, '중복 입력 정정');
+});
+
+test('revisions protect real payouts while preserving history on reschedule, cancellation or removal', async () => {
+  const f = fixture({ booking: true, date: kstToday() });
+  food(f, 'reception', { people: 30, total: 1000000 });
+  const initial = await plan(f);
+  const recorded = (await f.api(receptionPath, 'POST', bill(payment('advance', 400001), initial))).item;
+  f.db.prepare("UPDATE bookings SET date=? WHERE booking_code='BK-TEST'").run(kstToday(3));
+  await f.api(receptionPath, 'POST', bill(payment('balance', 100000), recorded), 409);
+  const rescheduled = await f.api(receptionPath);
+  assert.equal(rescheduled.item.lane, 'review');
+  assert.equal(rescheduled.item.paid, 400001);
+  const reconfirmed = await plan(f, { amount: 1000000 });
+  assert.equal(reconfirmed.stages[0].amount, 400001);
+  assert.equal(reconfirmed.stages[1].eligible, kstToday(3));
+
+  food(f, 'reception', { removed: true, status: 'cancelled' });
+  let changed = await f.api(receptionPath);
+  assert.equal(changed.item.reason, '취소 후 업체 정산 확인 필요');
+  const cancelled = await plan(f, { amount: 400001, note: '예약금만 정산' });
+  assert.equal(cancelled.lane, 'completed');
+  assert.equal(cancelled.history.length, 1);
+  f.db.prepare("UPDATE inquiries SET data=json_remove(data,'$.reception') WHERE ref='MS-TEST'").run();
+  changed = await f.api(receptionPath);
+  assert.equal(changed.item.history.length, 1);
+  assert.equal(changed.item.lane, 'review');
+});
+
+test('confirmed direct buffet shows up on its reservation and records only the actual supplier amount', async () => {
+  const f = fixture({ booking: true, date: kstToday() });
+  f.db.prepare("UPDATE bookings SET inquiry_ref=NULL WHERE booking_code='BK-TEST'").run();
+  f.db.prepare('INSERT INTO catering_orders (ref,booking_code,space_id,event_date,customer,status,total,data,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run('CO-DIRECT', 'BK-TEST', 'megaspot-gundae', kstToday(), '검증 예약', 'confirmed', 1500000, '{}', now());
+  const detail = await plan(f, { amount: 300000 }, listPath + '/catering:CO-DIRECT');
+  await f.api(listPath + '/catering:CO-DIRECT', 'POST', bill(payment('full', 310000), detail), 400);
+  const row = (await f.api(listPath + '?booking=BK-TEST')).items.find(item => item.kind === 'catering');
+  assert.equal(row.amount, 300000);
+  assert.equal(row.lane, 'today');
+});
+
+test('deposit work uses existing refund due date, completion, and masks account data entirely', async () => {
+  const date = kstToday(-15);
+  const f = fixture({ booking: true, date });
+  f.db.prepare("INSERT INTO inquiry_checks (ref,checks,updated_at) VALUES ('MS-TEST',?,?)")
+    .run(JSON.stringify({ guarantee_paid: true }), now());
+  const data = await f.api(listPath + '?kind=refund');
+  assert.equal(data.total, 1);
+  const due = data.items[0];
+  assert.equal(due.lane, 'overdue');
+  assert.equal(due.reason, '계좌 등록 요청 필요');
+  assert.equal(due.amount, 150000);
+  assert.equal(due.due, refundDate({ date, start_h: 10, end_h: 17 }));
+  for (const key of ['phone','account','account_mask','bank','deduction_reason']) assert.ok(!(key in due));
+  f.db.prepare("UPDATE inquiry_checks SET checks=json_set(checks,'$.guarantee_returned',1) WHERE ref='MS-TEST'").run();
+  assert.equal((await f.api(listPath + '?kind=refund')).total, 0);
+  const completed = (await f.api(listPath + '?kind=refund&status=completed')).items[0];
+  assert.equal(completed.reason, '기존 반환 완료 기록');
+});
+
+test('simultaneous records against the same balance only save one transfer', async () => {
+  const f = fixture({ booking: true, date: kstToday() });
+  food(f, 'reception', {});
+  const current = await plan(f);
+  const requests = [100000, 200000].map(amount => new Request('https://local.test/api/admin/' + receptionPath, {
+    method: 'POST', headers: { 'x-admin-key': f.env.ADMIN_KEY, origin: 'https://local.test', 'content-type': 'application/json' },
+    body: JSON.stringify(bill(payment('advance', amount), current)),
+  }));
+  const responses = await Promise.all(requests.map(f.handle));
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+  assert.equal((await f.api(receptionPath)).item.history.length, 1);
+});

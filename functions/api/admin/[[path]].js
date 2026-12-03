@@ -43,6 +43,7 @@ import {readCocktailPricing,publicCocktailPricing,adminCocktailPricing,saveCockt
 import { depositNoticeAdmin } from '../_deposit_notifications.js';
 import {transactionNoticeAdmin,transactionNoticeTick} from '../_transaction_notifications.js';
 import { refundAdmin } from '../_deposit_refunds.js';
+import { payoutTasksAdmin } from '../_payout_tasks.js';
 import { depositMethodSql } from '../_deposit_payment_methods.js';
 import {paymentScheduleAdmin} from '../_booking_payment_schedule.js';
 import { portalAdmin } from '../_booking_portal.js';
@@ -334,6 +335,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if(path==='revenue')return await revenueAdmin({env,url,method,operationalBookingSql:OPERATIONAL_BOOKING_SQL,archivedStatus:DELETED});
     if(path==='kpi')return await kpiAdmin({env,url,method,operationalBookingSql:OPERATIONAL_BOOKING_SQL,archivedStatus:DELETED});
     if(path==='notify-center')return await notifyCenterAdmin({env,url,method});
+    if(path==='payout-tasks'||path.startsWith('payout-tasks/'))return await payoutTasksAdmin({env,request,url,path,method});
     if(path==='visit-requests'||path.startsWith('visit-requests/')){const vr=await visitRequestsAdmin({request,env,path,method,url});if(vr)return vr;}
     if(path==='proof-requests'||path.startsWith('proof-requests/')){const pr=await proofRequestsAdmin({request,env,path,method,url});if(pr)return pr;}
     if(path==='search-perf'||path.startsWith('search-perf/')){const sp=await searchPerfAdmin({request,env,path,method,url});if(sp)return sp;}

@@ -1,0 +1,314 @@
+/* Administrator work list for supplier transfers and the existing deposit refund flow. */
+(function () {
+  'use strict';
+  const X = window.MEGASPOT_ADMIN, M = window.MEGASPOT;
+  if (!X || !M) return;
+
+  const esc = M.esc;
+  const labels = { reception: '케이터링', catering: '출장뷔페', cocktail: '칵테일', refund: '보증금 환급' };
+  const statuses = { overdue: '기한 초과', today: '오늘 처리', review: '확인 필요', payable: '지급 가능', upcoming: '예정', completed: '완료' };
+  const phaseNames = { advance: '예약금', balance: '잔금', full: '업체 대금' };
+  const money = value => value == null ? '확인 필요' : Number(value).toLocaleString('ko-KR') + '원';
+  const day = value => value || '미정';
+  const spaceName = id => id === 'food-only' ? '식음료 단독' : X.spaceName(id);
+
+  const view = document.createElement('section');
+  view.id = 'view-payout-tasks';
+  view.className = 'adm-view';
+  view.hidden = true;
+  view.innerHTML = `
+    <header class="adm-head"><div><h1>지급·환급 할 일</h1><p class="small muted">업체에 보낸 대금을 기록하고, 고객 보증금의 환급 상태를 확인합니다.</p></div>
+      <button type="button" class="btn btn-light btn-sm" id="payout-reload">새로고침</button></header>
+    <div class="payout-counts" aria-label="처리 상태별 건수"></div>
+    <form class="adm-card payout-filters">
+      <label>구분<select class="select" name="kind"><option value="">전체</option>${Object.entries(labels).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+      <label>공간<select class="select" name="space"><option value="">전체</option><option value="megaspot-gundae">건대 1호</option><option value="megaspot-gundae-2">건대 2호</option><option value="food-only">식음료 단독</option></select></label>
+      <label>행사일 범위 시작<input class="input" type="date" name="from"></label>
+      <label>행사일 범위 끝<input class="input" type="date" name="to"></label>
+      <label>검색<input class="input" type="search" name="q" placeholder="예약자·업체·예약번호"></label>
+      <button class="btn btn-primary btn-sm" type="submit">조회</button>
+    </form>
+    <div class="payout-list-head"><label>상태 <select name="status" class="select"><option value="open">미완료 전체</option><option value="all">완료 포함 전체</option>
+      ${Object.entries(statuses).map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
+      <button class="btn btn-light btn-sm" type="button" id="payout-clear-booking" hidden></button>
+    </div>
+    <p class="small muted" id="payout-result" role="status"></p>
+    <div class="payout-list"></div>
+    <nav class="payout-pages" aria-label="지급·환급 목록 페이지"></nav>`;
+  document.querySelector('.adm-main').appendChild(view);
+
+  const modal = document.createElement('dialog');
+  modal.className = 'rf-modal payout-modal';
+  modal.setAttribute('aria-labelledby', 'payout-title');
+  modal.innerHTML = '<div class="rf-modal-head"><h2 id="payout-title">업체 지급 기록</h2><button class="btn btn-light btn-sm" type="button" id="payout-close">닫기</button></div>'
+    + '<div class="rf-detail"><div id="payout-detail"></div><p id="payout-message" class="payout-message" role="status"></p></div>';
+  document.body.appendChild(modal);
+
+  const $ = selector => view.querySelector(selector);
+  const $m = selector => modal.querySelector(selector);
+  const form = $('.payout-filters'), status = $('[name="status"]');
+  let page = 1, booking = '', request = 0, detailRequest = 0, record = null, busy = false, retry = null;
+
+  function countButtons(counts, dashboard = false) {
+    return ['overdue', 'today', 'review', 'payable'].map(key =>
+      `<button type="button" class="payout-count" data-payout-filter="${key}" ${dashboard ? 'data-payout-home' : ''}
+        data-lane="${key}"><span>${statuses[key]}</span><strong>${esc(counts[key])}건</strong></button>`).join('');
+  }
+
+  function timing(stage) {
+    const dates = [];
+    if (stage.eligible) dates.push('지급 가능 ' + day(stage.eligible));
+    if (stage.due) dates.push('마감 ' + day(stage.due));
+    return dates.join(' · ');
+  }
+
+  function stagesHtml(item, today) {
+    return item.stages.map(stage => {
+      const elapsed = stage.eligible && !stage.due && stage.remaining && stage.eligible < today
+        ? Math.round((Date.parse(today) - Date.parse(stage.eligible)) / 86400000) : 0;
+      const subtitle = timing(stage);
+      return `<div class="payout-stage"><b>${esc(stage.label)}</b>
+        <span>지급 ${money(stage.paid)} · 남은 금액 ${money(stage.remaining)}</span>
+        ${subtitle ? `<small>${esc(subtitle)}${elapsed ? ` · ${elapsed}일 경과` : ''}</small>` : ''}</div>`;
+    }).join('');
+  }
+
+  function row(item, today) {
+    const isRefund = item.kind === 'refund';
+    const meta = [day(item.event_date), spaceName(item.space), item.booking || item.inquiry || ''].filter(Boolean).join(' · ');
+    const amount = isRefund ? `<span>환급액 <b>${money(item.amount)}</b></span>`
+      : `<span>지급 예정액 <b>${money(item.amount)}</b></span><span>지급 기록 <b>${money(item.paid)}</b></span>`;
+    return `<article class="adm-card payout-row">
+      <div class="payout-row-head"><div><small>${esc(labels[item.kind])}${item.vendor ? ' · ' + esc(item.vendor) : ''}</small>
+        <h2>${esc(item.name || '예약자 이름 미등록')}</h2><p class="small muted">${esc(meta)}</p></div>
+        <span class="payout-state" data-lane="${item.lane}">${statuses[item.lane]}</span></div>
+      <div class="payout-amounts">${amount}
+        ${item.due ? `<span>환급 예정 <b>${esc(day(item.due))}</b></span>` : ''}
+        ${item.completed_on ? `<span>완료 기록 <b>${esc(item.completed_on)}</b></span>` : ''}
+      </div>
+      ${item.reason ? `<p class="payout-reason">${esc(item.reason)}</p>` : ''}
+      ${item.stages.length ? `<div class="payout-stages">${stagesHtml(item, today)}</div>` : ''}
+      <div class="payout-actions">${isRefund
+        ? `<button type="button" class="btn btn-light btn-sm" data-refund-code="${esc(item.booking)}">환급 상세 열기</button>`
+        : `<button type="button" class="btn btn-light btn-sm" data-payout-key="${esc(item.key)}">업체 지급 열기</button>`}</div>
+    </article>`;
+  }
+
+  async function load() {
+    const seq = ++request;
+    const params = new URLSearchParams(new FormData(form));
+    params.set('status', status.value);
+    params.set('page', page);
+    if (booking) params.set('booking', booking);
+    const clear = $('#payout-clear-booking');
+    clear.hidden = !booking;
+    clear.textContent = booking ? '예약 ' + booking + ' 필터 해제' : '';
+    const result = $('#payout-result');
+    result.textContent = '지급·환급 할 일을 불러오는 중입니다.';
+    $('.payout-list').replaceChildren();
+    $('.payout-pages').replaceChildren();
+    $('.payout-counts').replaceChildren();
+    try {
+      const data = await X.A('/payout-tasks?' + params);
+      if (seq !== request) return;
+      if (!data.items.length && data.total && page > 1) {
+        page = Math.ceil(data.total / data.pageSize);
+        return load();
+      }
+      $('.payout-counts').innerHTML = countButtons(data.counts);
+      $('.payout-list').innerHTML = data.items.map(item => row(item, data.today)).join('');
+      result.textContent = data.total ? data.total.toLocaleString('ko-KR') + '건' : '조건에 해당하는 지급·환급 건이 없습니다.';
+      $('.payout-pages').innerHTML = (page > 1 ? '<button type="button" class="btn btn-light btn-sm" data-payout-page="-1">이전</button>' : '')
+        + (page * data.pageSize < data.total ? '<button type="button" class="btn btn-light btn-sm" data-payout-page="1">다음</button>' : '');
+    } catch (error) {
+      if (seq === request && !X.guard(error)) result.textContent = error.message || '불러오지 못했습니다. 새로고침해 주세요.';
+    }
+  }
+
+  const field = (label, name, value, type = 'text', attrs = '') =>
+    `<label>${label}<input class="input" type="${type}" name="${name}" value="${esc(value ?? '')}" ${attrs}></label>`;
+  const actionButton = name => `<button type="submit" class="btn btn-primary btn-sm">${name}</button>`;
+  const confirmed = label => `<label class="chk rf-wide"><input type="checkbox" name="confirmed" required><span>${label}</span></label>`;
+  const operatorField = () => field('처리 담당자', 'operator', record?.operator || '', 'text', 'required maxlength="60"');
+  const memo = (label, value = '') => `<label class="rf-wide">${label}<textarea class="textarea" name="note" rows="2" maxlength="240">${esc(value)}</textarea></label>`;
+
+  function setup(item) {
+    return `<details class="payout-detail-section" ${item.lane === 'review' ? 'open' : ''}>
+      <summary>${item.plan ? '업체 지급 조건 수정' : '업체 지급 조건 등록'}</summary>
+      <form data-payout-action="configure" class="rf-fields">
+        ${field('업체명', 'vendor', item.vendor, 'text', 'required maxlength="100"')}
+        ${field('업체와 합의한 총 지급액 (원)', 'amount', item.amount, 'number', 'required min="0" max="1000000000" step="1"')}
+        ${item.kind === 'reception' ? field('예약금 마감일 (선택)', 'advance_due', item.plan?.advance_due, 'date') : ''}
+        ${field(item.kind === 'reception' ? '잔금 마감일 (선택)' : '지급 마감일 (선택)', 'due', item.plan?.due, 'date')}
+        ${operatorField()}
+        ${memo('정산 메모 · 0원 정산은 사유를 입력하세요', item.plan?.note)}
+        ${confirmed('업체와 합의한 금액 및 기존 이체 이력을 확인했습니다.')}
+        <div class="rf-wide">${actionButton('지급 조건 저장')}</div>
+      </form>
+    </details>`;
+  }
+
+  function transfer(item, today) {
+    const active = item.stages.filter(stage => stage.remaining > 0);
+    if (!item.can_record || !active.length) return '';
+    return `<details class="payout-detail-section" open>
+      <summary>실제 이체 기록</summary>
+      <form data-payout-action="record" class="rf-fields">
+        <label>지급 단계<select class="select" name="phase">${active.map(stage =>
+          `<option value="${stage.phase}" data-remaining="${stage.remaining}">${esc(stage.label)} · 남은 금액 ${money(stage.remaining)}</option>`).join('')}</select></label>
+        ${field('실제 이체 금액 (원)', 'amount', active[0].remaining, 'number', 'required min="1" max="1000000000" step="1"')}
+        ${field('실제 지급일', 'paid_on', today, 'date', 'required max="' + esc(today) + '"')}
+        ${operatorField()}
+        ${memo('이체 메모 · 초과 지급은 사유를 입력하세요')}
+        <label class="chk rf-wide payout-overage" hidden><input type="checkbox" name="confirm_excess"><span>예정액을 넘긴 실제 이체임을 확인했습니다.</span></label>
+        ${confirmed('업체 계좌로 실제 송금된 금액을 확인했습니다.')}
+        <div class="rf-wide">${actionButton('이체 내역 저장')}</div>
+      </form>
+    </details>`;
+  }
+
+  function historyHtml(history) {
+    if (!history.length) return '<p class="small muted">기록한 업체 이체 내역이 없습니다.</p>';
+    return history.slice().reverse().map(payment => `<article class="payout-payment">
+      <strong>${esc(phaseNames[payment.phase])} ${money(payment.amount)}</strong> <span>${esc(day(payment.paid_on))} · ${esc(payment.operator)}</span>
+      ${payment.note ? `<p>${esc(payment.note)}</p>` : ''}
+      ${payment.correction ? `<p class="small"><b>기록 정정</b> · ${esc(payment.correction.reason)} · ${esc(payment.correction.operator)}</p>`
+        : `<details><summary>잘못 입력한 기록 정정</summary><form class="rf-fields" data-payout-action="void" data-payment="${payment.id}">
+          ${operatorField()}${memo('정정 사유')}${actionButton('기록 정정')}</form></details>`}
+    </article>`).join('');
+  }
+
+  function display(item, today) {
+    record = { item, today, operator: record?.operator || '' };
+    $m('#payout-detail').innerHTML = `<h3>${esc(item.name || '예약자 이름 미등록')} · ${esc(labels[item.kind])}</h3>
+      <p class="small muted">${esc([day(item.event_date), spaceName(item.space), item.booking || item.inquiry, item.summary].filter(Boolean).join(' · '))}</p>
+      <p class="rf-callout">업체 합의액 ${money(item.amount)} · 지급 기록 ${money(item.paid)} · 남은 금액 ${money(item.remaining)}
+        ${item.reason ? '<br><b>' + esc(item.reason) + '</b>' : ''}</p>
+      ${item.stages.length ? `<div class="payout-stages">${stagesHtml(item, today)}</div>` : ''}
+      ${setup(item)}${transfer(item, today)}
+      <section class="payout-detail-section"><h3>지급 이력</h3>${historyHtml(item.history)}</section>`;
+  }
+
+  async function open(key) {
+    const seq = ++detailRequest;
+    retry = null;
+    record = null;
+    $m('#payout-detail').textContent = '불러오는 중입니다.';
+    $m('#payout-message').textContent = '';
+    if (!modal.open) modal.showModal();
+    try {
+      const data = await X.A('/payout-tasks/' + encodeURIComponent(key));
+      if (seq === detailRequest && modal.open) display(data.item, data.today);
+    } catch (error) {
+      if (seq === detailRequest && !X.guard(error)) $m('#payout-detail').textContent = error.message || '지급 정보를 불러오지 못했습니다.';
+    }
+  }
+
+  async function save(editForm) {
+    if (!record || busy) return;
+    const values = new FormData(editForm), action = editForm.dataset.payoutAction, item = record.item;
+    const text = name => String(values.get(name) || '').trim();
+    const body = { action, revision: item.revision, token: item.token, operator: text('operator'), note: text('note') };
+    if (action === 'configure') Object.assign(body, {
+      vendor: text('vendor'), amount: text('amount') === '' ? null : Number(text('amount')),
+      advance_due: text('advance_due'), due: text('due'), confirmed: values.has('confirmed'),
+    });
+    if (action === 'record') Object.assign(body, {
+      phase: text('phase'), amount: Number(text('amount')), paid_on: text('paid_on'),
+      confirmed: values.has('confirmed'), confirm_excess: values.has('confirm_excess'),
+    });
+    if (action === 'void') body.payment = Number(editForm.dataset.payment);
+    const signature = JSON.stringify(body);
+    if (retry?.signature !== signature) retry = { signature, id: crypto.randomUUID() };
+
+    busy = true;
+    const submit = editForm.querySelector('[type="submit"]');
+    submit.disabled = true;
+    $m('#payout-close').disabled = true;
+    const message = $m('#payout-message');
+    message.textContent = '';
+    try {
+      const data = await X.A('/payout-tasks/' + encodeURIComponent(item.key), { method: 'POST', body: { ...body, request_id: retry.id } });
+      retry = null;
+      if (record) record.operator = body.operator;
+      display(data.item, data.today);
+      message.textContent = '저장했습니다.';
+      M.toast('업체 지급 내역에 반영했습니다.');
+      load();
+    } catch (error) {
+      if (!X.guard(error)) {
+        message.textContent = error.message || '저장 결과를 확인하지 못했습니다. 실제 이체 여부를 확인한 뒤 다시 시도해 주세요.';
+        if (error.code === 'STALE' || error.status === 409) {
+          const refresh = document.createElement('button');
+          refresh.type = 'button';
+          refresh.textContent = '최신 정보 확인';
+          refresh.className = 'btn btn-light btn-sm';
+          refresh.addEventListener('click', () => open(item.key));
+          message.append(' ', refresh);
+        }
+      }
+    } finally {
+      busy = false;
+      $m('#payout-close').disabled = false;
+      submit.disabled = false;
+      if (message.textContent) message.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  form.addEventListener('submit', event => { event.preventDefault(); page = 1; load(); });
+  status.addEventListener('change', () => { page = 1; load(); });
+  $('#payout-reload').addEventListener('click', load);
+  $('#payout-clear-booking').addEventListener('click', () => { booking = ''; page = 1; load(); });
+  view.addEventListener('click', event => {
+    const detail = event.target.closest('[data-payout-key]');
+    if (detail) open(detail.dataset.payoutKey);
+    const pager = event.target.closest('[data-payout-page]');
+    if (pager) { page += Number(pager.dataset.payoutPage); load(); }
+  });
+  modal.addEventListener('submit', event => {
+    const editForm = event.target.closest('[data-payout-action]');
+    if (editForm) { event.preventDefault(); save(editForm); }
+  });
+  modal.addEventListener('input', event => {
+    const payout = event.target.closest('[data-payout-action="record"]');
+    if (!payout) return;
+    if (event.target.name === 'phase') payout.elements.amount.value = payout.elements.phase.selectedOptions[0].dataset.remaining;
+    payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= Number(payout.elements.phase.selectedOptions[0].dataset.remaining);
+  });
+  $m('#payout-close').addEventListener('click', () => { if (!busy) modal.close(); });
+  modal.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  modal.addEventListener('close', () => { ++detailRequest; record = null; retry = null; $m('#payout-detail').replaceChildren(); });
+  const refundDialog = document.getElementById('rf-dialog');
+  if (refundDialog) refundDialog.addEventListener('close', () => { if (X.current() === 'payout-tasks') load(); });
+
+  document.addEventListener('click', event => {
+    const filter = event.target.closest('[data-payout-filter]'), shortcut = event.target.closest('[data-payout-booking]');
+    const drawer = shortcut?.closest('#adm-drawer');
+    if (shortcut || filter?.hasAttribute('data-payout-home')) {
+      if (drawer && !X.closeDrawer(drawer)) return;
+      booking = shortcut?.dataset.payoutBooking || '';
+      status.value = shortcut ? 'all' : filter.dataset.payoutFilter;
+      form.reset();
+      page = 1;
+      X.go('payout-tasks');
+    } else if (filter) {
+      status.value = filter.dataset.payoutFilter;
+      page = 1;
+      load();
+    }
+  });
+
+  async function loadDashboard() {
+    const dashboard = document.querySelector('#dash-payout-counts');
+    if (!dashboard) return;
+    try {
+      const data = await X.A('/payout-tasks?summary=1');
+      dashboard.innerHTML = countButtons(data.counts, true);
+    } catch (error) {
+      if (!X.guard(error)) dashboard.textContent = '처리 건수를 불러오지 못했습니다.';
+    }
+  }
+
+  X.register('payout-tasks', load);
+  X.register('dash', loadDashboard);
+})();
