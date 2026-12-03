@@ -215,7 +215,7 @@ function renderHub(S) {
         <img src="${img}" alt="${esc(alt)}" width="720" height="540" loading="lazy" decoding="async">
         <div>
           <h3>메가스팟 ${v.label}</h3>
-          <p>${s.area.pyeong}평 · 최대 ${s.capacity.max}명. ${esc(line)}</p>
+          <p>${s.area.pyeong}평 · 최대 ${s.capacity.max}명. ${esc(line)}${s.coverNote ? `<br><small>${esc(s.coverNote)}</small>` : ''}</p>
           <div class="row"><a class="btn btn-primary btn-sm" href="${v.path}">${v.label} 보기</a><a class="btn btn-light btn-sm" href="${v.path}#estimate">날짜·견적 확인</a><a class="btn btn-light btn-sm" href="#${v.anchor}" data-ev-jump="${k}">${v.label} 행사 ${n(k)}건</a></div>
         </div>
       </article>`; };
@@ -300,7 +300,7 @@ function renderHub(S) {
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>Venues</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
     <div class="ev-venues">
       ${venueCard('g1', '/assets/img/gundae/m/p01.webp', '메가스팟 건대 1호점 메인 홀', '원목 테이블과 벽면 조명이 있는 단독 홀로, 디너와 강연, 뷰잉파티처럼 한자리에 모여 진행하는 행사가 열립니다.')}
-      ${venueCard('g2', pic({ dir: '20261127-table-lighting', n: 11 }).thumb, '메가스팟 건대 2호점 — 연단과 창가까지 이어지는 테이블 배치', '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 학과 행사처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
+      ${venueCard('g2', pic({ src: `/assets/img/gundae2/m/${SP[VENUES.g2.space].cover}.webp` }).src, '메가스팟 건대 2호점 네이비 연회 세팅 시안', '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 학과 행사처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
     </div>
   </div>
 </section>
