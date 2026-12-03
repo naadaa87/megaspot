@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { ASOF, VENUES, TYPES, HUB, SAME_DAY, EVENTS } from './events.mjs';
+import { ASOF, VENUES, TYPES, HUB, SAME_DAY, EVENTS, INSTAGRAM_GALLERY } from './events.mjs';
 import { PLACE, POSTAL_ADDRESS, VENUE_NAME } from '../../functions/api/_site_info.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -219,6 +219,13 @@ function renderHub(S) {
           <div class="row"><a class="btn btn-primary btn-sm" href="${v.path}">${v.label} 보기</a><a class="btn btn-light btn-sm" href="${v.path}#estimate">날짜·견적 확인</a><a class="btn btn-light btn-sm" href="#${v.anchor}" data-ev-jump="${k}">${v.label} 행사 ${n(k)}건</a></div>
         </div>
       </article>`; };
+  const gallery = INSTAGRAM_GALLERY.map(({ title, source, image, photo, url }) => {
+    const { src } = pic({ src: photo || `/assets/img/events/instagram/${image}.webp` });
+    return `<li><a class="ev-instagram-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
+        <span class="ev-instagram-photo"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>
+        <span class="ev-instagram-caption"><strong>${esc(title)}</strong><small>${esc(source)}</small><span class="ev-instagram-arrow" aria-hidden="true">↗</span></span>
+      </a></li>`;
+  }).join('\n      ');
   const main = `
 <div data-ev-root>
 <section class="ev-hero">
@@ -237,6 +244,7 @@ function renderHub(S) {
         <div class="ev-hero-cta">
           <a class="btn btn-primary" href="/#date-first">날짜·견적 확인</a>
           <a class="btn btn-light" href="/visit/">사전답사 신청</a>
+          <a class="btn btn-light" href="#instagram">인스타그램 사진 보기</a>
         </div>
       </div>
       <div class="ev-hero-photos">
@@ -276,6 +284,18 @@ function renderHub(S) {
   </div>
 </section>
 </div>
+
+<section class="section sec-white sec-line" id="instagram" aria-labelledby="ev-instagram-title">
+  <div class="container">
+    <div class="ev-sec-head">
+      <h2 class="h-l" id="ev-instagram-title">인스타그램 행사 사진</h2>
+      <p>포스터나 현장 사진을 누르면 인스타그램 원본 게시물이 열립니다.</p>
+    </div>
+    <ul class="ev-instagram-grid">
+      ${gallery}
+    </ul>
+  </div>
+</section>
 
 <section class="section sec-line" id="same-day" aria-labelledby="ev-same-title">
   <div class="container">

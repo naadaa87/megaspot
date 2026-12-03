@@ -88,6 +88,19 @@
 .ev-asof{margin:14px 0 0;font-size:13px;color:var(--ink-3)}
 [hidden].ev-card,[data-ev-item][hidden]{display:none}
 
+/* ---------- 인스타그램 행사 사진 ---------- */
+#instagram{scroll-margin-top:calc(var(--header-h) + 76px)}
+.ev-instagram-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+@media (min-width:680px){.ev-instagram-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+@media (min-width:1100px){.ev-instagram-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.ev-instagram-card{display:flex;flex-direction:column;height:100%;border:1px solid var(--concrete-2);border-radius:var(--radius);background:var(--white);color:var(--graphite)}
+.ev-instagram-card:hover,.ev-instagram-card:focus-visible{border-color:var(--cobalt);color:var(--cobalt)}
+.ev-instagram-photo{display:block;aspect-ratio:4/5;background:var(--concrete-3);border-radius:var(--radius) var(--radius) 0 0;overflow:hidden}
+.ev-instagram-photo img{width:100%;height:100%;object-fit:contain;display:block}
+.ev-instagram-caption{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:10px 12px;font-size:14px;line-height:1.4}
+.ev-instagram-caption small{grid-column:1;color:var(--ink-2);font-size:12px}
+.ev-instagram-arrow{grid-area:1 / 2;font-weight:700;color:var(--cobalt)}
+
 /* ---------- 같은 날, 두 홀 ---------- */
 .ev-days{display:grid;gap:14px}
 @media (min-width:900px){.ev-days{grid-template-columns:repeat(2,minmax(0,1fr))}}

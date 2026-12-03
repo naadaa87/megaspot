@@ -8,7 +8,7 @@
 //  · 인물 얼굴이 크게 나온 사진은 쓰지 않습니다. 참석자 얼굴은 가림 처리한 사진만 씁니다.
 //  · story 가 있는 행사는 /events/<slug>/ 행사 기록 화면이 함께 만들어집니다.
 
-export const ASOF = '2026-12-02';
+export const ASOF = '2026-12-03';
 
 export const VENUES = {
   g1: { space: 'megaspot-gundae', label: '건대 1호점', path: '/spaces/megaspot-gundae/', anchor: 'gundae-1' },
@@ -51,6 +51,20 @@ export const SAME_DAY = [
 ];
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
+const PHARMS_NIGHT_POST = `${IG}/p/Dfw2vfjPfQD/`;
+
+export const INSTAGRAM_GALLERY = [
+  { title: '2026 약대협 결산총회: 팜즈나잇', source: '대한약학대학학생협회', image: 'kpsa-pharms-night', url: PHARMS_NIGHT_POST },
+  { title: '화공인의 밤', source: '한양대 화학공학과 학생회', image: 'hanyang-che-night', url: `${IG}/p/DfyqxpQI_7t/` },
+  { title: '뽕그루브 건대 연말 파티', source: '뽕그루브', image: 'bbong-groove', url: `${IG}/p/Dgb-W0DEsEK/` },
+  { title: '섀도우버스 월드 그랑프리 뷰잉파티', source: 'Cygames KR', image: 'cygames-viewing-party', url: `${IG}/p/DgMhMDKh6aT/` },
+  { title: '미리크리스마스', source: '광진구1인가구지원센터', image: 'gwangjin-christmas', url: `${IG}/p/DgOiygdifsQ/` },
+  { title: 'GSIS 윈터 갈라', source: '연세대 국제학대학원 학생회', image: 'yonsei-hollywood-gala', url: `${IG}/p/DgMFuicTawv/` },
+  { title: 'THE TABLE 2026', source: '6·3청년연대 WAVE', image: 'wave-the-table', url: `${IG}/p/Df3D47mmjEo/` },
+  { title: '라키 솔로 데뷔 3주년 팬미팅', source: '현장 사진 · 참석자 릴스', photo: '/assets/img/events/20261128-fanmeeting/thumb-17.webp', url: `${IG}/reel/DgSfn03udr-/` },
+  { title: 'APEX 11월 초청 강연', source: 'APEX', image: 'apex-november-talk', url: `${IG}/p/DfTQ3euk7Xx/` },
+  { title: 'The 2027 New Year’s Gala', source: 'The Movement × The Boys', image: 'movement-new-year', url: `${IG}/p/DgJ4MizIxcm/` },
+];
 
 export const EVENTS = [
   {
@@ -228,6 +242,16 @@ export const EVENTS = [
     facts: [['규모', '센터 등록 회원 100명 (청년 50 · 중장년 50)'], ['참가', '센터 앱 사전 신청(12월 6일 마감) 뒤 선정']],
     sources: [
       { kind: '주최 측 안내', label: '참여자 모집 안내', where: 'Instagram · 광진구1인가구지원센터', url: `${IG}/p/DgOiygdifsQ/` },
+    ],
+  },
+  {
+    slug: 'pharms-night-2026', venue: 'g1', type: 'campus',
+    date: '2026-12-22', start: '16:00', end: '19:00', timeText: '16:00–19:00',
+    title: '2026 약대협 결산총회: 팜즈나잇', host: '대한약학대학학생협회',
+    summary: '전국 약대생이 모여 약대협의 한 해 활동을 돌아보고 교류하는 결산총회입니다. 동아리 시상식과 활동보고, 레크리에이션이 열립니다.',
+    facts: [['구성', '동아리 시상식 · 약대협 활동보고 · 레크리에이션'], ['참가', '약대생 대상 사전 모집']],
+    sources: [
+      { kind: '주최 측 안내', label: '팜즈나잇 일정과 모집 안내', where: 'Instagram · 대한약학대학학생협회', date: '2026-11-15', url: PHARMS_NIGHT_POST },
     ],
   },
   {
