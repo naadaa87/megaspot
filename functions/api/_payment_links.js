@@ -1,5 +1,5 @@
 import {json,err,readJson,str,isDate,isEmail,now,kstToday,SPACES,randomToken,sha256,sameOrigin,log,clientIp,tooMany,hit} from './_lib.js';
-import {payappConfig,payappFeedbackConfig,requestPayment,payappUrl,equalSecret} from './_payapp.js';
+import {payappConfig,payappFeedbackConfig,requestPayment,cancelPendingPayment,payappUrl,equalSecret} from './_payapp.js';
 import {recordPayappRefund} from './_payapp_refunds.js';
 import {legacyPaymentSql,legacyHandledSql,settlementFor} from './_settlement.js';
 import {inquirySettlement} from './_inquiry_receipts.js';
@@ -22,7 +22,7 @@ const inquirySnapshot=`json_array(i.ref,i.name,${phoneSql('i.phone')},i.space_id
 const noOwner=`NOT EXISTS(SELECT 1 FROM inquiry_payment_owners p WHERE p.inquiry_ref=i.ref AND p.booking_code IS NOT NULL)`;
 const noBooking=`NOT EXISTS(SELECT 1 FROM bookings b WHERE b.inquiry_ref=i.ref AND b.status<>'cancelled') AND ${noOwner}`;
 const METADATA=['event_date','space_id','headcount','start_h','end_h'];
-const SELECT=`SELECT l.*,o.status AS order_status,o.buyer_phone,o.result_msg,p.merchant_userid,
+const SELECT=`SELECT l.*,o.status AS order_status,o.buyer_phone,o.result_msg,p.merchant_userid,p.mul_no AS payment_no,
  (SELECT COALESCE(SUM(amount),0) FROM payapp_refunds r WHERE r.oid=l.order_oid) AS refunded_amount
  FROM payment_links l LEFT JOIN orders o ON o.oid=l.order_oid LEFT JOIN payapp_payments p ON p.oid=l.order_oid`;
 const pending=()=>err('이미 요청한 결제의 결과를 확인하고 있습니다. 중복 결제하지 말고 잠시 후 다시 확인하거나 운영팀에 문의해 주세요.',409,'PAYMENT_PENDING');
@@ -132,9 +132,13 @@ async function linkSettlement(env,request){
 }
 function status(row){
  if(row.order_status==='paid')return 'paid';if(row.order_status==='refunded')return 'refunded';
+ if(row.status==='closed')return 'closed';
  if(row.order_oid)return ['requesting','requested'].includes(row.attempt_state)&&['created','pending'].includes(row.order_status)?'processing':'attention';
- return row.status==='closed'?'closed':row.expires_at<=Date.now()?'expired':'open';
+ return row.expires_at<=Date.now()?'expired':'open';
 }
+const cancellationPending=row=>['cancelling','cancel_unknown'].includes(row.attempt_state)&&['created','pending'].includes(row.order_status);
+const canCancelRequest=row=>row.status==='open'&&row.attempt_state==='requested'
+ &&['created','pending'].includes(row.order_status)&&/^\d{1,30}$/.test(row.payment_no||'');
 function paymentEnabled(env,row){return row.order_oid?env.PAYAPP_ENABLED!=='0'&&!!payappFeedbackConfig(env,{userid:row.merchant_userid}):payappConfig(env).live;}
 function originFor(env,request){const origin=env.SITE_URL||new URL(request.url).origin;try{const u=new URL(origin);return u.origin;}catch{return new URL(request.url).origin;}}
 function view(env,row,request,admin=false){
@@ -146,6 +150,8 @@ function view(env,row,request,admin=false){
  if(admin){
   out.url=originFor(env,request)+'/payment/?link='+row.token;
   out.inquiry_ref=row.inquiry_ref||null;
+  out.can_cancel_request=canCancelRequest(row)&&!!payappFeedbackConfig(env,{userid:row.merchant_userid});
+  out.cancellation_checking=cancellationPending(row);
   if(row.order_status==='refunded'&&String(row.result_msg||'').includes('확인 필요'))out.needs_review=true;
  }
  return out;
@@ -183,6 +189,47 @@ function normalize(d){
  if([headcount,start_h,end_h].some(Number.isNaN)||(start_h==null)!==(end_h==null)||(start_h!=null&&end_h<=start_h))return {error:'인원과 이용 시작·종료 시간을 확인해 주세요.'};
  if(expires_on&&!isDate(expires_on))return {error:'링크 사용 기한을 확인해 주세요.'};
  return {request_id:d.request_id.toLowerCase(),service:d.service,purpose:d.purpose,...content,event_date,space_id,headcount,start_h,end_h,booking_code,expires_on,...(inquiry_ref?{inquiry_ref}:{})};
+}
+async function finishRequestCancellation(env,link,at){
+ await env.DB.batch([
+  env.DB.prepare("UPDATE orders SET status='cancelled',result_msg='결제 요청 취소',updated_at=? WHERE oid=? AND status IN ('created','pending')").bind(at,link.order_oid),
+  env.DB.prepare(`UPDATE payment_links SET status='closed',attempt_state='request_cancelled',updated_at=?
+   WHERE id=? AND order_oid=? AND EXISTS(SELECT 1 FROM orders WHERE oid=? AND status='cancelled')`).bind(at,link.id,link.order_oid,link.order_oid)
+ ]);
+}
+async function cancelLinkRequest(env,request,id){
+ const lookup=()=>env.DB.prepare(SELECT+' WHERE l.id=?').bind(id).first();
+ const row=await lookup();
+ if(!row)return err('결제 링크를 찾을 수 없습니다.',404);
+ const result=async(current)=>{
+  if(!current)return null;
+  if(current.order_status==='cancelled'&&current.status==='closed')return json({ok:true,cancellation:'cancelled',link:await versionedView(env,current,request,true)});
+  if(['paid','refunded'].includes(current.order_status))return json({ok:true,cancellation:'settled',link:await versionedView(env,current,request,true)});
+  if(cancellationPending(current))return json({ok:true,cancellation:'checking',link:await versionedView(env,current,request,true)});
+  return null;
+ };
+ const finished=await result(row);if(finished)return finished;
+ if(!canCancelRequest(row))return err('현재 취소할 수 있는 페이앱 결제 요청이 없습니다. 최신 상태를 확인해 주세요.',409,'PAYMENT_CHANGED');
+ const config=payappFeedbackConfig(env,{userid:row.merchant_userid});
+ if(!config)return err('이 거래의 페이앱 판매자 설정을 확인해 주세요.',503,'PAYMENT_UNAVAILABLE');
+ const claimed=await env.DB.prepare(`UPDATE payment_links SET attempt_state='cancelling',updated_at=?
+  WHERE id=? AND status='open' AND order_oid=? AND attempt_state='requested'
+  AND EXISTS(SELECT 1 FROM orders o JOIN payapp_payments p ON p.oid=o.oid
+   WHERE o.oid=? AND o.status IN ('created','pending') AND p.mul_no=? AND p.merchant_userid=?)`)
+  .bind(now(),id,row.order_oid,row.order_oid,row.payment_no,row.merchant_userid).run();
+ if(!changes(claimed))return await result(await lookup())||err('결제 상태가 바뀌었습니다. 최신 상태를 확인해 주세요.',409,'PAYMENT_CHANGED');
+ let cancelled;
+ try{cancelled=await cancelPendingPayment(config,row.payment_no);}catch{
+  await env.DB.prepare("UPDATE payment_links SET attempt_state='cancel_unknown',updated_at=? WHERE id=? AND attempt_state='cancelling'").bind(now(),id).run();
+  return await result(await lookup())||err('페이앱에 취소 요청 결과를 확인해 주세요.',502,'PAYAPP_UNAVAILABLE');
+ }
+ if(cancelled){
+  await finishRequestCancellation(env,row,now());
+  await log(env,'payment_link.cancel_request_accepted',id,'admin',{oid:row.order_oid});
+ }else{
+  await env.DB.prepare("UPDATE payment_links SET attempt_state='requested',updated_at=? WHERE id=? AND attempt_state='cancelling'").bind(now(),id).run();
+ }
+ return await result(await lookup())||err('페이앱에서 결제 요청 취소를 승인하지 않았습니다. 거래 상태를 확인해 주세요.',409,'PAYAPP_CANCEL_REJECTED');
 }
 export async function paymentLinksAdmin({env,request,path,method}){
  if(path==='payment-links/inquiries'&&method==='GET')return inquiryTargets(env,request);
@@ -242,6 +289,8 @@ export async function paymentLinksAdmin({env,request,path,method}){
   await log(env,'payment_link.updated',row.id,'admin',{previous_amount:row.amount,amount:saved.amount});
   return json({ok:true,link:await versionedView(env,saved,request,true)});
  }
+ const cancel=path.match(/^payment-links\/([0-9a-f-]{36})\/cancel-request$/i);
+ if(cancel&&method==='POST')return cancelLinkRequest(env,request,cancel[1]);
  const close=path.match(/^payment-links\/([0-9a-f-]{36})\/close$/i);
  if(close&&method==='POST'){
   const row=await env.DB.prepare(SELECT+' WHERE l.id=?').bind(close[1]).first();if(!row)return err('결제 링크를 찾을 수 없습니다.',404);
@@ -266,6 +315,7 @@ export async function paymentLinksPublic({env,request,params}){
  if(d.agree_terms!==true||d.agree_privacy!==true||d.agree_refund!==true)return err('이용약관·개인정보 처리·취소 및 환불 조건을 확인하고 동의해 주세요.');
  if(row.order_oid){
   if(['paid','refunded'].includes(row.order_status))return err('이미 처리된 결제입니다. 결제 상태를 확인해 주세요.',409,'ALREADY_PAID');
+  if(row.status==='closed')return linkUnavailable();
   if(!equalSecret(phone,row.buyer_phone))return err('처음 결제를 요청한 휴대폰 번호로 이어서 진행해 주세요.',409,'BUYER_MISMATCH');
   if(row.attempt_state==='requested'&&['created','pending'].includes(row.order_status)&&payappUrl(row.payurl)&&paymentEnabled(env,row))return json({ok:true,oid:row.order_oid,payurl:row.payurl});
   return pending();
@@ -348,7 +398,7 @@ export async function paymentLinkFeedback(env,row,f,partial){
   if(reviewTarget)await sql("UPDATE orders SET result_msg=result_msg||? WHERE oid=? AND booking_code IS NULL AND inquiry_ref IS NULL AND result_msg NOT LIKE '%연결 % 확인 필요%'",' · 연결 '+reviewTarget+' 확인 필요',row.oid).run();
   await sql("UPDATE payment_links SET attempt_state='settled',updated_at=? WHERE id=?",at,link.id).run();
  }else if(['8','16','31','32'].includes(state)){
-  await sql("UPDATE orders SET status='cancelled',result_msg='결제 요청 취소',updated_at=? WHERE oid=? AND status IN ('created','pending')",at,row.oid).run();
+  await finishRequestCancellation(env,link,at);
  }else if(state==='10')await sql("UPDATE orders SET status='pending',result_msg='입금 대기',updated_at=? WHERE oid=? AND status='created'",at,row.oid).run();
  return new Response('SUCCESS',{headers:{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'}});
 }

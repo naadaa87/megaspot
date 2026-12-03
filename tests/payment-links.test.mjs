@@ -95,6 +95,68 @@ test('결제 접수 직전에 내용이 바뀌면 주문을 만들지 않고, �
  assert.equal(f.network.length,0);
 });
 
+test('운영자가 미결제 요청만 원래 판매자 계정으로 취소하고 링크를 종료한다',async t=>{
+ const f=fixture(t),booking=f.booking();
+ f.mock(input=>new Response(input.cmd==='payrequest'?'state=1&mul_no=10001&payurl=https%3A%2F%2Fpayapp.kr%2Fpayment-test':'state=1&errorMessage='));
+ const {link,token}=await f.create({booking_code:booking});
+ const checkout=await f.checkout(token),oid=checkout.data.oid;
+ assert.equal((await f.admin()).data.items[0].can_cancel_request,true);
+ f.env.PAYAPP_ACTIVE_ACCOUNT='jiyu';
+ const path='payment-links/'+link.id+'/cancel-request';
+ assert.equal((await f.admin(path,'POST',{}, {'x-admin-key':''})).status,401);
+ const response=await f.admin(path,'POST',{});
+ assert.equal(response.status,200);assert.equal(response.data.cancellation,'cancelled');
+ assert.equal(response.data.link.status,'closed');assert.equal(response.data.link.can_cancel_request,false);
+ const fields=f.network[1];
+ assert.equal(fields.cmd,'paycancel');assert.equal(fields.cancelmode,'ready');assert.equal(fields.partcancel,'0');
+ assert.equal(fields.userid,'old-seller');assert.equal(fields.mul_no,'10001');
+ assert.equal(fields.hash,await sha256('old-seller'+fields.requestdate+f.env.PAYAPP_REQUESTKEY));
+ assert.equal(f.order(oid).status,'cancelled');assert.equal((await f.pub(token)).data.link.status,'closed');
+ assert.equal((await f.checkout(token)).data.code,'LINK_UNAVAILABLE');
+ assert.equal((await f.admin(path,'POST',{})).data.cancellation,'cancelled');
+ assert.equal((await f.feedback(oid,'8')).status,200);
+ assert.equal(f.db.prepare('SELECT status FROM bookings WHERE booking_code=?').get(booking).status,'confirmed');
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM payapp_refunds').get().n,0);
+ assert.equal((await f.admin('bookings/'+booking+'/settlement')).data.settlement.received,0);
+ assert.equal(f.network.length,2);
+});
+
+test('결제 승인과 취소가 겹치면 미결제 전용 요청만 한 번 보내고 승인 내역을 유지한다',async t=>{
+ const f=fixture(t);let start,resume;
+ const started=new Promise(resolve=>{start=resolve;}),release=new Promise(resolve=>{resume=resolve;});
+ f.mock(async input=>{
+  if(input.cmd==='payrequest')return new Response('state=1&mul_no=10001&payurl=https%3A%2F%2Fpayapp.kr%2Fpayment-test');
+  assert.equal(input.cancelmode,'ready');start();await release;return new Response('state=0&errorMessage=approved');
+ });
+ const {link,token}=await f.create(),{data:{oid}}=await f.checkout(token),path='payment-links/'+link.id+'/cancel-request';
+ const first=f.admin(path,'POST',{});await started;
+ try{
+  assert.equal((await f.admin(path,'POST',{})).data.cancellation,'checking');
+  assert.equal((await f.checkout(token)).status,409);
+  assert.equal((await f.feedback(oid)).status,200);
+ }finally{resume();}
+ assert.equal((await first).data.cancellation,'settled');
+ assert.equal((await f.admin(path,'POST',{})).data.cancellation,'settled');
+ assert.equal((await f.pub(token)).data.link.status,'paid');
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM payapp_refunds').get().n,0);
+ assert.equal(f.network.length,2);
+});
+
+test('취소 응답이 유실되면 확인 중으로 유지하고 검증한 취소 통보에만 종료한다',async t=>{
+ const f=fixture(t);f.mock(input=>{
+  if(input.cmd==='payrequest')return new Response('state=1&mul_no=10001&payurl=https%3A%2F%2Fpayapp.kr%2Fpayment-test');
+  throw new Error('timeout');
+ });
+ const {link,token}=await f.create(),{data:{oid}}=await f.checkout(token),path='payment-links/'+link.id+'/cancel-request';
+ assert.equal((await f.admin(path,'POST',{})).data.cancellation,'checking');
+ assert.equal(f.order(oid).status,'created');
+ assert.equal((await f.admin(path,'POST',{})).data.cancellation,'checking');
+ assert.equal((await f.pub(token)).data.link.status,'attention');
+ assert.equal((await f.feedback(oid,'8')).status,200);
+ assert.equal((await f.pub(token)).data.link.status,'closed');
+ assert.equal(f.network.length,2);
+});
+
 test('관리자 검색은 최근 문의와 기존 예약을 선택하고 과거 조회, 상태 제외, 정보 범위를 지킴',async t=>{
  const f=fixture(t);f.mock();const oldRef=f.inquiry({ref:'MS-OLD',name:'기존 행사 고객',createdAt:'2022-01-01 00:00:00'});
  for(let i=0;i<45;i++)f.inquiry({ref:'MS-RECENT-'+i});

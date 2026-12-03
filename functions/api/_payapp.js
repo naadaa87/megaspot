@@ -51,20 +51,33 @@ export function payappUrl(raw) {
     return u.href;
   } catch { return null; }
 }
-export async function requestPayment(C, fields) {
+async function requestPayapp(C, cmd, fields) {
   const requestdate = kstStamp();
-  const body = new URLSearchParams({ ...fields, cmd: 'payrequest', userid: C.userid,
+  const body = new URLSearchParams({ ...fields, cmd, userid: C.userid,
     linkkey: C.linkkey, requestdate, hash: await sha256(C.userid + requestdate + C.requestkey) });
   const response = await fetch('https://api.payapp.kr/oapi/v2', { method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' }, body,
     // Workers는 redirect:error를 지원하지 않습니다. 리다이렉트는 따라가지 않고 상태를 검증합니다.
     redirect: 'manual', signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error('PAYAPP_HTTP');
-  const r = new URLSearchParams(await response.text());
+  return new URLSearchParams(await response.text());
+}
+export async function requestPayment(C, fields) {
+  const r = await requestPayapp(C, 'payrequest', fields);
   if (r.get('state') !== '1') return { ok: false, code: r.get('errno') || 'PAYAPP_REJECTED' };
   const mulNo = r.get('mul_no') || '', payurl = payappUrl(r.get('payurl'));
   if (!/^\d{1,30}$/.test(mulNo) || !payurl) throw new Error('PAYAPP_RESPONSE');
   return { ok: true, mulNo, payurl };
+}
+export async function cancelPendingPayment(C, mulNo) {
+  if (!/^\d{1,30}$/.test(mulNo || '')) throw new Error('PAYAPP_TRANSACTION');
+  // PayApp enforces ready mode against its own state, including races with approval.
+  const result = await requestPayapp(C, 'paycancel', {
+    mul_no: mulNo, cancelmode: 'ready', partcancel: '0', cancelmemo: '메가스팟 담당자 결제 요청 취소'
+  });
+  const state = result.get('state');
+  if (state !== '0' && state !== '1') throw new Error('PAYAPP_RESPONSE');
+  return state === '1';
 }
 export async function validFeedback(C, f) {
   if (!C.configured || !equalSecret(f.userid, C.userid) || !equalSecret(f.linkkey, C.linkkey) || !equalSecret(f.linkval, C.linkval)) return false;
