@@ -2,7 +2,7 @@
    <section id="reviews" data-review-space="공간 id"> 안의 #review-list · #review-form 을 채웁니다. 1호 상세는 space.js 가 같은 일을 합니다. */
 (function(){
   var M=window.MEGASPOT; if(!M) return;
-  var $=M.$, esc=M.esc, sec=document.querySelector('[data-review-space]'); if(!sec) return;
+  var $=M.$, esc=M.esc, sec=document.querySelector('[data-review-space]'); if(!sec || sec.closest('[hidden]')) return;
   var space=sec.getAttribute('data-review-space'), list=$('#review-list'), form=$('#review-form'); if(!list) return;
   var rvType=$('#rv-type'); if(rvType){ rvType.insertAdjacentHTML('beforeend',(window.MEGASPOT_PURPOSES||[]).map(function(p){ return '<option>'+esc(p.label)+'</option>'; }).join('')+'<option>기타</option>'); }
   function stars(n){ var s=''; for(var i=1;i<=5;i++) s+=i<=n?'★':'☆'; return s; }
