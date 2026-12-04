@@ -210,9 +210,10 @@ function renderHub(S) {
       </div>`).join('\n      ');
   const types = usedTypes.map(k => { const t = TYPES[k], list = EVENTS.filter(e => e.type === k);
     return `<li><b>${esc(t.label)}</b><p>${esc(t.desc)}</p><small>${list.map(e => `${VENUES[e.venue].label} · ${esc(e.title)}`).join('<br>')}</small><a class="read-more" href="${t.link}">${esc(t.linkLabel)} →</a></li>`; }).join('\n      ');
-  const venueCard = (k, img, alt, line) => { const v = VENUES[k], s = SP[v.space]; if (!s) throw new Error('공간 정보 없음: ' + v.space);
+  const venueCard = (k, photo, line) => { const v = VENUES[k], s = SP[v.space]; if (!s) throw new Error('공간 정보 없음: ' + v.space);
+    const { src } = pic(photo);
     return `<article class="ev-venue">
-        <img src="${img}" alt="${esc(alt)}" width="720" height="540" loading="lazy" decoding="async">
+        <img src="${src}" alt="${esc(photo.alt)}" width="${photo.width}" height="${photo.height}" loading="lazy" decoding="async">
         <div>
           <h3>메가스팟 ${v.label}</h3>
           <p>${s.area.pyeong}평 · 최대 ${s.capacity.max}명. ${esc(line)}${s.coverNote ? `<br><small>${esc(s.coverNote)}</small>` : ''}</p>
@@ -319,8 +320,14 @@ function renderHub(S) {
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>Venues</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
     <div class="ev-venues">
-      ${venueCard('g1', '/assets/img/gundae/m/p01.webp', '메가스팟 건대 1호점 메인 홀', '원목 테이블과 벽면 조명이 있는 단독 홀로, 디너와 강연, 뷰잉파티처럼 한자리에 모여 진행하는 행사가 열립니다.')}
-      ${venueCard('g2', pic({ src: `/assets/img/gundae2/m/${SP[VENUES.g2.space].cover}.webp` }).src, '메가스팟 건대 2호점 네이비 연회 세팅 시안', '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 학과 행사처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
+      ${venueCard('g1', {
+        src: `/assets/img/views/m/${SP[VENUES.g1.space].cover}.webp`,
+        alt: '낮빛이 드는 메가스팟 건대 1호점 메인 홀', width: 960, height: 540
+      }, '원목 테이블과 벽면 조명이 있는 단독 홀로, 디너와 강연, 뷰잉파티처럼 한자리에 모여 진행하는 행사가 열립니다.')}
+      ${venueCard('g2', {
+        src: `/assets/img/gundae2/m/${SP[VENUES.g2.space].cover}.webp`,
+        alt: '메가스팟 건대 2호점 네이비 연회 세팅 시안', width: 1200, height: 900
+      }, '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 학과 행사처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
     </div>
   </div>
 </section>
