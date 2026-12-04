@@ -15,7 +15,7 @@ test('관리자 저장 가격은 새 요청에서도 유지되고 공개 API·HT
  const html=cocktailHtml(readFileSync(new URL('../cocktail/index.html',import.meta.url),'utf8'),'/cocktail/',publicData);
  for(const row of packages){assert(html.includes('"price":"'+(row.sale_price+200000)+'"'));assert(html.includes(row.sale_price.toLocaleString('ko-KR')));}
  assert(!/vendor_supply|margin_rate/.test(html));
- const result=await inquiry({env:f.env,request:new Request('https://local.test/api/inquiry',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.21.22.23'},body:JSON.stringify({name:'새 가격 검증',phone:'010-3333-4444',agree_privacy:true,cocktail:{cups:100,price:1,total:1}})})});assert.equal(result.status,200);
+ const result=await inquiry({env:f.env,request:new Request('https://local.test/api/inquiry',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.21.22.23'},body:JSON.stringify({name:'새 가격 검증',phone:'010-3333-4444',agree_privacy:true,cocktail:{cups:100,price:1,total:1,meal_time:'18:00'}})})});assert.equal(result.status,200);
  const ref=(await result.json()).ref,data=JSON.parse(f.db.prepare('SELECT data FROM inquiries WHERE ref=?').get(ref).data);assert.equal(data.cocktail.price,packages[0].sale_price);assert.equal(data.cocktail.vat,Math.round((packages[0].sale_price+200000)/10));assert.equal(data.cocktail.pricing_revision,1);
 });
 

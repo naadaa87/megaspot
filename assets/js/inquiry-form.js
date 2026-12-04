@@ -65,7 +65,7 @@
     + '<div class="f"><label for="iq-msg" id="iq-msg-lbl">요청사항</label><textarea class="textarea" id="iq-msg" name="message" maxlength="2000" placeholder="행사 성격, 꼭 필요한 조건, 궁금한 점을 자유롭게 적어 주세요."></textarea></div>'
     + (CC ? CC.formBlock('cat') : '')
     + (CK ? CK.formBlock('iq') : '')
-    + (pf.reception&&foodTime?'<div class="f"><label for="iq-reception-meal-time">케이터링 '+foodTime.label('reception')+' <small class="muted">(선택)</small></label><select class="select" id="iq-reception-meal-time" name="reception_meal_time">'+foodTime.options(pf.reception.meal_time,'상담 후 결정')+'</select></div>':'')
+    + (pf.reception&&foodTime?'<div class="f"><label for="iq-reception-meal-time">케이터링 '+foodTime.label('reception')+' <small class="muted">(필수)</small></label><select class="select" id="iq-reception-meal-time" name="reception_meal_time" data-food-service-time="reception" required>'+foodTime.options(pf.reception.meal_time,'시작 시간 선택')+'</select></div>':'')
     + (M.familyAsk ? M.familyAsk('family') : '')
     + (M.visitAsk ? M.visitAsk('visit') : '')
     + '</fieldset>'
@@ -161,6 +161,10 @@
     form.addEventListener('submit', function(e){
       e.preventDefault();
       var err=$f('#iq-error'); err.hidden=true;
+      var time=Array.from(form.querySelectorAll('select[data-food-service-time][required]')).find(function(field){
+        return !field.closest('[hidden]')&&!field.checkValidity();
+      });
+      if(time){ time.reportValidity(); return; }
       if(!M.validate(form)){ err.textContent='이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; err.hidden=false; return; }
       if(peopleIn.validity.badInput || (peopleIn.value && (!Number.isSafeInteger(peopleIn.valueAsNumber) || peopleIn.valueAsNumber<1))){
         err.textContent='인원은 1명 이상의 정수로 입력해 주세요.'; err.hidden=false; peopleIn.focus(); return;
@@ -189,7 +193,7 @@
     function bind(){
       var k=done.querySelector('#iq-kakao'); if(k) k.addEventListener('click', function(){ copyText(done.querySelector('#iq-summary').textContent, '문의 내용을 복사했습니다. 카카오톡 채팅창에 붙여 넣어 보내 주세요.'); });
       var c=done.querySelector('#iq-copy'); if(c) c.addEventListener('click', function(){ copyText(done.querySelector('#iq-summary').textContent, '문의 내용을 복사했습니다.'); });
-      var a=done.querySelector('#iq-again'); if(a) a.addEventListener('click', function(){ var t=cur; form.reset(); setType(t); setSlot('undecided'); var vb=form.querySelector('.visit-ask-body'); if(vb) vb.hidden=true; form.hidden=false; done.hidden=true; form.scrollIntoView({behavior:'smooth'}); });
+      var a=done.querySelector('#iq-again'); if(a) a.addEventListener('click', function(){ var t=cur; form.reset(); form.querySelectorAll('[name="cat_on"],[name="cocktail_on"]').forEach(function(field){ field.dispatchEvent(new Event('change',{bubbles:true})); }); setType(t); setSlot('undecided'); var vb=form.querySelector('.visit-ask-body'); if(vb) vb.hidden=true; form.hidden=false; done.hidden=true; form.scrollIntoView({behavior:'smooth'}); });
     }
     var api = {
       setDate:function(iso){ dateIn.value=iso; dateIn.classList.remove('invalid'); },

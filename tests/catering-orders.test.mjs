@@ -31,7 +31,7 @@ const CLASSIC60 = { course: 'classic', people: 60, bbq: '', beer: 0, note: '견�
 test('예약·문의 목록에서 고르고, 계산한 구성을 그 건에 저장 (대기 → 확정 → 취소, 같은 건은 하나만)', async () => {
   const f = fixture();
   // 고객이 홈페이지에서 출장뷔페 상담을 함께 신청한 예약 문의
-  let r = await f.inquiry({ space_id: 'megaspot-gundae', reserve: true, date: D1, start_h: 18, end_h: 22, headcount: 60, total: 800000, catering: { on: true, course: 'basic', people: 60 } });
+  let r = await f.inquiry({ space_id: 'megaspot-gundae', reserve: true, date: D1, start_h: 18, end_h: 22, headcount: 60, total: 800000, catering: { on: true, course: 'basic', people: 60, meal_time: '18:00' } });
   assert.equal(r.status, 200); const ref = r.json.ref;
   // 문의 없이 바로 잡은 예약
   r = await f.admin('bookings', 'POST', { space_id: 'megaspot-gundae-2', customer_name: '스페이스클라우드 고객', phone: '010-5555-6666', date: D2, start_h: 12, end_h: 17, headcount: 120, amount: 1200000 });

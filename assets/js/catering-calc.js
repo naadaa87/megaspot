@@ -112,7 +112,7 @@
       + '<div class="field-row"><div class="f"><label for="' + id + '-bbq">바베큐</label><select class="select" id="' + id + '-bbq" name="' + name + '_bbq">' + bbqOptions(p.bbq) + '</select></div>'
       + '<div class="f"><label for="' + id + '-beer">생맥주</label><select class="select" id="' + id + '-beer" name="' + name + '_beer">' + beerOptions(p.beer) + '</select></div>'
       + '<div class="f"><label for="' + id + '-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="' + id + '-soju" name="' + name + '_soju" value="' + sojuCount(p.soju) + '"></div></div>'
-      + (foodTime?'<div class="f"><label for="'+id+'-meal-time">'+foodTime.label('catering')+' <small class="muted" data-food-time-note>(선택)</small></label><select class="select" id="'+id+'-meal-time" name="'+name+'_meal_time" data-food-service-time="catering">'+foodTime.options(p.meal_time,'상담 후 결정')+'</select></div>':'')
+      + (foodTime?'<div class="f"><label for="'+id+'-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="'+id+'-meal-time" name="'+name+'_meal_time" data-food-service-time="catering">'+foodTime.options(foodTime.valid(p.meal_time)?p.meal_time:'','시작 시간 선택')+'</select></div>':'')
       + '<p class="cat-ask-sum" data-cat-sum></p>'
       + '<p class="tiny muted">출장뷔페는 메가스팟이 대관 일정에 맞춰 함께 준비합니다. 코스를 정하지 않아도 신청할 수 있고, 상담하면서 메뉴와 인원을 정합니다. <a href="/catering/" target="_blank" rel="noopener" style="text-decoration:underline">코스·메뉴 보기</a></p>'
       + '</div></div>';
@@ -136,7 +136,9 @@
     function paint(){
       var gp = getPeople ? +getPeople() || 0 : 0, pi = field(root, name, 'people');
       if (gp && !pi.value) pi.placeholder = '비워 두면 대관 인원 ' + gp + '명으로 계산';
-      var o = read(root, name, gp); box.classList.toggle('on', !!o); body.hidden = !o;
+      var o = read(root, name, gp), time = field(root, name, 'meal_time');
+      box.classList.toggle('on', !!o); body.hidden = !o;
+      if (time) time.required = !!o;
       if (!o){ sum.innerHTML = ''; return; }
       var r = quote(o);
       sum.innerHTML = r.empty ? '<span class="muted">코스나 바베큐·생맥주·소주를 고르면 예상 금액이 함께 나옵니다.</span>'

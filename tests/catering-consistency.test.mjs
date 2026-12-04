@@ -94,7 +94,7 @@ test('combined inquiry subtotal excludes an oversized small buffet and carries t
 });
 test('customer consultation is saved without a price and administrator cannot convert it into a priced order',async t=>{
  const f=fixture();t.after(()=>f.db.close());
- const response=await inquire({env:f.env,request:new Request('https://local.test/api/inquiry',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.4.0.31'},body:JSON.stringify({name:'코스 상담',phone:'010-1234-5678',agree_privacy:true,space_id:'megaspot-gundae',date:DAY,headcount:200,message:'200명 식사 코스 상담',catering:{on:true,course:'small',people:200,total:1760000}})})});
+ const response=await inquire({env:f.env,request:new Request('https://local.test/api/inquiry',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.4.0.31'},body:JSON.stringify({name:'코스 상담',phone:'010-1234-5678',agree_privacy:true,space_id:'megaspot-gundae',date:DAY,headcount:200,message:'200명 식사 코스 상담',catering:{on:true,course:'small',people:200,total:1760000,meal_time:'18:00'}})})});
  const result=await response.json();assert.equal(response.status,200,JSON.stringify(result));
  const saved=JSON.parse(f.db.prepare('SELECT data FROM inquiries WHERE ref=?').get(result.ref).data).catering;
  assert.equal(saved.total,null);assert.equal(saved.people,200);assert.equal(saved.requires_consultation,true);

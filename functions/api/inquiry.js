@@ -75,8 +75,10 @@ export async function onRequestPost({ request, env }) {
   const vw = d.visit_wish && typeof d.visit_wish === 'object' && d.visit_wish.want ? d.visit_wish : null;
   const visit_wish = vw ? { date: str(vw.date, 10), time: timeOk(vw.time), people: num(vw.people), note: str(vw.note, 200) } : null;
   if (visit_wish && visit_wish.date && (!isDate(visit_wish.date) || visit_wish.date < kstToday())) return err('현장답사 희망 날짜를 확인해 주세요.');
-  const services = [d.catering?.on ? d.catering : null, d.reception, d.cocktail];
+  const services = [d.catering?.on ? d.catering : null, d.reception, d.cocktail].filter(Boolean);
   if (services.some(service => !foodTimeFields(service))) return err(FOOD_TIME_ERROR);
+  if (services.some(service => !service.meal_time))
+    return err('선택한 식음료의 시작 시간을 입력해 주세요.', 400, 'FOOD_TIME_REQUIRED');
   const reception = d.reception == null ? null : receptionCustomer(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')));
   if(d.reception != null && !reception) return err('케이터링 코스·인원·제공 방식을 확인해 주세요.');
   const data = {

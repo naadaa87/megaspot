@@ -59,6 +59,15 @@ test('공개 문의와 관리자 요청에서 세 서비스의 시작 시각을 
     assert.equal(invalid.status,400);
     assert.match((await invalid.json()).error,/30분 단위/);
   }
+  for (const kind of kinds) {
+    for (const meal_time of [undefined, '']) {
+      const invalid = await send({...body,[kind]:{...body[kind],meal_time}});
+      assert.equal(invalid.status,400);
+      assert.equal((await invalid.json()).code,'FOOD_TIME_REQUIRED');
+    }
+  }
+  const noFood = await send({...body,catering:{on:false},reception:null,cocktail:null});
+  assert.equal(noFood.status,200);
   const food_request = Object.fromEntries(kinds.map(kind=>[kind,{on:true,time:times[kind]}]));
   const manual = await f.api('inquiries','POST',{name:title,food_request});
   const manualData = (await f.api('inquiries/'+manual.ref)).item.data;

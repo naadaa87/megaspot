@@ -5,6 +5,7 @@ import {onRequestPost} from '../functions/api/inquiry.js';
 import C from '../assets/js/reception-calc.js';
 import O from '../assets/js/inquiry-overview.js';
 async function submit(f,reception,extra={},expected=200){
+ if(!Array.isArray(reception))reception={meal_time:'18:00',...reception};
  const res=await onRequestPost({env:f.env,request:new Request('https://local.test/api/inquiry',{method:'POST',headers:{'content-type':'application/json','cf-connecting-ip':'10.0.0.'+(++submit.ip)},body:JSON.stringify({name:'고객 선택 검증',phone:'010-1234-5678',agree_privacy:true,date:DAY,space_id:'megaspot-gundae',headcount:30,total:500000,reserve:true,start_h:10,end_h:17,reception,...extra})})});
  const data=await res.json();assert.equal(res.status,expected,JSON.stringify(data));return data;
 }submit.ip=0;

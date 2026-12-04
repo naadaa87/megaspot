@@ -28,7 +28,7 @@
       + '<div class="field-row"><div class="f"><label for="cc-bbq">바베큐 (실내형 완제품)</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
       + '<div class="f"><label for="cc-beer">생맥주 (' + esc(D.beer.unit) + ')</label><select class="select" id="cc-beer" name="cc_beer">' + C.beerOptions(st.beer) + '</select></div>'
       + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div></div></div>'
-      + (foodTime?'<div class="cc-step"><div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(선택)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time">'+foodTime.options(st.meal_time,'상담 후 결정')+'</select></div></div>':'')
+      + (foodTime?'<div class="cc-step"><div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time" required>'+foodTime.options(foodTime.valid(st.meal_time)?st.meal_time:'','시작 시간 선택')+'</select></div></div>':'')
       + '</form>'
       + '<div class="cc-result card" aria-live="polite" data-out="result"></div>'
       + '</div>';
@@ -88,6 +88,7 @@
     box.addEventListener('click', function(e){
       var q = e.target.closest('.cc-quick button'); if (q){ box.querySelector('[name=cc_people]').value = q.dataset.n; paintSelection(); return; }
       var a = e.target.closest('[data-act]'); if (!a) return;
+      if (!box.querySelector('#cc-meal-time').reportValidity()){ e.preventDefault(); return; }
       if (a.dataset.act === 'copy'){ C.savePreset(st, false); copy(text(C.quote(st)), '내용을 복사했습니다.'); }
       if (a.dataset.act === 'kakao'){ C.savePreset(st, false); copy(text(C.quote(st)), '내용을 복사했습니다. 카카오톡 채팅창에 붙여 넣어 보내 주세요.'); }
       if (a.dataset.act === 'go'){ C.savePreset(st, true); }
@@ -108,6 +109,7 @@
   // '대관과 함께 신청' 링크는 지금 계산기에 고른 구성을 함께 넘깁니다
   document.addEventListener('click', function(e){
     var a = e.target.closest('a[href^="/inquiry/?catering=1"]'); if (!a || !box) return;
+    if (!box.querySelector('#cc-meal-time').reportValidity()){ e.preventDefault(); return; }
     read(); C.savePreset(st, true); a.href = '/inquiry/' + query() + '#reserve';
   });
   // 사진 크게 보기
