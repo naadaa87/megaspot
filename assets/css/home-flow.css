@@ -80,6 +80,7 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-venue-note { margin-top: 16px; color: var(--ink-2); font-size: 13px; line-height: 1.7; }
 
 .page-home .date-first-sec { padding-block: 0 var(--home-section-space); background: transparent; }
+.page-home #date-first:focus { outline: none; }
 .page-home .df-card { padding: clamp(20px, 4vw, 44px); background: var(--white); box-shadow: none; }
 .home-section-title { font-size: clamp(27px, 3.3vw, 40px); letter-spacing: -.045em; }
 .df-head p { max-width: 63ch; margin-top: 10px; color: var(--ink-2); }
