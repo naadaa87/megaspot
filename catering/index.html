@@ -44,6 +44,29 @@
 
 <link rel="stylesheet" href="/assets/css/drinks.css?v=20261102-bottle">
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=3649f4ce0b64">
+<style>
+.cat-gallery-media {
+  display: grid;
+  gap: clamp(12px, 2vw, 20px);
+  align-items: start;
+}
+.cat-gallery-video {
+  width: min(100%, 320px);
+  margin: 0 auto;
+}
+.cat-gallery-video video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--radius);
+  background: var(--ink);
+}
+@media (min-width: 900px) {
+  .cat-gallery-media { grid-template-columns: minmax(0, 27fr) minmax(0, 64fr); }
+  .cat-gallery-video { width: 100%; }
+}
+</style>
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
 </head>
 <body class="page-catering">
@@ -301,12 +324,21 @@
 </section>
 <!-- drinks-summary:end -->
 
-<!-- ===== 06 사진 ===== -->
-<section class="section sec-white sec-line" id="gallery">
+<!-- ===== 06 사진·영상 ===== -->
+<section class="section sec-white sec-line" id="gallery" aria-labelledby="catering-gallery-title">
   <div class="container">
-    <div class="section-head split"><div><div class="eyebrow"><span class="idx">06</span>Photos</div><h2 class="h-l">이렇게 차려집니다</h2></div>
-      <p class="lead">실제 출장뷔페 세팅 사진입니다. 메뉴와 그릇 구성은 코스·인원에 따라 달라지고, 뷔페 라인을 놓을 자리는 행사 배치에 맞춰 함께 정합니다.</p></div>
-    <div class="cat-gallery"><a class="cat-ph wide" href="/assets/img/catering/m/c01.jpg" data-lightbox="catering"><img src="/assets/img/catering/m/c01.webp" alt="메가스팟 출장뷔페 긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리" loading="lazy" width="1440" height="1080"><span>긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리</span></a><a class="cat-ph" href="/assets/img/catering/m/c03.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c03.webp" alt="메가스팟 출장뷔페 더운 요리 코너와 소스" loading="lazy" width="600" height="450"><span>더운 요리 코너와 소스</span></a><a class="cat-ph" href="/assets/img/catering/m/c04.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c04.webp" alt="메가스팟 출장뷔페 회·초밥 코너" loading="lazy" width="600" height="450"><span>회·초밥 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c05.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c05.webp" alt="메가스팟 출장뷔페 샐러드 코너" loading="lazy" width="600" height="450"><span>샐러드 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c06.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c06.webp" alt="메가스팟 출장뷔페 김밥·롤 플래터" loading="lazy" width="600" height="450"><span>김밥·롤 플래터</span></a><a class="cat-ph" href="/assets/img/catering/m/c02.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c02.webp" alt="메가스팟 출장뷔페 한식 요리와 접시 세팅" loading="lazy" width="600" height="450"><span>한식 요리와 접시 세팅</span></a><a class="cat-ph" href="/assets/img/catering/m/c07.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c07.webp" alt="메가스팟 출장뷔페 즉석 국수 코너" loading="lazy" width="600" height="450"><span>즉석 국수 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c08.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c08.webp" alt="메가스팟 출장뷔페 음료·과일 코너" loading="lazy" width="600" height="450"><span>음료·과일 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c09.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c09.webp" alt="메가스팟 출장뷔페 국·탕 보온 코너" loading="lazy" width="600" height="450"><span>국·탕 보온 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c10.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c10.webp" alt="메가스팟 출장뷔페 보온 냄비와 뷔페 라인" loading="lazy" width="600" height="450"><span>보온 냄비와 뷔페 라인</span></a></div>
+    <div class="section-head split"><div><div class="eyebrow"><span class="idx">06</span>Photos &amp; video</div><h2 class="h-l" id="catering-gallery-title">이렇게 차려집니다</h2></div>
+      <p class="lead">실제 출장뷔페 세팅을 사진과 영상으로 확인해 보세요. 메뉴와 그릇 구성은 코스·인원에 따라 달라지고, 뷔페 라인을 놓을 자리는 행사 배치에 맞춰 함께 정합니다.</p></div>
+    <div class="cat-gallery-media">
+      <figure class="cat-gallery-video">
+        <video controls playsinline muted preload="none" width="720" height="1280" poster="/assets/img/events/gundae-2-buffet/buffet-poster.webp" aria-labelledby="catering-gallery-video-caption">
+          <source src="/assets/img/events/gundae-2-buffet/buffet-reception.mp4" type="video/mp4">
+          <a href="/assets/img/events/gundae-2-buffet/buffet-reception.mp4">뷔페 리셉션 영상 보기</a>
+        </video>
+        <figcaption class="small muted mt-1" id="catering-gallery-video-caption">건대 2호점 뷔페 리셉션 · 무음 영상</figcaption>
+      </figure>
+      <div class="cat-gallery"><a class="cat-ph wide" href="/assets/img/catering/m/c01.jpg" data-lightbox="catering"><img src="/assets/img/catering/m/c01.webp" alt="메가스팟 출장뷔페 긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리" loading="lazy" width="1440" height="1080"><span>긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리</span></a><a class="cat-ph" href="/assets/img/catering/m/c03.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c03.webp" alt="메가스팟 출장뷔페 더운 요리 코너와 소스" loading="lazy" width="600" height="450"><span>더운 요리 코너와 소스</span></a><a class="cat-ph" href="/assets/img/catering/m/c04.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c04.webp" alt="메가스팟 출장뷔페 회·초밥 코너" loading="lazy" width="600" height="450"><span>회·초밥 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c05.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c05.webp" alt="메가스팟 출장뷔페 샐러드 코너" loading="lazy" width="600" height="450"><span>샐러드 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c06.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c06.webp" alt="메가스팟 출장뷔페 김밥·롤 플래터" loading="lazy" width="600" height="450"><span>김밥·롤 플래터</span></a><a class="cat-ph" href="/assets/img/catering/m/c02.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c02.webp" alt="메가스팟 출장뷔페 한식 요리와 접시 세팅" loading="lazy" width="600" height="450"><span>한식 요리와 접시 세팅</span></a><a class="cat-ph" href="/assets/img/catering/m/c07.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c07.webp" alt="메가스팟 출장뷔페 즉석 국수 코너" loading="lazy" width="600" height="450"><span>즉석 국수 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c08.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c08.webp" alt="메가스팟 출장뷔페 음료·과일 코너" loading="lazy" width="600" height="450"><span>음료·과일 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c09.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c09.webp" alt="메가스팟 출장뷔페 국·탕 보온 코너" loading="lazy" width="600" height="450"><span>국·탕 보온 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c10.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c10.webp" alt="메가스팟 출장뷔페 보온 냄비와 뷔페 라인" loading="lazy" width="600" height="450"><span>보온 냄비와 뷔페 라인</span></a></div>
+    </div>
   </div>
 </section>
 
