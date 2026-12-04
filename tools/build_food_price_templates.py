@@ -120,10 +120,10 @@ def build_catering():
         text(48,76,'메뉴는 계절·식재료 수급에 따라 일부 달라질 수 있습니다. 특정 메뉴 변경은 상담해 주세요.',10,'#5B6168')
         if co.get('live'):text(48,58,'즉석 코너 · '+str(co.get('liveMin',100))+'인 이상: '+co['live'],9,'#5B6168')
         end()
-    begin('바베큐 · 생맥주','실내형 완제품 바베큐 · 부가세 별도 판매가')
+    begin('바베큐 · 생맥주',CAT['bbq']['name']+' · 부가세 별도 판매가')
     for i,b in enumerate(CAT['bbq']['rows']):
         y=351-i*26;text(48,y,b['size']+' / '+b['people'],13);text(270,y,price('bbq.'+b['id'])+'원',13,'#1F53D5','B');text(468,y,'부가세 포함 '+price('bbq.'+b['id']+'.gross')+'원',12)
-    text(48,88,'생맥주 1통 (20,000cc · 약 40잔) '+price('beer')+'원',15,'#1F53D5','B');text(48,62,'생맥주는 설치·서빙과 잔·냉각기가 함께 나옵니다. 바베큐는 보온 포장 배송합니다.',10,'#5B6168');end()
+    text(48,88,'생맥주 1통 (20,000cc · 약 40잔) '+price('beer')+'원',15,'#1F53D5','B');text(48,62,'생맥주는 설치·서빙과 잔·냉각기가 함께 나옵니다. 바베큐는 행사 현장에서 통돌이로 조리합니다.',10,'#5B6168');end()
     begin('클래식 60명 견적 예시','판매가 기준 · 부가세와 출장·세팅비를 포함해 계산합니다.')
     lines=[('식사 1인 '+price('course.classic')+'원 × 60명','example.food'),('출장·세팅비','delivery'),('판매가 합계 (부가세 별도)','example.net'),('부가세 10%','example.vat'),('결제 합계','example.total')]
     for i,(label,key) in enumerate(lines):

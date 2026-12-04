@@ -25,7 +25,7 @@
       + '<div class="cc-step"><div class="cc-step-h"><span>2</span>코스</div><div class="cc-opts">' + C.courses(st.course).map(courseCard).join('')
       + '<label class="cc-opt none"><input type="radio" name="cc_course" value=""' + (!st.course ? ' checked' : '') + '><span class="cc-opt-name"><b>뷔페 없이</b><small>바베큐·생맥주·소주만 주문</small></span><span class="cc-opt-price"></span></label></div></div>'
       + '<div class="cc-step"><div class="cc-step-h"><span>3</span>바베큐 · 생맥주 · 소주 <small class="muted">(선택)</small></div>'
-      + '<div class="field-row"><div class="f"><label for="cc-bbq">바베큐 (실내형 완제품)</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
+      + '<div class="field-row"><div class="f"><label for="cc-bbq">' + esc(D.bbq.name) + '</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
       + '<div class="f"><label for="cc-beer">생맥주 (' + esc(D.beer.unit) + ')</label><select class="select" id="cc-beer" name="cc_beer">' + C.beerOptions(st.beer) + '</select></div>'
       + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div></div></div>'
       + (foodTime?'<div class="cc-step"><div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time" required>'+foodTime.options(foodTime.valid(st.meal_time)?st.meal_time:'','시작 시간 선택')+'</select></div></div>':'')

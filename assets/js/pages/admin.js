@@ -1990,7 +1990,7 @@
       ['인원이 바뀌면요?', '최종 인원은 행사 전에 한 번 더 확인드리고, 바뀐 인원으로 금액을 다시 안내드립니다. 식재료 준비가 시작된 뒤에는 인원을 줄이거나 취소할 때 비용이 생길 수 있어요.'],
       ['다과만 준비할 수도 있나요?', '네. 한입 파티 요리에 커피·음료가 나오는 '+lt.filter(function(x){ return /^party/.test(x.id); }).map(function(x){ return x.name+'(1인 '+won(x.price)+')'; }).join(', ')+'가 있고, 한식 한 상이 필요하면 '+lt.filter(function(x){ return x.id==='galbi'; }).map(function(x){ return x.name+'(1인 '+won(x.price)+')'; }).join('')+'도 있습니다. 모두 부가세 별도이고 인원과 일정에 따라 가능 여부를 확인해 드려요.'],
       ['행사 소품도 되나요?', '테이프 커팅 세트, 케이크 커팅 세트(3단 케이크·샴페인), 얼음조각, 칵테일바, 접수대·방명록, 현수막도 행사에 맞춰 함께 준비할 수 있습니다. 비용은 행사 내용을 듣고 따로 안내드릴게요.'],
-      ['바베큐·생맥주도 되나요?', '네. 바베큐는 실내형 완제품으로 반두(20~25명)부터 110kg까지, 생맥주는 1통(20,000cc, 약 40잔) '+won(CD.beer.price)+' 단위로 주문할 수 있습니다(부가세 별도). 생맥주는 설치·서빙과 잔, 냉각기가 함께 나옵니다.'],
+      ['바베큐·생맥주도 되나요?', '네. 바베큐는 현장에서 통돌이로 조리하며, 반두(20~25명)부터 110kg까지, 생맥주는 1통(20,000cc, 약 40잔) '+won(CD.beer.price)+' 단위로 주문할 수 있습니다(부가세 별도). 생맥주는 설치·서빙과 잔, 냉각기가 함께 나옵니다.'],
       ['결제는 어떻게 하나요?', '대관료와 출장뷔페 금액을 항목별로 나눈 견적을 보내드리고, 안내드린 방법으로 결제해 주시면 주문이 확정됩니다. 세금계산서가 필요하면 사업자 정보를 알려 주세요.']
     ];
   }
@@ -2141,7 +2141,7 @@
       if(CT.status!=='cancelled') CT_GUIDE.forEach(function(line){L.push('· '+line);});
     }
     if(c&&c.tierPeople) L.push('· 코스 기준: '+c.tierPeople+'인 메뉴 · 실제 제공 '+r.billPeople+'명');
-    if(r.bbq) L.push('· 바베큐: '+r.bbq.size+' (실내형 완제품)');
+    if(r.bbq) L.push('· '+CD.bbq.name+': '+r.bbq.size);
     if(r.beer) L.push('· 생맥주: '+r.beer+'통');
     if(r.soju) L.push('· 소주: '+r.soju+'병');
     var deliveryLine=v&&v.lines.find(function(x){return x.key==='delivery';});L.push('· 출장비: '+(deliveryLine&&deliveryLine.vendor!==null?won(deliveryLine.vendor):'공급가 미입력'));
