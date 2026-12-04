@@ -50,6 +50,7 @@ NAVY_LINEN_PHOTOS = [
     (2, '네이비 세팅 측면 시안', '낮의 자연광이 들어오는 홀 측면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
 ]
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
+BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
 DINNER_PHOTOS = [
     (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
@@ -160,6 +161,27 @@ def navy_linen_gallery():
         f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (1, 2),
     )
 
+
+
+def buffet_reception_gallery():
+    asset_dir = BUFFET_RECEPTION_ASSET_DIR
+    photos = [(1, '창가 뷔페와 연회 좌석', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석')]
+    preview, _ = event_photo_grid(asset_dir, photos, (1,))
+    return f'''<!-- BUFFET_RECEPTION_GALLERY_START -->
+<section class="venue-event-album" id="buffet-reception-gallery" aria-labelledby="buffet-reception-title" data-event-gallery data-event-caption="메가스팟 건대 2호 · 뷔페 리셉션">
+  <header class="venue-event-album-head">
+    <h3 class="h-m" id="buffet-reception-title">뷔페 리셉션</h3>
+    <p class="small muted">행사 현장 · 사진 1장 · 무음 영상 1편</p>
+  </header>
+  <div class="venue-event-media">
+    {preview}
+    <video controls playsinline muted preload="none" width="720" height="1280" poster="{asset_dir}/buffet-poster.webp" aria-label="건대 2호점 뷔페 리셉션 현장 영상">
+      <source src="{asset_dir}/buffet-reception.mp4" type="video/mp4">
+      <a href="{asset_dir}/buffet-reception.mp4">뷔페 리셉션 영상 보기</a>
+    </video>
+  </div>
+</section>
+<!-- BUFFET_RECEPTION_GALLERY_END -->'''
 
 
 def home_second_gallery():
@@ -325,6 +347,12 @@ def build_second_venue():
     else:
         marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
         page = page.replace(marker, marker + '\n\n' + navy_linen_gallery(), 1)
+    if '<!-- BUFFET_RECEPTION_GALLERY_START -->' in page:
+        page = re.sub(r'<!-- BUFFET_RECEPTION_GALLERY_START -->.*?<!-- BUFFET_RECEPTION_GALLERY_END -->',
+                      lambda _: buffet_reception_gallery(), page, flags=re.S)
+    else:
+        marker = '<!-- FAN_MEETING_GALLERY_START -->'
+        page = page.replace(marker, buffet_reception_gallery() + '\n\n' + marker, 1)
     if '/assets/css/event-gallery.css?' not in page:
         page = page.replace('</head>', CSS_LINK + '\n</head>')
     if '/assets/js/event-gallery.js?' not in page:
