@@ -7,8 +7,10 @@
 //  · 주최 측 담당자 이름·전화번호·입금 계좌, 참석자 실명은 넣지 않습니다 (tests/events.test.mjs 가 확인합니다).
 //  · 인물 얼굴이 크게 나온 사진은 쓰지 않습니다. 참석자 얼굴은 가림 처리한 사진만 씁니다.
 //  · story 가 있는 행사는 /events/<slug>/ 행사 기록 화면이 함께 만들어집니다.
+//  · 행사마다 적은 sources(주최 측 안내·보도·후기)는 이벤트 화면의 '소식·후기' 구간(#news)에도 모여 나옵니다.
+//    행사 카드가 없는 소식은 아래 NEWS 에 따로 적습니다. 직접 열어 확인하지 못한 글은 넣지 않습니다.
 
-export const ASOF = '2026-12-03';
+export const ASOF = '2026-12-05';
 
 export const VENUES = {
   g1: { space: 'megaspot-gundae', label: '건대 1호점', path: '/spaces/megaspot-gundae/', anchor: 'gundae-1' },
@@ -31,8 +33,8 @@ export const TYPES = {
 export const HUB = {
   title: '메가스팟 이벤트 | 건대 1호·2호점 행사 소식·레퍼런스',
   og: '메가스팟 이벤트 — 건대 1호·2호점에서 열리는 행사',
-  desc: '메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사를 호점별로 모았습니다. 팬미팅, 네트워킹 디너, 뷰잉파티, 해커톤, 학과 행사의 일정과 공간 구성, 현장 사진, 주최 측 안내를 확인해 보세요.',
-  keywords: '메가스팟 이벤트, 메가스팟 행사, 메가스팟 건대 행사, 메가스팟 건대 1호, 메가스팟 건대 2호, 건대 팬미팅 장소, 건대 행사장, 건대 대관 레퍼런스',
+  desc: '메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사를 호점별로 모았습니다. 팬미팅, 네트워킹 디너, 뷰잉파티, 해커톤, 학과 행사의 일정과 공간 구성, 현장 사진, 주최 측 공지·보도·후기를 확인해 보세요.',
+  keywords: '메가스팟 이벤트, 메가스팟 행사, 메가스팟 소식, 메가스팟 후기, 메가스팟 건대 행사, 메가스팟 건대 1호, 메가스팟 건대 2호, 건대 팬미팅 장소, 건대 행사장, 건대 대관 레퍼런스',
   h1: '메가스팟에서<br><em>열린 행사, 열릴 행사</em>',
   lead: '팬미팅과 네트워킹 디너, e스포츠 뷰잉파티, 해커톤, 학과 행사까지. 건대 1호점과 2호점에서 열렸거나 곧 열릴 행사를 호점별로 모았습니다. 어떤 행사가 어떤 구성으로 열렸는지 보고 우리 행사 준비에 참고해 보세요.',
   faq: [
@@ -52,6 +54,18 @@ export const SAME_DAY = [
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
 const PHARMS_NIGHT_POST = `${IG}/p/Dfw2vfjPfQD/`;
+
+// 소식·후기 구간(#news)의 묶음 — sources 의 kind 를 세 갈래로 나눕니다
+export const NEWS_GROUPS = {
+  review: { label: '행사 후기', kinds: ['참석자 후기', '주최 측 후기', '연사 후기'], note: '행사를 마친 뒤 참석자와 주최 측, 연사가 남긴 글입니다.' },
+  press: { label: '언론 보도', kinds: ['보도'], note: '메가스팟에서 열렸거나 열릴 행사를 다룬 기사입니다.' },
+  notice: { label: '주최 측 공지', kinds: ['주최 측 안내', '행사 안내'], note: '메가스팟을 대관한 주최 측이 올린 모집·일정 안내입니다.' },
+};
+
+// 행사 카드가 없는 소식 — order 는 목록에서 놓일 자리를 정하는 날짜이고 화면에는 나오지 않습니다
+export const NEWS = [
+  { kind: '주최 측 안내', label: '12월 파티 & 클래스 일정 안내', where: 'Instagram · 뽕그루브', about: '뽕그루브 건대 연말 파티', order: '2026-12-03', url: `${IG}/p/Dgb-W0DEsEK/` },
+];
 
 export const INSTAGRAM_GALLERY = [
   { title: '2026 약대협 결산총회: 팜즈나잇', source: '대한약학대학학생협회', image: 'kpsa-pharms-night', url: PHARMS_NIGHT_POST },
@@ -80,6 +94,7 @@ export const EVENTS = [
       { kind: '참석자 후기', label: '간식과 팬서비스에 오히려 대접을 받았다는 후기', where: 'X · Kelly', date: '2026-11-28', url: `${X}/Kelly_Minhyuk/status/2126656694348546198` },
       { kind: '참석자 후기', label: '“친구의 홈파티에 초대받은 느낌”이었다는 후기', where: 'X · Kelly', date: '2026-11-29', url: `${X}/Kelly_Minhyuk/status/2126778903700410537` },
       { kind: '참석자 후기', label: '따뜻한 공간을 마련해 줘서 고맙다는 인사', where: 'X · Tweety', date: '2026-11-28', url: `${X}/tweety_R_/status/2126668868458615146` },
+      { kind: '참석자 후기', label: '팬미팅 현장을 담은 참석자 릴스', where: 'Instagram · 참석자', url: `${IG}/reel/DgSfn03udr-/` },
     ],
     story: {
       title: '라키(ROCKY) 솔로 데뷔 3주년 팬미팅 | 메가스팟 건대 2호점',
@@ -197,17 +212,19 @@ export const EVENTS = [
     facts: [['구성', '초청 강연 · 회원 교류'], ['참가', '회원 모임']],
     venueNote: '주최 측 안내의 장소 표기는 ‘메가스팟 건대’입니다.',
     sources: [
+      { kind: '주최 측 안내', label: '11월 모임 초청 강연 안내', where: 'Instagram · APEX', url: `${IG}/p/DfTQ3euk7Xx/` },
       { kind: '연사 후기', label: '강연을 마친 연사의 후기', where: 'Instagram · 컬처플레이', date: '2026-11-21', url: `${IG}/reel/DgB8RxiPP39/` },
     ],
   },
   {
     slug: 'hanyang-che-night-2026', venue: 'g2', type: 'campus',
     date: '2026-12-04', start: '15:00', end: '21:00', timeText: '15:00–21:00',
-    title: '한양대학교 화학공학과 「2026 화공인의 밤」', host: '한양대학교 화학공학과 학생회',
-    summary: '교수진과 선후배가 한자리에 모이는 학과 송년 행사입니다. 사전 질문에 답하는 토크 콘서트와 레크리에이션, 식사가 이어집니다.',
-    facts: [['구성', '토크 콘서트 · 레크리에이션 · 식사'], ['참가', '학과 구성원 대상']],
+    title: '한양대학교 화학공학과 「2026 화공인의 밤: ENDING CREDIT」', host: '한양대학교 화학공학과 학생회',
+    summary: '교수진과 선후배가 한자리에 모이는 학과 송년 행사입니다. 사전 질문에 답하는 토크 콘서트와 레크리에이션, 식사로 구성했습니다.',
+    facts: [['구성', '토크 콘서트 · 레크리에이션 · 식사'], ['참가', '학과 구성원 대상 · 사전 신청']],
     sources: [
       { kind: '주최 측 안내', label: '행사 소개', where: 'Instagram · 한양대학교 화학공학과 학생회', url: `${IG}/p/DgWr0-WIyL2/` },
+      { kind: '주최 측 안내', label: '참가 신청 안내', where: 'Instagram · 한양대학교 화학공학과 학생회', url: `${IG}/p/DfyqxpQI_7t/` },
     ],
   },
   {
@@ -215,10 +232,11 @@ export const EVENTS = [
     date: '2026-12-12', start: '10:00', timeText: '10:00부터 대회 종료 시까지',
     title: 'Shadowverse World Grand Prix 2026 Grand Finals 한국 뷰잉파티', host: '사이게임스(Cygames)',
     summary: '일본 요코하마에서 열리는 섀도우버스 세계 대회 결승을 국내 이용자들이 함께 보는 단체 관람 행사입니다. 식사와 다과, 미니 이벤트와 럭키 드로우가 함께 열립니다.',
-    facts: [['구성', '대형 스크린 단체 관람 · 식사·다과 · 미니 이벤트·럭키 드로우'], ['참가', '사전 신청(12월 6일 마감) 뒤 선정']],
+    facts: [['구성', '대형 스크린 단체 관람 · 식사·다과 · 미니 이벤트·럭키 드로우'], ['참가', '사전 신청(12월 6일 마감) 뒤 선정 · 12월 7일 개별 안내']],
     sources: [
       { kind: '주최 측 안내', label: '뷰잉파티 초대 공지', where: 'Instagram · Cygames Korea', url: `${IG}/p/DgMhMDKh6aT/` },
       { kind: '보도', label: 'WGP 2026 결승 한국서 응원한다', where: '플레이포럼', date: '2026-11-30', url: 'https://www.playforum.net/news/articleView.html?idxno=635971' },
+      { kind: '보도', label: '섀도우버스 한국 뷰잉파티 개최', where: '뉴스탭', date: '2026-12-01', url: 'https://www.newstap.co.kr/news/articleView.html?idxno=338694' },
       { kind: '보도', label: '세계 대회 국내 단체 관람 행사 마련', where: '경향게임스', url: 'https://www.khgames.co.kr/news/articleView.html?idxno=310859' },
       { kind: '보도', label: '뷰잉파티 참가자 모집', where: '게임포커스', url: 'https://gamefocus.co.kr/detail.php?number=180868' },
     ],
@@ -230,6 +248,7 @@ export const EVENTS = [
     summary: '참여 기업의 실제 데이터와 과제로 하루 동안 해법을 만들어 발표하는 해커톤입니다. 오전 질의와 오후 기업별 발표를 거쳐 메인 홀에서 결선을 엽니다.',
     facts: [['규모', '개인 참가 100명 선발'], ['구성', '기업별 발표 · 메인 홀 결선 · 점심 제공']],
     sources: [
+      { kind: '주최 측 안내', label: '참가 모집 글 — 일정과 진행 방식', where: '요즘IT', date: '2026-11-16', url: 'https://yozm.wishket.com/magazine/detail/4044/' },
       { kind: '행사 안내', label: 'ForwardThon 2026 행사 정보', where: '데브이벤트', url: 'https://devevent.app/event/detail/3609' },
     ],
   },
@@ -238,9 +257,20 @@ export const EVENTS = [
     date: '2026-12-14', start: '19:00', end: '21:00', timeText: '19:00–21:00',
     title: '광진구1인가구지원센터 「미리크리스마스」', host: '광진구1인가구지원센터',
     summary: '여러 세대의 1인가구가 함께 모여 어울리는 센터의 연말 특별 프로그램입니다. 드레스 코드가 있는 크리스마스 파티로 진행됩니다.',
-    facts: [['규모', '센터 등록 회원 100명 (청년 50 · 중장년 50)'], ['참가', '센터 앱 사전 신청(12월 6일 마감) 뒤 선정']],
+    facts: [['규모', '센터 등록 회원 100명 (청년 50 · 중장년 50)'], ['구성', '드레스 코드 ‘반짝반짝’ · 베스트 드레서 시상'], ['참가', '센터 앱 사전 신청(12월 6일 마감) 뒤 선정']],
     sources: [
       { kind: '주최 측 안내', label: '참여자 모집 안내', where: 'Instagram · 광진구1인가구지원센터', url: `${IG}/p/DgOiygdifsQ/` },
+    ],
+  },
+  {
+    slug: 'gsis-winter-gala-2026', venue: 'g1', type: 'campus',
+    date: '2026-12-18', start: '18:00', end: '23:00', timeText: '18:00–23:00',
+    title: '연세대학교 국제학대학원 「GSIS Winter Gala」', host: '연세대학교 국제학대학원(GSIS) 학생회',
+    summary: '연세대학교 국제학대학원 학생회가 여는 겨울 갈라입니다. ‘A Night in Hollywood’를 주제로 금요일 저녁 다섯 시간 동안 진행됩니다.',
+    facts: [['주제', 'A Night in Hollywood'], ['참가', '주최 측 안내에서 확인']],
+    venueNote: '주최 측 안내의 장소 표기는 ‘Konkuk Univ Megaspot’입니다.',
+    sources: [
+      { kind: '주최 측 안내', label: 'GSIS Winter Gala 안내', where: 'Instagram · Yonsei GSIS Student Association', url: `${IG}/p/DgMFuicTawv/` },
     ],
   },
   {

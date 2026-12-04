@@ -5,9 +5,9 @@
 //   node tools/events/build.mjs --check   → 저장된 파일이 최신인지 확인만 합니다 (다르면 종료 코드 1 · 테스트용)
 //
 // 만드는 것
-//  · events/index.html                    호점별 행사 소식 (다가오는 행사 · 지난 행사 · 유형 · 자주 묻는 질문)
+//  · events/index.html                    호점별 행사 소식 (다가오는 행사 · 지난 행사 · 소식·후기 · 유형 · 자주 묻는 질문)
 //  · events/<slug>/index.html             story 가 있는 행사의 기록 화면
-//  · index.html                           첫 화면의 '메가스팟 이벤트' 띠      (<!-- events:home:start --> … end)
+//  · index.html                           첫 화면의 '메가스팟 이벤트' 띠      (<!-- events:home:start --> … end · 행사 목록 + 후기·보도)
 //  · spaces/megaspot-gundae(-2)/…         공간 상세의 '이 공간에서 열리는 행사' (<!-- events:venue:start --> … end)
 //  · sitemap.xml · rss.xml · llms.txt     이벤트 구간
 // 내용은 events.mjs 한 곳에 있습니다. 머리말·꼬리말은 about/index.html 에서 가져오므로
@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-import { ASOF, VENUES, TYPES, HUB, SAME_DAY, EVENTS, INSTAGRAM_GALLERY } from './events.mjs';
+import { ASOF, VENUES, TYPES, HUB, SAME_DAY, EVENTS, INSTAGRAM_GALLERY, NEWS_GROUPS, NEWS } from './events.mjs';
 import { PLACE, POSTAL_ADDRESS, VENUE_NAME } from '../../functions/api/_site_info.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -68,6 +68,13 @@ function validate() {
       for (const [href] of e.story.related || []) if (!has(href + 'index.html')) throw new Error(e.slug + ': 없는 화면 ' + href);
     }
   }
+  const kinds = Object.values(NEWS_GROUPS).flatMap(g => g.kinds), urls = new Set();
+  for (const n of [...EVENTS.flatMap(e => e.sources), ...NEWS]) {
+    if (!kinds.includes(n.kind)) throw new Error('소식 묶음(NEWS_GROUPS)에 없는 종류: ' + n.kind + ' — ' + n.url);
+    if (urls.has(n.url)) throw new Error('같은 주소가 두 번 들어 있습니다: ' + n.url); urls.add(n.url);
+    if (n.date && !/^\d{4}-\d\d-\d\d$/.test(n.date)) throw new Error('게시일 형식: ' + n.url);
+  }
+  for (const n of NEWS) if (!/^https:\/\//.test(n.url) || !/^\d{4}-\d\d-\d\d$/.test(n.order || '') || !n.about) throw new Error('NEWS 항목에는 url · order · about 이 있어야 합니다: ' + n.label);
   for (const t of Object.values(TYPES)) if (!has(t.link + 'index.html')) throw new Error('없는 화면 ' + t.link);
   for (const [, slugs] of SAME_DAY) for (const s of slugs) if (!bySlug[s]) throw new Error('같은 날 묶음에 없는 행사: ' + s);
   if (text(HUB.title).length > 60 || HUB.desc.length > 160) throw new Error('이벤트 화면 제목·설명 길이');
@@ -78,6 +85,36 @@ const sorted = () => {
   return { up, past };
 };
 const eventUrl = e => e.story ? `/events/${e.slug}/` : `/events/#e-${e.slug}`;
+
+// ---------- 소식·후기 ----------
+// 행사마다 적은 출처와 NEWS 를 한 목록으로 모읍니다. 후기·보도는 게시일(없으면 행사일), 공지는 행사일이 늦은 것부터 놓습니다.
+const groupOf = kind => Object.keys(NEWS_GROUPS).find(g => NEWS_GROUPS[g].kinds.includes(kind));
+function newsAll() {
+  const list = [...EVENTS.flatMap(e => e.sources.map(s => ({ ...s, event: e }))), ...NEWS.map(n => ({ ...n, event: null }))];
+  return list.map((n, i) => { const group = groupOf(n.kind); return { ...n, group, i, order: n.event ? (group === 'notice' ? n.event.date : n.date || n.event.date) : n.order }; })
+    .sort((a, b) => b.order.localeCompare(a.order) || a.i - b.i);
+}
+function newsRow(n) {
+  const e = n.event, about = e ? `${VENUES[e.venue].label} · ${e.title}` : n.about;
+  return `<li><a href="${esc(n.url)}" target="_blank" rel="noopener"><span class="k">${esc(n.kind)}</span><span class="l">${esc(n.label)}</span><span class="w">${esc(n.where)}${n.date ? ' · ' + dotDate(n.date) : ''}</span><span class="e">${esc(about)}</span><span class="x" aria-hidden="true">↗</span></a></li>`;
+}
+function pickDiverse(list, n) {   // 한 행사·한 종류에 몰리지 않게 고릅니다
+  const out = [], pass = key => { const seen = new Set(out.map(key)); for (const x of list) { if (out.length >= n) return; if (out.includes(x) || seen.has(key(x))) continue; seen.add(key(x)); out.push(x); } };
+  const who = x => x.event ? x.event.slug : x.url;
+  pass(who); pass(x => who(x) + '|' + x.kind); pass(x => x.url);
+  return out.sort((a, b) => list.indexOf(a) - list.indexOf(b));
+}
+function newsStrip(list, title) {   // 첫 화면 띠 · 공간 상세 구역에 넣는 후기·보도 몇 건
+  const pick = pickDiverse(list.filter(n => n.group !== 'notice'), 4);
+  if (!pick.length) return '';
+  return `
+      <div class="ev-band-news">
+        <div class="ev-band-news-head"><h3 class="h-s">${title}</h3><a class="read-more" href="/events/#news">소식·후기 ${list.length}건 모두 보기 →</a></div>
+        <ul class="ev-src news two">
+          ${pick.map(newsRow).join('\n          ')}
+        </ul>
+      </div>`;
+}
 
 // ---------- 공통 틀 ----------
 function spaces() {
@@ -220,6 +257,21 @@ function renderHub(S) {
           <div class="row"><a class="btn btn-primary btn-sm" href="${v.path}">${v.label} 보기</a><a class="btn btn-light btn-sm" href="${v.path}#estimate">날짜·견적 확인</a><a class="btn btn-light btn-sm" href="#${v.anchor}" data-ev-jump="${k}">${v.label} 행사 ${n(k)}건</a></div>
         </div>
       </article>`; };
+  const news = newsAll();
+  const newsGroup = (g, max) => { const G = NEWS_GROUPS[g], list = news.filter(x => x.group === g), rest = list.slice(max);
+    return `<div class="ev-news-group" id="news-${g}">
+          <h3>${esc(G.label)} <small>${list.length}건</small></h3>
+          <p>${esc(G.note)}</p>
+          <ul class="ev-src news">
+            ${list.slice(0, max).map(newsRow).join('\n            ')}
+          </ul>${rest.length ? `
+          <details class="ev-news-more">
+            <summary>${esc(G.label)} ${rest.length}건 더 보기</summary>
+            <ul class="ev-src news">
+            ${rest.map(newsRow).join('\n            ')}
+            </ul>
+          </details>` : ''}
+        </div>`; };
   const gallery = INSTAGRAM_GALLERY.map(({ title, source, image, photo, url }) => {
     const { src } = pic({ src: photo || `/assets/img/events/instagram/${image}.webp` });
     return `<li><a class="ev-instagram-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
@@ -241,6 +293,7 @@ function renderHub(S) {
           <li><b data-ev-count="upcoming">${up.length}</b>다가오는 행사</li>
           <li><b data-ev-count="past">${past.length}</b>지난 행사</li>
           <li><b>${usedTypes.length}</b>행사 유형</li>
+          <li><a href="#news"><b>${news.length}</b>소식·후기</a></li>
         </ul>
         <div class="ev-hero-cta">
           <a class="btn btn-primary" href="/#date-first">날짜·견적 확인</a>
@@ -286,6 +339,22 @@ function renderHub(S) {
 </section>
 </div>
 
+<section class="section sec-line" id="news" aria-labelledby="ev-news-title">
+  <div class="container">
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">03</span>News &amp; reviews</div><h2 class="h-l mt-1" id="ev-news-title">온라인에 올라온 소식·후기</h2></div><p>행사 후기와 언론 보도, 주최 측 공지를 원문으로 연결했습니다. 누르면 해당 게시물이 새 창에서 열립니다.</p></div>
+    <div class="ev-news">
+      <div class="ev-news-col">
+        ${newsGroup('review', 8)}
+        ${newsGroup('press', 8)}
+      </div>
+      <div class="ev-news-col">
+        ${newsGroup('notice', 8)}
+      </div>
+    </div>
+    <p class="ev-asof">게시물의 내용과 사진은 각 작성자의 것입니다. 게시일은 확인한 것만 적었습니다.</p>
+  </div>
+</section>
+
 <section class="section sec-white sec-line" id="instagram" aria-labelledby="ev-instagram-title">
   <div class="container">
     <div class="ev-sec-head">
@@ -300,7 +369,7 @@ function renderHub(S) {
 
 <section class="section sec-line" id="same-day" aria-labelledby="ev-same-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">03</span>Two halls</div><h2 class="h-l mt-1" id="ev-same-title">같은 날, 두 홀에서 따로</h2></div><p>1호점과 2호점은 같은 층의 서로 다른 호실입니다. 예약도 홀도 따로여서, 같은 날 서로 다른 행사가 각자 일정대로 열립니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">04</span>Two halls</div><h2 class="h-l mt-1" id="ev-same-title">같은 날, 두 홀에서 따로</h2></div><p>1호점과 2호점은 같은 층의 서로 다른 호실입니다. 예약도 홀도 따로여서, 같은 날 서로 다른 행사가 각자 일정대로 열립니다.</p></div>
     <div class="ev-days">
       ${same}
     </div>
@@ -309,7 +378,7 @@ function renderHub(S) {
 
 <section class="section sec-white sec-line" id="types" aria-labelledby="ev-types-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">04</span>Formats</div><h2 class="h-l mt-1" id="ev-types-title">이런 행사가 열립니다</h2></div><p>비슷한 행사를 준비하고 있다면 유형별 공간 안내에서 배치와 준비할 것을 함께 확인해 보세요.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>Formats</div><h2 class="h-l mt-1" id="ev-types-title">이런 행사가 열립니다</h2></div><p>비슷한 행사를 준비하고 있다면 유형별 공간 안내에서 배치와 준비할 것을 함께 확인해 보세요.</p></div>
     <ul class="ev-types">
       ${types}
     </ul>
@@ -318,7 +387,7 @@ function renderHub(S) {
 
 <section class="section sec-line" id="venues" aria-labelledby="ev-venues-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>Venues</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">06</span>Venues</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
     <div class="ev-venues">
       ${venueCard('g1', {
         src: `/assets/img/views/m/${SP[VENUES.g1.space].cover}.webp`,
@@ -334,7 +403,7 @@ function renderHub(S) {
 
 <section class="section sec-white sec-line" id="faq" aria-labelledby="ev-faq-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">06</span>FAQ</div><h2 class="h-l mt-1" id="ev-faq-title">자주 묻는 질문</h2></div></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">07</span>FAQ</div><h2 class="h-l mt-1" id="ev-faq-title">자주 묻는 질문</h2></div></div>
     <div class="ev-faq">
       ${HUB.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n      ')}
     </div>
@@ -478,7 +547,7 @@ function homeBlock() {
       </div>
       <a class="btn btn-light" href="/events/">메가스팟 이벤트 모두 보기 <span class="arrow">→</span></a>
     </div>
-      ${lists(EVENTS, true, 4, 4)}
+      ${lists(EVENTS, true, 4, 4)}${newsStrip(newsAll(), '온라인에 올라온 후기·보도')}
   </div>
 </section>`;
 }
@@ -494,7 +563,7 @@ function venueBlock(k) {
       </div>
       <a class="btn btn-light" href="/events/#${v.anchor}">${v.label} 행사 모두 보기 <span class="arrow">→</span></a>
     </div>
-      ${lists(list, false, 4, 4)}
+      ${lists(list, false, 4, 4)}${newsStrip(newsAll().filter(n => n.event && n.event.venue === k), `${v.label} 행사의 후기·보도`)}
   </div>
 </section>`;
 }
@@ -529,11 +598,12 @@ function feeds() {
   const items = pages.map(p => `  <item>\n   <title>${esc(p.title)}</title>\n   <link>${SITE}${p.path}</link>\n   <guid isPermaLink="true">${SITE}${p.path}</guid>\n   <description>${esc(p.desc)}</description>\n   <pubDate>${rfc822(ASOF)}</pubDate>\n  </item>`).join('\n');
   let rss = feedBlock(read('rss.xml'), items, '</channel>', '  ');
   rss = rss.replace(/<lastBuildDate>([^<]*)<\/lastBuildDate>/, (m, d) => new Date(d).getTime() >= new Date(ASOF + 'T09:00:00+09:00').getTime() ? m : `<lastBuildDate>${rfc822(ASOF)}</lastBuildDate>`);
-  const { up, past } = sorted(), line = e => `- ${e.date} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host})`;
+  const { up, past } = sorted(), news = newsAll(), line = e => `- ${e.date} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host})`;
   const llmsBody = `## 메가스팟 이벤트 (행사 소식)
 
 - [메가스팟 이벤트](${SITE}/events/): 메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사 소식과 레퍼런스. 호점별로 골라 볼 수 있고, 참가 신청은 각 행사의 주최 측에서 받습니다
 ${stories.map(e => `- [${e.title} 행사 기록](${SITE}/events/${e.slug}/): ${dateLong(e)} 메가스팟 ${VENUES[e.venue].label}. 당일 흐름, 공간 구성, 현장 사진, 주최 측 안내`).join('\n')}
+- [소식·후기](${SITE}/events/#news): ${Object.entries(NEWS_GROUPS).map(([g, G]) => `${G.label} ${news.filter(n => n.group === g).length}건`).join(' · ')}을 원문 링크로 정리
 - 다가오는 행사 (${ASOF} 기준)
 ${up.map(e => '  ' + line(e)).join('\n') || '  - 공개된 예정 행사 없음'}
 - 지난 행사

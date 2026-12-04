@@ -2,13 +2,14 @@
 //  · tools/events/build.mjs 결과물이 저장소와 같다 (이벤트 화면 · 행사 기록 · 첫 화면 띠 · 공간 상세 구역 · sitemap · rss · llms.txt)
 //  · 행사마다 호점·유형·날짜·확인한 출처가 있고, 화면의 구조화 데이터가 목록과 같다
 //  · 주최 측 담당자 연락처·입금 계좌 같은 정보가 화면에 들어가지 않는다
+//  · 소식·후기(#news): 행사마다 적은 출처와 NEWS 가 후기·보도·공지 세 묶음으로 빠짐없이 나온다 (2026-12-05)
 //  · 머리말·전체 메뉴·꼬리말·첫 화면·공간 상세에서 이벤트 화면으로 이어진다
 //   node --test tests/events.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { buildAll } from '../tools/events/build.mjs';
-import { EVENTS, VENUES, TYPES, HUB, ASOF, SAME_DAY } from '../tools/events/events.mjs';
+import { EVENTS, VENUES, TYPES, HUB, ASOF, SAME_DAY, NEWS, NEWS_GROUPS } from '../tools/events/events.mjs';
 import { POSTAL_ADDRESS } from '../functions/api/_site_info.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -74,6 +75,32 @@ test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파�
     assert.equal(ev.name, e.title); assert.equal(ev.organizer.name, e.host); assert.deepEqual(ev.location.address, POSTAL_ADDRESS);
     assert.ok(g.find(x => x['@type'] === 'BreadcrumbList').itemListElement.length === 3);
   }
+});
+
+test('소식·후기: 출처가 세 묶음으로 빠짐없이 나오고 첫 화면·공간 상세에도 후기·보도가 이어진다', () => {
+  const s = read('events/index.html'), block = s.split('<section class="section sec-line" id="news"')[1].split('</section>')[0];
+  const all = [...EVENTS.flatMap(e => e.sources), ...NEWS], kinds = Object.values(NEWS_GROUPS).flatMap(g => g.kinds);
+  const link = u => `href="${u.replace(/&/g, '&amp;')}" target="_blank" rel="noopener"`;
+  assert.equal(new Set(all.map(n => n.url)).size, all.length, '같은 주소가 두 번 들어 있습니다');
+  for (const n of all) { assert.ok(kinds.includes(n.kind), '묶음에 없는 종류: ' + n.kind); assert.ok(block.includes(link(n.url)), n.url); }
+  for (const n of NEWS) assert.ok(/^https:\/\//.test(n.url) && n.label && n.where && n.about && /^\d{4}-\d\d-\d\d$/.test(n.order), n.label);
+  assert.equal((block.match(/<li>/g) || []).length, all.length, '소식 줄 수');
+  for (const [g, G] of Object.entries(NEWS_GROUPS)) {
+    const n = all.filter(x => G.kinds.includes(x.kind)).length;
+    assert.ok(n >= 1, G.label); assert.ok(block.includes(`id="news-${g}"`) && block.includes(`<h3>${G.label} <small>${n}건</small></h3>`), G.label + ' 묶음');
+  }
+  assert.ok(s.includes(`<a href="#news"><b>${all.length}</b>소식·후기</a>`), '맨 위 숫자');
+  const strip = html => html.split('class="ev-band-news"')[1].split('</section>')[0];
+  const home = strip(read('index.html').split('<!-- events:home:start')[1].split('<!-- events:home:end -->')[0]);
+  assert.ok(home.includes('href="/events/#news"') && home.includes(`소식·후기 ${all.length}건 모두 보기`));
+  assert.ok((home.match(/<li>/g) || []).length >= 2);
+  for (const [k, v] of Object.entries(VENUES)) {
+    const band = strip(read(v.path.slice(1) + 'index.html').split('<!-- events:venue:start')[1].split('<!-- events:venue:end -->')[0]);
+    const mine = new Set(EVENTS.filter(e => e.venue === k).flatMap(e => e.sources.map(x => x.url.replace(/&/g, '&amp;'))));
+    const shown = [...band.matchAll(/<li><a href="([^"]+)"/g)].map(m => m[1]);
+    assert.ok(shown.length >= 1, v.label + ' 후기·보도'); for (const u of shown) assert.ok(mine.has(u), v.label + ' 의 행사가 아닌 소식: ' + u);
+  }
+  assert.match(read('llms.txt'), /\[소식·후기\]\(https:\/\/megaspot\.kr\/events\/#news\)/);
 });
 
 test('주최 측 연락처·계좌·금액은 화면에 넣지 않는다', () => {
