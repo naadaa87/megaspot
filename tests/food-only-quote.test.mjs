@@ -5,6 +5,7 @@ import { quoteUi } from './helpers/admin-quote-fixture.mjs';
 import { cateringAdmin } from '../functions/api/_catering.js';
 import { cocktailAdmin } from '../functions/api/_food_services.js';
 import { receptionAdmin } from '../functions/api/_reception.js';
+import Overview from '../assets/js/inquiry-overview.js';
 
 const reception = receptionAdmin({ course: 'cf-manual', unit_price: 20000, people: 45, format: 'table' });
 const selections = {
@@ -70,6 +71,29 @@ test('save and reopen external food-only estimates individually and together, wi
   const after = await f.api('inquiries/MS-TEST');
   assert.deepEqual(after.item, existing.item);
   assert.deepEqual(after.bookings, existing.bookings);
+});
+
+test('copies only the saved buffet line items, billed people, tax and total from a multi-service quote', async t => {
+  const f=fixture(); t.after(() => f.db.close());
+  const buffet=cateringAdmin({course:'classic',people:35,bbq:'kg50',beer:2,fee:100000,note:'공급업체 내부 메모'});
+  const extras=[{kind:'catering',catering:buffet,amount:buffet.total},rows[1],rows[2]];
+  await f.api('quotes','POST',{event_date:DAY,total:extras.reduce((sum,row)=>sum+row.amount,0),data:{input:{foodOnly:true},extras,validUntil:DAY}});
+  const saved=(await f.api('quotes')).items[0], reopened=quoteUi();
+  await reopened.ctx.loadSavedQuote(saved,null);
+  reopened.ctx.calc();
+  const row=reopened.ctx.R.extras.find(row=>row.kind==='catering');
+  const text=Overview.buffetQuoteText({...row.catering,amount:row.amount});
+  const won=reopened.ctx.won;
+  const byKind=Object.fromEntries(buffet.lines.map(line=>[line.key,line.amount]));
+  for(const line of ['35명 · 계산 인원 40명',
+    '1인당 '+won(byKind.course/40)+' × 40명 = '+won(byKind.course),
+    '생맥주 · 1통당 '+won(byKind.beer/2)+' × 2통 = '+won(byKind.beer),
+    '통돌이 바비큐 50kg '+won(byKind.bbq),'출장·세팅비 '+won(byKind.delivery),
+    '공급가액 '+won(buffet.supply),'부가세 '+won(buffet.vat),'출장뷔페 총합 '+won(buffet.total)+' (부가세 포함)']){
+    assert.ok(text.includes(line),line);
+  }
+  assert.doesNotMatch(text,/케이터링|칵테일|공급업체 내부 메모/);
+  assert.equal(Overview.buffetQuoteText({...row.catering,amount:row.amount,status:'cancelled'}),'');
 });
 
 test('food-only API rejects linked, duplicate, empty and inconsistent quotes', async t => {

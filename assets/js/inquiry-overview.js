@@ -65,13 +65,13 @@
     if(saved?.deposit>0)after.push(priceLine('반환 보증금 별도',saved.deposit));
     return {lines:saved?lines.concat(saved.lines):lines,tax:saved?.tax,after:after};
   }
-  function cateringBreakdown(c,total){
+  function cateringBreakdown(c,total,bbqLabel){
     var taxes=taxBreakdown(c.supply,c.vat,total),parsed=Array.isArray(c.lines)?c.lines:[];
     var fee=amount(c.fee),people=amount(c.people),bill=amount(c.bill_people)||people,beer=amount(c.beer),soju=amount(c.soju);
     var course=copyLine(c.course_name),bbq=copyLine(c.bbq_name),tier=amount(c.tier_people);
     var selected=[
       {key:'course',label:course||'뷔페 코스',qty:bill,unit:'명',on:!!(course||c.course)},
-      {key:'bbq',label:'바베큐'+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
+      {key:'bbq',label:(bbqLabel||'바베큐')+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
       {key:'beer',label:'생맥주',qty:beer,unit:'통',on:beer>0},
       {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
       {key:'delivery',label:'출장·세팅비',on:fee>0}
@@ -97,6 +97,13 @@
     if(total!==null&&!valid&&!single&&selected.some(function(row){return row.key!=='delivery';}))after.push('개별 품목 금액은 확인 후 안내드립니다.');
     if(total!==null&&!taxes.length)after.push('부가세·출장·세팅비 세부 조건은 확인 후 안내드립니다.');
     return {lines:lines.concat(taxes),tax:taxes.length?'부가세 포함':'',after:after};
+  }
+  function buffetQuoteText(c){
+    var total=amount(c?.amount);
+    if(!c||c.removed||c.status==='cancelled'||!(total>0))return '';
+    var details=cateringBreakdown(c,total,'통돌이 바비큐');
+    return ['[메가스팟 출장뷔페 세부 견적 안내]',...details.lines,
+      priceLine('출장뷔페 총합',total)+(details.tax?' ('+details.tax+')':''),...details.after].filter(Boolean).join('\n');
   }
   function savedReceptionBreakdown(d,total){
     var block=String(d.message||'').match(/\[출장 케이터링 (라이트|클래식|프리미엄|시그니처) 상담\][^\n]*(?:\n(?!\s*$)[^\n]*)*/);
@@ -248,5 +255,5 @@
       +(m.rows.filter(function(row){return !row.cancelled;}).length>1?copyButton('all'):'')
       +(m.hasCatering&&m.manageCatering?'<button type="button" class="btn btn-light btn-xs" id="dr-cat-go">출장뷔페 구성 관리 →</button>':'')+'</div><div id="dr-plan-copy-fallback" hidden><label for="dr-plan-copy-text">자동 복사가 안 되면 아래 내용을 직접 복사해 주세요.</label><textarea class="textarea" id="dr-plan-copy-text" readonly></textarea></div></section>';
   }
-  return {build:build,render:render,reception:reception,customerText:customerText,breakdownText:breakdownText};
+  return {build:build,render:render,reception:reception,customerText:customerText,breakdownText:breakdownText,buffetQuoteText:buffetQuoteText};
 });

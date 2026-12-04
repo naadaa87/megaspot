@@ -1437,14 +1437,31 @@
       var label=foodLabels[kind]+(Q.extras.some(function(x){return x.kind===kind;})?' 수정':' 추가');
       if($(id).textContent!==label)$(id).textContent=label;
     });
-    var taxes=foodQuoteTax();
+    var taxes=foodQuoteTax(), buffet=foodQuoteBuffet();
     var rows=R.extras.map(function(x){
       return '<tr><td>'+esc(foodLabels[x.kind])+'<small>'+esc([foodQuoteDetails(x)[0][1],foodQuoteStartText(x)].filter(Boolean).join(' · '))+'</small></td><td>'+esc(won(x.amount))+'</td></tr>';
     }).join('');
     $('#q-result').innerHTML='<h2>식음료 견적 결과</h2><div class="q-cond"><b>'+esc(Q.location||'행사 장소 미정')+'</b><br>'+esc([Q.date?E.kdateY(Q.date):'행사일 미정',foodQuoteTimeText(Q),Q.people?Q.people+'명':''].filter(Boolean).join(' · '))+'</div>'
       +(rows?'<table class="q-table"><tbody>'+rows+'</tbody><tfoot><tr><td>공급가액</td><td>'+esc(won(taxes.supply))+'</td></tr><tr><td>부가세</td><td>'+esc(won(taxes.vat))+'</td></tr><tr class="sum"><td>합계 <small>부가세 포함</small></td><td>'+esc(won(R.total))+'</td></tr></tfoot></table>':'<p class="small muted">견적에 담을 식음료를 하나 이상 추가해 주세요.</p>')
+      +(buffet?'<button type="button" class="btn btn-light btn-sm mt-2" id="q-food-buffet-copy">출장뷔페 세부 견적 안내 복사</button>':'')
       +'<p class="tiny muted mt-2">견적 유효기간 '+esc(E.kdateY(R.validUntil))+'까지'+(Q.quoteNo?' · 저장된 견적번호 <b>'+esc(Q.quoteNo)+'</b>':' · 아직 저장하지 않음')+'</p>';
   }
+  function foodQuoteBuffet(){
+    if(!Q.foodOnly||!R)return null;
+    var buffet=R.extras.map(quoteBuffet).find(function(value){return value&&!value.removed&&value.status!=='cancelled'&&Number(value.amount)>0;});
+    return buffet||null;
+  }
+  $('#q-result').addEventListener('click',function(e){
+    if(!e.target.closest('#q-food-buffet-copy'))return;
+    var draft=Q;
+    ensureCurrentQuote('copy').then(function(ok){
+      if(!ok||Q!==draft)return;
+      calc();
+      var text=window.MEGASPOT_INQUIRY_OVERVIEW.buffetQuoteText(foodQuoteBuffet());
+      if(!text){M.toast('출장뷔페 구성과 금액을 먼저 확인해 주세요.');return;}
+      return M.copy(text).then(function(copied){M.toast(copied?'출장뷔페 세부 견적 안내를 복사했습니다.':'복사하지 못했습니다. 다시 시도해 주세요.');});
+    }).catch(function(error){if(!guard(error))M.toast(error.message);});
+  });
   $('#q-form').addEventListener('submit',function(e){e.preventDefault();});
   function onQuoteInput(e){
     var id=e.target.id;
@@ -2197,7 +2214,7 @@
       return A('/inquiries/'+encodeURIComponent(ref)).then(function(r){ if(CT.ref!==ref) return; if(quoteFromInquiry(r.item,(r.quotes||[])[0])) ctToQuote(); }).catch(function(e){ if(!guard(e)) M.toast(e.message); }).finally(function(){ button.disabled=false; });
     }
     var label='출장뷔페 · '+CC.parts(CR)+' (부가세 포함)';
-    var row={kind:'catering',label:label,amount:CR.total,catering:{course:CT.course,people:CT.people,bbq:CT.bbq,beer:CT.beer,soju:CT.soju,fee:CT.fee,note:CT.note,status:CT.status||'pending',order_ref:CT.oref||'',meal_time:CT.time||'',course_name:CR.course&&CR.course.name,bill_people:CR.billPeople,tier_people:CR.course&&CR.course.tierPeople||null,bbq_name:CR.bbq&&CR.bbq.size,summary:CC.parts(CR),total:CR.total,supply:CR.supply,vat:CR.vat}};
+    var row={kind:'catering',label:label,amount:CR.total,catering:{course:CT.course,people:CT.people,bbq:CT.bbq,beer:CT.beer,soju:CT.soju,fee:CT.fee,note:CT.note,status:CT.status||'pending',order_ref:CT.oref||'',meal_time:CT.time||'',course_name:CR.course&&CR.course.name,bill_people:CR.billPeople,tier_people:CR.course&&CR.course.tierPeople||null,bbq_name:CR.bbq&&CR.bbq.size,summary:CC.parts(CR),total:CR.total,supply:CR.supply,vat:CR.vat,lines:CR.lines}};
     var savedRow=CT.standaloneQuote&&Q.extras.find(function(x){return window.MEGASPOT_FOOD_SERVICES.isRow('catering',x);});
     var original=savedRow?.catering||CT.savedCatering;
     if(original&&ctMatchesSaved(original,CT.status)){
