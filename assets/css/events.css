@@ -171,7 +171,7 @@
 .ev-venue .row{display:flex;flex-wrap:wrap;gap:8px}
 
 /* ---------- 자주 묻는 질문 · 기준 ---------- */
-.ev-faq{display:grid;gap:10px;max-width:880px}
+.ev-faq{display:grid;gap:10px}
 .ev-faq details{background:var(--white);border:1px solid var(--concrete-2);border-radius:var(--radius);padding:0 20px}
 .ev-faq summary{cursor:pointer;font-weight:700;padding:18px 28px 18px 0;list-style:none;position:relative;line-height:1.5}
 .ev-faq summary::-webkit-details-marker{display:none}
@@ -179,6 +179,7 @@
 .ev-faq details[open] summary::after{content:"−"}
 .ev-faq p{margin:0 0 18px;color:var(--ink-2);line-height:1.8}
 .ev-policy{margin:28px 0 0;padding:18px 20px;border-radius:var(--radius);background:var(--concrete-3);border:1px solid var(--concrete-2);color:var(--ink-2);font-size:14px;line-height:1.8;max-width:880px}
+#faq .ev-policy{max-width:none}
 .ev-policy a{color:var(--cobalt);text-decoration:underline;text-underline-offset:3px}
 .ev-cta{display:grid;gap:18px;align-items:center;background:var(--graphite);color:var(--chalk);border-radius:var(--radius-lg);padding:28px}
 @media (min-width:860px){.ev-cta{grid-template-columns:minmax(0,1fr) auto;padding:36px 40px}}
