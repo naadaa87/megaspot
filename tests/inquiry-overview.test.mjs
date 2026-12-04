@@ -109,6 +109,47 @@ test('예전 뷔페 견적은 저장 금액에서 확인할 수 있는 항목만
  assert.doesNotMatch(mixed,/2,500,000원|1통당|1병당/);
 });
 
+test('견적서와 복사문이 같은 저장 단가·품목별 금액·세액을 사용한다',()=>{
+ const buffet={course:'basic',course_name:'베이직',people:70,bill_people:70,meal_time:'18:30',bbq:'kg50',bbq_name:'50kg',beer:2,soju:3,fee:100000,
+  supply:3355000,vat:335500,amount:3690500,note:'발주처 메모',lines:[
+   {key:'course',amount:2800000,unitPrice:40000},{key:'bbq',amount:250000},{key:'beer',amount:190000},
+   {key:'soju',amount:15000,unitPrice:5000},{key:'delivery',amount:100000}
+  ]};
+ assert.deepEqual(O.buffetQuoteBreakdown(buffet),{
+  conditions:['70명','식사 시작 시간 18:30'],
+  items:[
+   {label:'베이직',detail:'1인당 40,000원 × 70명',amount:2800000},
+   {label:'통돌이 바비큐 50kg',detail:'',amount:250000},
+   {label:'생맥주',detail:'1통당 95,000원 × 2통',amount:190000},
+   {label:'소주',detail:'1병당 5,000원 × 3병',amount:15000},
+   {label:'출장·세팅비',detail:'',amount:100000}
+  ],
+  supply:3355000,vat:335500,total:3690500,after:[]
+ });
+ const text=O.buffetQuoteText(buffet);
+ assert.match(text,/베이직 · 1인당 40,000원 × 70명 = 2,800,000원/);
+ assert.match(text,/공급가액 3,355,000원\n부가세 335,500원\n출장뷔페 총합 3,690,500원 \(부가세 포함\)/);
+ assert.doesNotMatch(text,/발주처 메모/);
+});
+
+test('예전 견적과 합계 불일치에서는 확인된 금액만 견적서에 넣는다',()=>{
+ const buffet={course:'basic',course_name:'베이직',people:35,bill_people:40,fee:100000,supply:1700000,vat:170000,amount:1870000};
+ const single=O.buffetQuoteBreakdown(buffet);
+ assert.deepEqual(single.conditions,['35명 · 계산 인원 40명']);
+ assert.deepEqual(single.items,[{label:'베이직',detail:'1인당 40,000원 × 40명',amount:1600000},{label:'출장·세팅비',detail:'',amount:100000}]);
+ const mixed=O.buffetQuoteBreakdown({...buffet,beer:2,lines:[{key:'course',amount:1400000},{key:'beer',amount:199999},{key:'delivery',amount:100000}]});
+ assert.deepEqual(mixed.items,[{label:'베이직',detail:'40명',amount:null},{label:'생맥주',detail:'2통',amount:null},{label:'출장·세팅비',detail:'',amount:100000}]);
+ assert.deepEqual([mixed.supply,mixed.vat,mixed.total],[1700000,170000,1870000]);
+ assert.match(mixed.after.join(' '),/개별 품목 금액은 확인 후 안내/);
+ const unreconciled=O.buffetQuoteBreakdown({...buffet,amount:1870001});
+ assert.deepEqual([unreconciled.supply,unreconciled.vat,unreconciled.total],[null,null,1870001]);
+ assert.ok(unreconciled.items.every(item=>item.amount===null));
+ for(const inactive of [null,{}, {...buffet,amount:0},{...buffet,removed:true},{...buffet,status:'cancelled'}]){
+  assert.equal(O.buffetQuoteBreakdown(inactive),null);
+  assert.equal(O.buffetQuoteText(inactive),'');
+ }
+});
+
 test('저장된 공간 요금표 텍스트도 합계가 맞을 때만 복원한다',()=>{
  const estimate='[메가스팟 건대 2호 예상 금액] 3.2\n모임: 비공개 모임\n--------------------\n공간료 600,000원\n  · 낮 12:00–16:00 4시간 × 150,000원\n인원 추가 30명 × 10,000원 = 300,000원\n현수막 제작 1장 = 120,000원\n--------------------\n요금표 기준 금액 1,020,000원\n할인 −261,000원 (비공개 사유)\n합계 759,000원 (부가세 포함)\n보증금 150,000원 별도 (이용 뒤 반환)\n※ 비공개 안내';
  const saved=O.breakdownText(O.build({data:{}},{...opts,roomCalculation:estimate}),'space');

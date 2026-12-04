@@ -65,8 +65,9 @@
     if(saved?.deposit>0)after.push(priceLine('반환 보증금 별도',saved.deposit));
     return {lines:saved?lines.concat(saved.lines):lines,tax:saved?.tax,after:after};
   }
-  function cateringBreakdown(c,total,bbqLabel){
-    var taxes=taxBreakdown(c.supply,c.vat,total),parsed=Array.isArray(c.lines)?c.lines:[];
+  function cateringQuoteAmounts(c,total,bbqLabel){
+    var supply=amount(c.supply),vat=amount(c.vat),taxed=supply!==null&&vat!==null&&supply+vat===total;
+    var parsed=Array.isArray(c.lines)?c.lines:[];
     var fee=amount(c.fee),people=amount(c.people),bill=amount(c.bill_people)||people,beer=amount(c.beer),soju=amount(c.soju);
     var course=copyLine(c.course_name),bbq=copyLine(c.bbq_name),tier=amount(c.tier_people);
     var selected=[
@@ -76,34 +77,48 @@
       {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
       {key:'delivery',label:'출장·세팅비',on:fee>0}
     ].filter(function(row){return row.on;});
-    var valid=taxes.length===2&&parsed.length===selected.length&&parsed.reduce(function(sum,row){return sum+(amount(row?.amount)??NaN);},0)===amount(c.supply)&&selected.every(function(row){
+    var valid=taxed&&parsed.length===selected.length&&parsed.reduce(function(sum,row){return sum+(amount(row?.amount)??NaN);},0)===supply&&selected.every(function(row){
       return parsed.filter(function(saved){return saved.key===row.key&&(row.key!=='delivery'||amount(saved.amount)===fee);}).length===1;
     });
     // Older records have only aggregate amounts. A single item can be isolated from a saved delivery fee.
-    var single=taxes.length&&fee!==null&&fee<=amount(c.supply)&&selected.filter(function(row){return row.key!=='delivery';}).length===1;
-    var lines=[people>0?people.toLocaleString('ko-KR')+'명'+(bill>0&&people!==bill?' · 계산 인원 '+bill.toLocaleString('ko-KR')+'명':''):'',tier>0?tier+'인 코스 단가 적용':'',timeLine('식사 시작 시간',c.meal_time)];
-    selected.forEach(function(row){
+    var single=taxed&&fee!==null&&fee<=supply&&selected.filter(function(row){return row.key!=='delivery';}).length===1;
+    var conditions=[people>0?people.toLocaleString('ko-KR')+'명'+(bill>0&&people!==bill?' · 계산 인원 '+bill.toLocaleString('ko-KR')+'명':''):'',tier>0?tier+'인 코스 단가 적용':'',timeLine('식사 시작 시간',c.meal_time)].filter(Boolean);
+    var items=selected.map(function(row){
       var saved=valid?parsed.find(function(line){return line.key===row.key;}):null;
       var price=amount(saved?.amount),unit=amount(saved?.unitPrice);
-      if(price===null&&row.key==='delivery'&&taxes.length&&fee<=amount(c.supply))price=fee;
-      if(price===null&&single&&row.key!=='delivery')price=amount(c.supply)-fee;
+      if(price===null&&row.key==='delivery'&&taxed&&fee<=supply)price=fee;
+      if(price===null&&single&&row.key!=='delivery')price=supply-fee;
       if(unit===null&&price!==null&&row.qty>0&&price%row.qty===0)unit=price/row.qty;
       var detail=unitLine(unit,row.qty,row.unit,price);
       var qty=row.qty>0?row.qty.toLocaleString('ko-KR')+row.unit:'';
-      var label=row.label+(detail?' · '+detail:qty?' · '+qty:'');
-      lines.push(price===null?label:priceLine(label+(detail?' =':''),price));
+      return {label:row.label,detail:detail||qty,amount:price};
     });
     var after=[];
     if(total!==null&&!valid&&!single&&selected.some(function(row){return row.key!=='delivery';}))after.push('개별 품목 금액은 확인 후 안내드립니다.');
-    if(total!==null&&!taxes.length)after.push('부가세·출장·세팅비 세부 조건은 확인 후 안내드립니다.');
-    return {lines:lines.concat(taxes),tax:taxes.length?'부가세 포함':'',after:after};
+    if(total!==null&&!taxed)after.push('부가세·출장·세팅비 세부 조건은 확인 후 안내드립니다.');
+    return {conditions:conditions,items:items,supply:taxed?supply:null,vat:taxed?vat:null,total:total,after:after};
+  }
+  function cateringCopyLines(summary){
+    var details=summary.items.map(function(row){
+      var label=row.label+(row.detail?' · '+row.detail:'');
+      return row.amount===null?label:priceLine(label+(row.detail.includes(' × ')?' =':''),row.amount);
+    });
+    return summary.conditions.concat(details,taxBreakdown(summary.supply,summary.vat,summary.total));
+  }
+  function cateringBreakdown(c,total){
+    var summary=cateringQuoteAmounts(c,total);
+    return {lines:cateringCopyLines(summary),tax:summary.supply===null?'':'부가세 포함',after:summary.after};
+  }
+  function buffetQuoteBreakdown(c){
+    var total=amount(c?.amount);
+    if(!c||c.removed||c.status==='cancelled'||!(total>0))return null;
+    return cateringQuoteAmounts(c,total,'통돌이 바비큐');
   }
   function buffetQuoteText(c){
-    var total=amount(c?.amount);
-    if(!c||c.removed||c.status==='cancelled'||!(total>0))return '';
-    var details=cateringBreakdown(c,total,'통돌이 바비큐');
-    return ['[메가스팟 출장뷔페 세부 견적 안내]',...details.lines,
-      priceLine('출장뷔페 총합',total)+(details.tax?' ('+details.tax+')':''),...details.after].filter(Boolean).join('\n');
+    var summary=buffetQuoteBreakdown(c);
+    if(!summary)return '';
+    return ['[메가스팟 출장뷔페 세부 견적 안내]',...cateringCopyLines(summary),
+      priceLine('출장뷔페 총합',summary.total)+(summary.supply===null?'':' (부가세 포함)'),...summary.after].join('\n');
   }
   function savedReceptionBreakdown(d,total){
     var block=String(d.message||'').match(/\[출장 케이터링 (라이트|클래식|프리미엄|시그니처) 상담\][^\n]*(?:\n(?!\s*$)[^\n]*)*/);
@@ -255,5 +270,5 @@
       +(m.rows.filter(function(row){return !row.cancelled;}).length>1?copyButton('all'):'')
       +(m.hasCatering&&m.manageCatering?'<button type="button" class="btn btn-light btn-xs" id="dr-cat-go">출장뷔페 구성 관리 →</button>':'')+'</div><div id="dr-plan-copy-fallback" hidden><label for="dr-plan-copy-text">자동 복사가 안 되면 아래 내용을 직접 복사해 주세요.</label><textarea class="textarea" id="dr-plan-copy-text" readonly></textarea></div></section>';
   }
-  return {build:build,render:render,reception:reception,customerText:customerText,breakdownText:breakdownText,buffetQuoteText:buffetQuoteText};
+  return {build:build,render:render,reception:reception,customerText:customerText,breakdownText:breakdownText,buffetQuoteBreakdown:buffetQuoteBreakdown,buffetQuoteText:buffetQuoteText};
 });

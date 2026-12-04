@@ -157,7 +157,9 @@ test('recent standalone quotes can switch course and tier, save a new snapshot a
   ctx.CR=ctx.CC.quote(ctx.CT);ctx.ctToQuote();
   const expected=630000+ctx.CR.total,doc=ui.documents();
   assert.equal(doc.total,expected);
-  assert(doc.text.includes(people+'명'));assert(doc.html.includes((people<30?20:30)+'인 코스 단가 × '+people+'명'));
+  assert(doc.text.includes(people+'명'));
+  assert(doc.html.includes((people<30?20:30)+'인 코스 단가 적용'));
+  assert(doc.html.includes('1인당 '+ctx.won(ctx.CR.course.price)+' × '+people+'명'));
   const sent=JSON.parse(JSON.stringify(ctx.payload())),saved=await f.api('quotes','POST',sent);
   const next=(await f.api('quotes')).items.find(q=>q.quote_no===saved.quote_no);
   ctx.loadSavedQuote(next,'');const reopened=ui.documents();

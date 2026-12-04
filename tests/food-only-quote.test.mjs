@@ -47,7 +47,10 @@ test('save and reopen external food-only estimates individually and together, wi
     const hours = extras.length === 1 ? '18:35–20:10' : '18:35–다음 날 00:05';
     assert.ok(html.includes('<th>행사 시간</th><td colspan="3">' + hours + '</td>'));
     assert.ok(text.includes('· 행사 시간: ' + hours));
-    assert.match(html, /공급가액.*부가세.*합계/);
+    if (extras.length === 1 && extras[0].kind === 'catering') {
+      assert.match(html, /공급가액.*부가세.*출장뷔페 총합/);
+      assert.doesNotMatch(html, /<tfoot>/);
+    } else assert.match(html, /공급가액.*부가세.*합계/);
     assert.ok(text.includes('합계 '+ui.ctx.won(total)+' (부가세 포함)'));
     assert.doesNotMatch(html+text, /건대|공간료|대관 인원|보증금|취소 시 환불/);
   }
@@ -148,7 +151,7 @@ test('food-only quote saves different food start times and restores them in the 
   for (const [kind, time] of Object.entries(mealTimes)) {
     assert.equal(original.data.input.extras.find(row => row.kind === kind)[kind].meal_time, time);
     const pattern = new RegExp((kind === 'cocktail' ? '제공' : '식사') + ' 시작 시간: ' + time);
-    assert.match(html, pattern);
+    assert.match(html, kind === 'catering' ? new RegExp('식사 시작 시간 ' + time) : pattern);
     assert.match(text, pattern);
   }
 });

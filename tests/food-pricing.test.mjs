@@ -168,9 +168,10 @@ test('quote print and customer copy identify stored buffet headcount even with a
   });
   vm.runInContext(source('assets/js/quote-policy.js'), ctx);
   vm.runInContext(source('assets/js/food-services.js'), ctx);
+  vm.runInContext(source('assets/js/inquiry-overview.js'), ctx);
   const admin = source('assets/js/pages/admin.js');
   vm.runInContext(admin.slice(admin.indexOf('  function custParts('), admin.indexOf("  $('#q-copy').addEventListener"))
-    + admin.slice(admin.indexOf('  function renderSheet(){'), admin.indexOf('  function loadRecentQuotes(){')), ctx);
+    + admin.slice(admin.indexOf('  function buffetQuotePrintRows('), admin.indexOf('  function loadRecentQuotes(){')), ctx);
 
   for (const [number, people, buffet, total] of [['Q-OLD', 30, 1732500, 2254500], ['Q-NEW', 20, 1402500, 1924500], ['Q-34', 34, 1952500, 2474500]]) {
     const catering = cateringQuote({ course: 'small', people }, 75000);
@@ -183,10 +184,12 @@ test('quote print and customer copy identify stored buffet headcount even with a
     };
     ctx.renderSheet();
     const guide = ctx.kakaoText();
+    assert(guide.includes('소규모 스페셜 · ' + people + '명'));
+    assert.match(print.innerHTML, new RegExp('출장뷔페 세부 견적[^<]*<small>'+people+'명'));
+    assert.match(print.innerHTML, /class="qp-buffet-item"><td>소규모 스페셜<\/td>/);
     for (const output of [guide, print.innerHTML]) {
       assert(output.includes(number));
       assert(output.includes('대관 인원'));
-      assert(output.includes('소규모 스페셜 · ' + people + '명'));
       assert(output.includes(ctx.won(buffet)));
       assert(output.includes(ctx.won(total)));
     }
