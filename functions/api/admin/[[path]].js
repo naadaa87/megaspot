@@ -594,11 +594,15 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (inquiry) {
           const current = safe(inquiry.data);
           if (current.quote_no && current.quote_no !== sourceQuoteNo) return quoteEditConflict();
-          editGuard.sql += ' AND EXISTS(SELECT 1 FROM inquiries i WHERE i.ref=? AND ('+inquiryAmountSql()+') IS ?)';
-          editGuard.args.push(ref,total);
-          const updated = {...current, quote_no, estimate:Calculation.text(snapshot), estimate_admin:true, estimate_quote_no:quote_no};
-          if(current.estimate&&current.source!=='admin'&&!current.estimate_admin&&!current.estimate_customer)updated.estimate_customer=current.estimate;
-          statements.push(env.DB.prepare('UPDATE inquiries SET data=?,updated_at=? WHERE ref=?').bind(JSON.stringify(updated),stamp,ref));
+          const latestAmount = await env.DB.prepare('SELECT '+inquiryAmountSql()+' AS amount FROM inquiries i WHERE i.ref=?').bind(ref).first();
+          // If operations already changed the amount, keep the revised document in quote history.
+          if (latestAmount?.amount === total) {
+            editGuard.sql += ' AND EXISTS(SELECT 1 FROM inquiries i WHERE i.ref=? AND ('+inquiryAmountSql()+') IS ?)';
+            editGuard.args.push(ref,total);
+            const updated = {...current, quote_no, estimate:Calculation.text(snapshot), estimate_admin:true, estimate_quote_no:quote_no};
+            if(current.estimate&&current.source!=='admin'&&!current.estimate_admin&&!current.estimate_customer)updated.estimate_customer=current.estimate;
+            statements.push(env.DB.prepare('UPDATE inquiries SET data=?,updated_at=? WHERE ref=?').bind(JSON.stringify(updated),stamp,ref));
+          }
         }
         statements.unshift(env.DB.prepare('INSERT INTO quotes(quote_no,inquiry_ref,customer,event_date,total,data,created_at) SELECT ?,?,?,?,?,CASE WHEN '+editGuard.sql+' THEN ? ELSE NULL END,?')
           .bind(quote_no,ref||null,source.customer,source.event_date,total,...editGuard.args,JSON.stringify(snapshot),stamp));

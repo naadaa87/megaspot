@@ -30,7 +30,7 @@ test('수동 협의 금액·할인·옵션을 견적으로 저장하고 다시 �
  await f.api('quotes','POST',ui.ctx.payload());r=await f.api('inquiries/MS-TEST');const reopened=quoteUi();await reopened.saved(r.quotes[0],r.item);assert.equal(reopened.documents().total,900000);assert.equal(reopened.ctx.quoteHistorical,false);
  reopened.ctx.invalidateQuote(true,true);assert.equal(reopened.ctx.Q.roomAgreement,undefined);assert.notEqual(reopened.documents().total,900000);
 });
-test('saved room agreement can be itemized in a new revision at the same total and without changing the booking',async t=>{
+for(const effective of [4846000,5166000])test(`saved room agreement can be itemized without changing the booking total of ${effective}`,async t=>{
  const space='megaspot-gundae-2',f=fixture({booking:true,space}),ui=quoteUi();
  t.after(()=>f.db.close());
  const catering=cateringAdmin({course:'basic',people:70,beer:1,soju:20,fee:100000});
@@ -43,6 +43,11 @@ test('saved room agreement can be itemized in a new revision at the same total a
    data:{input,lines:[{label:'공간 이용료 (협의 금액)',desc:'18:00–22:00 · 70명',amount:1480000}],
      subtotal:1480000,discount:0,extras,total,validUntil:NEXT}});
  f.db.prepare("UPDATE inquiries SET email='current@example.com' WHERE ref='MS-TEST'").run();
+ if(effective!==total){
+   f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.total',?,'$.amount_mode','auto') WHERE ref='MS-TEST'").run(effective);
+   f.db.prepare("UPDATE bookings SET amount=? WHERE booking_code='BK-TEST'").run(effective);
+ }
+ const beforeInquiry=f.db.prepare("SELECT * FROM inquiries WHERE ref='MS-TEST'").get();
  const beforeBooking=f.db.prepare("SELECT * FROM bookings WHERE booking_code='BK-TEST'").get();
  const current=await f.api('inquiries/MS-TEST'),original=current.quotes[0];
  Object.assign(ui.state,current);
@@ -69,6 +74,8 @@ test('saved room agreement can be itemized in a new revision at the same total a
  assert.deepEqual(after.quotes.find(q=>q.quote_no===saved.quote_no).data,original.data);
  assert.equal(after.bookings[0].amount,current.bookings[0].amount);
  assert.equal(after.item.email,'current@example.com');
+ assert.equal(after.item.effective_amount,effective);
+ if(effective!==total)assert.deepEqual(f.db.prepare("SELECT * FROM inquiries WHERE ref='MS-TEST'").get(),beforeInquiry);
  assert.deepEqual(f.db.prepare("SELECT * FROM bookings WHERE booking_code='BK-TEST'").get(),beforeBooking);
  await f.api('quotes','POST',payload,409);
 });
