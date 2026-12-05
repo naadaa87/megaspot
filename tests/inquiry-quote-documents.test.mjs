@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fixture,quoteInput,saveQuote} from './helpers/admin-fixture.mjs';
+import {DAY,NEXT,fixture,quoteInput,saveQuote} from './helpers/admin-fixture.mjs';
 import {quoteUi} from './helpers/admin-quote-fixture.mjs';
 import {cateringAdmin} from '../functions/api/_catering.js';
 function editedInput(ui,{percent=10}={}){
@@ -25,10 +25,51 @@ test('수정 전 저장 견적을 열면 변경을 알리고 최신 문의로 �
 });
 test('수동 협의 금액·할인·옵션을 견적으로 저장하고 다시 열어도 동일',async t=>{
  const f=fixture();t.after(()=>f.db.close());const ui=quoteUi(),input={...editedInput(ui),amount_mode:'manual',total:900000,price_adjustment:{type:'pct',value:10,reason:'협의 할인',base_total:1000000,discount:100000,total:900000}};
- await f.api('inquiries/MS-TEST','PATCH',input);let r=await f.api('inquiries/MS-TEST');ui.open(r.item,r.quotes);let doc=ui.documents();assert.equal(doc.total,900000);assert.match(doc.html,/공간 이용료 \(협의 금액\)/);assert.match(doc.text,/현장 매니저.*2명 × 6시간.*협의 금액에 포함/);assert.match(doc.text,/10% 할인\(협의 할인\) -100,000원/);
+ await f.api('inquiries/MS-TEST','PATCH',input);let r=await f.api('inquiries/MS-TEST');ui.open(r.item,r.quotes);let doc=ui.documents();assert.equal(doc.total,900000);assert.match(doc.html,/<td>공간 이용료<\/td>.*?<td>500,000원<\/td>/);assert.match(doc.text,/현장 매니저.*2명 × 6시간.*300,000원/);assert.match(doc.text,/10% 할인\(협의 할인\) -100,000원/);
  ui.ctx.invalidateQuote(false);assert.equal(ui.documents().total,900000);ui.ctx.invalidateQuote(true);assert.equal(ui.documents().total,900000);
  await f.api('quotes','POST',ui.ctx.payload());r=await f.api('inquiries/MS-TEST');const reopened=quoteUi();await reopened.saved(r.quotes[0],r.item);assert.equal(reopened.documents().total,900000);assert.equal(reopened.ctx.quoteHistorical,false);
  reopened.ctx.invalidateQuote(true,true);assert.equal(reopened.ctx.Q.roomAgreement,undefined);assert.notEqual(reopened.documents().total,900000);
+});
+test('saved room agreement can be itemized in a new revision at the same total and without changing the booking',async t=>{
+ const space='megaspot-gundae-2',f=fixture({booking:true,space}),ui=quoteUi();
+ t.after(()=>f.db.close());
+ const catering=cateringAdmin({course:'basic',people:70,beer:1,soju:20,fee:100000});
+ assert.equal(catering.total,3366000);
+ const extras=[{kind:'catering',label:'출장뷔페',amount:catering.total,catering}];
+ const input=quoteInput({space,people:70,start:18,end:22,discType:'none',discVal:0,discWhy:'',
+   opts:{manager:{on:true,count:3,hours:4},cleaning:true},roomAgreement:{base:1480000},extras});
+ const total=4846000;
+ const saved=await f.api('quotes','POST',{inquiry_ref:'MS-TEST',customer:input.customer,event_date:DAY,total,
+   data:{input,lines:[{label:'공간 이용료 (협의 금액)',desc:'18:00–22:00 · 70명',amount:1480000}],
+     subtotal:1480000,discount:0,extras,total,validUntil:NEXT}});
+ const current=await f.api('inquiries/MS-TEST'),original=current.quotes[0];
+ Object.assign(ui.state,current);
+ assert.equal(await ui.ctx.editSavedQuote(original,'MS-TEST'),true);
+ assert.equal(ui.ctx.canItemizeSavedAgreement(),true);
+ ui.ctx.itemizeSavedAgreement();
+ const {html,text}=ui.documents();
+ const payload=ui.ctx.payload();
+ assert.deepEqual(Array.from(payload.data.lines,line=>[line.label,line.amount]),
+   [['공간 이용료',980000],['현장 매니저',300000],['뒷정리·청소 지원',200000]]);
+ for(const amount of ['980,000원','300,000원','200,000원','3,366,000원','4,846,000원']){
+   assert.ok(html.includes(amount),amount);
+   assert.ok(text.includes(amount),amount);
+ }
+ const revised=await f.api('quotes','POST',payload);
+ assert.notEqual(revised.quote_no,saved.quote_no);
+ const after=await f.api('inquiries/MS-TEST');
+ assert.equal(after.quotes[0].total,total);
+ assert.equal(after.quotes[0].data.validUntil,NEXT);
+ assert.deepEqual(after.quotes.find(q=>q.quote_no===saved.quote_no).data,original.data);
+ assert.equal(after.bookings[0].amount,current.bookings[0].amount);
+});
+test('agreement below the option list prices keeps the total and identifies unallocated items',()=>{
+ const ui=quoteUi();
+ Object.assign(ui.ctx.Q,{date:DAY,people:70,roomAgreement:{base:100000},opts:{manager:{on:true,count:3,hours:4},cleaning:true}});
+ const {html,total}=ui.documents();
+ assert.equal(total,100000);
+ assert.match(html,/공간·옵션 협의 금액/);
+ assert.equal((html.match(/개별 금액 확인 필요/g)||[]).length,2);
 });
 test('자동 계산으로 수정하면 이전 견적의 임의 추가 항목과 할인은 다시 붙지 않음',async t=>{
  const f=fixture();t.after(()=>f.db.close());await saveQuote(f.api,{input:quoteInput({extras:[{label:'이전 협의 추가',amount:123000}]})});const ui=quoteUi(),input={...editedInput(ui),price_adjustment:null};input.total=ui.ctx.E0.forSpace(input.space_id).quote({date:input.date,start:10,end:17,people:300,adminHours:true,options:input.options}).total;await f.api('inquiries/MS-TEST','PATCH',input);const r=await f.api('inquiries/MS-TEST');ui.open(r.item,r.quotes);const doc=ui.documents();assert.equal(doc.total,input.total);assert.doesNotMatch(doc.text,/이전 협의 추가|10% 할인/);

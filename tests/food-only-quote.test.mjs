@@ -62,7 +62,7 @@ test('save and reopen external food-only estimates individually and together, wi
   ui.ctx.Q.foodStartTime = '17:25';
   ui.ctx.Q.foodEndTime = '';
   assert.match(ui.documents().text, /행사 시간: 17:25 시작/);
-  assert.match(ui.documents().html, /배송비: 30,000원/);
+  assert.match(ui.documents().html, /<td>배송비<\/td><td><\/td><td>30,000원<\/td>/);
   assert.match(ui.documents().text, /서초 행사장/);
   const changed = await f.api('quotes', 'POST', ui.ctx.payload());
   const saved = (await f.api('quotes')).items;
@@ -150,8 +150,8 @@ test('food-only quote saves different food start times and restores them in the 
   assert.match(text, /행사 시간: 17:30–22:00/);
   for (const [kind, time] of Object.entries(mealTimes)) {
     assert.equal(original.data.input.extras.find(row => row.kind === kind)[kind].meal_time, time);
-    const pattern = new RegExp((kind === 'cocktail' ? '제공' : '식사') + ' 시작 시간: ' + time);
-    assert.match(html, kind === 'catering' ? new RegExp('식사 시작 시간 ' + time) : pattern);
+    const pattern = new RegExp((kind === 'cocktail' ? '제공' : '식사') + ' 시작 시간 ' + time);
+    assert.match(html, pattern);
     assert.match(text, pattern);
   }
 });

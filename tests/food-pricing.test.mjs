@@ -160,18 +160,18 @@ test('quote print and customer copy identify stored buffet headcount even with a
   const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
   const print = { innerHTML: '' };
   const ctx = vm.createContext({
-    window: {}, PUR: {}, M: { CONFIG: {} }, D: { deposit: { label: '보증금' }, included: [] },
+    window: {}, foodLabels:{catering:'출장뷔페'}, PUR: {}, M: { CONFIG: {} }, D: { deposit: { label: '보증금' }, included: [] },
     E: { kdateY: value => value, kdate: value => value }, quoteHistorical: false, quoteSettlement: null,
     savedQuoteCreatedAt: '2026-11-09', spaceName: () => '메가스팟 건대 1호', esc: String,
     won: value => Number(value).toLocaleString('ko-KR') + '원',
-    quoteVatNote: () => '부가세 포함', quoteSettlementHtml: () => '', $: () => print
+    quoteVatNote: () => '부가세 포함', quoteLineAmount: line => Number(line.amount).toLocaleString('ko-KR')+'원', quoteSettlementHtml: () => '', $: () => print
   });
   vm.runInContext(source('assets/js/quote-policy.js'), ctx);
   vm.runInContext(source('assets/js/food-services.js'), ctx);
   vm.runInContext(source('assets/js/inquiry-overview.js'), ctx);
   const admin = source('assets/js/pages/admin.js');
   vm.runInContext(admin.slice(admin.indexOf('  function custParts('), admin.indexOf("  $('#q-copy').addEventListener"))
-    + admin.slice(admin.indexOf('  function buffetQuotePrintRows('), admin.indexOf('  function loadRecentQuotes(){')), ctx);
+    + admin.slice(admin.indexOf('  function foodQuotePrintRows('), admin.indexOf('  function loadRecentQuotes(){')), ctx);
 
   for (const [number, people, buffet, total] of [['Q-OLD', 30, 1732500, 2254500], ['Q-NEW', 20, 1402500, 1924500], ['Q-34', 34, 1952500, 2474500]]) {
     const catering = cateringQuote({ course: 'small', people }, 75000);
@@ -184,9 +184,9 @@ test('quote print and customer copy identify stored buffet headcount even with a
     };
     ctx.renderSheet();
     const guide = ctx.kakaoText();
-    assert(guide.includes('소규모 스페셜 · ' + people + '명'));
+    assert.match(guide, new RegExp('소규모 스페셜[^\\n]*'+people+'명'));
     assert.match(print.innerHTML, new RegExp('출장뷔페 세부 견적[^<]*<small>'+people+'명'));
-    assert.match(print.innerHTML, /class="qp-buffet-item"><td>소규모 스페셜<\/td>/);
+    assert.match(print.innerHTML, /class="qp-food-item"><td>소규모 스페셜<\/td>/);
     for (const output of [guide, print.innerHTML]) {
       assert(output.includes(number));
       assert(output.includes('대관 인원'));

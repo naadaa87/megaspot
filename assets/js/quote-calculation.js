@@ -19,11 +19,11 @@
     lines.push('--------------------');
     snapshot.lines.forEach(function(row){
       if(!row||typeof row!=='object')return;
-      lines.push((row.label||'항목')+' '+money(row.amount));
+      lines.push((row.label||'항목')+' '+(row.amount===null?'개별 금액 확인 필요':money(row.amount)));
       if(row.desc)lines.push('  · '+row.desc);
     });
     if(snapshot.discount||snapshot.extras?.length){
-      if(snapshot.subtotal!=null)lines.push('요금표 기준 금액 '+money(snapshot.subtotal));
+      if(snapshot.subtotal!=null)lines.push((input.roomAgreement?'공간·옵션 협의 금액':'요금표 기준 금액')+' '+money(snapshot.subtotal));
       if(snapshot.discount)lines.push((snapshot.discountLabel||'할인')+' −'+money(snapshot.discount)+(snapshot.discountWhy?' ('+snapshot.discountWhy+')':''));
       (snapshot.extras||[]).forEach(function(row){
         if(!row||typeof row!=='object')return;

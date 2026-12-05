@@ -35,7 +35,7 @@ for(const format of ['table','box'])test(`standalone manual ${format}: remove, s
   actions['#q-extras']({target:{closest(){return {dataset:{exDel:String(index)}};}}});
   let removed=ui.documents();assert.equal(removed.total,512345);assert.equal(ctx.R.sub,550000);assert.equal(ctx.R.disc,50000);
   assert.equal(removed.input.extras.length,1);assert.deepEqual(JSON.parse(JSON.stringify(removed.input.extras[0])),equipment);
-  assert.equal(removed.input.receptionExcluded,true);assert(!removed.html.includes('1인 20,000원'));assert(!removed.text.includes(C.won(previous.total)));assert(!removed.html.includes('케이터링 · 직접 입력 구성'));
+  assert.equal(removed.input.receptionExcluded,true);assert(!removed.html.includes('1인 20,000원'));assert(!removed.text.includes(C.won(previous.total)));assert(!removed.html.includes('<td>직접 입력 구성</td>'));
   if(round>0){current=await save();await ctx.loadSavedQuote(current,'');removed=ui.documents();assert.equal(removed.total,512345);}
   // Use the actual add button callback, including the deleted configuration it restores.
   actions['#q-reception']();const remembered=restoredContext.reception;
@@ -49,7 +49,7 @@ for(const format of ['table','box'])test(`standalone manual ${format}: remove, s
   assert.equal(added.input.extras.filter(x=>x.kind==='reception').length,1);assert.equal(added.input.receptionExcluded,false);
   assert.deepEqual(JSON.parse(JSON.stringify(added.input.extras.find(x=>x.label==='장비 협의'))),equipment);
   for(const text of [added.html,added.text,C.customerReply(next)]){assert(text.includes('20,000원'));assert(text.includes(food.people+'명'));assert(text.includes(C.won(food.total)));}
-  assert.equal((added.html.match(/케이터링 · 직접 입력 구성/g)||[]).length,1);
+  assert.equal((added.html.match(/<td>직접 입력 구성<\/td>/g)||[]).length,1);
   current=await save();await ctx.loadSavedQuote(current,'');added=ui.documents();assert.equal(added.total,current.total);assert.equal(added.input.extras.filter(x=>x.kind==='reception').length,1);
  }
  const oldest=(await f.api('quotes')).items.find(x=>x.quote_no===[...prior.keys()][0]);await ctx.loadSavedQuote(oldest,'');const old=ui.documents();assert.equal(old.total,512345+initial.total);assert(old.html.includes(C.won(initial.total)));

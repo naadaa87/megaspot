@@ -14,33 +14,33 @@
   #quote-print .qp-contact img{width:88px;height:88px;object-fit:contain}
   #quote-print .qp-lines tfoot{display:table-row-group}
   .qp-lines tr,.qp-grid,.qp-foot{break-inside:avoid}
-  .qp-lines .qp-buffet-head{break-after:avoid;page-break-after:avoid}
-  .qp-lines .qp-buffet-head > th{
+  .qp-lines .qp-food-head{break-after:avoid;page-break-after:avoid}
+  .qp-lines .qp-food-head > th{
     padding:6px 9px;border-top:2px solid #262B2E;background:#F3F2EF;color:#262B2E;
     text-align:left;font-size:12px;line-height:1.4
   }
-  .qp-lines .qp-buffet-head small{margin-inline-start:6px;color:#4E545B;font-size:11px;font-weight:500}
-  .qp-lines .qp-buffet-item > td,.qp-lines .qp-buffet-item > th,
-  .qp-lines .qp-buffet-tax > td,.qp-lines .qp-buffet-tax > th,
-  .qp-lines .qp-buffet-total > td,.qp-lines .qp-buffet-total > th{padding:5px 9px}
-  .qp-lines .qp-buffet-item > :nth-child(2){color:#4E545B;word-break:keep-all;overflow-wrap:anywhere}
-  .qp-lines .qp-buffet-tax > *{color:#4E545B;font-size:11px;font-weight:500}
-  .qp-lines .qp-buffet-total > *{border-top:1px solid #737982;background:#F3F2EF;font-weight:700}
-  .qp-lines .qp-buffet-item > :last-child,.qp-lines .qp-buffet-tax > :last-child,
-  .qp-lines .qp-buffet-total > :last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  .qp-lines .qp-buffet-note > td{
+  .qp-lines .qp-food-head small{margin-inline-start:6px;color:#4E545B;font-size:11px;font-weight:500}
+  .qp-lines .qp-food-item > td,.qp-lines .qp-food-item > th,
+  .qp-lines .qp-food-tax > td,.qp-lines .qp-food-tax > th,
+  .qp-lines .qp-food-total > td,.qp-lines .qp-food-total > th{padding:5px 9px}
+  .qp-lines .qp-food-item > :nth-child(2){color:#4E545B;word-break:keep-all;overflow-wrap:anywhere}
+  .qp-lines .qp-food-tax > *{color:#4E545B;font-size:11px;font-weight:500}
+  .qp-lines .qp-food-total > *{border-top:1px solid #737982;background:#F3F2EF;font-weight:700}
+  .qp-lines .qp-food-item > :last-child,.qp-lines .qp-food-tax > :last-child,
+  .qp-lines .qp-food-total > :last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .qp-lines .qp-food-note > td{
     padding:5px 9px;text-align:left;white-space:normal;color:#4E545B;font-size:11px;
     font-weight:400;word-break:keep-all;overflow-wrap:anywhere
   }
-  .qp .qp-buffet-note p{margin:0}
-  .qp .qp-buffet-note p+p{margin-top:3px}
-  #quote-print .qp-with-buffet .qp-head{padding-bottom:8px}
-  #quote-print .qp-with-buffet .qp-title{margin-block:12px 8px}
-  #quote-print .qp-with-buffet .qp-cond{margin-bottom:10px}
-  #quote-print .qp-with-buffet .qp-lines tbody tr:not(.qp-buffet-head)>td,
-  #quote-print .qp-with-buffet .qp-lines tbody tr:not(.qp-buffet-head)>th{padding-block:4px}
-  #quote-print .qp-with-buffet .qp-grid{margin-top:8px;padding-top:8px;break-after:avoid}
-  #quote-print .qp-with-buffet .qp-foot{margin-top:7px;padding-top:5px}
+  .qp .qp-food-note p{margin:0}
+  .qp .qp-food-note p+p{margin-top:3px}
+  #quote-print .qp-with-food .qp-head{padding-bottom:8px}
+  #quote-print .qp-with-food .qp-title{margin-block:12px 8px}
+  #quote-print .qp-with-food .qp-cond{margin-bottom:10px}
+  #quote-print .qp-with-food .qp-lines tbody tr:not(.qp-food-head)>td,
+  #quote-print .qp-with-food .qp-lines tbody tr:not(.qp-food-head)>th{padding-block:4px}
+  #quote-print .qp-with-food .qp-grid{margin-top:8px;padding-top:8px;break-after:avoid}
+  #quote-print .qp-with-food .qp-foot{margin-top:7px;padding-top:5px}
   /* The full checkout policy starts on its own page after the quote totals. */
   #quote-print .qp-cleanup{break-before:page;page-break-before:always;font-size:13px;line-height:1.65}
   .qp-cleanup .qp-title{font-size:22px;margin:24px 0 16px;word-break:keep-all}

@@ -35,9 +35,9 @@ test('a saved standalone 20,000-won quote can repeatedly change actual headcount
    assert(text.includes(people+'명'));assert(text.includes(C.formatLabel(format)));
   }
   const feeName=format==='table'?'출장세팅비':'배송비';
-  assert(foodRows[0].label.includes('('+feeName+'·부가세 포함)'));assert(!docs.text.includes('(세팅비·부가세 포함)'));assert(docs.text.includes(feeName+': '+C.won(fee)));assert(docs.html.includes(feeName+' '+C.won(fee)));
-  assert.equal((docs.html.match(new RegExp(feeName+' '+C.won(fee),'g'))||[]).length,1);
-  assert(!docs.text.includes('1인 17,000원'));
+  assert(foodRows[0].label.includes('('+feeName+'·부가세 포함)'));assert(!docs.text.includes('(세팅비·부가세 포함)'));assert(docs.text.includes(feeName+': '+C.won(fee)));assert(docs.html.includes('<td>'+feeName+'</td><td></td><td>'+C.won(fee)+'</td>'));
+  assert.equal((docs.html.match(new RegExp('<td>'+feeName+'</td><td></td><td>'+C.won(fee)+'</td>','g'))||[]).length,1);
+  assert(!docs.text.includes('17,000원'));
   const savedResult=await f.api('quotes','POST',JSON.parse(JSON.stringify(ctx.payload())));
   const recent=(await f.api('quotes')).items;
   for(const [number,snapshot] of prior)assert.equal(JSON.stringify(recent.find(x=>x.quote_no===number)),snapshot,number+' unchanged');
