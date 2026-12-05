@@ -1186,7 +1186,7 @@
   /* =================== 견적 계산 =================== */
   var quoteSettlement=null,Q, savedQuoteSnapshot=null, savedQuoteCreatedAt='', quoteDirty=false, quoteHistorical=false, quoteSaving=false;
   var quoteSource=null, quoteRevision=null, quoteEditLoading=false;
-  function invalidateQuote(reprice,roomChanged){ Q.quoteNo=''; if(reprice!==false){savedQuoteSnapshot=null;if(roomChanged)delete Q.roomAgreement;} savedQuoteCreatedAt=''; quoteDirty=true; }
+  function invalidateQuote(reprice,roomChanged){ Q.quoteNo=''; if(activeQuoteRevision()){quoteRevision.itemizedOnly=false;quoteRevision.hasEdits=true;} if(reprice!==false){savedQuoteSnapshot=null;if(roomChanged)delete Q.roomAgreement;} savedQuoteCreatedAt=''; quoteDirty=true; }
   function blankQ(foodOnly){ useSpace(DEFAULT_SPACE); return { foodOnly:!!foodOnly, location:'', space:DEFAULT_SPACE, ref:'', customer:'', phone:'', email:'', date:foodOnly?'':todayIso(), start:13, end:17, packageId:'', people:foodOnly?null:D.people.base, purpose:'', regular:false,
     opts:{ manager:{on:false,count:1,hours:4}, cleaning:false, disposable:false, banner:false, xbanner:false },
     discType:'none', discVal:0, discWhy:'', extras:[], reception_revision:0, receptionExcluded:false, deposit:foodOnly?0:(D?D.deposit.amount:150000), valid:1, note:'', quoteNo:'' }; }
@@ -1303,9 +1303,6 @@
     if(savedQuoteSnapshot){
       var snapshot=savedQuoteSnapshot;
       var savedLines=snapshot.lines||[];
-      if(!quoteHistorical&&Q.roomAgreement&&snapshot.version&&q.version===snapshot.version&&legacyAgreementLines(savedLines,q,Q.roomAgreement.base)){
-        savedLines=agreementLines(q,Q.roomAgreement.base);
-      }
       q.range=snapshot.range||q.range; q.colLabel=snapshot.colLabel||q.colLabel;
       q.version=snapshot.version||''; q.notes=[]; q.warnings=[];
       return {q:q,lines:savedLines,sub:snapshot.subtotal??snapshot.total,disc:snapshot.discount||0,discLabel:snapshot.discountLabel||'할인',extras:snapshot.extras||[],total:snapshot.total,deposit:snapshot.deposit??Q.deposit,validUntil:snapshot.validUntil,refund:snapshot.refund||refundSchedule(Q.date)};
@@ -1352,12 +1349,13 @@
     return line.amount===null?'개별 금액 확인 필요':won(line.amount);
   }
   function canItemizeSavedAgreement(){
-    return !!(R&&activeQuoteRevision()&&Q.roomAgreement&&savedQuoteSnapshot&&legacyAgreementLines(R.lines,R.q,Q.roomAgreement.base));
+    var revision=activeQuoteRevision();
+    return !!(R&&revision&&!revision.hasEdits&&Q.roomAgreement&&savedQuoteSnapshot&&legacyAgreementLines(R.lines,R.q,Q.roomAgreement.base));
   }
   function itemizeSavedAgreement(){
     if(!canItemizeSavedAgreement())return;
     savedQuoteSnapshot=Object.assign({},savedQuoteSnapshot,{lines:agreementLines(R.q,Q.roomAgreement.base)});
-    invalidateQuote(false);calc();
+    invalidateQuote(false);quoteRevision.itemizedOnly=true;calc();
   }
   function refundSchedule(date){
     var r=D.refund, t=todayIso(), rows=[{ k:r[0].k, rate:r[0].rate }], fmt=function(iso){ return E.kdate(iso); };
@@ -1635,7 +1633,7 @@
           note($('#q-msg'),'다른 화면에서 문의 또는 예약이 변경됐습니다. 작성 중인 내용은 남겨 두었습니다. 최신 문의를 확인한 뒤 견적을 다시 열어 주세요.');
           return false;
         }
-        if(action==='save'&&!Q.foodOnly&&quoteFoodConflict(d,revision)){
+        if(action==='save'&&!Q.foodOnly&&!revision.itemizedOnly&&quoteFoodConflict(d,revision)){
           note($('#q-msg'),'연결된 문의에 새로 추가됐거나 취소된 식음료 항목이 있습니다. 수정본에서 항목을 확인해 주세요. 작성 중인 견적은 그대로 남아 있습니다.');
           return false;
         }
@@ -1678,9 +1676,9 @@
     $('#q-edit-saved').disabled=quoteEditLoading||quoteSaving;
     $('#q-edit-info').textContent=revision
       ? revision.source+'을(를) 바탕으로 수정 중입니다. 견적 저장을 누르면 새 번호로 저장됩니다.'
-        +(revision.ref?' 이 화면의 일정·인원·금액이 연결 문의에 반영됩니다.':'')
-        +(revision.outdated?' 현재 문의와 다른 조건이 있을 수 있습니다.':'')
-        +(!Q.foodOnly?' 인원·시간·옵션 등을 바꾸면 현재 요금표를 기준으로 다시 계산합니다.':'')
+        +(revision.itemizedOnly?' 항목별 금액 표시만 바뀝니다.':(revision.ref?' 이 화면의 일정·인원·금액이 연결 문의에 반영됩니다.':'')
+          +(revision.outdated?' 현재 문의와 다른 조건이 있을 수 있습니다.':'')
+          +(!Q.foodOnly?' 인원·시간·옵션 등을 바꾸면 현재 요금표를 기준으로 다시 계산합니다.':''))
       : source?'저장한 견적 '+source.quote.quote_no:'';
   }
   function editSavedQuote(quote,ref){
@@ -1707,6 +1705,7 @@
         bookings:(current?.bookings||[]).map(quoteBookingState)
       };
       invalidateQuote(false);
+      quoteRevision.hasEdits=false;
       $('#q-mark').checked=false;
       $('#q-msg').hidden=true;
       renderLink();
@@ -1747,7 +1746,7 @@
     if(Q.foodOnly)return {...revisionFields,customer:Q.customer,event_date:Q.date,total:R.total,food_inquiry_ref:Q.foodInquiryRef||'',
       data:{input:JSON.parse(JSON.stringify(Q)),location:Q.location,date:Q.date,people:Q.people,lines:[],
         extras:R.extras,total:R.total,validUntil:R.validUntil,taxNote:quoteVatNote(),note:Q.note,phone:Q.phone,email:Q.email}};
-    return { ...revisionFields,settlement_revision:quoteSettlement?.revision,inquiry_ref:Q.ref, customer:Q.customer, event_date:Q.date, total:R.total, mark_sent:Q.ref && $('#q-mark').checked,
+    return { ...revisionFields,...(revision?.itemizedOnly?{itemize_room_agreement:true}:{}),settlement_revision:quoteSettlement?.revision,inquiry_ref:Q.ref, customer:Q.customer, event_date:Q.date, total:R.total, mark_sent:Q.ref && $('#q-mark').checked,
       data:{ settlement:quoteSettlement?window.MEGASPOT_SETTLEMENT.calculate(Object.assign({},quoteSettlement,{amount:R.total})):null,input:JSON.parse(JSON.stringify(Q)), space:Q.space, spaceName:spaceName(Q.space), version:q.version||(!savedQuoteSnapshot?D.version:''), date:q.date, colLabel:q.colLabel, holiday:q.day.holiday||'', range:q.range, people:q.people, purpose:PUR[Q.purpose]||'',
         lines:R.lines, subtotal:R.sub, discount:R.disc, discountLabel:R.discLabel, discountWhy:Q.discWhy, extras:R.extras, total:R.total, deposit:R.deposit, validUntil:R.validUntil, refund:R.refund, taxNote:quoteVatNote(), note:Q.note, phone:Q.phone, email:Q.email } };
   }
@@ -1776,7 +1775,7 @@
           if(CT&&CT.target&&CT.ref===Q.ref)CT.target.reception_revision=r.reception_revision;
           window.dispatchEvent(new CustomEvent('admin-food-saved',{detail:{ref:Q.ref,revision:r.reception_revision}}));
         }
-        note($('#q-msg'),'견적 '+r.quote_no+'을(를) 저장했습니다.'+(r.booking_synced?' 공간·식음료 요약과 예약현황에 반영했습니다.':sent.inquiry_ref?' 문의의 금액·조건도 반영했습니다.':sent.food_inquiry_ref?' 기존 문의 '+sent.food_inquiry_ref+'에 저장했습니다.':'')+(r.confirm_doc_invalidated?' 예약확정서를 다시 발급해 주세요.':'')+(!unchanged?' 저장 중 바꾼 내용은 아직 저장되지 않았습니다.':''),true);
+        note($('#q-msg'),'견적 '+r.quote_no+'을(를) 저장했습니다.'+(r.quote_only?' 항목별 금액 표시를 반영했습니다.':r.booking_synced?' 공간·식음료 요약과 예약현황에 반영했습니다.':sent.inquiry_ref?' 문의의 금액·조건도 반영했습니다.':sent.food_inquiry_ref?' 기존 문의 '+sent.food_inquiry_ref+'에 저장했습니다.':'')+(r.confirm_doc_invalidated?' 예약확정서를 다시 발급해 주세요.':'')+(!unchanged?' 저장 중 바꾼 내용은 아직 저장되지 않았습니다.':''),true);
         loadRecentQuotes();refreshLists();
       });
     }).catch(function(e){if(!guard(e))note($('#q-msg'),e.message);}).finally(function(){quoteSaving=false;calc();});

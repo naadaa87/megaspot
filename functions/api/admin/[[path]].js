@@ -96,6 +96,26 @@ function quoteEditVersion(inquiry, latest) {
 function quoteEditConflict() {
   return err('견적을 여는 동안 연결 문의 또는 견적이 변경됐습니다. 저장한 견적을 다시 열어 변경 내용을 확인해 주세요.',409,'QUOTE_EDIT_CHANGED');
 }
+function itemizedRoomLines(source, lines) {
+  const input = source?.input, base = input?.roomAgreement?.base;
+  const original = source?.lines;
+  const opts = input?.opts || {};
+  const labels = PRICING_ALL[spaceOk(input?.space || source?.space)].options
+    .filter(option => option.id === 'manager' ? opts.manager?.on : opts[option.id])
+    .map(option => option.label);
+  if (!labels.length || !Number.isSafeInteger(base) || base < 0 || source?.subtotal !== base ||
+      original?.[0]?.label !== '공간 이용료 (협의 금액)' || original[0].amount !== base ||
+      (original.length !== 1 && (original.length !== labels.length + 1 ||
+        !original.slice(1).every((line, i) => line.label === labels[i] && line.amount === 0 && line.desc?.endsWith(' · 협의 금액에 포함'))))) return null;
+  if (!Array.isArray(lines) || lines.length !== labels.length + 1) return null;
+  const split = lines[0]?.label === '공간 이용료';
+  if (!split && lines[0]?.label !== '공간·옵션 협의 금액') return null;
+  if (!lines.every((line, i) => line && typeof line.desc === 'string' && line.desc.length <= 200 &&
+    (i === 0 || line.label === labels[i - 1]) &&
+    (i && !split ? line.amount === null : Number.isSafeInteger(line.amount) && line.amount >= 0))) return null;
+  if (lines.reduce((sum, line) => sum + (line.amount ?? 0), 0) !== base) return null;
+  return lines.map(({label, desc, amount}) => ({label, desc, amount}));
+}
 const foodQuoteTotal = `(SELECT q.total FROM food_quote_links l JOIN quotes q ON q.quote_no=l.quote_no WHERE l.inquiry_ref=i.ref ORDER BY q.id DESC LIMIT 1)`;
 const archiveExists = `EXISTS(SELECT 1 FROM inquiries archived WHERE archived.ref=b.inquiry_ref AND archived.status='${DELETED}')`;
 const OPERATIONAL_BOOKING_SQL = `(b.space_id='${FOOD_SPACE}' OR NOT (b.status='cancelled' AND ${archiveExists}))`;
@@ -542,13 +562,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (ref && !inquiry) return err('연결할 문의번호를 찾을 수 없습니다.');
       if (inquiry && [DELETED, '대기 취소'].includes(inquiry.status)) return err('삭제·대기 취소된 문의는 복원한 뒤 견적을 저장해 주세요.');
       const sourceQuoteNo = str(d.source_quote_no,40).toUpperCase();
-      let editGuard = null, sourceQuote = null;
+      let editGuard = null, sourceQuote = null, source = null;
       if (sourceQuoteNo) {
         const sourceFilter = `q.quote_no=? AND q.inquiry_ref IS ?
           AND (SELECT inquiry_ref FROM food_quote_links WHERE quote_no=q.quote_no LIMIT 1) IS ?
           AND NOT EXISTS(SELECT 1 FROM quote_deletions WHERE quote_no=q.quote_no)`;
         const sourceArgs = [sourceQuoteNo,ref||null,foodRef||null];
-        const source = await env.DB.prepare('SELECT q.data FROM quotes q WHERE '+sourceFilter).bind(...sourceArgs).first();
+        source = await env.DB.prepare('SELECT q.data,q.customer,q.event_date,q.total FROM quotes q WHERE '+sourceFilter).bind(...sourceArgs).first();
         sourceQuote = source ? safe(source.data) : null;
         if (!sourceQuote?.input || !!sourceQuote.input.foodOnly !== foodOnly) return quoteEditConflict();
         editGuard = {sql:'EXISTS(SELECT 1 FROM quotes q WHERE '+sourceFilter+')',args:sourceArgs};
@@ -557,10 +577,38 @@ export async function onRequest({ request, env, params, waitUntil }) {
           const latestSql = latestQuoteNoSql(foodOnly);
           const latest = (await env.DB.prepare(latestSql).bind(target.ref).first())?.quote_no || '';
           if (d.expected_inquiry_version !== await quoteEditVersion(target,latest)) return quoteEditConflict();
+          if (d.itemize_room_agreement && latest !== sourceQuoteNo) return quoteEditConflict();
           editGuard.sql += ' AND EXISTS(SELECT 1 FROM inquiries WHERE ref=? AND '+QUOTE_EDIT_FIELDS.map(key=>key+' IS ?').join(' AND ')+') AND COALESCE(('+latestSql+"),'')=?";
           editGuard.args.push(target.ref,...QUOTE_EDIT_FIELDS.map(key=>target[key]??null),target.ref,latest);
         }
         data.source_quote_no = sourceQuoteNo;
+      }
+      if (d.itemize_room_agreement) {
+        const lines = itemizedRoomLines(sourceQuote, data.lines);
+        if (!editGuard || foodOnly || !lines || source.total !== total || sourceQuote.total !== total) {
+          return err('저장된 협의 금액과 세부 항목의 합계를 확인해 주세요.');
+        }
+        const quote_no = await uniqueRef(env, 'quotes', 'quote_no', 'Q'), stamp = now();
+        const snapshot = {...sourceQuote, lines, source_quote_no:sourceQuoteNo};
+        const statements = [];
+        if (inquiry) {
+          const current = safe(inquiry.data);
+          if (current.quote_no && current.quote_no !== sourceQuoteNo) return quoteEditConflict();
+          editGuard.sql += ' AND EXISTS(SELECT 1 FROM inquiries i WHERE i.ref=? AND ('+inquiryAmountSql()+') IS ?)';
+          editGuard.args.push(ref,total);
+          const updated = {...current, quote_no, estimate:Calculation.text(snapshot), estimate_admin:true, estimate_quote_no:quote_no};
+          if(current.estimate&&current.source!=='admin'&&!current.estimate_admin&&!current.estimate_customer)updated.estimate_customer=current.estimate;
+          statements.push(env.DB.prepare('UPDATE inquiries SET data=?,updated_at=? WHERE ref=?').bind(JSON.stringify(updated),stamp,ref));
+        }
+        statements.unshift(env.DB.prepare('INSERT INTO quotes(quote_no,inquiry_ref,customer,event_date,total,data,created_at) SELECT ?,?,?,?,?,CASE WHEN '+editGuard.sql+' THEN ? ELSE NULL END,?')
+          .bind(quote_no,ref||null,source.customer,source.event_date,total,...editGuard.args,JSON.stringify(snapshot),stamp));
+        try { await batch(env,statements); }
+        catch (error) {
+          if (/NOT NULL constraint failed: quotes\.data/i.test(String(error?.message||error))) return quoteEditConflict();
+          throw error;
+        }
+        await log(env,'quote.itemized',ref||quote_no,'admin',{quote_no,source_quote_no:sourceQuoteNo,total});
+        return json({ok:true,quote_no,quote_only:true});
       }
       if (!foodOnly) await preserveLegacyPayments(env);
       const quote_no = await uniqueRef(env, 'quotes', 'quote_no', 'Q');

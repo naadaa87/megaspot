@@ -42,6 +42,8 @@ test('saved room agreement can be itemized in a new revision at the same total a
  const saved=await f.api('quotes','POST',{inquiry_ref:'MS-TEST',customer:input.customer,event_date:DAY,total,
    data:{input,lines:[{label:'공간 이용료 (협의 금액)',desc:'18:00–22:00 · 70명',amount:1480000}],
      subtotal:1480000,discount:0,extras,total,validUntil:NEXT}});
+ f.db.prepare("UPDATE inquiries SET email='current@example.com' WHERE ref='MS-TEST'").run();
+ const beforeBooking=f.db.prepare("SELECT * FROM bookings WHERE booking_code='BK-TEST'").get();
  const current=await f.api('inquiries/MS-TEST'),original=current.quotes[0];
  Object.assign(ui.state,current);
  assert.equal(await ui.ctx.editSavedQuote(original,'MS-TEST'),true);
@@ -55,13 +57,20 @@ test('saved room agreement can be itemized in a new revision at the same total a
    assert.ok(html.includes(amount),amount);
    assert.ok(text.includes(amount),amount);
  }
+ assert.equal(payload.itemize_room_agreement,true);
+ const invalid=JSON.parse(JSON.stringify(payload));invalid.data.lines[0].amount+=100;
+ await f.api('quotes','POST',invalid,400);
  const revised=await f.api('quotes','POST',payload);
+ assert.equal(revised.quote_only,true);
  assert.notEqual(revised.quote_no,saved.quote_no);
  const after=await f.api('inquiries/MS-TEST');
  assert.equal(after.quotes[0].total,total);
  assert.equal(after.quotes[0].data.validUntil,NEXT);
  assert.deepEqual(after.quotes.find(q=>q.quote_no===saved.quote_no).data,original.data);
  assert.equal(after.bookings[0].amount,current.bookings[0].amount);
+ assert.equal(after.item.email,'current@example.com');
+ assert.deepEqual(f.db.prepare("SELECT * FROM bookings WHERE booking_code='BK-TEST'").get(),beforeBooking);
+ await f.api('quotes','POST',payload,409);
 });
 test('agreement below the option list prices keeps the total and identifies unallocated items',()=>{
  const ui=quoteUi();
