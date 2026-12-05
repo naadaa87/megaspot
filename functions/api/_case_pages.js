@@ -78,7 +78,8 @@ export async function serveCaseView(context) {
 export async function casesSitemap(env) {
   const today = kstToday(); let rows = [];
   try { if (hasDb(env)) rows = await listPublicCases(env, { limit: 2000 }); } catch {}
-  const urls = [`  <url><loc>${SITE}/cases/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`]
+  // 공개 사례가 없으면 /cases/ 는 noindex 이므로 주소 목록에도 넣지 않습니다 (서치콘솔 '제출된 URL에 noindex' 방지)
+  const urls = (rows.length ? [`  <url><loc>${SITE}/cases/</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.6</priority></url>`] : [])
     .concat(rows.map(c => `  <url><loc>${SITE}/cases/view/?id=${c.ref}</loc><lastmod>${String(c.published_at || today).slice(0, 10)}</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>`));
   return new Response('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls.join('\n') + '\n</urlset>\n',
     { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });

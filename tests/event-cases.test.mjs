@@ -78,6 +78,7 @@ test('공개 API·화면에는 동의한 사람·예약번호·운영 메모가 
   assert.equal((await casesPublic({ env, path: ref })).status, 404);
   assert.equal(await page(serveCaseView, env, 'cases/view/index.html', '/cases/view/?id=' + ref), read('cases/view/index.html'), '숨긴 사례는 정적 화면 그대로');
   assert.equal(await page(serveCaseList, env, 'cases/index.html', '/cases/'), read('cases/index.html'), '공개 사례가 없으면 검색 제외 그대로');
+  assert.doesNotMatch(await (await casesSitemap(env)).text(), /\/cases\/</, '공개 사례가 없으면 주소 목록에서도 /cases/ 를 뺌');
   assert.equal((await admin(env, `event-cases/${ref}/status`, 'POST', { status: 'draft' })).status, 200);
   assert.equal((await admin(env, `event-cases/${ref}`, 'DELETE')).status, 409, '한 번 공개했던 사례는 작성 중으로 돌려도 지우지 않음');
 });
