@@ -7,7 +7,7 @@ import {confirmationFoodData,foodDocuments,stripFoodItems} from './_food_service
 import {receptionDocument,withoutReceptionItems} from './_reception.js';
 import S from '../../assets/js/settlement.js';
 const PURPOSES={seminar:'강연·세미나',workshop:'워크숍·팀빌딩',networking:'네트워킹·리셉션',community:'커뮤니티 정기 모임',class:'원데이 클래스·멘토링',culture:'공연·상영회',party:'단체 파티·기념행사',popup:'팝업·마켓·전시',shooting:'촬영·콘텐츠','year-end':'송년회'};
-const OPTIONS={manager:'현장 매니저',cleaning:'뒷정리·청소',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
+const OPTIONS={manager:'현장 매니저',cleaning:'뒷정리·청소',table_setup:'테이블 세팅',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
 const parse=raw=>{try{return JSON.parse(raw||'{}')||{};}catch{return {};}};
 // Compare every document source again inside the financial transaction; never overwrite
 // another operator's simultaneous document, privacy preference or food-service changes.
@@ -30,7 +30,7 @@ export async function prepareSettlementConfirmation(env,code,after,deposit,time)
  if(foodOnly)deposit=null;
  else if(deposit==null)deposit=row.stored_deposit??previous?.deposit??quote.deposit??150000;
  const items=foodOnly?[]:[(SPACES[row.space_id]||'공간')+' 공간 전체 대관'+(hours?' '+hours+'시간':'')];
- for(const [key,value] of Object.entries(data.options||{}))if(value)items.push((OPTIONS[key]||key)+(typeof value==='object'?' '+(value.count||1)+'명 × '+(value.hours||1)+'시간':''));
+ for(const [key,value] of Object.entries(data.options||{}))if(value)items.push((OPTIONS[key]||key)+(key==='table_setup'?' '+value.count+'테이블':typeof value==='object'?' '+(value.count||1)+'명 × '+(value.hours||1)+'시간':''));
  const defaults={customer:name+(data.org&&!name.includes(data.org)?' ('+data.org+')':''),event:PURPOSES[data.purpose]||'',show_amount:row.show_amount_preference==null?row.amount_visible!==0:!!row.show_amount_preference,deposit,items,refund:Array.isArray(quote.refund)?quote.refund:foodOnly?[]:defaultRefund()};
  const doc={...cleanDoc({...defaults,...previous,...(foodOnly?{deposit:null,refund:[],...(previous?.food_needs_reissue?{customer:name}:{})}: {})}),issued_at:previous?.issued_at||time,updated_at:time,issue_no:(Number(previous?.issue_no)||0)+1,amount:after.amount,paid:after.net,pay_status:after.status==='unpriced'?'pending':after.status,deposit,settlement:after};
  doc.reception=receptionDocument(data,after.amount);doc.food_services=foodDocuments(data,after.amount);

@@ -142,6 +142,7 @@
       var v = sel[o.id]; if (!v) return;
       var qty, amount;
       if (o.per === 'manager'){ var cnt = clampInt(v.count, 1, 10, 1), hrs = clampInt(v.hours, 1, 24, ctx.hours); qty = cnt + '명 × ' + hrs + '시간'; amount = o.price * cnt * hrs; }
+      else if (o.per === 'table'){ var tables = headcount(v.count); qty = fmt(tables) + '테이블'; amount = o.price * tables; }
       else if (o.per === 'person'){ qty = ctx.people + '명'; amount = o.price * ctx.people; }
       else { qty = '1' + (o.unit.indexOf('장') >= 0 ? '장' : o.unit.indexOf('개') >= 0 ? '개' : '회'); amount = o.price; }
       out.push({ id: o.id, label: o.label, qty: qty, unitPrice: o.price, unit: o.unit, amount: amount, desc: o.desc });
@@ -165,7 +166,7 @@
     var from = input.adminHours === true || fullDay ? 0 : D.openFrom, to = input.adminHours === true ? 47 : D.openTo;
     var start = clampInt(input.start, from, to - 1, 13), end = clampInt(input.end, start + D.minHours, to, Math.min(start + 4, to));
     var people = input.people == null || input.people === '' ? D.people.base : headcount(input.people);
-    if (people == null) return null;
+    if (people == null || input.options?.table_setup && !headcount(input.options.table_setup.count)) return null;
     var pk = day.peak, col = day.col, hours = end - start;
     var hf = hoursFee(day, start, end);
     var surcharge = surchargeFor(day), hourlyTotal = hf.total + surcharge;
@@ -233,7 +234,10 @@
       if (r.surcharge) L.push('  · ' + (r.peak ? '성수기 포함 인원 ' + r.peopleBase + '명 가산 ' : ((D.surcharge && D.surcharge.label) || '기본 인원 가산액') + '(' + r.peopleBase + '명 포함 · 1건당) ') + won(r.surcharge));
     }
     if (r.peopleFee) L.push('인원 추가 ' + r.peopleExtra + '명 × ' + won(D.people.extra) + ' = ' + won(r.peopleFee));
-    r.options.forEach(function(o){ L.push(o.label + ' ' + o.qty + ' = ' + won(o.amount)); });
+    r.options.forEach(function(o){
+      L.push(o.label + ' ' + o.qty + (o.id === 'table_setup' ? ' × ' + won(o.unitPrice) : '') + ' = ' + won(o.amount));
+      if(o.id === 'table_setup') L.push('  · ' + o.desc);
+    });
     L.push('--------------------');
     var adjusted = adjustment && Number(adjustment.base_total) === r.total && adjustment.total != null && isFinite(Number(adjustment.total)) && Number(adjustment.total) >= 0 && Number(adjustment.total) <= r.total;
     var total = adjusted ? Number(adjustment.total) : r.total;

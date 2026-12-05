@@ -35,7 +35,7 @@ import {cancellationAdmin} from '../_cancellation.js';
 import {refundAmountSql} from '../_payapp_refund_history.js';
 import {S,preserveLegacyPayments,settlementFor,settlementsFor,settlementAdmin,settlementRevisionSql} from '../_settlement.js';
 // 운영자 API — 모든 경로는 X-Admin-Key 헤더 검증을 거칩니다.
-import { json, err, hasDb, readJson, str, num, inquiryHeadcount, isDate, now, uniqueRef, log, hashPassword, requireAdmin, adminKeyOk, adminCookie,
+import { json, err, hasDb, readJson, str, num, inquiryHeadcount, tableSetupCount, isDate, now, uniqueRef, log, hashPassword, requireAdmin, adminKeyOk, adminCookie,
   randomToken, sha256, later, getCookie, withCookies, clientIp, sameOrigin, tooMany, hit, clearHits, kstToday, SPACES, spaceOk }
   from '../_lib.js';
 import {readFoodPricing,adminFoodPricing,saveFoodPricing,foodPricingData} from '../_food_pricing.js';
@@ -137,11 +137,17 @@ async function inquiryWait(env, ref, snapshot) {
 // 문의 경로: 홈페이지 · 네이버 · 스페이스클라우드 · SNS · 카카오톡 · 전화 · 이메일 · 방문 · 기타(직접 입력은 channel_note)
 const CHANNELS = ['web', 'naver', 'spacecloud', 'sns', 'kakao', 'phone', 'email', 'visit', 'other'];
 const OPT_KEYS = ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'];
-function cleanOptions(o) {
+function cleanOptions(o, space) {
   const out = {}; if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
   for (const k of OPT_KEYS) { const v = o[k]; if (!v) continue; out[k] = (typeof v === 'object') ? { count: Math.max(1, Math.min(10, num(v.count) || 1)), hours: Math.max(1, Math.min(24, num(v.hours) || 1)) } : true; }
+  if (o.table_setup) {
+    const count = tableSetupCount(o.table_setup, PRICING_ALL[space]);
+    if (!count) return null;
+    out.table_setup = {count};
+  }
   return out;
 }
+const invalidTableSetup = () => err('테이블 수는 1개 이상의 정수로 입력해 주세요.', 400, 'INVALID_TABLE_SETUP');
 // 기타 옵션 (관리자가 내역·금액을 직접 적는 항목 · 2026-11-25): [{label, amount}] 최대 10줄, 금액은 부가세 포함 원 단위
 function cleanOptionExtras(v) {
   return (Array.isArray(v) ? v : []).slice(0, 10).map(x => ({ label: str(x && x.label, 40), amount: Math.max(0, Math.min(100000000, Math.round(Number(String((x && x.amount) ?? '').replace(/[^\d.-]/g, ''))) || 0)) }))
@@ -481,11 +487,12 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const headcount = inquiryHeadcount(d.headcount);
       if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
       const space_id = spaceOk(d.space_id), pkg = str(d.pkg, 20);
+      const options = cleanOptions(d.options, space_id); if (!options) return invalidTableSetup();
       if (pkg === 'full-day' && !fullDayFits(space_id, date, start_h, end_h)) return fullDayError();
       const data = { inquiry_type: ['event', 'regular', 'partner'].includes(d.inquiry_type) ? d.inquiry_type : 'event', space_id, channel, channel_note,
         purpose: str(d.purpose, 40), date, start_h, end_h,
         t_start: start_h !== null ? hl(start_h).replace('다음 날 ', '') : str(d.t_start, 5), t_end: end_h !== null ? hl(end_h).replace('다음 날 ', '') : str(d.t_end, 5),
-        slot: start_h !== null ? 'custom' : '', headcount, name, phone, phone2, email, regular: !!d.regular, options: cleanOptions(d.options), price_adjustment: d.price_adjustment || null,
+        slot: start_h !== null ? 'custom' : '', headcount, name, phone, phone2, email, regular: !!d.regular, options, price_adjustment: d.price_adjustment || null,
         pkg, total, amount_mode: total !== null ? (amount_mode || 'manual') : '', amount_note: str(d.amount_note, 200), estimate: str(d.estimate, 3000),
         org: str(d.org, 120), message: str(d.message, 2000), source: 'admin', summary: '' };
       { const ox = cleanOptionExtras(d.option_extras), fr = cleanFoodRequest(d.food_request);
@@ -621,6 +628,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
         return err('금액이 계산된 식음료 구성을 하나 이상 추가해 주세요.');
       }
       const input = data.input && typeof data.input === 'object' ? data.input : null;
+      const quoteSpace = spaceOk(input?.space || inquiry?.space_id);
+      const options = cleanOptions({...input?.opts, manager: input?.opts?.manager?.on ? {count:input.opts.manager.count,hours:input.opts.manager.hours} : false}, quoteSpace);
+      if (!foodOnly && !options) return invalidTableSetup();
+      if (!foodOnly && options.table_setup) input.opts.table_setup = options.table_setup;
       if (!foodOnly && Number.isNaN(inquiryHeadcount(input?.people))) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
       if (input?.packageId === 'full-day' && (foodOnly || !fullDayFits(spaceOk(input.space || inquiry?.space_id),
         str(d.event_date, 10) || inquiry?.event_date, hourOk(input.start), hourOk(input.end)))) return fullDayError();
@@ -733,7 +744,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const recChanged=!!(rec.reception&&receptionChanged(old,rec.reception))||(Number(old.included_reception_amount)||0)!==rec.amount||!!old.reception_in_quote!==updated.reception_in_quote;
         reception_revision=receptionRevision(old)+(recChanged||foodsChanged?1:0);updated.reception_revision=reception_revision;
         if(input){Object.assign(input,syncFoodInput(syncReceptionInput(input,updated,updated.reception_in_quote),updated));updated.quote_input=input;}
-        if (input) Object.assign(updated, { purpose: str(input.purpose, 40), regular: !!input.regular, options: cleanOptions({ ...input.opts, manager: input.opts?.manager?.on ? { count: input.opts.manager.count, hours: input.opts.manager.hours } : false }) });
+        if (input) Object.assign(updated, { purpose: str(input.purpose, 40), regular: !!input.regular, options });
         if ((date || '') !== (inquiry.event_date || '') || spaceOk(space) !== spaceOk(inquiry.space_id)) rejoinWaitQueue(updated);
         if (sh !== null) updated.slot = SLOT_OF[sh + '-' + eh] || 'custom';
         const sync = await linkedBookingChanges(env, ref, { space_id: space, name, phone, date, start_h: sh, end_h: eh, headcount: people, amount: total, document_changed: JSON.stringify(old.options||{})!==JSON.stringify(updated.options||{})||String(old.purpose||'')!==String(updated.purpose||'') });
@@ -884,13 +895,14 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (start_h === null) end_h = null;
         const headcount = d.headcount === undefined ? row.headcount : inquiryHeadcount(d.headcount);
         if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
+        const options = cleanOptions(d.options, spaceOk(newSpace)); if (!options) return invalidTableSetup();
         const pkg = d.pkg === undefined ? data.pkg || '' : str(d.pkg, 20);
         const fullDayValid = pkg === 'full-day' && fullDayFits(spaceOk(newSpace), date, start_h, end_h);
         if (d.pkg === 'full-day' && !fullDayValid) return fullDayError();
         const pick = o => ({ 패키지: o.pkg === 'full-day' ? '종일 대관' : '', 공간: SPACES[o.space_id] || o.space_id || '', 경로: chText(o.channel || 'web', o.channel_note), 이름: o.name || '', 연락처: o.phone || '', 추가연락처: o.phone2 || '', 이메일: o.email || '', 이용일: o.date || '', 시간: o.start_h != null ? hl(o.start_h) + '–' + (o.end_h != null ? hl(o.end_h) : '') : (o.t_start ? o.t_start + '–' + (o.t_end || '') : ''), 인원: o.headcount || '', 목적: o.purpose || '', 금액: o.total != null ? o.total : '', 옵션: JSON.stringify(o.options || {}), 기타옵션: optionExtrasText(o.option_extras), 식음료요청: foodRequestText(o.food_request), 내용: o.message || '' });
         const before = pick({ ...data, space_id: row.space_id, name: data.name || row.name, phone: data.phone || row.phone, email: data.email || row.email, date: data.date || row.event_date, headcount: data.headcount || row.headcount });
         if ((date || '') !== (row.event_date || '') || spaceOk(newSpace) !== spaceOk(row.space_id)) rejoinWaitQueue(data);
-        Object.assign(data, { name, phone, phone2, email, date, headcount, purpose: str(d.purpose, 40), options: cleanOptions(d.options), regular: !!d.regular, message: str(d.message, 2000) });
+        Object.assign(data, { name, phone, phone2, email, date, headcount, purpose: str(d.purpose, 40), options, regular: !!d.regular, message: str(d.message, 2000) });
         if (newSpace !== row.space_id) data.space_id = newSpace;
         else if (SPACES[row.space_id]) data.space_id = row.space_id;
         if (d.option_extras !== undefined) { const ox = cleanOptionExtras(d.option_extras); if (ox.length) { data.option_extras = ox; data.option_extras_amount = ox.reduce((a, x) => a + x.amount, 0); } else { delete data.option_extras; delete data.option_extras_amount; } }

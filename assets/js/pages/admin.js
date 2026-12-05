@@ -38,10 +38,15 @@
     var nv=fmtPhone(el.value); if(nv!==el.value) el.value=nv;
   });
   var TYPE={'food-only':'식음료 단독',event:'행사 대관',regular:'정기·반복',partner:'제휴·협력'};
-  var OPTL={manager:'현장 매니저',cleaning:'뒷정리·청소',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
+  var OPTL={manager:'현장 매니저',cleaning:'뒷정리·청소',table_setup:'테이블 세팅',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
   function timeText(d,sep){ if(d.food_event)return foodEventTime(d.food_event); if(d.start_h!=null && d.start_h!=='' && d.end_h!=null && d.end_h!==''){ var hl=function(h){ return (h>=24?'다음 날 ':'')+('0'+(h%24)).slice(-2)+':00'; }; return hl(+d.start_h)+sep+hl(+d.end_h)+' ('+(d.end_h-d.start_h)+'시간)'; } return d.t_start&&d.t_end?d.t_start+sep+d.t_end:(SLOT[d.slot]||''); }
   function foodRequestText(o){ var L={catering:'출장뷔페',reception:'케이터링',cocktail:'출장 칵테일'}; o=o||{}; return Object.keys(L).filter(function(k){ return o[k]&&o[k].on; }).map(function(k){ var x=o[k]; return L[k]+(x.people?' '+x.people+'명':'')+(x.time?' '+x.time:'')+(x.note?' ('+x.note+')':''); }).join(', '); }
-  function optText(o){ if(!o||typeof o!=='object') return ''; return Object.keys(o).filter(function(k){ return o[k]; }).map(function(k){ var v=o[k]; return (OPTL[k]||k)+(v&&typeof v==='object'?' '+(v.count||1)+'명 × '+(v.hours||'')+'시간':''); }).join(', '); }
+  function optionText(key,value){
+    var name=OPTL[key]||key;
+    if(key==='table_setup')return name+' '+E.fmt(value.count)+'테이블';
+    return name+(value&&typeof value==='object'?' '+(value.count||1)+'명 × '+(value.hours||'')+'시간':'');
+  }
+  function optText(o){ if(!o||typeof o!=='object') return ''; return Object.keys(o).filter(function(k){ return o[k]; }).map(function(k){return optionText(k,o[k]);}).join(', '); }
   // 문의 경로 (서버 CHANNELS 와 같은 순서). 기타는 channel_note 에 직접 입력한 내용을 함께 보여 줍니다.
   var CH_LIST=[['web','홈페이지'],['naver','네이버'],['spacecloud','스페이스클라우드'],['sns','SNS'],['kakao','카카오톡'],['phone','전화'],['email','이메일'],['visit','방문'],['other','기타 (직접 입력)']];
   var CH={online:'온라인 결제'}; CH_LIST.forEach(function(c){ CH[c[0]]=c[0]==='other'?'기타':c[1]; });
@@ -985,6 +990,7 @@
     $('#nw-pkgs').innerHTML=D.packages.map(function(p){ return '<button type="button" class="chip" data-nwpkg="'+p.id+'">'+esc(p.label)+' '+esc(p.time)+'</button>'; }).join('');
     $('#nw-opts').innerHTML='<label class="chk"><input type="checkbox" name="regular"> 4회 이상 정기 이용 <small>별도 할인 안내</small></label>'+D.options.map(function(o){
       if(o.per==='manager') return '<div class="q-opt"><label class="chk"><input type="checkbox" data-nwopt="manager"> '+esc(o.label)+' <small>'+esc(won(o.price))+'/'+esc(o.unit)+'</small></label><span class="q-mini">인원 <input class="input" type="number" min="1" max="10" data-nwmgr="count" value="1"> 시간 <input class="input" type="number" min="1" max="24" data-nwmgr="hours" value="4"></span></div>';
+      if(o.per==='table')return tableSetupFields(o,'data-nwopt',false);
       return '<label class="chk"><input type="checkbox" data-nwopt="'+o.id+'"> '+esc(o.label)+' <small>'+esc(won(o.price))+'/'+esc(o.unit)+'</small></label>';
     }).join('')
       +'<div class="nw-extra" id="nw-extra"><div class="nw-extra-head"><b>기타 옵션</b> <small class="muted">목록에 없는 항목은 내역과 금액(부가세 포함)을 직접 적어 주세요. 금액에 더해집니다.</small></div><div id="nw-extra-rows"></div><button type="button" class="btn btn-light btn-sm" id="nw-extra-add">+ 기타 항목 추가</button></div>';
@@ -1013,7 +1019,8 @@
     return false;
   }
   nwInit();
-  function nwOptions(){ var o={}; $$('#nw-opts [data-nwopt]').forEach(function(cb){ if(!cb.checked) return; if(cb.dataset.nwopt==='manager') o.manager={ count:Math.max(1,parseInt($('#nw-opts [data-nwmgr=count]').value,10)||1), hours:Math.max(1,parseInt($('#nw-opts [data-nwmgr=hours]').value,10)||1) }; else o[cb.dataset.nwopt]=true; }); return o; }
+  function nwOptions(){ var o={}; $$('#nw-opts [data-nwopt]').forEach(function(cb){ if(!cb.checked) return; if(cb.dataset.nwopt==='manager') o.manager={ count:Math.max(1,parseInt($('#nw-opts [data-nwmgr=count]').value,10)||1), hours:Math.max(1,parseInt($('#nw-opts [data-nwmgr=hours]').value,10)||1) }; else if(cb.dataset.nwopt==='table_setup')o.table_setup={count:E.headcount($('#nw-opts [data-table-count]').value)};
+    else o[cb.dataset.nwopt]=true; }); return o; }
   function nwMode(){ var r=$('#nw-form input[name=amount_mode]:checked'); return r?r.value:'auto'; }
   function nwCalc(){
     if(!E||!D) return;
@@ -1036,7 +1043,7 @@
     if(q.pkg) rows.push([q.pkg.label+' 공간료', q.pkg.time+(q.pkg.pct?' · '+q.pkg.pct+'% 할인':''), q.pkg.price]);
     else { q.time.lines.forEach(function(l){ rows.push(['공간료 · '+l.label, E.hourLabel(l.from)+'–'+E.hourLabel(l.to)+' · '+l.hours+'시간 × '+won(l.rate), l.sum]); }); if(q.surcharge) rows.push([q.peak?'성수기 포함 인원 '+q.peopleBase+'명 가산':((D.surcharge&&D.surcharge.label)||'기본 인원 가산액'), (q.peak?q.peak.label:'기준 '+q.peopleBase+'명 포함')+' · 1건당', q.surcharge]); }
     rows.push(['인원 '+q.people+'명', q.peopleExtra?'기준 '+q.peopleBase+'명 + '+q.peopleExtra+'명':'기준 '+q.peopleBase+'명 안', q.peopleFee]);
-    q.options.forEach(function(o){ rows.push([o.label, o.qty, o.amount]); });
+    q.options.forEach(function(o){ rows.push([o.label,o.id==='table_setup'?quoteOptionLine(o).desc:o.qty,o.amount]); });
     nwExtras().forEach(function(x){ rows.push(['기타 · '+x.label, '직접 입력', x.amount]); });
     box.innerHTML='<div class="nw-sum"><span>'+esc(spaceShort(E.space))+' · '+esc(E.kdate(q.date))+' · '+esc(q.colLabel)+' 요금 · '+esc(q.range)+'</span><b>'+esc(won(q.total+nwExtrasSum()))+'</b></div>'
       +'<table class="nw-lines">'+rows.map(function(r){ return '<tr><td>'+esc(r[0])+'<small>'+esc(r[1])+'</small></td><td>'+esc(won(r[2]))+'</td></tr>'; }).join('')+'</table>'
@@ -1113,6 +1120,7 @@
     if(o.manager && typeof o.manager==='object'){ $('#nw-opts [data-nwmgr=count]').value=o.manager.count||1; $('#nw-opts [data-nwmgr=hours]').value=o.manager.hours||4; }
     if(f.regular){ f.regular.checked=!!d.regular; if(d.regular) anyOpt=true; }
     nwExtrasSet(d.option_extras||[]); if((d.option_extras||[]).length) anyOpt=true;
+    $('#nw-opts [data-table-count]').value=o.table_setup?.count??1;
     $('#nw-opts-box').open=anyOpt; nwFoodSet(d.food_request);
     var lastQuote=cur?.item?.ref===it.ref?(cur.quotes||[])[0]:null, current=currentAmount(it,lastQuote);
     NW.includedFood=copy?0:inquiryIncludedFoodAmount(it,d,lastQuote);
@@ -1127,7 +1135,7 @@
     f.message.value=d.message||''; f.memo.value=it.memo||'';
     nwCalc(); nwSyncMode(); openDrawer('#adm-new'); setTimeout(function(){ (copy?f.date:f.name).focus(); }, 50);
   }
-  function nwPriceInput(target){ var d=target.dataset||{}; return ['headcount','space_id','date','start_h','end_h','regular'].indexOf(target.name)>=0 || !!(d.nwopt||d.nwmgr||d.nwpkg||d.nwx); }
+  function nwPriceInput(target){ var d=target.dataset||{}; return ['headcount','space_id','date','start_h','end_h','regular'].indexOf(target.name)>=0 || !!(d.nwopt||d.nwmgr||d.nwpkg||d.nwx||Object.hasOwn(d,'tableCount')); }
   function nwAutoReprice(target){
     if(!NW.edit || !nwPriceInput(target)) return;
     if(nwMode()==='keep' && NW.repriceAdjustment){
@@ -1156,8 +1164,9 @@
       if(!headcount){ note($('#nw-msg'),'행사 인원은 1명 이상의 정수로 입력해 주세요.'); f.headcount.focus(); return; }
       d.headcount=headcount;
     }
-    if(m==='auto'&&d.date&&d.start_h!==''&&d.end_h!==''&&!NW.last){ note($('#nw-msg'),'자동 계산에 사용할 인원과 이용 시간을 확인해 주세요.'); return; }
     d.regular=!!(f.regular && f.regular.checked); d.options=nwOptions(); delete d.manager;
+    if(d.options.table_setup&&!d.options.table_setup.count){note($('#nw-msg'),'테이블 수는 1개 이상의 정수로 입력해 주세요.');$('#nw-opts [data-table-count]').focus();return;}
+    if(m==='auto'&&d.date&&d.start_h!==''&&d.end_h!==''&&!NW.last){ note($('#nw-msg'),'자동 계산에 사용할 인원과 이용 시간을 확인해 주세요.'); return; }
     var oxList=nwExtras(), oxSum=oxList.reduce(function(a,x){ return a+x.amount; },0), oxText=oxList.length?'\n기타 옵션: '+oxList.map(function(x){ return x.label+' '+won(x.amount); }).join(', '):'';
     d.option_extras=oxList; d.food_request=typeof nwFood==='function'?nwFood():{}; var foodGo=!NW.edit && $('#nw-food-go') && $('#nw-food-go').checked && Object.keys(d.food_request).length;
     var edit=NW.edit;
@@ -1229,8 +1238,13 @@
     $('#q-pkgs').innerHTML=D.packages.map(function(p){ return '<button type="button" class="chip" data-pkg="'+p.id+'">'+esc(p.label)+' '+esc(p.time)+'</button>'; }).join('');
     $('#q-opts').innerHTML=D.options.map(function(o){
       if(o.per==='manager') return '<div class="q-opt"><label class="chk"><input type="checkbox" data-opt="manager"'+(Q.opts.manager.on?' checked':'')+'> '+esc(o.label)+' <small>'+esc(won(o.price))+'/'+esc(o.unit)+'</small></label><span class="q-mini">인원 <input class="input" type="number" min="1" max="10" data-mgr="count" value="'+Q.opts.manager.count+'"> 시간 <input class="input" type="number" min="1" max="24" data-mgr="hours" value="'+Q.opts.manager.hours+'"></span></div>';
+      if(o.per==='table')return tableSetupFields(o,'data-opt',Q.opts.table_setup);
       return '<div class="q-opt"><label class="chk"><input type="checkbox" data-opt="'+o.id+'"'+(Q.opts[o.id]?' checked':'')+'> '+esc(o.label)+' <small>'+esc(won(o.price))+'/'+esc(o.unit)+'</small></label></div>';
     }).join('');
+  }
+  function tableSetupFields(option,attribute,selection){
+    return '<div class="q-opt"><label class="chk"><input type="checkbox" '+attribute+'="table_setup"'+(selection?' checked':'')+'> '+esc(option.label)+' <small>테이블당 '+esc(won(option.price))+'</small></label>'
+      +'<label class="q-mini">테이블 수 <input class="input" type="number" inputmode="numeric" min="1" step="1" data-table-count value="'+esc(selection?.count??1)+'"></label><small>'+esc(option.desc)+'</small></div>';
   }
   function renderExtras(){
     if(Q.foodOnly){
@@ -1284,7 +1298,9 @@
     if(Q.packageId) Q.packageId=checkedFullDay(Q.packageId,Q.date,Q.start,Q.end);
     var headcount=$('#q-people');
     Q.people=E.headcount(headcount.value,headcount.value===''&&!headcount.validity?.badInput?D.people.base:null); Q.purpose=$('#q-purpose').value; Q.regular=$('#q-regular').checked;
-    $$('#q-opts [data-opt]').forEach(function(cb){ if(cb.dataset.opt==='manager') Q.opts.manager.on=cb.checked; else Q.opts[cb.dataset.opt]=cb.checked; });
+    $$('#q-opts [data-opt]').forEach(function(cb){ if(cb.dataset.opt==='manager') Q.opts.manager.on=cb.checked;
+      else if(cb.dataset.opt==='table_setup')Q.opts.table_setup=cb.checked?{count:E.headcount($('#q-opts [data-table-count]').value)}:false;
+      else Q.opts[cb.dataset.opt]=cb.checked; });
     var mc=$('#q-opts [data-mgr=count]'), mh=$('#q-opts [data-mgr=hours]'); if(mc) Q.opts.manager.count=Math.max(1,parseInt(mc.value,10)||1); if(mh) Q.opts.manager.hours=Math.max(1,parseInt(mh.value,10)||1);
     Q.discType=$('#q-disc-type').value; Q.discVal=Math.max(0, Number($('#q-disc-val').value)||0); Q.discWhy=$('#q-disc-why').value.trim();
     $$('#q-extras [data-ex]').forEach(function(el){ var x=Q.extras[+el.dataset.i]; if(!x) return; if(el.dataset.ex==='label') x.label=el.value; else x.amount=Math.round(Number(el.value)||0); });
@@ -1299,6 +1315,7 @@
     }
     if(Q.people==null)return null;
     var opts={}; if(Q.opts.manager.on) opts.manager={count:Q.opts.manager.count, hours:Q.opts.manager.hours}; ['cleaning','disposable','banner','xbanner'].forEach(function(k){ if(Q.opts[k]) opts[k]=true; });
+    if(Q.opts.table_setup)opts.table_setup=Q.opts.table_setup;
     var q=E.quote({ adminHours:true, date:Q.date, start:Q.start, end:Q.end, packageId:Q.packageId, people:Q.people, purpose:Q.purpose, regular:Q.regular, options:opts }); if(!q) return null;
     if(savedQuoteSnapshot){
       var snapshot=savedQuoteSnapshot;
@@ -1326,7 +1343,8 @@
     return { q:q, lines:lines, sub:sub, disc:disc, discLabel:Q.discType==='pct'?Q.discVal+'% 할인':'할인', extras:extras, total:total, deposit:Q.deposit, validUntil:validUntil, refund:refund };
   }
   function quoteOptionLine(option){
-    return {label:option.label,desc:option.qty+' · '+won(option.unitPrice)+' / '+option.unit,amount:option.amount};
+    var detail=option.id==='table_setup'?option.qty+' × '+won(option.unitPrice)+' · '+option.desc:option.qty+' · '+won(option.unitPrice)+' / '+option.unit;
+    return {label:option.label,desc:detail,amount:option.amount};
   }
   function agreementLines(q,base){
     var options=q.options.map(quoteOptionLine);
@@ -1505,7 +1523,7 @@
       readForm();
       $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Math.max(Q.end, Q.start+1));
     }
-    var roomChanged=['q-space','q-date','q-start','q-end','q-people','q-purpose','q-regular'].includes(id)||!!(e.target.dataset.opt||e.target.dataset.mgr);
+    var roomChanged=['q-space','q-date','q-start','q-end','q-people','q-purpose','q-regular'].includes(id)||!!(e.target.dataset.opt||e.target.dataset.mgr||Object.hasOwn(e.target.dataset,'tableCount'));
     if(activeQuoteRevision()&&id==='q-people')roomChanged=false;
     invalidateQuote(!['q-customer','q-phone','q-email','q-note'].includes(id),roomChanged);
     calc();
@@ -1587,6 +1605,7 @@
     else if(SLOT_H[d.slot]){ Q.start=SLOT_H[d.slot][0]; Q.end=SLOT_H[d.slot][1]; }
     Q.packageId=checkedFullDay(d.pkg,Q.date,Q.start,Q.end);
     Q.opts={manager:{on:d.options==null&&(d.needs||[]).indexOf('manager')>=0,count:1,hours:4},cleaning:false,disposable:false,banner:false,xbanner:false}; var op=d.options||{}; if(op.manager){ Q.opts.manager.on=true; if(op.manager.count) Q.opts.manager.count=op.manager.count; if(op.manager.hours) Q.opts.manager.hours=op.manager.hours; } ['cleaning','disposable','banner','xbanner'].forEach(function(k){ if(op[k]) Q.opts[k]=true; });
+    if(op.table_setup)Q.opts.table_setup={count:op.table_setup.count};
     (d.option_extras||[]).forEach(function(x){ var amt=Number(x.amount)||0; if(!Q.extras.some(function(e){ return !e.kind&&(e.label||'')===x.label&&Number(e.amount)===amt; })) Q.extras.push({label:x.label, amount:amt}); });
     if(d.amount_mode==='manual'&&d.total!=null){
       var room=Math.max(0,Number(d.total)-(Number(d.option_extras_amount)||0)-['reception','catering','cocktail'].reduce(function(n,k){return n+(Number(d['included_'+k+'_amount'])||0);},0)),adj=d.price_adjustment;
@@ -1605,7 +1624,7 @@
   // Compare stored document inputs with the current inquiry without repricing issued originals.
   function quoteInquiryConditions(input){
     var op=input.opts||{},mgr=op.manager||{};
-    return JSON.stringify([spaceOk(input.space),input.customer||'',input.phone||'',input.email||'',input.date||'',+input.start,+input.end,input.packageId==='full-day'?'full-day':'',+input.people,input.purpose||'',!!input.regular,!!mgr.on,mgr.on?+mgr.count:0,mgr.on?+mgr.hours:0].concat(['cleaning','disposable','banner','xbanner'].map(function(k){return !!op[k];})));
+    return JSON.stringify([spaceOk(input.space),input.customer||'',input.phone||'',input.email||'',input.date||'',+input.start,+input.end,input.packageId==='full-day'?'full-day':'',+input.people,input.purpose||'',!!input.regular,!!mgr.on,mgr.on?+mgr.count:0,mgr.on?+mgr.hours:0,op.table_setup?Number(op.table_setup.count):0].concat(['cleaning','disposable','banner','xbanner'].map(function(k){return !!op[k];})));
   }
   function quoteMatchesInquiry(quote,it){
     var input=quote.data&&quote.data.input;if(!input)return false;
@@ -3078,7 +3097,7 @@
     var h=(bk.start_h!=null&&bk.end_h!=null)?(bk.end_h-bk.start_h):null;
     useSpace(bk.space_id);
     L.push(spaceName(spaceOk(bk.space_id))+' 공간 전체 대관'+(h?' '+h+'시간':''));
-    var o=iq.options||{}; Object.keys(o).forEach(function(k){ var v=o[k]; if(!v) return; L.push((OPTL[k]||k)+(v&&typeof v==='object'?' '+(v.count||1)+'명 × '+(v.hours||1)+'시간':'')); });
+    var o=iq.options||{}; Object.keys(o).forEach(function(k){ var v=o[k]; if(!v) return; L.push(optionText(k,v)); });
     if(D && D.included) L.push(D.included.slice(0,4).map(function(x){ return x.label; }).join('·')+' 기본 제공');
     var nm=iq.name||bk.name||'';
     return { customer: nm+(iq.org&&nm.indexOf(iq.org)<0?' ('+iq.org+')':''), event: PUR[iq.purpose]||'', time_note:'', show_amount:r.document_preferences?r.document_preferences.show_amount!==false:r.doc?.show_amount!==false, amount: bk.amount==null?null:bk.amount, amount_note:iq.included_reception_amount&&!(iq.reception&&iq.reception.vat_excluded)?'이전 저장 금액 · 케이터링 부가세 조건 확인 필요':iq.included_cocktail_amount&&!(iq.cocktail&&iq.cocktail.vat_excluded)?'이전 저장 금액 · 칵테일 부가세 조건 확인 필요':'부가세 포함',

@@ -325,8 +325,10 @@
     }
     if(PLAN) q0=PLAN.initial(q0, SPACE_ID);
     var initialPeople = q0.requestedPeople ?? q0.people ?? D.people.defaultPick ?? 30;
+    var tableOption=E.optDef('table_setup');
+    var optionKeys=['manager','cleaning','table_setup','disposable','banner','xbanner'];
     var st = { date: cfg.date || q0.date || defaultDate(), start: 13, end: 17, people: E.headcount(initialPeople), purpose: cfg.purpose || q0.purpose || '', regular: q0.type === 'regular',
-               opt: { manager: false, managerCount: 1, managerHours: 0, cleaning: false, disposable: false, banner: false, xbanner: false } };
+               opt: { manager: false, managerCount: 1, managerHours: 0, cleaning: false, table_setup:false, tableSetupCount:1, disposable: false, banner: false, xbanner: false } };
     var initialPackage = q0.pkg || q0.packageId;
     var pk0 = D.packages.find(function(p){ return p.id === initialPackage; });
     if (pk0){ st.start = pk0.start; st.end = pk0.end; }
@@ -368,11 +370,13 @@
       + '<div class="checks mt-2">'
       + '<label class="chk"><input type="checkbox" name="manager"> 현장 매니저 <span class="chk-hint">1인 1시간 ' + esc(man(25000)) + '</span></label>'
       + '<label class="chk"><input type="checkbox" name="cleaning"> 뒷정리·청소 지원 <span class="chk-hint">' + esc(man(200000)) + '</span></label>'
+      + '<label class="chk"><input type="checkbox" name="table_setup"> 테이블 세팅 <span class="chk-hint">테이블당 ' + esc(won(tableOption.price)) + '</span></label>'
       + '<label class="chk"><input type="checkbox" name="disposable"> 1회용 세트 <span class="chk-hint">1인당 ' + esc(man(5000)) + '</span></label>'
       + '<label class="chk"><input type="checkbox" name="banner"> 현수막 제작 <span class="chk-hint">' + esc(man(120000)) + '</span></label>'
       + '<label class="chk"><input type="checkbox" name="xbanner"> X배너 제작 <span class="chk-hint">' + esc(man(70000)) + '</span></label>'
       + '</div>'
       + '<div class="est-row mt-2" data-out="manager-row" hidden><div class="f inline"><label for="' + pid + '-mcount">매니저</label><input class="input" type="number" id="' + pid + '-mcount" name="managerCount" min="1" max="10" value="1"><span class="small">명</span></div><div class="f inline"><label for="' + pid + '-mhours">시간</label><input class="input" type="number" id="' + pid + '-mhours" name="managerHours" min="1" max="24" value="" placeholder="이용 시간"><span class="small">시간</span></div></div>'
+      + '<div class="est-row mt-2" data-out="table-setup-row" hidden><div class="f inline"><label for="' + pid + '-tables">테이블 수</label><input class="input" type="number" inputmode="numeric" min="1" step="1" id="' + pid + '-tables" name="tableSetupCount" value="1" aria-describedby="' + pid + '-table-details"></div><span class="small muted" id="' + pid + '-table-details">' + esc(tableOption.desc) + '</span></div>'
       + '<p class="tiny muted mt-2">' + esc(D.askOptions.map(function(o){ return o.label; }).join(' · ')) + '은 예약 신청 뒤 상담에서 안내합니다. ' + esc(D.includedShort || '') + '</p>'
       + '</div></details>'
       + (PLAN ? PLAN.fields() : '')
@@ -400,26 +404,33 @@
       if (st.end <= st.start){ st.end = Math.min(st.start + 1, D.openTo); f('end').value = st.end; }
       st.people = E.headcount(f('people').value);
       st.purpose = f('purpose').value; st.regular = f('regular').checked;
-      ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ st.opt[k] = f(k).checked; });
+      optionKeys.forEach(function(k){ st.opt[k] = f(k).checked; });
+      st.opt.tableSetupCount=E.headcount(f('tableSetupCount').value);
       st.opt.managerCount = E.clampInt(f('managerCount').value, 1, 10, 1);
       var mh = parseInt(f('managerHours').value, 10); st.opt.managerHours = isFinite(mh) && mh > 0 ? Math.min(mh, 24) : 0;
     }
     function options(){
       var o = {};
       if (st.opt.manager) o.manager = { count: st.opt.managerCount, hours: st.opt.managerHours || (st.end - st.start) };
+      if(st.opt.table_setup)o.table_setup={count:st.opt.tableSetupCount};
       ['cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ if (st.opt[k]) o[k] = true; });
       return o;
     }
     function calc(){
       read();
-      var r = st.people == null ? null : E.quote({ date: st.date, start: st.start, end: st.end, people: st.people, purpose: st.purpose, options: options(), regular: st.regular });
+      var tableCount=f('tableSetupCount');
+      var invalidTables=st.opt.table_setup&&(!st.opt.tableSetupCount||!Number.isSafeInteger(st.opt.tableSetupCount*tableOption.price));
+      var tableError='테이블 수는 1개 이상의 정수로 입력해 주세요.';
+      out('table-setup-row').hidden=!st.opt.table_setup;
+      tableCount.setCustomValidity(invalidTables?tableError:'');
+      var r = st.people == null || invalidTables ? null : E.quote({ date: st.date, start: st.start, end: st.end, people: st.people, purpose: st.purpose, options: options(), regular: st.regular });
       if(r&&PLAN){
         PLAN.saveSpace(st,SPACE_ID);
         r.plan=PLAN.quote(el,r);
         if(!Number.isSafeInteger(r.plan.total))r=null;
       }
-      var invalidMessage = st.people == null ? '인원은 1명 이상의 정수로 입력해 주세요.' : '이 인원으로 예상 금액을 계산할 수 없습니다. 입력한 인원을 확인해 주세요.';
-      f('people').setCustomValidity(!r&&f('people').value ? invalidMessage : '');
+      var invalidMessage = invalidTables ? tableError : st.people == null ? '인원은 1명 이상의 정수로 입력해 주세요.' : '이 인원으로 예상 금액을 계산할 수 없습니다. 입력한 인원을 확인해 주세요.';
+      f('people').setCustomValidity(!r&&!invalidTables&&f('people').value ? invalidMessage : '');
       last = r;
       var capacity = out('capacity');
       capacity.hidden = !r || !r.capacityNote;
@@ -495,7 +506,7 @@
           : '<tr><td><span class="ln">' + esc((D.surcharge && D.surcharge.label) || '기본 인원 가산액') + '</span><span class="nt">기준 ' + r.peopleBase + '명 포함 · 시간제 예약 1건당 · 패키지에는 들어 있습니다</span></td><td class="pr">' + esc(won(r.surcharge)) + '</td></tr>';
       }
       lines += '<tr><td><span class="ln">인원 ' + r.people + '명</span><span class="nt">' + (r.peopleExtra ? '기준 ' + r.peopleBase + '명 포함 · 추가 ' + r.peopleExtra + '명 × ' + esc(won(D.people.extra)) : '기준 ' + r.peopleBase + '명 안이라 추가 요금 없음') + '</span></td><td class="pr">' + (r.peopleFee ? esc(won(r.peopleFee)) : '0원') + '</td></tr>';
-      r.options.forEach(function(o){ lines += '<tr class="adj"><td><span class="ln">' + esc(o.label) + '</span><span class="nt">' + esc(o.qty) + ' · ' + esc(won(o.unitPrice)) + ' / ' + esc(o.unit) + '</span></td><td class="pr">' + esc(won(o.amount)) + '</td></tr>'; });
+      r.options.forEach(function(o){ lines += '<tr class="adj"><td><span class="ln">' + esc(o.label) + '</span><span class="nt">' + esc(optionDetail(o)) + '</span></td><td class="pr">' + esc(won(o.amount)) + '</td></tr>'; });
       return lines;
     }
     function paint(r){
@@ -608,7 +619,7 @@
       if(PLAN && !PLAN.validate(el)){ er.textContent='식사 인원, 식음료 시작 시간과 답사 희망일을 확인해 주세요.'; er.hidden=false; return; }
       if (!M.validate(form)){ er.textContent = '이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; er.hidden = false; return; }
       read(); var r = last && last.people === st.people ? last : calc();
-      if (!r){ f('people').reportValidity(); return; }
+      if (!r){ (st.opt.table_setup&&!f('tableSetupCount').validity.valid?f('tableSetupCount'):f('people')).reportValidity(); return; }
       if (!(r.plan && r.plan.unknownDate) && r.date < E.todayIso()){ er.textContent = '지난 날짜는 신청할 수 없습니다. 이용일을 다시 골라 주세요.'; er.hidden = false; return; }
       if (!(r.plan && r.plan.unknownDate) && D.opening && r.date < D.opening){ er.textContent = NAME + '은 ' + E.kdateY(D.opening) + ' 오픈합니다. 오픈일 이후 날짜를 골라 주세요.'; er.hidden = false; return; }
       var who = { name: form.rv_name.value.trim(), phone: form.rv_phone.value.trim(), email: form.rv_email.value.trim(), message: form.rv_message.value.trim(), family: [].slice.call(form.querySelectorAll('[name=rv_family]:checked')).map(function(i){ return i.value; }), catering: CC ? CC.read(PLAN?el:form, 'rv_cat', r.people) : null, cocktail: CK ? CK.read(PLAN?el:form) : null, visit: M.visitRead ? M.visitRead(PLAN?el:form, 'rv_visit') : null };
@@ -667,8 +678,8 @@
     }
 
     // 인원·매니저 칸은 입력할 때마다(input) 이미 계산하므로, 칸을 벗어날 때 나는 change 는 건너뜁니다(안 그러면 '금액 구성 보기'를 누르는 순간 카드가 다시 그려져 닫힙니다)
-    el.addEventListener('change', function(e){ if(PLAN&&e.target.closest('.plan-fields'))return; var n = e.target.name || ''; if (n.indexOf('rv_') === 0 || n === 'people' || n === 'managerCount' || n === 'managerHours') return; calc(); });
-    el.addEventListener('input', function(e){ if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours') calc(); });
+    el.addEventListener('change', function(e){ if(PLAN&&e.target.closest('.plan-fields'))return; var n = e.target.name || ''; if (n.indexOf('rv_') === 0 || n === 'people' || n === 'managerCount' || n === 'managerHours' || n === 'tableSetupCount') return; calc(); });
+    el.addEventListener('input', function(e){ if (e.target.name === 'people' || e.target.name === 'managerCount' || e.target.name === 'managerHours' || e.target.name === 'tableSetupCount') calc(); });
     out('pkgs').addEventListener('click', function(e){ var b = e.target.closest('.slot-btn'); if (!b) return; api.setPackage(b.dataset.pkg); });
     out('people-pick').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; f('people').value = b.dataset.n; calc(); });
     el.addEventListener('click', function(e){
@@ -712,7 +723,8 @@
       if (!dateUnknown()) q.date = st.date;
       q.start = String(st.start); q.end = String(st.end); q.people = String(st.people);
       if (st.purpose) q.purpose = st.purpose; if (st.regular) q.type = 'regular';
-      var o = ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].filter(function(k){ return st.opt[k]; }); if (o.length) q.opts = o.join(',');
+      var o = optionKeys.filter(function(k){ return st.opt[k]; }); if (o.length) q.opts = o.join(',');
+      if (st.opt.table_setup&&st.opt.tableSetupCount)q.tables=String(st.opt.tableSetupCount);
       return location.origin + '/inquiry/?' + new URLSearchParams(q).toString() + '#reserve';
     }
     function shareLink(){
@@ -741,7 +753,8 @@
         }
         if (o.people != null) f('people').value = o.people;
         if (o.purpose !== undefined) f('purpose').value = o.purpose;
-        if (o.options){ ['manager', 'cleaning', 'disposable', 'banner', 'xbanner'].forEach(function(k){ f(k).checked = o.options.indexOf(k) >= 0; }); }
+        if (o.options){ optionKeys.forEach(function(k){ f(k).checked = o.options.indexOf(k) >= 0; }); }
+        if (o.tableSetupCount != null) f('tableSetupCount').value=o.tableSetupCount;
         if (o.regular !== undefined) f('regular').checked = !!o.regular;
         if ((o.options && o.options.length) || o.regular){ var dm = el.querySelector('.rv-more'); if (dm) dm.open = true; }
         calc(); },
@@ -753,12 +766,17 @@
     if(PLAN){ PLAN.bind(el,calc,function(){return st.people;}); if(q0.opt) Object.keys(q0.opt).forEach(function(k){var x=f(k);if(x){if(x.type==='checkbox')x.checked=!!q0.opt[k];else x.value=q0.opt[k];}}); planFormDraft=PLAN.formDraft(); }
     setHours(st.start, st.end);
     calc();
-    if (q0.opts) api.set({ options: String(q0.opts).split(',').filter(function(k){ return /^(manager|cleaning|disposable|banner|xbanner)$/.test(k); }) });   // 견적 링크로 받은 옵션
+    if (q0.opts) api.set({ options: String(q0.opts).split(',').filter(function(k){return optionKeys.includes(k);}), tableSetupCount:E.headcount(q0.tables,1) });   // 견적 링크로 받은 옵션
     if (!retiredLink && initialPackage !== 'full-day' && q0.reserve === '1') api.reserve();
     return api;
   }
 
   /* ---------- 견적서 (인쇄·PDF) ---------- */
+  function optionDetail(option){
+    return option.id==='table_setup'
+      ? option.qty+' × '+won(option.unitPrice)+' · '+option.desc
+      : option.qty+' · '+won(option.unitPrice)+' / '+option.unit;
+  }
   function sheet(){
     var s = document.getElementById('quote-print');
     if (!s){ s = document.createElement('section'); s.id = 'quote-print'; s.setAttribute('aria-hidden', 'true'); document.body.appendChild(s); }
@@ -777,7 +795,7 @@
         : '<tr><td>' + esc((D.surcharge && D.surcharge.label) || '기본 인원 가산액') + '</td><td>기준 ' + r.peopleBase + '명 포함 · 시간제 1건당</td><td>' + esc(won(r.surcharge)) + '</td></tr>';
     }
     rows += '<tr><td>인원</td><td>' + r.people + '명 (기준 ' + r.peopleBase + '명 포함' + (r.peopleExtra ? ' · 추가 ' + r.peopleExtra + '명 × ' + esc(won(D.people.extra)) : '') + ')</td><td>' + esc(won(r.peopleFee)) + '</td></tr>';
-    r.options.forEach(function(o){ rows += '<tr><td>' + esc(o.label) + '</td><td>' + esc(o.qty) + ' · ' + esc(won(o.unitPrice)) + ' / ' + esc(o.unit) + '</td><td>' + esc(won(o.amount)) + '</td></tr>'; });
+    r.options.forEach(function(o){ rows += '<tr><td>' + esc(o.label) + '</td><td>' + esc(optionDetail(o)) + '</td><td>' + esc(won(o.amount)) + '</td></tr>'; });
     var notes = r.warnings.concat(r.notes).map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('');
     var refund = D.refund.map(function(x){ return '<span>' + esc(x.k) + ' <b>' + Math.round(x.rate * 100) + '%</b></span>'; }).join('');
     sheet().innerHTML = '<div class="qp qp-public">'

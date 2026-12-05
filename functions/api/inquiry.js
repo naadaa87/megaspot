@@ -1,6 +1,6 @@
 // 문의·예약 신청 접수 — 행사 대관(event) · 정기·반복 모임(regular) · 제휴·협력·파트너(partner)
 // reserve:true 이면 '예약 신청'(금액 확인 → 신청)으로 들어온 건입니다. 모임 유형은 선택 사항입니다.
-import { json, err, hasDb, readJson, str, num, inquiryHeadcount, isDate, now, uniqueRef, log, getMember, clientIp, tooMany, hit, kstToday, spaceOk, SPACE_OPENING } from './_lib.js';
+import { json, err, hasDb, readJson, str, num, inquiryHeadcount, tableSetupCount, isDate, now, uniqueRef, log, getMember, clientIp, tooMany, hit, kstToday, spaceOk, SPACE_OPENING } from './_lib.js';
 import { PRICING_ALL } from './_catalog.js';
 import {readFoodPricing,foodPricingData} from './_food_pricing.js';
 import { cateringFrom } from './_catering.js';
@@ -66,6 +66,8 @@ export async function onRequestPost({ request, env }) {
   // 이미 열어 둔 견적 계산기의 이전 요금이 신규 문의로 들어가는 것을 방지합니다.
   const estimateVersion = estimate.match(/^\[[^\r\n]+ 예상 금액\][ \t]+([^\r\n]+)/)?.[1];
   const pricing = PRICING_ALL[space_id];
+  const tableCount = d.options?.table_setup ? tableSetupCount(d.options.table_setup, pricing) : null;
+  if (d.options?.table_setup && !tableCount) return err('테이블 수는 1개 이상의 정수로 입력해 주세요.', 400, 'INVALID_TABLE_SETUP');
   if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
   if (reserve && pricing && estimateVersion && estimateVersion !== pricing.version)
     return err('대관 요금이 갱신되었습니다. 화면을 새로고침하고 예상 금액을 다시 확인해 주세요.', 409, 'PRICE_CHANGED');
@@ -84,7 +86,10 @@ export async function onRequestPost({ request, env }) {
   const data = {
     inquiry_type, reserve, channel: 'web', came_from: cameFrom(d.came_from), space_id, purpose, date: isDate(date) ? date : '', date_alt: str(d.date_alt, 10), slot: str(d.slot, 10),
     start_h: num(d.start_h), end_h: num(d.end_h), pkg: packageId, total: num(d.total),
-    options: (d.options && typeof d.options === 'object' && !Array.isArray(d.options)) ? Object.fromEntries(Object.entries(d.options).slice(0, 10).map(([k, v]) => [str(k, 20), (v && typeof v === 'object') ? { count: num(v.count), hours: num(v.hours) } : !!v])) : {},
+    options: {
+      ...(d.options && typeof d.options === 'object' && !Array.isArray(d.options) ? Object.fromEntries(Object.entries(d.options).filter(([k]) => str(k, 20) !== 'table_setup').slice(0, 10).map(([k, v]) => [str(k, 20), (v && typeof v === 'object') ? { count: num(v.count), hours: num(v.hours) } : !!v])) : {}),
+      ...(tableCount ? {table_setup:{count:tableCount}} : {}),
+    },
     t_setup: str(d.t_setup, 5), t_start: str(d.t_start, 5), t_end: str(d.t_end, 5), t_out: str(d.t_out, 5),
     headcount, staff: num(d.staff), layout: str(d.layout, 20), needs: Array.isArray(d.needs) ? d.needs.map(x => str(x, 20)).slice(0, 20) : [],
     food_fx: str(d.food_fx, 300), theme: str(d.theme, 200), region: str(d.region, 30), budget: str(d.budget, 20),

@@ -61,6 +61,7 @@ export default {
   options: {
     manager: ['On-site manager', 'per person, per hour', 'Guest guidance, event support and help with tidying'],
     cleaning: ['Clean-up service', 'per event', 'We tidy and clean after your event, so you can leave right away'],
+    table_setup: ['Table setup', 'per table', 'Table linen, chair covers and ambient lights'],
     disposable: ['Disposable tableware set', 'per guest', 'Spoons, chopsticks, plates and cups'],
     banner: ['Banner printing', 'per banner', 'Design included · please ask in advance'],
     xbanner: ['X-banner printing', 'each', 'Design included'],

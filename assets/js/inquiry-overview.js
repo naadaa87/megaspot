@@ -50,9 +50,9 @@
     for(var raw of block[1].trim().split('\n')){
       var line=raw.trim();
       var room=line.match(/^공간료(?: [가-힣 ]+)? ([\d,]+)원(?: \(시간 요금 [\d,]+원 → \d+% 할인\))?$/);
-      var option=line.match(/^(?:인원 추가|현장 매니저|뒷정리·청소 지원|1회용 세트|현수막 제작|X배너 제작) [\d,]+(?:[명회장개])?(?: × [\d,]+원| × [\d,]+시간)? = ([\d,]+)원$/);
+      var option=line.match(/^(?:인원 추가|현장 매니저|뒷정리·청소 지원|테이블 세팅|1회용 세트|현수막 제작|X배너 제작) [\d,]+(?:[명회장개]|테이블)?(?: × [\d,]+원| × [\d,]+시간)? = ([\d,]+)원$/);
       if(room||option){sub+=parseMoney((room||option)[1]);hasRoomFee=hasRoomFee||!!room;lines.push(line);continue;}
-      if(/^· (?:아침|낮|저녁|심야)(?:[^\d\n]*)? (?:다음 날 )?\d{2}:00–(?:다음 날 )?\d{2}:00 \d+시간 × [\d,]+원$/.test(line)||/^· (?:성수기 포함 인원 \d+명 가산|기본 인원 가산액\(\d+명 포함 · 1건당\)) [\d,]+원$/.test(line))lines.push('  '+line);
+      if(/^· (?:아침|낮|저녁|심야)(?:[^\d\n]*)? (?:다음 날 )?\d{2}:00–(?:다음 날 )?\d{2}:00 \d+시간 × [\d,]+원$/.test(line)||/^· (?:성수기 포함 인원 \d+명 가산|기본 인원 가산액\(\d+명 포함 · 1건당\)) [\d,]+원$/.test(line)||line==='· 테이블보·의자보·무드등')lines.push('  '+line);
     }
     var discount=block[2].match(/^(할인|\d+(?:\.\d+)?% 할인) −([\d,]+)원(?: \([^\n]*\))?$/m);
     if(!hasRoomFee||sub-(discount?parseMoney(discount[2]):0)!==total)return null;

@@ -102,11 +102,12 @@ function foodSchedule(row) {
   const saved=foodEvent(row.food_event);
   return saved?{food_event:{start:text(saved.start),end:text(saved.end),location:text(saved.location)}}:{};
 }
-const optionLabels={manager:'현장 매니저',cleaning:'뒷정리·청소',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
+const optionLabels={manager:'현장 매니저',cleaning:'뒷정리·청소',table_setup:'테이블 세팅',disposable:'1회용 세트',banner:'현수막',xbanner:'X배너'};
 function savedOptions(options) {
   if(!options||typeof options!=='object')return [];
   return Object.entries(optionLabels).filter(([key])=>options[key]).map(([key,label])=>{
     const value=options[key];
+    if(key==='table_setup')return label+' '+(savedAmount(value.count)??'미정')+'테이블';
     return label+(key==='manager'&&value&&typeof value==='object'?' '+(savedAmount(value.count)??1)+'명 × '+(savedAmount(value.hours)??'미정')+'시간':'');
   });
 }
