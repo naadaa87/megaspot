@@ -116,3 +116,32 @@
 .home-brand-points b{display:block;font-family:var(--font-body);font-size:30px;line-height:1;color:var(--cobalt);font-weight:700;font-variant-numeric:tabular-nums}
 .home-brand-points b small{font-family:var(--font-body);font-size:.42em;font-weight:700;color:var(--graphite);margin-left:3px}
 .home-brand-points span{display:block;margin-top:8px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+
+/* 만드는 사람들 (2026-12-06) — 브랜드 스토리 03 People, 첫 화면 메가스팟 이야기 띠 */
+.br-people{display:grid;gap:16px}
+@media (min-width:900px){.br-people{grid-template-columns:1fr 1fr;gap:20px}}
+.br-person{display:grid;grid-template-columns:112px 1fr;gap:18px;align-items:start;background:#fff;border:1px solid var(--concrete-2);border-radius:var(--radius-lg);padding:20px}
+.br-person-ph{display:block;border-radius:12px;overflow:hidden;aspect-ratio:4/5;background:var(--concrete-3)}
+.br-person-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.br-person-bd>p.br-person-role{margin:0;font-size:12.5px;font-weight:700;color:var(--cobalt);letter-spacing:.02em}
+.br-person h3{margin:2px 0 8px;font-size:24px;letter-spacing:-.03em}
+.br-person h3 small{font-size:.6em;font-weight:600;color:var(--ink-2)}
+.br-person-bd>p.br-person-head{margin:0 0 10px;font-weight:700;color:var(--ink);line-height:1.55}
+.br-person-bd>p{margin:0 0 12px;font-size:14.5px;line-height:1.8;color:var(--ink-2)}
+.br-person-facts{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.br-person-facts li{padding:5px 10px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt-2);font-size:12.5px;font-weight:600}
+.br-person-facts b{font-weight:800}
+@media (max-width:560px){.br-person{grid-template-columns:1fr}.br-person-ph{max-width:180px}}
+
+.home-people{display:grid;gap:10px;margin-top:28px;padding-top:24px;border-top:1px solid var(--concrete-2)}
+@media (min-width:760px){.home-people{grid-template-columns:1fr 1fr auto;align-items:stretch}}
+.home-person{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--concrete-2);border-radius:var(--radius-lg);background:var(--chalk);color:var(--ink);transition:border-color .15s,box-shadow .15s}
+.home-person:hover{border-color:var(--cobalt);box-shadow:var(--shadow)}
+.home-person picture{flex:none;width:64px;aspect-ratio:4/5;border-radius:10px;overflow:hidden;background:var(--concrete-3)}
+.home-person img{width:100%;height:100%;object-fit:cover;display:block}
+.home-person>span{display:grid;gap:1px;min-width:0}
+.home-person small{font-size:12px;font-weight:700;color:var(--cobalt)}
+.home-person b{font-size:18px;letter-spacing:-.02em}
+.home-person b i{font-style:normal;font-size:14px;font-weight:600;color:var(--ink-2)}
+.home-person em{font-style:normal;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.home-people-more{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 18px;border-radius:var(--radius-lg);border:1px solid var(--concrete-2);font-weight:700;color:var(--cobalt);white-space:nowrap}

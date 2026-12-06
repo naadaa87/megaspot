@@ -33,3 +33,24 @@ test('첫 화면·소개·꼬리말·사이트맵·llms.txt 에서 브랜드 스
   assert.match(read('sitemap.xml'), /<loc>https:\/\/megaspot\.kr\/brand\/<\/loc>/);
   assert.match(read('llms.txt'), /## 브랜드[\s\S]*https:\/\/megaspot\.kr\/brand\//);
 });
+
+test('브랜드 스토리·첫 화면·전체 메뉴에 두 대표가 이어진다 (2026-12-06)', () => {
+  const b = read('brand/index.html'), home = read('index.html');
+  assert.match(b, /id="people"/);
+  for (const id of ['choi-sijun', 'seo-youngju']) {
+    assert.match(b, new RegExp(`href="/about/team/#${id}"`));
+    assert.match(home, new RegExp(`href="/about/team/#${id}"`));
+    assert.match(b, new RegExp(`/assets/img/team/${id}-400\\.webp`));
+  }
+  const page = lds(b)[0]['@graph'].find(x => x['@type'] === 'AboutPage');
+  assert.deepEqual(page.mentions.map(p => p.name), ['최시준', '서영주']);
+  const org = lds(home)[0]['@graph'].find(x => x['@id'] === 'https://megaspot.kr/#org');
+  assert.deepEqual(org.member.map(p => p.name), ['최시준', '서영주']);
+  const idx = [...b.matchAll(/<span class="idx">(\d+)<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(idx, idx.slice().sort(), '구간 번호가 차례대로');
+  assert.equal(new Set(idx).size, idx.length, '구간 번호가 겹치지 않음');
+  const nav = read('tools/site-chrome/partials/mobile-nav.html');
+  assert.match(nav, /href="\/brand\/"/); assert.match(nav, /href="\/about\/team\/"/);
+  assert.match(read('about/team/index.html'), /href="\/brand\/"/);
+  assert.match(read('llms.txt'), /서영주\(줄리\) 대표/);
+});

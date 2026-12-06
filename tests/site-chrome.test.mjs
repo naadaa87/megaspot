@@ -49,13 +49,14 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
   assert.deepEqual(hrefs(foodMenu), foodLinks);
   const groups = [...mobile.matchAll(/<section [^>]*>([\s\S]*?)<\/section>/g)].map(match => match[1]);
   assert.deepEqual(groups.map(group => group.match(/<h2 [^>]*>([^<]+)<\/h2>/)[1]), [
-    '공간·예약', '방문·이용', '식음료·행사 서비스', '모임·도구', '계정·운영', '언어 · Language',
+    '공간·예약', '방문·이용', '식음료·행사 서비스', '모임·도구', '메가스팟 소개', '계정·운영', '언어 · Language',
   ]);
   assert.deepEqual(hrefs(groups[0]), ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/events/', '/my-booking/', '/visit/']);
   assert.deepEqual(hrefs(groups[1]), ['/guide/', '/parking/', '/parking/purchase/']);
   assert.deepEqual(hrefs(groups[2]), [...foodLinks, '/mc/', '/planning/']);
   assert.deepEqual(hrefs(groups[3]), ['/community/', '/meetups/start/', '/invite/new/', '/play/']);
-  assert.deepEqual(hrefs(groups[4]), ['/login/', '/host/']);
+  assert.deepEqual(hrefs(groups[4]), ['/brand/', '/about/team/', '/about/']);
+  assert.deepEqual(hrefs(groups[5]), ['/login/', '/host/']);
   assert.match(header, /aria-expanded="false" aria-controls="mobile-nav"/);
   assert.match(header, /class="gnb-menu-label">전체 메뉴<\/span>/);
   assert.match(header, /class="gnb-booking-link" href="\/my-booking\/">내 예약 조회/);
