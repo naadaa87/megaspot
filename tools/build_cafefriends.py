@@ -25,9 +25,17 @@ def event_gallery():
  for i,(filename,title,detail,alt) in enumerate(event_photos,1):
   path=event_dir+filename
   caption_id=f'cf-event-photo-detail-{i}'
+  show_full_on_desktop=i in (1,3)
+  responsive=(
+   f' srcset="{path}-thumb.webp 960w, {path}.webp 1280w" sizes="auto, calc(100vw - 40px)"'
+   if show_full_on_desktop else ''
+  )
+  image=(f'<img src="{path}-thumb.webp"{responsive} alt="{e(alt)}" width="960" height="720" '
+         'loading="lazy" decoding="async">')
+  if show_full_on_desktop:
+   image=f'<picture><source media="(min-width: 720px)" srcset="{path}.webp">{image}</picture>'
   gallery+=(f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="{e(detail)}" '
-            f'aria-label="{e(title)} 사진 크게 보기" aria-describedby="{caption_id}">'
-            f'<img src="{path}-thumb.webp" alt="{e(alt)}" width="960" height="720" loading="lazy" decoding="async"></a>'
+            f'aria-label="{e(title)} 사진 크게 보기" aria-describedby="{caption_id}">{image}</a>'
             f'<figcaption><strong>{e(title)}</strong><span id="{caption_id}">{e(detail)}</span></figcaption></figure>')
  gallery+='</div>'
  gallery+=f'''
