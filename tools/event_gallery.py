@@ -52,7 +52,7 @@ NAVY_LINEN_PHOTOS = [
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
-OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted'
+OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted-v2'
 OB_YEAR_END_TITLE = '2026 IH Year-End Party'
 OB_YEAR_END_PHOTOS = [
     (1, '송년회 메인 홀 전경', '대형 스크린을 중심으로 긴 테이블에 참석자들이 둘러앉은 메인 홀'),
