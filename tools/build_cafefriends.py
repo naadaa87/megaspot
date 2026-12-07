@@ -15,15 +15,15 @@ def event_gallery():
  event_dir='/assets/img/reception/events/'
  video_path='/assets/video/reception/20261207-event-highlight.mp4'
  event_photos=[
-  ('행사 케이터링 전경','긴 테이블에 차린 핑거푸드와 컵 음료','행사 공간에 길게 놓인 테이블과 음식, 테이블 주변 참석자'),
-  ('꽃 장식과 샌드위치 세팅','꽃 장식 사이로 배치한 샌드위치와 한입 메뉴','꽃 장식과 샌드위치가 놓인 테이블'),
-  ('샌드위치와 핑거푸드','바구니에 담은 샌드위치와 접시에 담은 한입 요리','샌드위치 바구니 너머로 보이는 한입 요리 접시와 음료')
+  ('20261207-event-1-toneup','행사 케이터링 전경','긴 테이블에 차린 핑거푸드와 컵 음료','행사 공간에 길게 놓인 테이블과 음식, 테이블 주변 참석자'),
+  ('20261207-event-2-retouched','꽃 장식과 샌드위치 세팅','꽃 장식 사이로 배치한 샌드위치와 한입 메뉴','꽃 장식과 샌드위치가 놓인 테이블'),
+  ('20261207-event-3-toneup','샌드위치와 핑거푸드','바구니에 담은 샌드위치와 접시에 담은 한입 요리','샌드위치 바구니 너머로 보이는 한입 요리 접시와 음료')
  ]
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
  gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
  gallery+='<div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
- for i,(title,detail,alt) in enumerate(event_photos,1):
-  path=f'{event_dir}20261207-event-{i}-retouched'
+ for i,(filename,title,detail,alt) in enumerate(event_photos,1):
+  path=event_dir+filename
   caption_id=f'cf-event-photo-detail-{i}'
   gallery+=(f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="{e(detail)}" '
             f'aria-label="{e(title)} 사진 크게 보기" aria-describedby="{caption_id}">'
