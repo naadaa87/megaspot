@@ -99,8 +99,21 @@
       return '<option value="' + c.id + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name + ' · ' + p) + '</option>';
     }).join('');
   }
-  function bbqOptions(sel){ return '<option value="">바베큐 없음</option>' + D.bbq.rows.map(function(b){ return '<option value="' + b.id + '"' + (b.id === sel ? ' selected' : '') + '>' + esc(b.size + ' · ' + won(b.price)) + '</option>'; }).join(''); }
-  function beerOptions(sel){ var s = '<option value="0">생맥주 없음</option>'; for (var i = 1; i <= 10; i++) s += '<option value="' + i + '"' + (i === +sel ? ' selected' : '') + '>' + i + '통 · ' + won(i * D.beer.price) + '</option>'; return s; }
+  function bbqOptions(sel){
+    return '<option value="">바베큐 없음</option>' + D.bbq.rows.map(function(b){
+      var label = b.size + ' · ' + b.people.replace(/명$/, '인분') + ' · ' + won(b.price);
+      return '<option value="' + b.id + '"' + (b.id === sel ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }).join('');
+  }
+  function beerOptions(sel){
+    var s = '<option value="0">생맥주 없음</option>';
+    for (var i = 1; i <= 10; i++) {
+      var volume = (i * D.beer.kegCc).toLocaleString('ko-KR');
+      var label = i + '통 · ' + volume + 'cc · 약 ' + (i * D.beer.cups) + '잔 · ' + won(i * D.beer.price);
+      s += '<option value="' + i + '"' + (i === +sel ? ' selected' : '') + '>' + esc(label) + '</option>';
+    }
+    return s;
+  }
   function lowest(){ var m = Infinity; D.courses.forEach(function(c){ if (c.kind === 'per' && c.group !== 'light') m = Math.min(m, c.price); }); return m; }   // 뷔페 코스 기준
   function formBlock(name, opt){
     opt = opt || {}; var p = opt.preset || preset() || {}, on = !!p.on, id = 'cat-' + name;
