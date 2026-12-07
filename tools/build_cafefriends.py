@@ -13,18 +13,29 @@ def head(eyebrow,title,desc=''):
  return f'<div class="section-head"><div class="eyebrow">{eyebrow}</div><h2 class="h-l">{title}</h2>'+ (f'<p class="lead">{desc}</p>' if desc else '')+'</div>'
 def event_gallery():
  event_dir='/assets/img/reception/events/'
+ video_path='/assets/video/reception/20261207-event-highlight.mp4'
  event_photos=[
   ('식사 테이블 전체','음식과 식기를 준비한 행사 식사 테이블 전경'),
   ('꽃 장식과 샌드위치 세팅','꽃 장식이 놓인 샌드위치 테이블과 행사 참석자'),
   ('샌드위치와 핑거푸드','샌드위치와 한입 요리를 담은 행사 케이터링 테이블')
  ]
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
- gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진으로 확인해 보세요.')
+ gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
  gallery+='<div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
  for i,(title,alt) in enumerate(event_photos,1):
   path=f'{event_dir}20261207-event-{i}'
   gallery+=f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="실제 행사 케이터링 사진" aria-label="{e(title)} 사진 크게 보기"><img src="{path}-thumb.webp" alt="{e(alt)}" width="960" height="720" loading="lazy" decoding="async"></a><figcaption>{e(title)}</figcaption></figure>'
- gallery+='</div><div class="cf-gallery-partner"><h3 id="cf-gallery-partner-title" class="h-s">협력사 현장 사례</h3><p class="small muted">메뉴와 세팅 범위는 행사 공간과 예산에 맞춰 상담합니다.</p>'
+ gallery+='</div>'
+ gallery+=f'''
+<figure class="cf-gallery-video">
+  <video controls playsinline muted preload="none" width="720" height="1280" poster="{event_dir}20261207-event-video-poster.webp" aria-labelledby="cf-gallery-video-caption">
+    <source src="{video_path}" type="video/mp4">
+    <a href="{video_path}">케이터링 현장 영상 열기</a>
+  </video>
+  <figcaption id="cf-gallery-video-caption">테이블 세팅 현장 영상</figcaption>
+</figure>
+'''
+ gallery+='<div class="cf-gallery-partner"><h3 id="cf-gallery-partner-title" class="h-s">협력사 현장 사례</h3><p class="small muted">메뉴와 세팅 범위는 행사 공간과 예산에 맞춰 상담합니다.</p>'
  gallery+='<div class="cf-gallery" role="group" aria-labelledby="cf-gallery-partner-title">'
  for filename,label in [('field-80.jpg','꽃과 기물을 활용한 테이블 연출'),('field-65.jpg','긴 테이블에 준비한 핑거푸드'),('field-76.jpg','공간 분위기에 맞춘 케이터링'),('field-75.jpg','박스형 메뉴와 다과 진열'),('field-78.jpg','개별 다과와 샌드위치 구성')]:
   gallery+=f'<figure><a href="{IMG+filename}" data-field-photo data-title="{e(label)}">{photo(filename.replace(".jpg",".webp"),label+" 협력사 현장 사례")}</a><figcaption>{e(label)}</figcaption></figure>'
