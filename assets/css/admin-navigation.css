@@ -157,6 +157,9 @@
 
 .page-admin .tag-sp-food,.page-admin #cal-grid .cal-food-event{background:#e3f4eb;color:#176044}
 .page-admin #cal-grid .cal-food-event .cal-booked-label{color:inherit}
+#view-calendar .adm-cal .ev.completed,
+#view-calendar .food-agenda .tag-sp.completed,
+#view-calendar .cal-legend .lg.completed::before{background:#efe5fa;color:#542675}
 
 /* Reservation scope uses the same position between the page heading and its filters. */
 .food-booking-toolbar,.food-booking-links,.food-booking-switch{display:flex;align-items:center;gap:8px;min-width:0}
