@@ -1940,6 +1940,12 @@
     rows+='<tr class="qp-food-total"><th colspan="2">'+title+' 총합'+(hasTax?' <small>부가세 포함</small>':'')+'</th><th>'+esc(won(breakdown.total))+'</th></tr>';
     return rows+(breakdown.after.length?'<tr class="qp-food-note"><td colspan="3">'+breakdown.after.map(function(note){return '<p>'+esc(note).replace(/\n/g,'<br>')+'</p>';}).join('')+'</td></tr>':'');
   }
+  function quotePhotographyNotice(){
+    return '<p class="qp-photo-notice"><b>행사 촬영·홍보 활용 안내</b><br>'
+      +'메가스팟은 공간 이용 사례 소개 및 광고·홍보를 목적으로 행사장 전경, 공간 연출, 음식 및 행사 진행 모습을 촬영할 수 있습니다. '
+      +'참석자가 포함된 사진은 얼굴 및 개인 식별 정보를 비식별 처리한 후 메가스팟 공식 홈페이지, SNS 및 광고·홍보 콘텐츠에 활용될 수 있습니다. '
+      +'촬영 및 홍보 활용을 원하지 않으시는 경우 사전에 말씀해 주시기 바랍니다.</p>';
+  }
   function renderSheet(){
     var q=R.q, C=M.CONFIG||{}, now=new Date(), stamp=savedQuoteCreatedAt?savedQuoteCreatedAt.slice(0,10).replace(/-/g,'.'):now.getFullYear()+'.'+(now.getMonth()+1)+'.'+now.getDate();
     if(Q.foodOnly){renderFoodSheet(C,stamp);return;}
@@ -1973,7 +1979,7 @@
       +(Q.note?'<ul class="qp-notes"><li>'+esc(Q.note).replace(/\n/g,'<br>')+'</li></ul>':'')
       +'<div class="qp-grid"><div><h3>기본 제공 (무료)</h3><p>'+D.included.map(function(i){ return esc(i.label); }).join(' · ')+'</p><h3>취소 시 환불 기준 (이용일 '+esc(E.kdate(q.date))+' 기준)</h3><p class="qp-refund">'+(refund||'—')+'</p><p class="qp-small">'+esc(D.refundNote)+' '+esc(D.corporate)+'</p></div>'
       +'<div class="qp-contact"><h3>문의</h3><p>전화 '+esc(C.phone||'')+'<br>이메일 '+esc(C.email||'')+'<br>카카오톡 '+esc(String(C.kakaoChannel||'').replace(/^https?:\/\//,''))+'<br>홈페이지 megaspot.kr</p><img src="/assets/img/brand/kakao-qr.svg" alt="카카오톡 문의 채널 QR코드" width="88" height="88"></div></div>'
-      +'<footer class="qp-foot">이 견적은 유효기간까지 같은 조건으로 적용합니다. 예약금 결제가 끝나면 예약이 확정되며, 날짜·시간·인원이 바뀌면 금액을 다시 안내드립니다. '+esc(D.version)+'</footer></div>'
+      +'<footer class="qp-foot">이 견적은 유효기간까지 같은 조건으로 적용합니다. 예약금 결제가 끝나면 예약이 확정되며, 날짜·시간·인원이 바뀌면 금액을 다시 안내드립니다. '+esc(D.version)+quotePhotographyNotice()+'</footer></div>'
       +window.MEGASPOT_QUOTE_POLICY.html(spaceName(Q.space));
   }
   function renderFoodSheet(contact,stamp){
@@ -2001,7 +2007,7 @@
         return '<li>'+esc(row[0]+' '+row[1]).replace(/\n/g,'<br>')+'</li>';
       }).join('')+'</ul>':'')
       +(Q.note?'<ul class="qp-notes"><li>'+esc(Q.note).replace(/\n/g,'<br>')+'</li></ul>':'')
-      +'<footer class="qp-foot">'+esc([contact.phone,contact.email,'megaspot.kr'].filter(Boolean).join(' · '))+'</footer></div>';
+      +'<footer class="qp-foot">'+esc([contact.phone,contact.email,'megaspot.kr'].filter(Boolean).join(' · '))+quotePhotographyNotice()+'</footer></div>';
   }
   function loadRecentQuotes(){
     A('/quotes').then(function(r){ var l=(r.items||[]).slice(0,12);

@@ -20,6 +20,19 @@ for(const space of ['megaspot-gundae','megaspot-gundae-2']){
   const f=quoteUi();Object.assign(f.ctx.Q,{space,date:'2026-12-17',start:17,end:22,people:65,customer:'출력 검증 고객'});const doc=f.documents();verify(doc.html);const publicDoc=publicQuoteUi().render(space);const appendix=html=>html.slice(html.indexOf('<section class="qp qp-cleanup"'));assert.equal(appendix(doc.html),appendix(publicDoc.html));assert.ok(doc.html.includes(doc.total.toLocaleString('ko-KR')+'원'));
  });
 }
+test('printed admin quotes include the requested photography notice in the document footer',()=>{
+ const notice='메가스팟은 공간 이용 사례 소개 및 광고·홍보를 목적으로 행사장 전경, 공간 연출, 음식 및 행사 진행 모습을 촬영할 수 있습니다. 참석자가 포함된 사진은 얼굴 및 개인 식별 정보를 비식별 처리한 후 메가스팟 공식 홈페이지, SNS 및 광고·홍보 콘텐츠에 활용될 수 있습니다. 촬영 및 홍보 활용을 원하지 않으시는 경우 사전에 말씀해 주시기 바랍니다.';
+ const ui=quoteUi();
+ for(const foodOnly of [false,true]){
+  ui.ctx.Q=ui.ctx.blankQ(foodOnly);
+  const {html,text}=ui.documents();
+  const footer=html.match(/<footer class="qp-foot">([\s\S]*?)<\/footer>/)[1];
+  assert.ok(footer.includes(notice));
+  assert.equal(html.split(notice).length,2);
+  assert.ok(!text.includes(notice));
+ }
+ assert.ok(!publicQuoteUi().render('megaspot-gundae').html.includes(notice));
+});
 test('every quote entry point loads the policy before its renderer with current asset versions',()=>{
  const pages=['guide/index.html','inquiry/index.html','spaces/megaspot-gundae/index.html','spaces/megaspot-gundae/pricing/index.html','spaces/megaspot-gundae-2/index.html','spaces/megaspot-gundae-2/pricing/index.html','admin/index.html'];
  const hash=file=>createHash('sha256').update(readFileSync(new URL('../'+file,import.meta.url))).digest('hex').slice(0,12);
