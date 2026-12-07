@@ -2,6 +2,19 @@
 (function(){
  'use strict';
  var M=window.MEGASPOT,C=window.MEGASPOT_RECEPTION_CALC,box=document.getElementById('reception-calc');
+ if(M)document.querySelectorAll('.cf-gallery').forEach(function(gallery){
+  var links=Array.from(gallery.querySelectorAll('[data-field-photo]'));
+  var slides=links.map(function(link){
+   return {src:link.href,title:link.dataset.title,cap:link.dataset.caption||'협력사 진행 사례 · 실제 메뉴·제공량·세팅 범위는 상담 후 확정합니다.'};
+  });
+  links.forEach(function(link,index){
+   link.addEventListener('click',function(e){
+    if(!M.openLightbox||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+    e.preventDefault();
+    M.openLightbox(slides,index);
+   });
+  });
+ });
  if(!M||!C||!box||!C.data.activeCatalog||!window.MEGASPOT_RECEPTION_CHOICES)return;
  var D=C.data.activeCatalog,$=function(s){return document.querySelector(s);},esc=M.esc,chosen=[],filter='all',expanded=false;
  var people=$('#reception-people'),format=$('#reception-format'),course=$('#reception-course'),budget=$('#reception-budget'),note=$('#reception-note'),out=$('[data-reception-result]');
@@ -36,7 +49,6 @@
   if(b.matches('[data-reception-apply],[data-reception-copy]')&&!time.reportValidity()){e.preventDefault();return;}
   if(b.hasAttribute('data-reception-copy')){var r=selection();if(!r)return;var text=C.requestText(r);M.copy(text).then(function(ok){M.toast(ok?'문의 내용을 복사했습니다.':'아래 문의 내용을 선택해 복사해 주세요.');if(!ok){var pre=document.createElement('pre');pre.className='dr-pre mt-2';pre.textContent=text;out.appendChild(pre);}});}
  });
- var links=Array.from(document.querySelectorAll('[data-field-photo]'));links.forEach(function(link,index){link.addEventListener('click',function(e){if(!M.openLightbox||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();M.openLightbox(links.map(function(a){return {src:a.href,title:a.dataset.title,cap:'협력사 진행 사례 · 실제 메뉴·제공량·세팅 범위는 상담 후 확정합니다.'};}),index);});});
  if(C.isActive(query.get('reception')))course.value=query.get('reception');
  if(query.has('reception_people'))people.value=query.get('reception_people');
  if(D.formats.some(function(f){return f.id===query.get('reception_format');}))format.value=query.get('reception_format');

@@ -11,6 +11,24 @@ def photo(filename,alt,lazy=True):
  return f'<img src="{IMG+filename}" alt="{e(alt)}" width="960" height="640" '+('loading="lazy" decoding="async"' if lazy else 'fetchpriority="high"')+'>'
 def head(eyebrow,title,desc=''):
  return f'<div class="section-head"><div class="eyebrow">{eyebrow}</div><h2 class="h-l">{title}</h2>'+ (f'<p class="lead">{desc}</p>' if desc else '')+'</div>'
+def event_gallery():
+ event_dir='/assets/img/reception/events/'
+ event_photos=[
+  ('식사 테이블 전체','음식과 식기를 준비한 행사 식사 테이블 전경'),
+  ('꽃 장식과 샌드위치 세팅','꽃 장식이 놓인 샌드위치 테이블과 행사 참석자'),
+  ('샌드위치와 핑거푸드','샌드위치와 한입 요리를 담은 행사 케이터링 테이블')
+ ]
+ gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
+ gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진으로 확인해 보세요.')
+ gallery+='<div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
+ for i,(title,alt) in enumerate(event_photos,1):
+  path=f'{event_dir}20261207-event-{i}'
+  gallery+=f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="실제 행사 케이터링 사진" aria-label="{e(title)} 사진 크게 보기"><img src="{path}-thumb.webp" alt="{e(alt)}" width="960" height="720" loading="lazy" decoding="async"></a><figcaption>{e(title)}</figcaption></figure>'
+ gallery+='</div><div class="cf-gallery-partner"><h3 id="cf-gallery-partner-title" class="h-s">협력사 현장 사례</h3><p class="small muted">메뉴와 세팅 범위는 행사 공간과 예산에 맞춰 상담합니다.</p>'
+ gallery+='<div class="cf-gallery" role="group" aria-labelledby="cf-gallery-partner-title">'
+ for filename,label in [('field-80.jpg','꽃과 기물을 활용한 테이블 연출'),('field-65.jpg','긴 테이블에 준비한 핑거푸드'),('field-76.jpg','공간 분위기에 맞춘 케이터링'),('field-75.jpg','박스형 메뉴와 다과 진열'),('field-78.jpg','개별 다과와 샌드위치 구성')]:
+  gallery+=f'<figure><a href="{IMG+filename}" data-field-photo data-title="{e(label)}">{photo(filename.replace(".jpg",".webp"),label+" 협력사 현장 사례")}</a><figcaption>{e(label)}</figcaption></figure>'
+ return gallery+'</div></div></div></section>'
 def build_web():
  p=ROOT/'reception/index.html';html=p.read_text();title='메가스팟 출장 케이터링 | 테이블 세팅·박스·다과·도시락';desc='행사에 맞는 다섯 가지 제공 방식과 식사·샌드위치·핑거푸드·디저트·떡·한과·음료 메뉴. 희망 구성과 인원·메뉴를 골라 메가스팟에 상담하세요.'
  html=re.sub(r'<title>.*?</title>',f'<title>{title}</title>',html)
@@ -40,12 +58,9 @@ def build_web():
  for item in DATA['items']:
   main+=f'<article class="reception-item" data-menu-card="{item["id"]}" data-category="{item["category"]}">{photo(item["image"].split("/")[-1],item["name"]+" 메뉴 참고 사진")}<div><h3>{e(item["name"])}</h3><p>제공량·가격 상담</p><button class="btn btn-light btn-sm" type="button" data-menu-pick="{item["id"]}" aria-pressed="false">희망 메뉴에 담기</button></div></article>'
  main+='</div><div class="cf-catalog-actions"><button class="btn btn-light" type="button" data-menu-more>메뉴 더 보기</button><a class="btn btn-primary" href="#calc">선택한 메뉴로 상담하기 ↑</a></div><p class="tiny muted mt-3">사진: 카페프렌즈 제공 메뉴 참고 이미지. 사진 속 식기·장식·음료는 기본 포함 항목을 뜻하지 않습니다.</p></div></section>'
- main+='<section class="section sec-white sec-line" id="gallery"><div class="container">'+head('Catering in real spaces','공간과 행사가 달라지면, 세팅도 달라집니다','협력사가 진행한 현장 사례입니다. 메가스팟에서의 세팅은 공간·메뉴·예산에 맞춰 상담합니다.')+'<div class="cf-gallery">'
- for filename,label in [('field-80.jpg','꽃과 기물을 활용한 테이블 연출'),('field-65.jpg','긴 테이블에 준비한 핑거푸드'),('field-76.jpg','공간 분위기에 맞춘 케이터링'),('field-75.jpg','박스형 메뉴와 다과 진열'),('field-78.jpg','개별 다과와 샌드위치 구성')]:
-  main+=f'<figure><a href="{IMG+filename}" data-field-photo data-title="{label}">{photo(filename,label+" 협력사 현장 사례")}</a><figcaption>{label}</figcaption></figure>'
- main+='</div></div></section>'
+ main+=event_gallery()
  main+='<section class="section sec-line" id="process"><div class="container">'+head('How it works','문의부터 행사 준비까지')+'<ol class="steps">'+''.join(f'<li class="step"><div class="n">{i}</div><h4>{a}</h4><p>{b}</p></li>' for i,(a,b) in enumerate([('일정·구성 문의','날짜·장소·시간·인원과 희망 방식을 알려 주세요.'),('메뉴·제공량 상담','희망 메뉴·알레르기·예산과 포장을 함께 확인합니다.'),('최종 견적','메뉴 금액·출장·세팅비·부가세와 포함 범위를 안내합니다.'),('주문 확정','최종 수량·준비 일정·변경·취소 조건을 확인합니다.'),('행사 준비','협의한 시간에 준비하며 세팅·철수 시간을 함께 반영합니다.')],1))+'</ol></div></section>'
- faq=[('얼마부터 주문할 수 있나요?','최소 주문 인원·수량과 준비 기간은 메뉴와 제공 방식, 행사 일정에 따라 상담 후 안내합니다. 정해진 가격이 없는 구성은 상담 후 견적이며 무료가 아닙니다.'),('사진 속 메뉴와 세팅이 그대로 제공되나요?','사진은 협력사의 메뉴·진행 사례입니다. 실제 메뉴·제공량·포장·꽃·식기·기물·현장 인력과 세팅·철수 범위는 최종 견적에서 확인합니다.'),('메뉴를 바꿀 수 있나요?',DATA['menuNote']+' 알레르기와 식이 제한은 상담 때 미리 알려 주세요.'),('부가세와 출장·세팅비는 어떻게 계산하나요?','코스 1인 판매가 × 인원에 아래 제공 방식별 출장세팅비 또는 배송비를 더한 뒤 부가세 10%를 추가합니다. 테이블 세팅은 30명 이하부터 구간별 적용하며 50명 단위로 증가합니다. 박스·다과·도시락은 인원수와 관계없이 배송 1건 비용을 적용합니다. 공간 대관료는 별도입니다.'),('배송·세팅·수거가 모두 포함되나요?','제공 방식과 장소에 따라 다릅니다. 배송 방식·주차·반입 동선·배치·기물 대여·현장 운영·철수 여부와 비용을 최종 견적에 표시합니다.'),('출장뷔페·칵테일도 함께 문의할 수 있나요?','든든한 식사는 출장뷔페, 현장 제조 음료는 출장 칵테일로 함께 상담할 수 있습니다. 케이터링 음료·주류·집기와 별도 서비스가 중복 주문되지 않도록 최종 구성을 확인합니다.')]
+ faq=[('얼마부터 주문할 수 있나요?','최소 주문 인원·수량과 준비 기간은 메뉴와 제공 방식, 행사 일정에 따라 상담 후 안내합니다. 정해진 가격이 없는 구성은 상담 후 견적이며 무료가 아닙니다.'),('사진 속 메뉴와 세팅이 그대로 제공되나요?','사진은 실제 행사와 협력사의 메뉴·세팅 사례입니다. 실제 메뉴·제공량·포장·꽃·식기·기물·현장 인력과 세팅·철수 범위는 최종 견적에서 확인합니다.'),('메뉴를 바꿀 수 있나요?',DATA['menuNote']+' 알레르기와 식이 제한은 상담 때 미리 알려 주세요.'),('부가세와 출장·세팅비는 어떻게 계산하나요?','코스 1인 판매가 × 인원에 아래 제공 방식별 출장세팅비 또는 배송비를 더한 뒤 부가세 10%를 추가합니다. 테이블 세팅은 30명 이하부터 구간별 적용하며 50명 단위로 증가합니다. 박스·다과·도시락은 인원수와 관계없이 배송 1건 비용을 적용합니다. 공간 대관료는 별도입니다.'),('배송·세팅·수거가 모두 포함되나요?','제공 방식과 장소에 따라 다릅니다. 배송 방식·주차·반입 동선·배치·기물 대여·현장 운영·철수 여부와 비용을 최종 견적에 표시합니다.'),('출장뷔페·칵테일도 함께 문의할 수 있나요?','든든한 식사는 출장뷔페, 현장 제조 음료는 출장 칵테일로 함께 상담할 수 있습니다. 케이터링 음료·주류·집기와 별도 서비스가 중복 주문되지 않도록 최종 구성을 확인합니다.')]
  fee=lambda key,value:'<span data-cf-fee="'+key+'">'+f'{value:,}원'+'</span>'
  table=''.join('<tr><td>'+b['label']+'</td><td class="r">'+fee('fee.cf-table.'+str(b['upto']),b['price'])+'</td></tr>' for b in DATA['feesByFormat']['table'])
  delivery=''.join('<tr><td>'+f['name']+'</td><td class="r">'+fee('fee.cf-'+f['id']+'.300',30000)+'</td></tr>' for f in DATA['formats'] if f['id']!='table')
