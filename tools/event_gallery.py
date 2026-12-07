@@ -52,6 +52,13 @@ NAVY_LINEN_PHOTOS = [
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
+OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end'
+OB_YEAR_END_PHOTOS = [
+    (1, '송년회 메인 홀 전경', '대형 스크린을 중심으로 긴 테이블에 참석자들이 둘러앉은 메인 홀'),
+    (2, '홀 측면에서 본 송년회', '송년회 현수막과 테이블 배치가 보이는 메인 홀 측면'),
+    (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
+    (4, '뷔페 이용 현장', '음식과 꽃으로 꾸민 뷔페 테이블을 이용하는 참석자들'),
+]
 DINNER_PHOTOS = [
     (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
     (2, '스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
@@ -116,7 +123,7 @@ def event_photo_grid(asset_dir, photos, featured, caption=''):
     more = ''.join(card for i, card in cards.items() if i not in featured)
     return preview, more
 
-def second_venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
+def venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
     preview, more = event_photo_grid(asset_dir, photos, featured)
     remaining = len(photos) - len(featured)
     reveal = ''
@@ -142,21 +149,21 @@ def fan_meeting_gallery():
     featured = (17, 13, 14)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
-    return second_venue_album(
+    return venue_album(
         'FAN_MEETING', 'fan-meeting-gallery', '라키 데뷔 3주년 팬미팅', '행사 현장 · 2026년 11월 28일',
         '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅', FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured,
         f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>',
     )
 
 def table_lighting_gallery():
-    return second_venue_album(
+    return venue_album(
         'TABLE_LIGHTING', 'table-lighting-gallery', '기본 가구와 조명 배치', '공간과 가구 배치 예시',
         '메가스팟 건대 2호 · 기본 가구와 조명 배치', TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, (11, 1, 5),
     )
 
 
 def navy_linen_gallery():
-    return second_venue_album(
+    return venue_album(
         'NAVY_LINEN', 'navy-linen-gallery', '네이비 연회 세팅 시안', '테이블보·의자보·레이스 러너 별도 대여',
         f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (1, 2),
     )
@@ -295,11 +302,16 @@ def build_venue():
     featured = (0, 2, 3)
     dinner_preview = ''.join(dinner[i] for i in featured)
     dinner_more = ''.join(card for i,card in enumerate(dinner) if i not in featured)
+    year_end = venue_album(
+        'OB_YEAR_END', 'ob-beer-year-end-gallery', 'OB 맥주 연말 송년회', '건대 1호점 행사 현장',
+        '메가스팟 건대 1호 · OB 맥주 연말 송년회', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
+    )
     section=f'''<!-- VENUE_EVENT_GALLERY_START -->
 <section class="section sec-white sec-line" id="event-gallery">
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
-    <div data-event-gallery>
+{year_end}
+    <div class="mt-5" data-event-gallery>
       <h3 class="h-m">디너 행사 현장</h3>
       <p class="small muted mt-1 mb-3">사진 {len(dinner)}장 · 참석자 얼굴과 행사 현수막은 가림 처리했습니다.</p>
       <div class="event-photo-grid">{dinner_preview}</div>
