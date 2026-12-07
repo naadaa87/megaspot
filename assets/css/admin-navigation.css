@@ -160,6 +160,9 @@
 #view-calendar .adm-cal .ev.completed,
 #view-calendar .food-agenda .tag-sp.completed,
 #view-calendar .cal-legend .lg.completed::before{background:#efe5fa;color:#542675}
+#view-calendar .adm-cal .ev.wait-cancelled,
+#view-calendar .food-agenda .tag-sp.wait-cancelled,
+#view-calendar .cal-legend .lg.wait-cancelled::before{background:#e5e7eb;color:#444b54}
 
 /* Reservation scope uses the same position between the page heading and its filters. */
 .food-booking-toolbar,.food-booking-links,.food-booking-switch{display:flex;align-items:center;gap:8px;min-width:0}

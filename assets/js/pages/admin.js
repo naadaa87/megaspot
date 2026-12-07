@@ -3343,7 +3343,7 @@
           var when=item.food_event||item.data?.food_event||{},ref=item.inquiry_ref||item.ref;
           var status=BST[item.status]?.[0]||item.status, details=foodCalendarSummary(item), settlement=calendarSettlementRows(item,true);
           return '<article class="food-agenda-row"><div><b>'+esc(kd(item.date||item.event_date))+'</b> · '+esc(foodEventTime(when)||'시간 미정')+'</div>'+
-            '<div><strong>'+esc(item.customer_name||item.name||'')+'</strong> <span class="tag-sp tag-sp-food'+(item.status==='completed'?' completed':'')+'">'+esc(status)+'</span></div>'+
+            '<div><strong>'+esc(item.customer_name||item.name||'')+'</strong> <span class="tag-sp tag-sp-food'+(item.status==='completed'?' completed':item.status==='대기 취소'?' wait-cancelled':'')+'">'+esc(status)+'</span></div>'+
             '<p>'+esc(when.location||'행사 장소 미정')+'</p>'+
             (details?'<p class="food-agenda-details">'+(item.status==='cancelled'?'취소 전 · ':'')+esc(details)+'</p>':'')+
             (settlement?'<div class="food-agenda-settlement">'+settlement+'</div>':'')+'<div class="q-btns">'+paymentBadge(item,false)+
@@ -3363,7 +3363,7 @@
       var status=item.booking_code?({confirmed:'확정',completed:'완료',cancelled:'취소'}[item.status]||item.status):item.status;
       var location=event.location||'장소 미정', time=foodEventTime(event)||'시간 미정';
       var details=foodCalendarSummary(item),cancelled=item.status==='cancelled';
-      return '<i class="ev cal-food-event'+(cancelled?' cancelled':item.status==='completed'?' completed':'')+'"'+ref+' title="'+esc([status,time,location,details].filter(Boolean).join(' · '))+'">'+
+      return '<i class="ev cal-food-event'+(cancelled?' cancelled':item.status==='completed'?' completed':item.status==='대기 취소'?' wait-cancelled':'')+'"'+ref+' title="'+esc([status,time,location,details].filter(Boolean).join(' · '))+'">'+
         calendarEventHeading(item,status,time)+'<span class="cal-event-details">'+esc(person)+'<br>'+esc(location)+
         (onlyFood&&details?'<span class="cal-food-summary">'+esc(details)+'</span>':calendarFoodStarts(item))+'</span>'+
         calendarSettlement(item,onlyFood)+paymentBadge(item,true)+'</i>';
@@ -3396,7 +3396,7 @@
       var d=i.data?.date||i.event_date, ref=' data-ref="'+esc(i.ref)+'"';
       if(!d)return;
       if(i.space_id==='food-only'){add(d,foodCalendarItem(i,i.name||'',ref),i);return;}
-      add(d,'<i class="ev inq"'+ref+'>'+calendarEventHeading(i,label(i)+i.status)+
+      add(d,'<i class="ev '+(i.status==='대기 취소'?'wait-cancelled':'inq')+'"'+ref+'>'+calendarEventHeading(i,label(i)+i.status)+
         '<span class="cal-event-details">'+esc(i.name||'')+calendarFoodStarts(i)+'</span>'+paymentBadge(i,true)+'</i>',i);
     });
     var h='<div class="dw">일</div><div class="dw">월</div><div class="dw">화</div><div class="dw">수</div><div class="dw">목</div><div class="dw">금</div><div class="dw">토</div>';
