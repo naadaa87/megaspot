@@ -163,6 +163,9 @@
 #view-calendar .adm-cal .ev.wait-cancelled,
 #view-calendar .food-agenda .tag-sp.wait-cancelled,
 #view-calendar .cal-legend .lg.wait-cancelled::before{background:#e5e7eb;color:#444b54}
+#view-calendar .adm-cal .ev.cancelled,
+#view-calendar .food-agenda .tag-sp.cancelled,
+#view-calendar .cal-legend .lg.cancelled::before{background:#fbe6e4;color:#8d302b}
 
 /* Reservation scope uses the same position between the page heading and its filters. */
 .food-booking-toolbar,.food-booking-links,.food-booking-switch{display:flex;align-items:center;gap:8px;min-width:0}
@@ -192,7 +195,6 @@
 #cal-grid .ev .cal-settlement{display:grid;gap:3px;margin:5px 0 4px}
 #cal-grid .ev .cal-settlement-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 4px;line-height:1.35}
 #cal-grid .ev .cal-settlement-row b{color:inherit;font-size:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cal-food-event.cancelled .cal-booked-label{background:#f5e3e0;color:#8a302b}
 @media(max-width:640px){
  .food-booking-toolbar .btn,.food-booking-links [aria-current]{min-height:44px}
  .food-booking-switch,.food-booking-links{flex-basis:100%}

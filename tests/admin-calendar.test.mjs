@@ -103,12 +103,14 @@ test('달력 식음료 필터는 상담·취소·미선택과 종일 마감을 �
 
 test('달력 상태·검색은 취소 기록도 조회하고 다른 상태·검색어를 제외한다',()=>{const {context,nodes}=calendar();nodes['#cal-status-filter']={value:'cancelled'};nodes['#cal-q']={value:'01012345678'};context.drawCalendar([],[{date:'2026-10-23',status:'cancelled',customer_name:'취소 검증',phone:'010-1234-5678'},{date:'2026-10-23',status:'completed',customer_name:'완료 검증',phone:'010-1234-5678'}],[]);assert.match(nodes['#cal-grid'].innerHTML,/취소 검증/);assert.doesNotMatch(nodes['#cal-grid'].innerHTML,/완료 검증/);assert.match(nodes['#cal-service-summary'].textContent,/1건/);});
 
-test('달력에서 이용 완료·대기 취소·미확정 문의 상태 색상을 구분한다',()=>{
+test('달력에서 이용 완료·예약 취소·대기 취소·미확정 문의 상태 색상을 구분한다',()=>{
  const {context,nodes}=calendar(),date='2026-10-23';
  context.foodEventTime=()=> '18:00–20:00';
  context.drawCalendar([],[
   {date,status:'completed',space_id:'megaspot-gundae',inquiry_ref:'MS-DONE'},
-  {date,status:'completed',space_id:'food-only',inquiry_ref:'MS-FOOD',booking_code:'BK-FOOD'}
+  {date,status:'completed',space_id:'food-only',inquiry_ref:'MS-FOOD',booking_code:'BK-FOOD'},
+  {date,status:'cancelled',space_id:'megaspot-gundae',inquiry_ref:'MS-CANCEL'},
+  {date,status:'cancelled',space_id:'food-only',inquiry_ref:'MS-FOOD-CANCEL',booking_code:'BK-FOOD-CANCEL'}
  ],[
   {event_date:date,status:'대기 취소',space_id:'megaspot-gundae',ref:'MS-WAIT'},
   {event_date:date,status:'대기 취소',space_id:'food-only',ref:'MS-FOOD-WAIT'},
@@ -117,6 +119,8 @@ test('달력에서 이용 완료·대기 취소·미확정 문의 상태 색상�
  const html=nodes['#cal-grid'].innerHTML;
  assert.match(html,/class="ev completed" data-ref="MS-DONE"/);
  assert.match(html,/class="ev cal-food-event completed" data-ref="MS-FOOD"/);
+ assert.match(html,/class="ev cancelled" data-ref="MS-CANCEL"[^]*?예약 취소/);
+ assert.match(html,/class="ev cal-food-event cancelled" data-ref="MS-FOOD-CANCEL" title="예약 취소/);
  assert.match(html,/class="ev wait-cancelled" data-ref="MS-WAIT"/);
  assert.match(html,/class="ev cal-food-event wait-cancelled" data-ref="MS-FOOD-WAIT"/);
  assert.match(html,/class="ev inq" data-ref="MS-PENDING"/);
