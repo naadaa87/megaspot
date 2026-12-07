@@ -295,7 +295,7 @@ def build_venue():
     path=ROOT/'spaces/megaspot-gundae/index.html';page=path.read_text()
     cards=[]
     for i,(title,alt) in enumerate(RECENT_PHOTOS,1):
-        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt} · 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>')
+        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>')
     dinner = [
         f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
         for i,title,alt in DINNER_PHOTOS
@@ -304,7 +304,7 @@ def build_venue():
     dinner_preview = ''.join(dinner[i] for i in featured)
     dinner_more = ''.join(card for i,card in enumerate(dinner) if i not in featured)
     year_end = venue_album(
-        'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '건대 1호점 행사 현장 · 참석자 얼굴 모자이크 처리',
+        'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '송년 만찬과 케이터링 세팅',
         f'메가스팟 건대 1호 · {OB_YEAR_END_TITLE}', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
     )
     section=f'''<!-- VENUE_EVENT_GALLERY_START -->
@@ -312,13 +312,13 @@ def build_venue():
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
 {year_end}
-    <div class="mt-5" data-event-gallery>
+    <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
       <h3 class="h-m">디너 행사 현장</h3>
-      <p class="small muted mt-1 mb-3">사진 {len(dinner)}장 · 참석자 얼굴과 행사 현수막은 가림 처리했습니다.</p>
+      <p class="small muted mt-1 mb-3">만찬 테이블, 단체 촬영과 패널 토크 · 사진 {len(dinner)}장</p>
       <div class="event-photo-grid">{dinner_preview}</div>
       <details class="mt-3"><summary class="btn btn-light">사진 {len(dinner)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{dinner_more}</div></details>
     </div>
-    <div class="mt-5" data-event-gallery>
+    <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 행사 준비">
       <h3 class="h-m">행사 준비 현장</h3>
       <p class="small muted mt-1 mb-3">와인잔을 준비한 테이블부터 대형 스크린과 전체 배치까지 확인하세요.</p>
       <div class="event-photo-grid">{''.join(cards)}</div>
