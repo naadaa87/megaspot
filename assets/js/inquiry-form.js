@@ -21,11 +21,11 @@
   function label(list, v){ for(var i=0;i<list.length;i++){ var k=Array.isArray(list[i])?list[i][0]:list[i].id; if(String(k)===String(v)) return Array.isArray(list[i])?list[i][1]:list[i].label; } return v||''; }
 
   function template(o){
-    var isReq = o.mode==='request', pf=o.prefill||{};
+    var isReq = o.mode==='request', pf=o.prefill||{}, service=o.service;
     return ''
     + '<form class="form card" id="inquiry-form" novalidate>'
     + '<div><div class="eyebrow">Inquiry</div><h3 class="h-m mt-1" id="iq-title">간단 문의</h3><p class="small muted mt-1" id="iq-sub">이름과 연락처만 있으면 보낼 수 있습니다. 나머지는 아는 만큼만 적어 주세요.</p></div>'
-    + (o.hideTypes ? '<input type="hidden" name="inquiry_type" value="event">'
+    + (o.hideTypes||service ? '<input type="hidden" name="inquiry_type" value="event">'
       : '<div class="f"><span class="lbl">어떤 문의인가요?</span><div class="iq-types" id="iq-types" role="radiogroup" aria-label="문의 유형">'
         + TYPES.map(function(t){ return '<button type="button" class="iq-type" role="radio" aria-checked="false" data-v="'+t[0]+'"><b>'+esc(t[1])+'</b><span>'+esc(t[2])+'</span></button>'; }).join('')
         + '</div><input type="hidden" name="inquiry_type" value="event"><span class="hint" id="iq-type-hint"></span></div>')
@@ -47,7 +47,7 @@
     + '</fieldset>'
 
     // 모임 조건 (모두 선택)
-    + '<fieldset id="fs-cond" '+FS+'><legend class="kicker">모임 조건 <span class="muted" style="font-weight:600;text-transform:none;letter-spacing:0">— 모두 선택 사항</span></legend>'
+    + (service ? serviceConditions(service) : '<fieldset id="fs-cond" '+FS+'><legend class="kicker">모임 조건 <span class="muted" style="font-weight:600;text-transform:none;letter-spacing:0">— 모두 선택 사항</span></legend>'
     + '<div class="field-row three">'
     + '<div class="f"><label for="iq-date" id="iq-date-lbl">희망일</label><input class="input" type="date" id="iq-date" name="date" value="'+esc(pf.date||'')+'"></div>'
     + '<div class="f"><label for="iq-people">인원</label><input class="input" type="number" inputmode="numeric" min="1" id="iq-people" name="headcount" value="'+esc(pf.people||'')+'" placeholder="예: 80"></div>'
@@ -68,7 +68,7 @@
     + (pf.reception&&foodTime?'<div class="f"><label for="iq-reception-meal-time">케이터링 '+foodTime.label('reception')+' <small class="muted">(필수)</small></label><select class="select" id="iq-reception-meal-time" name="reception_meal_time" data-food-service-time="reception" required>'+foodTime.options(pf.reception.meal_time,'시작 시간 선택')+'</select></div>':'')
     + (M.familyAsk ? M.familyAsk('family') : '')
     + (M.visitAsk ? M.visitAsk('visit') : '')
-    + '</fieldset>'
+    + '</fieldset>')
 
     + '<label class="agree"><input type="checkbox" name="agree_privacy" required> <span>(필수) 문의 응대를 위해 이름·연락처·문의 내용을 수집·이용하는 데 동의합니다. 보유 기간은 처리 완료 후 1년이며 <a href="/privacy/" target="_blank" rel="noopener" style="text-decoration:underline">개인정보처리방침</a>을 따릅니다.</span></label>'
     + '<div id="iq-error" class="err" hidden></div>'
@@ -77,9 +77,33 @@
     + '<div id="iq-done" hidden></div>';
   }
 
+  function serviceConditions(service){
+    var places=window.MEGASPOT_EVENT_LOCATION;
+    var kind=service.kind, draft=service.draft, selection=draft.selection;
+    return '<fieldset '+FS+'><legend class="kicker">행사 정보</legend>'
+      +'<p class="small muted">'+esc(selection.summary||selection.courseName||'')+'</p>'
+      +'<div class="field-row"><div class="f"><label for="iq-date" id="iq-date-lbl">행사일</label>'
+      +'<input class="input" type="date" id="iq-date" name="date"></div>'
+      +'<div class="f"><label for="iq-service-time">'+foodTime.label(kind)+' <small class="muted">(필수)</small></label>'
+      +'<select class="select" id="iq-service-time" name="service_time" data-food-service-time="'+kind+'" required>'
+      +foodTime.options(selection.meal_time,'시작 시간 선택')+'</select></div></div>'
+      +'<div class="field-row">'+places.fields('iq-service',draft.place)+'</div>'
+      +'<div class="f"><label for="iq-msg" id="iq-msg-lbl">요청사항</label><textarea class="textarea" id="iq-msg" name="message" maxlength="2000" placeholder="행사 성격이나 추가 요청을 적어 주세요."></textarea></div>'
+      +'<a class="small" href="'+esc(service.path)+'">← 견적 구성 다시 보기</a></fieldset>';
+  }
   function summary(d){
     var t=d.inquiry_type||'event', L=['[메가스팟 '+TYPE_LABEL[t]+' 문의]'];
     if(t==='partner'){ if(d.org) L.push('회사·단체: '+d.org); if(d.partner_kind) L.push('제휴 형태: '+d.partner_kind); }
+    if(d.service_kind){
+      var places=window.MEGASPOT_EVENT_LOCATION, kind=d.service_kind;
+      return ['[메가스팟 '+places.getService(kind).name+' 문의]',
+        '행사 장소: '+places.label(d.event_location),
+        '행사일: '+(d.date||'협의'),
+        foodTime.label(kind)+': '+d[kind].meal_time,
+        d[kind].summary||d[kind].courseName||'',
+        '연락: '+d.name+' / '+d.phone,
+        d.message?'요청사항: '+d.message:''].filter(Boolean).join('\n');
+    }
     if(d.space_id==='request') L.push('희망 공간: 조건에 맞는 공간 요청'+(d.region?' · '+label(REG,d.region):''));
     if(d.purpose) L.push('모임 유형: '+(d.purpose==='other'?'기타':label(PUR,d.purpose)));
     if(d.date) L.push((t==='regular'?'첫 이용 희망일: ':'희망일: ')+d.date);
@@ -120,6 +144,7 @@
 
   M.renderInquiry = function(container, o){
     o=o||{}; container.innerHTML=template(o);
+    var service=o.service, servicePlace=service&&window.MEGASPOT_EVENT_LOCATION.bind('iq-service');
     var form=container.querySelector('#inquiry-form'), done=container.querySelector('#iq-done');
     var $f=function(s){ return form.querySelector(s); };
     var typeIn=$f('input[name=inquiry_type]'), typeBox=$f('#iq-types'), cur='event';
@@ -131,11 +156,11 @@
       if(typeBox) typeBox.querySelectorAll('.iq-type').forEach(function(b){ var on=b.dataset.v===t; b.classList.toggle('on',on); b.setAttribute('aria-checked',String(on)); });
       $f('#iq-org-row').hidden = t!=='partner'; $f('#iq-org').required = t==='partner';
       var hh=$f('#iq-host-hint'); if(hh) hh.hidden = t!=='partner';
-      $f('#iq-regular-row').hidden = t!=='regular';
+      if($f('#iq-regular-row')) $f('#iq-regular-row').hidden = t!=='regular';
       var fam=$f('.fam-ask'); if(fam){ fam.hidden = t==='partner'; if(t==='partner') fam.querySelectorAll('input').forEach(function(i){ i.checked=false; }); }
       var va=$f('.visit-ask'); if(va){ va.hidden = t==='partner'; }
       var cat=$f('.cat-ask'); if(cat){ cat.hidden = t==='partner'; if(t==='partner'){ var co=cat.querySelector('input[type=checkbox]'); if(co && co.checked){ co.checked=false; co.dispatchEvent(new Event('change',{bubbles:true})); } } }
-      $f('#iq-date-lbl').textContent = t==='regular' ? '첫 이용 희망일' : '희망일';
+      $f('#iq-date-lbl').textContent = service?'행사일':t==='regular'?'첫 이용 희망일':'희망일';
       var msg=$f('#iq-msg'); msg.required = t==='partner';
       $f('#iq-msg-lbl').innerHTML = t==='partner' ? '제안 내용 <span class="req">*</span>' : '요청사항';
       msg.placeholder = t==='partner' ? '함께하고 싶은 일, 예상 일정과 규모, 원하는 조건을 적어 주세요.' : t==='regular' ? '모임 성격, 회차마다 바뀌는 조건, 보관이 필요한 물품 등을 적어 주세요.' : '행사 성격, 꼭 필요한 조건, 궁금한 점을 자유롭게 적어 주세요.';
@@ -152,8 +177,7 @@
 
     var seg=$f('#iq-slot'), slotIn=$f('input[name=slot]');
     function setSlot(v){ var b=seg.querySelector('button[data-v="'+v+'"]'); if(!b) return; seg.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===b);}); slotIn.value=v; }
-    seg.addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) setSlot(b.dataset.v); });
-    setSlot(slotIn.value);
+    if(seg){seg.addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) setSlot(b.dataset.v); });setSlot(slotIn.value);}
     var dateIn=$f('#iq-date'); dateIn.min=M.fmtDate(new Date());
     var peopleIn=$f('#iq-people');
     $f('#iq-phone').addEventListener('input', function(){ var v=this.value.replace(/[^0-9]/g,'').slice(0,11); if(v.length>7) v=v.replace(/(\d{3})(\d{3,4})(\d{4})/,'$1-$2-$3'); else if(v.length>3) v=v.replace(/(\d{3})(\d+)/,'$1-$2'); this.value=v; });
@@ -165,12 +189,20 @@
         return !field.closest('[hidden]')&&!field.checkValidity();
       });
       if(time){ time.reportValidity(); return; }
+      if(servicePlace&&!servicePlace.report())return;
       if(!M.validate(form)){ err.textContent='이름·휴대폰 번호와 동의 여부를 확인해 주세요.'; err.hidden=false; return; }
-      if(peopleIn.validity.badInput || (peopleIn.value && (!Number.isSafeInteger(peopleIn.valueAsNumber) || peopleIn.valueAsNumber<1))){
+      if(peopleIn&&(peopleIn.validity.badInput || (peopleIn.value && (!Number.isSafeInteger(peopleIn.valueAsNumber) || peopleIn.valueAsNumber<1)))){
         err.textContent='인원은 1명 이상의 정수로 입력해 주세요.'; err.hidden=false; peopleIn.focus(); return;
       }
       var d=M.formData(form);
-      if(peopleIn.value) d.headcount=peopleIn.valueAsNumber;
+      if(peopleIn?.value) d.headcount=peopleIn.valueAsNumber;
+      if(service){
+        d.service_kind=service.kind;
+        d.event_location=servicePlace.read();
+        d[service.kind]={...service.draft.selection,meal_time:d.service_time};
+        if(service.draft.selection.people)d.headcount=service.draft.selection.people;
+        delete d.service_time;
+      }
       if(d.slot==='undecided') d.slot='';
       d.family=[].concat(d.family||[]); if(!d.family.length) delete d.family;
       var cat=CC?CC.read(form,'cat',d.headcount):null; Object.keys(d).forEach(function(k){ if(k.indexOf('cat_')===0) delete d[k]; }); if(cat) d.catering=cat;
@@ -182,7 +214,7 @@
       d.contact_pref='kakao'; d.source=location.pathname; d.summary=summary(d); d.came_from=M.source?M.source():null;
       var btn=$f('#iq-submit'); btn.disabled=true; btn.textContent='보내는 중…';
       M.api('/inquiry',{method:'POST', body:d}).then(function(r){
-        if(M.reservations&&M.reservations.invalidate)M.reservations.invalidate();
+        if(!service&&M.reservations&&M.reservations.invalidate)M.reservations.invalidate();
         form.hidden=true; done.hidden=false; done.innerHTML=(r.member?'<div class="member-line on mb-3"><span><b>회원 문의로 저장했습니다.</b> 진행 상태는 마이페이지에서 확인할 수 있습니다.</span><a class="btn btn-light btn-sm" href="/mypage/">마이페이지 →</a></div>':'')+donePanel(r.ref, d, true); bind(); done.scrollIntoView({behavior:'smooth',block:'start'});
       }).catch(function(ex){
         if(ex.code==='NO_API'){ var ref=M.localRef('MS'); form.hidden=true; done.hidden=false; done.innerHTML=donePanel(ref, d, false); bind(); done.scrollIntoView({behavior:'smooth',block:'start'}); }
@@ -193,7 +225,7 @@
     function bind(){
       var k=done.querySelector('#iq-kakao'); if(k) k.addEventListener('click', function(){ copyText(done.querySelector('#iq-summary').textContent, '문의 내용을 복사했습니다. 카카오톡 채팅창에 붙여 넣어 보내 주세요.'); });
       var c=done.querySelector('#iq-copy'); if(c) c.addEventListener('click', function(){ copyText(done.querySelector('#iq-summary').textContent, '문의 내용을 복사했습니다.'); });
-      var a=done.querySelector('#iq-again'); if(a) a.addEventListener('click', function(){ var t=cur; form.reset(); form.querySelectorAll('[name="cat_on"],[name="cocktail_on"]').forEach(function(field){ field.dispatchEvent(new Event('change',{bubbles:true})); }); setType(t); setSlot('undecided'); var vb=form.querySelector('.visit-ask-body'); if(vb) vb.hidden=true; form.hidden=false; done.hidden=true; form.scrollIntoView({behavior:'smooth'}); });
+      var a=done.querySelector('#iq-again'); if(a) a.addEventListener('click', function(){ var t=cur; form.reset(); form.querySelectorAll('[name="cat_on"],[name="cocktail_on"]').forEach(function(field){ field.dispatchEvent(new Event('change',{bubbles:true})); }); setType(t); if(seg)setSlot('undecided'); if(servicePlace)servicePlace.sync(); var vb=form.querySelector('.visit-ask-body'); if(vb) vb.hidden=true; form.hidden=false; done.hidden=true; form.scrollIntoView({behavior:'smooth'}); });
     }
     var api = {
       setDate:function(iso){ dateIn.value=iso; dateIn.classList.remove('invalid'); },

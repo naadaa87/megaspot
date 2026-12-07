@@ -5,6 +5,8 @@ import { json, err, hasDb, readJson, str, num, isDate, isEmail, now, kstToday, u
 import { phoneOk, last4 } from './_platform.js';
 import { tokenEq } from './_confirm.js';
 import { PLATFORM, PURPOSE_LABEL, REGION_LABEL, SPACE_REF, planningToken, planningKeyOk } from './_hostplat.js';
+import EventLocation from '../../assets/js/event-location.js';
+import Time from '../../assets/js/food-time.js';
 import { PLANNING_NEEDS, PLANNING_REF as REF, publicPlanning } from './_planning.js';
 
 export async function onRequestPost({ request, env }) {
@@ -22,7 +24,12 @@ export async function onRequestPost({ request, env }) {
   if (!d.agree_privacy) return err('개인정보 수집·이용 동의가 필요합니다.');
   const needs = (Array.isArray(d.needs) ? d.needs : []).map(x => str(x, 20)).filter((x, i, l) => PLANNING_NEEDS[x] && l.indexOf(x) === i);
   if (!needs.length) return err('맡기고 싶은 항목을 한 가지 이상 골라 주세요.');
-  const data = { purpose: PURPOSE_LABEL[d.purpose] ? d.purpose : '', needs, date_note: str(d.date_note, 80), hours: str(d.hours, 40), org: str(d.org, 60), space: SPACE_REF.test(d.space || '') || ['megaspot-gundae', 'megaspot-gundae-2'].includes(d.space) ? d.space : '',
+  const event_location = d.event_location == null ? null : EventLocation.normalize(d.event_location, true);
+  if (d.event_location != null && !event_location) return err('행사 장소를 확인해 주세요.');
+  const start_time = d.start_time || '', meal_time = needs.some(n => n === 'buffet' || n === 'catering') ? d.meal_time || '' : '';
+  const cocktail_time = needs.includes('cocktail') ? d.cocktail_time || '' : '';
+  if ([start_time, meal_time, cocktail_time].some(t => t && !Time.valid(t))) return err('시작 시간은 30분 단위로 선택해 주세요.');
+  const data = { event_location, start_time, meal_time, cocktail_time, purpose: PURPOSE_LABEL[d.purpose] ? d.purpose : '', needs, date_note: str(d.date_note, 80), hours: str(d.hours, 40), org: str(d.org, 60), space: SPACE_REF.test(d.space || '') || ['megaspot-gundae', 'megaspot-gundae-2'].includes(d.space) ? d.space : '',
     message: str(d.message, 2000), contact_pref: ['kakao', 'phone', 'email'].includes(d.contact_pref) ? d.contact_pref : 'phone', agreed_at: now() };
   try {
     try { await hit(env, key, 10); } catch {}

@@ -86,6 +86,7 @@
     t.push((p?p.name+'님, ':'')+'안녕하세요. 메가스팟입니다.');
     t.push('아래 행사 진행이 가능하신지 확인 부탁드립니다.'); t.push('');
     t.push('· 행사일: '+when(x));
+    if(d.meal_time)t.push('· 식사 시작 시간: '+d.meal_time);
     t.push('· 장소: '+(d.place==='megaspot-gundae'||d.place==='megaspot-gundae-2'?L('places',d.place)+' ('+PLACE_ADDR+')':placeText(d)));
     t.push('· 행사: '+([L('events',d.event_type),d.event_name].filter(Boolean).join(' · ')||'상담 중')+(d.headcount?' · 약 '+d.headcount+'명':''));
     if((d.roles||[]).length) t.push('· 맡아 주실 진행: '+d.roles.map(function(r){ return L('roles',r); }).join(', '));
@@ -147,7 +148,7 @@
         +info('휴대폰','<a href="tel:'+esc(digits(x.phone))+'">'+esc(x.phone)+'</a> · <a href="sms:'+esc(digits(x.phone))+'">문자</a>')+info('이메일',x.email?'<a href="mailto:'+esc(x.email)+'">'+esc(x.email)+'</a>':'')
         +info('회사·단체',esc(d.org||''))+info('예약·문의번호',esc(d.inquiry_ref||''))+info('들어온 곳',esc(d.channel==='web'?'홈페이지'+(cf.label?' · '+cf.label:''):'직접 등록'))+'</dl></section>'
       +'<section><h3>행사 조건</h3><dl class="tla-dl">'+info('행사',esc([L('events',d.event_type),d.event_name].filter(Boolean).join(' · ')||'미정'))+info('날짜·시간',esc(when(x)))
-        +info('장소',esc(placeText(d)))+info('인원',d.headcount?esc(d.headcount)+'명':'')+info('필요한 진행',esc((d.roles||[]).map(function(r){ return L('roles',r); }).join(', ')))
+        +info('장소',esc(placeText(d)))+info('식사 시작 시간',esc(d.meal_time||''))+info('인원',d.headcount?esc(d.headcount)+'명':'')+info('필요한 진행',esc((d.roles||[]).map(function(r){ return L('roles',r); }).join(', ')))
         +info('외국어',esc((d.langs||[]).map(function(r){ return L('langs',r); }).join(', ')))+info('함께 필요',esc((d.needs||[]).map(function(r){ return L('needs',r); }).join(', ')))
         +info('예산',esc(d.budget?L('budgets',d.budget):''))+info('추천',d.recommend?((d.picks||[]).length?'희망 진행자가 어려우면 추천 원함':'행사에 맞는 진행자 추천 원함'):'')+'</dl>'+(d.message?'<p class="tla-msg">'+esc(d.message)+'</p>':'')+'</section>'
       +'<section><h3>진행자 배정 <small>체크한 진행자가 고객 견적·확정 안내문에 들어갑니다 · 연락처는 관리자만 봅니다</small></h3><div class="tla-tals">'+(top.length?top.map(tRow).join(''):'<p class="small muted">고객이 고른 진행자가 없습니다. 아래에서 맞는 분을 골라 배정하세요.</p>')+'</div>'

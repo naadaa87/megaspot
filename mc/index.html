@@ -232,17 +232,18 @@
         </div>
         <div class="field-row">
           <div class="f"><label for="tr-date">행사일</label><input class="input" type="date" id="tr-date" name="event_date"><label class="tl-inline small"><input type="checkbox" id="tr-tbd" name="date_tbd"> 아직 날짜를 정하지 않았어요</label></div>
-          <div class="f"><span class="lbl" id="tr-time-l">진행 시간 <span class="muted">(선택)</span></span><div class="tl-times" role="group" aria-labelledby="tr-time-l"><select class="select" id="tr-start" name="start_t" aria-label="시작 시간"><option value="">시작</option></select><span aria-hidden="true">~</span><select class="select" id="tr-end" name="end_t" aria-label="끝나는 시간"><option value="">끝</option></select></div></div>
+          <div class="f"><span class="lbl" id="tr-time-l">진행 시작·종료 시간 <span class="muted">(선택)</span></span><div class="tl-times" role="group" aria-labelledby="tr-time-l"><select class="select" id="tr-start" name="start_t" aria-label="시작 시간"><option value="">시작</option></select><span aria-hidden="true">~</span><select class="select" id="tr-end" name="end_t" aria-label="끝나는 시간"><option value="">끝</option></select></div></div>
         </div>
-        <div class="f"><span class="lbl" id="tr-place-l">장소</span>
+        <div class="f"><span class="lbl" id="tr-place-l">행사 장소</span>
           <div class="tl-opts" role="radiogroup" aria-labelledby="tr-place-l">
             <label class="tl-opt"><input type="radio" name="place" value="megaspot-gundae"><span>메가스팟 건대 1호</span></label>
             <label class="tl-opt"><input type="radio" name="place" value="megaspot-gundae-2"><span>메가스팟 건대 2호</span></label>
-            <label class="tl-opt"><input type="radio" name="place" value="other"><span>다른 장소</span></label>
+            <label class="tl-opt"><input type="radio" name="place" value="other"><span>직접 입력</span></label>
             <label class="tl-opt"><input type="radio" name="place" value="tbd" checked><span>아직 미정</span></label>
           </div>
-          <input class="input mt-1" id="tr-pdetail" name="place_detail" maxlength="120" placeholder="지역과 장소 이름 (예: 서울 강남구 OO호텔 그랜드볼룸)" aria-label="행사 장소" hidden>
+          <input class="input mt-1" id="tr-pdetail" name="place_detail" maxlength="120" placeholder="지역과 장소 이름 (예: 서울 강남구 OO호텔 그랜드볼룸)" aria-label="행사장 이름 또는 주소" hidden>
         </div>
+        <div class="f tl-narrow"><label for="tr-meal">식사 시작 시간 <span class="muted">(식사 일정이 있는 경우)</span></label><select class="select" id="tr-meal" name="meal_time"><option value="">시간 미정</option></select></div>
         <div class="f tl-narrow"><label for="tr-head">예상 인원</label><input class="input" type="number" id="tr-head" name="headcount" min="1" max="20000" inputmode="numeric" placeholder="예: 120"></div>
       </fieldset>
 
@@ -422,7 +423,8 @@
   </div>
 </footer>
 <script src="/assets/js/site.js?v=0efea97b8c0d"></script>
-<script src="/assets/js/pages/talent.js?v=fe3c3092b7f0"></script>
+<script src="/assets/js/food-time.js?v=b4efcdf78a49"></script>
+<script src="/assets/js/pages/talent.js?v=10fff5026ce9"></script>
 
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>

@@ -101,7 +101,7 @@
   function body(){
     var g=function(n){ var el=form.elements[n]; return el?String(el.value||'').trim():''; };
     var place=(form.querySelector('input[name="place"]:checked')||{}).value||'tbd';
-    return { event_type:g('event_type'), event_name:g('event_name'), event_date:$('#tr-tbd').checked?'':g('event_date'), date_tbd:$('#tr-tbd').checked||!g('event_date'), start_t:g('start_t'), end_t:g('end_t'),
+    return { event_type:g('event_type'), event_name:g('event_name'), event_date:$('#tr-tbd').checked?'':g('event_date'), date_tbd:$('#tr-tbd').checked||!g('event_date'), start_t:g('start_t'), end_t:g('end_t'), meal_time:g('meal_time'),
       place:place, place_detail:place==='other'?g('place_detail'):'', headcount:g('headcount'), roles:checked('roles'), langs:checked('langs'), needs:checked('needs'), budget:g('budget'),
       picks:getPicks().map(function(x){ return x.slug; }), recommend:$('#tr-rec').checked, message:g('message'), name:g('name'), phone:g('phone'), email:g('email'), org:g('org'), inquiry_ref:g('inquiry_ref'),
       agree_privacy:$('#tr-agree').checked, website:g('website'), came_from:M.source?M.source():null };
@@ -111,7 +111,8 @@
     t.push('[메가스팟 진행자 섭외 요청]'+(ref?' '+ref:''));
     t.push('행사: '+[L('event_type',b.event_type),b.event_name].filter(Boolean).join(' · ')||'행사: (미정)');
     t.push('날짜: '+(b.event_date||'미정')+(b.start_t?' '+b.start_t+(b.end_t?'~'+b.end_t:''):''));
-    t.push('장소: '+L('place',b.place)+(b.place_detail?' ('+b.place_detail+')':'')+(b.headcount?' · '+b.headcount+'명':''));
+    if(b.meal_time)t.push('식사 시작 시간: '+b.meal_time);
+    t.push('행사 장소: '+L('place',b.place)+(b.place_detail?' ('+b.place_detail+')':'')+(b.headcount?' · '+b.headcount+'명':''));
     if(b.roles.length) t.push('필요한 진행: '+b.roles.map(function(x){ return L('roles',x); }).join(', '));
     if(b.langs.length) t.push('외국어: '+b.langs.map(function(x){ return L('langs',x); }).join(', '));
     t.push('희망 진행자: '+(getPicks().map(function(x){ return x.name; }).join(', ')||'추천 요청'));
@@ -140,12 +141,18 @@
     var opts='<option value="">시작</option>', opts2='<option value="">끝</option>';
     for(var m=7*60;m<=23*60+30;m+=30){ var t=('0'+Math.floor(m/60)).slice(-2)+':'+('0'+m%60).slice(-2); opts+='<option>'+t+'</option>'; opts2+='<option>'+t+'</option>'; }
     $('#tr-start').innerHTML=opts; $('#tr-end').innerHTML=opts2;
+    var meal=$('#tr-meal');if(meal)meal.innerHTML=window.MEGASPOT_FOOD_TIME.options('');
     $('#tr-start').addEventListener('change',function(){ var s=this.value, e=$('#tr-end'); if(s&&(!e.value||e.value<=s)){ var h=Math.min(23,+s.slice(0,2)+2); e.value=('0'+h).slice(-2)+s.slice(2); } });
     var date=$('#tr-date'); date.min=kstToday();
     $('#tr-tbd').addEventListener('change',function(){ date.disabled=this.checked; if(this.checked) date.value=''; });
     var detail=$('#tr-pdetail');
-    $$('input[name="place"]',form).forEach(function(r){ r.addEventListener('change',function(){ detail.hidden=r.value!=='other'||!r.checked; if(!detail.hidden) detail.focus(); }); });
-    var sp=params.get('space'); if(sp){ var r=form.querySelector('input[name="place"][value="'+sp+'"]'); if(r){ r.checked=true; } }
+    var radios=$$('input[name="place"]',form), sp=params.get('space');
+    var preselected=radios.find(function(r){return r.value===sp;});
+    if(preselected)preselected.checked=true;
+    function syncPlace(){detail.hidden=detail.disabled=!radios.some(function(r){return r.checked&&r.value==='other';});detail.required=!detail.disabled;}
+    radios.forEach(function(r){r.addEventListener('change',function(){syncPlace();if(!detail.hidden)detail.focus();});});
+    window.addEventListener('pageshow',syncPlace);
+    syncPlace();
     if(params.get('date')&&/^\d{4}-\d{2}-\d{2}$/.test(params.get('date'))) date.value=params.get('date');
     if(params.get('people')) $('#tr-head').value=String(parseInt(params.get('people'),10)||'');
     if(params.get('ref')) $('#tr-iref').value=params.get('ref').toUpperCase().replace(/[^A-Z0-9-]/g,'').slice(0,20);

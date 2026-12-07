@@ -75,6 +75,39 @@ test('공개 문의와 관리자 요청에서 세 서비스의 시작 시각을 
   await f.api('inquiries','POST',{name:title,food_request:{cocktail:{on:true,time:'18:30:00'}}},400);
 });
 
+test('공개 식음료 단독 문의가 행사 장소와 시작 시각을 저장하고 대관을 만들지 않는다', async t => {
+  const f = setup(t);
+  const send = body => publicInquiry({env:f.env, request:new Request('https://local.test/api/inquiry', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({name:title,phone,date:DAY,agree_privacy:true,...body}),
+  })});
+  const venues = [
+    [{id:'megaspot-gundae'},'메가스팟 건대 1호점'],
+    [{id:'megaspot-gundae-2'},'메가스팟 건대 2호점'],
+    [{id:'other',detail:' 서울 성동구 테스트 행사장 '},'서울 성동구 테스트 행사장'],
+  ];
+  for (const [index, kind] of kinds.entries()) {
+    const [event_location, venue] = venues[index];
+    const response = await send({service_kind:kind,event_location,[kind]:config[kind]});
+    assert.equal(response.status,200);
+    const {ref} = await response.json();
+    const {item, bookings} = await f.api('inquiries/'+ref);
+    assert.equal(item.space_id,'food-only');
+    assert.equal(item.data.inquiry_type,'food-only');
+    assert.equal(item.data.reserve,false);
+    assert.equal(item.data.food_event.location,venue);
+    assert.equal(item.data.food_event.start,'');
+    assert.equal(item.data[kind].meal_time,times[kind]);
+    assert.equal(bookings.length,0);
+    await f.api('food-inquiries/'+ref,'PUT',{version:item.data.food_event.version,message:'요청 확인'});
+    assert.equal((await f.api('inquiries/'+ref)).item.data[kind].meal_time,times[kind]);
+  }
+  for (const extra of [{event_location:{id:'other',detail:'  '}},{event_location:{id:'toString'}},{reserve:true}]) {
+    const response = await send({service_kind:'catering',event_location:{id:'megaspot-gundae'},catering:config.catering,...extra});
+    assert.equal(response.status,400);
+  }
+});
+
 test('대관 견적과 예약에서 시간만 바꿔도 금액을 유지하고 확정서는 최신 시간을 사용한다', async t => {
   const f = setup(t,true);
   const extras = quoteRows(config);

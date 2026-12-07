@@ -9,6 +9,7 @@
 //  · 처음 한 번, 포트폴리오를 받은 진행자 4명의 공개 정보를 넣어 둡니다(_talent_seed.js). 연락처는 관리자 화면에서 입력합니다.
 //  · 문의(inquiries)·예약(bookings) 표는 읽지도 바꾸지도 않습니다. 연결 문의번호는 운영 참고용 글자로만 보관합니다.
 import { json, err, readJson, str, num, isDate, now, uniqueRef, log, kstToday, clientIp, tooMany, hit, getMember, randomToken } from './_lib.js';
+import Time from '../../assets/js/food-time.js';
 import { cameFrom } from './inquiry.js';
 import { imageKind } from './_community_photos.js';
 import { SEED } from './_talent_seed.js';
@@ -136,6 +137,7 @@ export function cleanRequest(d) {
   const o = {
     event_type: has(EVENTS, d.event_type) ? d.event_type : '', event_name: str(d.event_name, 80),
     date_tbd: date_tbd || !event_date, start_t: timeOk(d.start_t), end_t: timeOk(d.end_t),
+    ...(d.meal_time ? {meal_time:timeOk(d.meal_time)} : {}),
     place, place_detail: place === 'other' ? str(d.place_detail, 120) : '', headcount: (() => { const n = num(d.headcount); return n && n > 0 && n <= 20000 ? n : null; })(),
     roles: keys(d.roles, ROLES), langs: keys(d.langs, LANGS), needs: keys(d.needs, NEEDS), budget: has(BUDGETS, d.budget) ? d.budget : '',
     recommend: !!d.recommend, org: str(d.org, 120), message: str(d.message, 2000), inquiry_ref: str(d.inquiry_ref, 20).toUpperCase().replace(/[^A-Z0-9-]/g, '')
@@ -160,6 +162,7 @@ export async function createRequest({ request, env }, d, { actor = 'customer' } 
   const { o, event_date } = cleanRequest(d);
   if (event_date && !isDate(event_date)) return err('행사일을 확인해 주세요.');
   if (actor === 'customer' && event_date && event_date < kstToday()) return err('지난 날짜는 고를 수 없습니다. 행사일을 다시 골라 주세요.');
+  if (d.meal_time && !Time.valid(d.meal_time)) return err('식사 시작 시간은 30분 단위로 선택해 주세요.');
   if (o.place === 'other' && !o.place_detail && actor === 'customer') return err('행사 장소(지역·장소 이름)를 적어 주세요.');
   // 희망 진행자는 공개 중인 프로필만 받습니다 (최대 3명)
   const want = (Array.isArray(d.picks) ? d.picks : []).map(x => String(x || '').toLowerCase()).filter((x, i, a) => SLUG.test(x) && a.indexOf(x) === i).slice(0, MAX_PICKS);

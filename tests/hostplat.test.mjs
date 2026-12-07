@@ -227,9 +227,14 @@ test('행사 지원 요청(메가스팟에 맡겨 주세요): 접수 → 조회 
   const f = fixture();
   const REQ = { name: '이담당', phone: '010-2468-1357', org: '㈜테스트', date: day(30), people: 150, budget_pp: 50000, region: 'seoul', purpose: 'workshop', needs: ['space', 'buffet', 'mc', 'bogus'], message: '연말 워크숍입니다.', agree_privacy: true };
   assert.equal((await f.planning({ ...REQ, needs: [] })).status, 400); assert.equal((await f.planning({ ...REQ, people: 0 })).status, 400); assert.equal((await f.planning({ ...REQ, agree_privacy: false })).status, 400);
-  let r = await f.planning(REQ); assert.equal(r.status, 200, JSON.stringify(r.json)); assert.match(r.json.ref, /^PL-\d{4}-[A-Z0-9]{4}$/);
+  const location = { id:'other', detail:'성수 테스트 행사장' };
+  const schedule = { event_location:location, start_time:'16:30', meal_time:'19:00' };
+  assert.equal((await f.planning({...REQ,...schedule,meal_time:'19:10'})).status,400);
+  assert.equal((await f.planning({...REQ,event_location:{id:'other',detail:' '}})).status,400);
+  let r = await f.planning({...REQ,...schedule}); assert.equal(r.status, 200, JSON.stringify(r.json)); assert.match(r.json.ref, /^PL-\d{4}-[A-Z0-9]{4}$/);
   const ref = r.json.ref, k = r.json.k;
   r = await f.planningGet('ref=' + ref + '&k=' + k); assert.equal(r.json.item.status, 'new'); assert.equal(r.json.item.budget_total, 7500000); assert.deepEqual(r.json.item.needs, ['공간 찾기·예약', '출장뷔페', '사회자·강연자 섭외']); assert.equal(r.json.item.proposal, null);
+  assert.deepEqual([r.json.item.event_location,r.json.item.start_time,r.json.item.meal_time],[location.detail,'16:30','19:00']);
   assert.equal((await f.planningGet('ref=' + ref + '&p=9999')).status, 404); assert.equal((await f.planningGet('ref=' + ref + '&p=1357')).status, 200);
   r = await f.hq('planning?status=open'); assert.equal(r.json.items.length, 1); assert.equal(r.json.items[0].phone, '010-2468-1357'); assert.match(r.json.items[0].customer_url, /\/planning\/status\/\?ref=PL-/);
   await f.hq('planning/' + ref, 'PATCH', { status: 'proposed', memo: '2호 추천', proposal: { summary: '건대 2호 + 클래식 뷔페 + 사회자 1명', amount: 7200000, link: 'http://insecure.example' } });

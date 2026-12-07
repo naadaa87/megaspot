@@ -186,7 +186,6 @@
         </div>
         <form class="pf-box pl-form" id="pl-form" novalidate>
           <input type="text" name="website" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
-          <div id="pl-space" hidden></div>
           <fieldset>
             <legend><span>1</span> 언제, 몇 명이 모이나요</legend>
             <div class="field-row two">
@@ -195,7 +194,9 @@
             </div>
             <div class="field-row two">
               <div class="f"><label for="pl-people">예상 인원 <span class="pf-req">*</span></label><div class="unit"><input class="input" id="pl-people" name="people" type="number" inputmode="numeric" min="1" max="99999" required placeholder="예: 150"><i>명</i></div></div>
-              <div class="f"><label for="pl-hours">시간대</label><select class="select" id="pl-hours" name="hours"><option value="">아직 미정</option><option>오전</option><option>오후</option><option>저녁</option><option>종일</option><option>1박 이상</option></select></div>
+              <div class="f"><label for="pl-start">행사 시작 시간</label><select class="select" id="pl-start" name="start_time"></select></div>
+            </div>
+            <div class="field-row two"><div class="f"><label for="pl-hours">대략적인 시간대 (선택)</label><select class="select" id="pl-hours" name="hours"><option value="">아직 미정</option><option>오전</option><option>오후</option><option>저녁</option><option>종일</option><option>1박 이상</option></select></div>
             </div>
             <div class="f"><label for="pl-budget">1인 예산</label>
               <div class="unit"><input class="input" id="pl-budget" name="budget_pp" type="number" inputmode="numeric" min="0" step="1000" placeholder="공간·식음료·진행을 모두 합친 1인 기준"><i>원</i></div>
@@ -205,6 +206,7 @@
           </fieldset>
           <fieldset>
             <legend><span>2</span> 어떤 행사인가요</legend>
+            <div class="field-row two" id="pl-place-fields"></div>
             <div class="field-row two">
               <div class="f"><label for="pl-purpose">행사 종류</label><select class="select" id="pl-purpose" name="purpose"></select></div>
               <div class="f"><label for="pl-region">희망 지역</label><select class="select" id="pl-region" name="region"></select></div>
@@ -213,6 +215,7 @@
           <fieldset>
             <legend><span>3</span> 무엇을 맡기고 싶으신가요 <span class="pf-req">*</span></legend>
             <div class="pl-needs" id="pl-needs"></div>
+            <div class="field-row two" id="pl-food-times" hidden></div>
             <div class="f"><label for="pl-message">더 알려 주실 내용 (선택)</label><textarea class="textarea" id="pl-message" name="message" rows="4" maxlength="2000" placeholder="행사 순서, 꼭 필요한 조건, 지난 행사에서 아쉬웠던 점 등을 편하게 적어 주세요."></textarea></div>
           </fieldset>
           <fieldset>
@@ -368,7 +371,9 @@
 <script src="/assets/js/site.js?v=0efea97b8c0d"></script>
 <script src="/assets/js/data/platform.js?v=20261112platform2"></script>
 <script src="/assets/js/platform-ui.js?v=cc121189c376"></script>
-<script src="/assets/js/pages/planning.js?v=20261112platform1"></script>
+<script src="/assets/js/food-time.js?v=b4efcdf78a49"></script>
+<script src="/assets/js/event-location.js?v=be336ea3926e"></script>
+<script src="/assets/js/pages/planning.js?v=495d68ae2bca"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>
 </html>

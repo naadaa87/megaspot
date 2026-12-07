@@ -8,6 +8,8 @@ import { receptionCustomer } from './_reception.js';
 import {readCocktailPricing,publicCocktailPricing} from './_cocktail_pricing.js';
 import { cocktailFrom } from './_cocktail.js';
 import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
+import EventLocation from '../../assets/js/event-location.js';
+import { FOOD_SPACE } from './_food_booking.js';
 import { createVisit, timeOk } from './_visits.js';
 const TYPES = ['event', 'regular', 'partner'];
 // '함께 알아보기'로 받을 수 있는 패밀리 공간 (assets/js/site.js의 FAMILY_ASK와 같은 id)
@@ -37,7 +39,15 @@ export async function onRequestPost({ request, env }) {
   // 같은 IP에서 10분에 8건 넘게 들어오면 잠시 막습니다(자동 입력 방지)
   const ipKey = 'inq:' + clientIp(request);
   try { if (await tooMany(env, ipKey, 8, 10)) return err('짧은 시간에 너무 많은 요청이 들어왔습니다. 잠시 후 다시 시도해 주세요.', 429, 'TOO_MANY'); } catch {}
-  const inquiry_type = TYPES.includes(d.inquiry_type) ? d.inquiry_type : 'event';
+  const service_kind = d.service_kind;
+  const foodOnly = !!EventLocation.getService(service_kind);
+  const event_location = foodOnly ? EventLocation.normalize(d.event_location) : null;
+  if (service_kind && !foodOnly) return err('서비스를 확인해 주세요.');
+  if (foodOnly && !event_location) return err('행사 장소를 입력해 주세요.');
+  if (foodOnly && (!d[service_kind] || (service_kind === 'catering' && !d.catering.on))) return err('서비스 구성을 선택해 주세요.');
+  if (foodOnly && (d.reserve || d.visit_wish || d.listing || ['catering','reception','cocktail'].some(k => k !== service_kind && d[k])))
+    return err('서비스 문의에 선택한 구성만 포함해 주세요.');
+  const inquiry_type = foodOnly ? 'food-only' : TYPES.includes(d.inquiry_type) ? d.inquiry_type : 'event';
   const name = str(d.name, 80), phone = str(d.phone, 30).replace(/[^0-9-+]/g, ''), email = str(d.email, 120);
   // 등록 공간(호스트 공간)에 대한 문의는 맞춤 공간 요청(request)으로 받고 어떤 공간인지 함께 남깁니다
   let listing = null;
@@ -46,9 +56,9 @@ export async function onRequestPost({ request, env }) {
     try { const l = await env.DB.prepare("SELECT slug, name FROM listings WHERE slug = ? AND status = 'published'").bind(lid).first(); if (l) listing = { id: l.slug, name: l.name }; } catch {}
   }
   if (listing) d.space_id = 'request';
-  const space_id = str(d.space_id, 60) === 'request' ? 'request' : (str(d.space_id, 60) ? spaceOk(d.space_id) : (inquiry_type === 'partner' ? 'megaspot-gundae' : 'request'));
+  const space_id = foodOnly ? FOOD_SPACE : str(d.space_id, 60) === 'request' ? 'request' : (str(d.space_id, 60) ? spaceOk(d.space_id) : (inquiry_type === 'partner' ? 'megaspot-gundae' : 'request'));
   const purpose = str(d.purpose, 40), date = str(d.date, 10), message = str(d.message, 2000), org = str(d.org, 120);
-  const headcount = inquiryHeadcount(d.headcount);
+  const headcount = inquiryHeadcount(foodOnly ? d[service_kind].people : d.headcount);
   const reserve = !!d.reserve;
   const estimate = str(d.estimate, 3000), packageId = str(d.pkg, 20);
   if (!name || !phone) return err('이름과 연락처는 필수입니다.');
@@ -84,6 +94,10 @@ export async function onRequestPost({ request, env }) {
   const reception = d.reception == null ? null : receptionCustomer(d.reception,foodPricingData('reception',await readFoodPricing(env,'reception')));
   if(d.reception != null && !reception) return err('케이터링 코스·인원·제공 방식을 확인해 주세요.');
   const data = {
+    ...(foodOnly ? {service_kind, event_location, food_event: {
+      location: EventLocation.label(event_location), start: '', end: '',
+      reservation_fee: null, balance_due: '', quote_no: '', version: 1
+    }} : {}),
     inquiry_type, reserve, channel: 'web', came_from: cameFrom(d.came_from), space_id, purpose, date: isDate(date) ? date : '', date_alt: str(d.date_alt, 10), slot: str(d.slot, 10),
     start_h: num(d.start_h), end_h: num(d.end_h), pkg: packageId, total: num(d.total),
     options: {
@@ -109,6 +123,7 @@ export async function onRequestPost({ request, env }) {
     message, agree_marketing: !!d.agree_marketing, source: str(d.source, 200), summary: str(d.summary, 6000),
     ua: str(request.headers.get('user-agent'), 200)
   };
+  if (foodOnly && !data[service_kind]) return err('서비스 구성을 확인해 주세요.');
   // 로그인한 회원이 보낸 문의는 회원 번호를 붙여 마이페이지에서 진행 상태를 볼 수 있게 합니다.
   try { const m = await getMember(request, env); if (m) { data.member_id = m.id; data.member_email = m.email; } } catch {}
   try {

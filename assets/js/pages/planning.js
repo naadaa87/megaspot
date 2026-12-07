@@ -15,24 +15,48 @@
     $('#pl-purpose').innerHTML=S.opts(P.purposes, '', '선택');
     $('#pl-region').innerHTML=S.opts(P.regions, '', '어디든 괜찮아요');
     $('#pl-needs').innerHTML=NEEDS.map(function(n){ return '<label class="pl-need"><input type="checkbox" name="needs" value="'+n[0]+'"><span><b>'+esc(n[1])+'</b><small>'+esc(n[2])+'</small></span></label>'; }).join('');
-    var e=form.elements; e.date.min=S.today(); telFmt(e.phone);
+    var e=form.elements, places=window.MEGASPOT_EVENT_LOCATION, time=window.MEGASPOT_FOOD_TIME; e.date.min=S.today(); telFmt(e.phone);
     // 공간 찾기·상세에서 넘어온 조건
     if(/^\d{4}-\d{2}-\d{2}$/.test(q.get('date')||'') && q.get('date')>=S.today()) e.date.value=q.get('date');
     if(/^[1-9]\d{0,4}$/.test(q.get('people')||'')) e.people.value=q.get('people');
     if(S.REG[q.get('region')]) e.region.value=q.get('region');
     var sp=q.get('space')||'', spName=q.get('name')||'';
-    if(/^SP-[A-Z0-9-]+$/.test(sp)||sp==='megaspot-gundae'||sp==='megaspot-gundae-2'){ var b=$('#pl-space'); b.hidden=false; b.className='pf-msg ok'; b.textContent='‘'+(spName||(sp==='megaspot-gundae'?'메가스팟 건대 1호':sp==='megaspot-gundae-2'?'메가스팟 건대 2호':'선택한 공간'))+'’ 기준으로 준비를 맡깁니다.'; } else sp='';
+    if(!/^SP-[A-Z0-9-]+$/.test(sp)&&!places.normalize({id:sp}))sp='';
+    var initialPlace=places.normalize({id:sp})||(sp?{id:'other',detail:spName||sp}:{id:'tbd'});
+    $('#pl-place-fields').innerHTML=places.fields('pl-event',initialPlace,true);
+    var placeFields=places.bind('pl-event',true);
+    e.start_time.innerHTML=time.options('');
+    var foodTimes=$('#pl-food-times');
+    foodTimes.innerHTML=[['meal_time',time.label('catering')],['cocktail_time',time.label('cocktail')]].map(function(item){
+      return '<div class="f"><label for="pl-'+item[0]+'">'+item[1]+'</label>'
+        +'<select class="select" id="pl-'+item[0]+'" name="'+item[0]+'">'+time.options('')+'</select></div>';
+    }).join('');
+    function updateFoodTimes(){
+      var meal=!!form.querySelector('input[name=needs]:is([value=buffet],[value=catering]):checked');
+      var cocktail=!!form.querySelector('input[name=needs][value=cocktail]:checked');
+      e.meal_time.closest('.f').hidden=e.meal_time.disabled=!meal;
+      e.cocktail_time.closest('.f').hidden=e.cocktail_time.disabled=!cocktail;
+      foodTimes.hidden=!meal&&!cocktail;
+    }
+    $('#pl-needs').addEventListener('change',updateFoodTimes);
+    window.addEventListener('pageshow',function(){placeFields.sync();updateFoodTimes();});
+    updateFoodTimes();
     if(!sp){ var first=form.querySelector('input[name=needs][value=space]'); if(first) first.checked=true; }
     function total(){ var n=+e.people.value||0, b=+e.budget_pp.value||0; $('#pl-total').textContent=n&&b?'전체 예산 약 '+S.man(n*b)+' ('+n+'명 × '+won(b)+')':''; $$('#pl-quick button').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-v')===String(e.budget_pp.value||'')); }); }
     $('#pl-quick').addEventListener('click', function(ev){ var b=ev.target.closest('[data-v]'); if(!b) return; e.budget_pp.value=b.getAttribute('data-v'); total(); });
     form.addEventListener('input', total); total();
     form.addEventListener('submit', function(ev){ ev.preventDefault(); var err=$('#pl-err'); err.hidden=true;
-      if(!M.validate(form)) return;
+      if(!placeFields.report()||!M.validate(form)) return;
       var needs=$$('input[name=needs]:checked', form).map(function(i){ return i.value; });
       if(!needs.length){ err.textContent='맡기고 싶은 항목을 한 가지 이상 골라 주세요.'; err.hidden=false; $('#pl-needs').scrollIntoView({ block:'center', behavior:'smooth' }); return; }
+      var eventPlace=placeFields.read();
+      var venueId=eventPlace.id==='other'?(eventPlace.detail===initialPlace.detail?sp:''):eventPlace.id==='tbd'?'':eventPlace.id;
       var btn=$('#pl-send'); btn.disabled=true; btn.textContent='보내는 중…';
       var body={ name:e.name.value.trim(), phone:e.phone.value.trim(), email:e.email.value.trim(), org:e.org.value.trim(), date:e.date.value, date_note:e.date_note.value.trim(), hours:e.hours.value, people:e.people.value, budget_pp:e.budget_pp.value, region:e.region.value, purpose:e.purpose.value,
-        needs:needs, space:sp, message:e.message.value.trim(), contact_pref:(form.querySelector('input[name=contact_pref]:checked')||{}).value||'phone', agree_privacy:e.agree_privacy.checked, website:e.website.value };
+        needs:needs, space:venueId,
+        event_location:eventPlace, start_time:e.start_time.value,
+        meal_time:e.meal_time.disabled?'':e.meal_time.value, cocktail_time:e.cocktail_time.disabled?'':e.cocktail_time.value,
+        message:e.message.value.trim(), contact_pref:(form.querySelector('input[name=contact_pref]:checked')||{}).value||'phone', agree_privacy:e.agree_privacy.checked, website:e.website.value };
       M.api('/planning', { method:'POST', body:body }).then(function(r){
         var url='/planning/status/?ref='+encodeURIComponent(r.ref)+'&k='+encodeURIComponent(r.k), d=$('#pl-done');
         try{ var l=JSON.parse(localStorage.getItem('ms_planning')||'[]'); l.unshift({ ref:r.ref, k:r.k, at:Date.now() }); localStorage.setItem('ms_planning', JSON.stringify(l.slice(0,10))); }catch(x){}
@@ -66,7 +90,12 @@
     root.innerHTML='<header class="vb-head"><div>'+S.st(p.status, p.status_label)+'<h1>'+esc((p.purpose_label||'행사')+' 준비')+'</h1><p>'+esc([p.date?S.kdate(p.date):p.date_note||'날짜 협의', p.people?p.people+'명':'', p.region_label].filter(Boolean).join(' · '))+'</p><p class="small muted">접수번호 '+esc(p.ref)+' · '+esc(String(p.created_at).slice(0,10))+' 접수</p></div></header>'
       +(closed?'':'<ol class="vb-steps">'+STEPS.map(function(s, i){ return '<li class="'+(i<idx?'past':i===idx?'now':'')+'"><i>'+(i<idx?'✓':i+1)+'</i><span>'+s[1]+'</span></li>'; }).join('')+'</ol>')
       +'<section class="hc-card vb-now">'+now+'</section>'
-      +'<section class="hc-card mt-2"><h2>맡긴 내용</h2><dl class="hc-kv"><dt>행사</dt><dd>'+esc(p.purpose_label||'미정')+'</dd><dt>날짜</dt><dd>'+esc([p.date?S.kdate(p.date):'', p.date_note].filter(Boolean).join(' · ')||'협의')+'</dd><dt>인원</dt><dd>'+(p.people?p.people+'명':'')+'</dd>'
+      +'<section class="hc-card mt-2"><h2>맡긴 내용</h2><dl class="hc-kv"><dt>행사</dt><dd>'+esc(p.purpose_label||'미정')+'</dd><dt>날짜</dt><dd>'+esc([p.date?S.kdate(p.date):'', p.date_note].filter(Boolean).join(' · ')||'협의')+'</dd>'
+        +(p.event_location?'<dt>행사 장소</dt><dd>'+esc(p.event_location)+'</dd>':'')
+        +(p.start_time?'<dt>행사 시작 시간</dt><dd>'+esc(p.start_time)+'</dd>':'')
+        +(p.meal_time?'<dt>식사 시작 시간</dt><dd>'+esc(p.meal_time)+'</dd>':'')
+        +(p.cocktail_time?'<dt>칵테일 제공 시작 시간</dt><dd>'+esc(p.cocktail_time)+'</dd>':'')
+        +'<dt>인원</dt><dd>'+(p.people?p.people+'명':'')+'</dd>'
         +'<dt>1인 예산</dt><dd>'+(p.budget_pp?esc(won(p.budget_pp))+(p.budget_total?' · 전체 약 '+esc(S.man(p.budget_total)):''):'협의')+'</dd><dt>지역</dt><dd>'+esc(p.region_label||'어디든')+'</dd><dt>맡긴 항목</dt><dd>'+esc(p.needs.join(' · '))+'</dd>'+(p.message?'<dt>요청 내용</dt><dd>'+esc(p.message)+'</dd>':'')+'</dl>'
         +(doc&&!pr?'<div class="hc-acts mt-2"><a class="btn btn-light btn-sm" href="'+esc(doc)+'" target="_blank" rel="noopener">요청 내용 PDF</a></div>':'')+'</section>'
       +'<p class="pf-help mt-2">내용을 바꾸거나 더 알려 주실 것이 있으면 전화 <a class="pf-link" href="tel:01023849580" data-phone>010-2384-9580</a> 또는 <a class="pf-link" href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡</a>으로 접수번호와 함께 알려 주세요.</p>';

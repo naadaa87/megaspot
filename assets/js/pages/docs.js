@@ -130,7 +130,7 @@
   function planReqDoc(){
     var p=D.planning, pr=p.proposal;
     return head('행사기획서'+(pr?'':' (요청서)'), '<span data-edit>'+esc((p.purpose_label||'행사')+' 준비')+'</span>', p.ref)
-      +sect('1. 행사 개요', kv([['행사', esc(p.purpose_label||'')],['희망 일시', esc([p.date?kd(p.date):'', p.date_note].filter(Boolean).join(' · ')||'협의')],['지역', esc(p.region_label||'무관')],['참석 인원', p.people?p.people+'명':''],['1인 예산', p.budget_pp?esc(won(p.budget_pp)):'협의'],['전체 예산', p.budget_total?esc(won(p.budget_total))+' <small>인원 × 1인 예산</small>':''],['신청자', esc(p.name)],['진행 상태', esc(p.status_label)+' · 접수번호 '+esc(p.ref)]]))
+      +sect('1. 행사 개요', kv([['행사', esc(p.purpose_label||'')],['희망 일시', esc([p.date?kd(p.date):'', p.date_note, p.start_time].filter(Boolean).join(' · ')||'협의')],['행사 장소', esc(p.event_location||'')],['식사 시작 시간', esc(p.meal_time||'')],['칵테일 제공 시작 시간', esc(p.cocktail_time||'')],['지역', esc(p.region_label||'무관')],['참석 인원', p.people?p.people+'명':''],['1인 예산', p.budget_pp?esc(won(p.budget_pp)):'협의'],['전체 예산', p.budget_total?esc(won(p.budget_total))+' <small>인원 × 1인 예산</small>':''],['신청자', esc(p.name)],['진행 상태', esc(p.status_label)+' · 접수번호 '+esc(p.ref)]]))
       +sect('2. 맡긴 항목', '<ul class="doc-list">'+p.needs.map(function(n){ return '<li>'+esc(n)+'</li>'; }).join('')+'</ul>'+(p.message?'<p class="doc-note">'+nl(p.message)+'</p>':''))
       +(pr?sect('3. 메가스팟 제안', (pr.summary?'<p>'+nl(pr.summary)+'</p>':'')+kv([['제안 금액', pr.amount!=null?esc(won(pr.amount))+(p.people?' <small>1인당 '+esc(won(Math.round(pr.amount/p.people)))+'</small>':''):''],['자세한 자료', pr.link?esc(pr.link):''],['제안일', esc(pr.sent_at||'')]]))
         :sect('3. 메가스팟 제안', '<p>메가스팟 담당자가 조건에 맞는 공간과 구성을 준비하고 있습니다. 제안이 준비되면 이 문서에 함께 표시됩니다.</p>'))

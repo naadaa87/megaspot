@@ -5,6 +5,26 @@
 (function(){
   var M=window.MEGASPOT, $=M.$;
   var q=new URLSearchParams(location.search);
+  var places=window.MEGASPOT_EVENT_LOCATION, kind=q.get('service'), service=places?.getService(kind);
+  if(service){
+    var draft=places.load(kind), root=$('#inquiry-root');
+    document.title=service.name+' 상담 | 메가스팟';
+    $('#inq-title').textContent=service.name+' 상담';
+    $('#inq-lead').textContent='행사 정보와 연락처를 남겨 주시면 출장 가능 여부와 최종 견적을 안내해 드립니다.';
+    $('.page-hero .crumbs span:last-child').textContent=service.name+' 상담';
+    $('.page-hero .eyebrow').hidden=true;
+    $('.inq-flow').hidden=true;
+    $('#reserve').hidden=true;
+    $('#next').hidden=true;
+    $('#other .section-head').hidden=true;
+    $('#inq-grid aside').hidden=true;
+    if(draft?.selection&&places.normalize(draft.place)){
+      M.renderInquiry(root,{title:'견적 상담 요청',sub:'선택한 구성과 행사 정보를 확인해 주세요.',service:{...service,kind:kind,draft:draft}});
+    }else{
+      root.innerHTML='<div class="card"><p>서비스 페이지에서 구성과 행사 정보를 먼저 선택해 주세요.</p><a class="btn btn-primary mt-2" href="'+M.esc(service.path)+'">견적 계산으로 이동</a></div>';
+    }
+    return;
+  }
   var mode=q.get('mode')==='request'?'request':'space';
   var type=['event','regular','partner'].indexOf(q.get('type'))>=0 ? q.get('type') : 'event';
   // 공간 선택: ?space=megaspot-gundae-2 로 열면 2호 계산기부터 보여 줍니다 (pricing-ui-v3.2.js 가 data-space-query 자리를 보고 고릅니다)

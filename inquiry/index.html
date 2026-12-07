@@ -350,9 +350,15 @@
 <script src="/assets/js/event-plan.js?v=533f1d4e3d58"></script>
 <script src="/assets/js/reservation-calendar.js?v=8eddcc1ad044"></script>
 <script src="/assets/js/quote-policy.js?v=792aecde65eb"></script>
+<script src="/assets/js/event-location.js?v=be336ea3926e"></script>
+<script>
+  if (window.MEGASPOT_EVENT_LOCATION.getService(new URLSearchParams(location.search).get('service'))) {
+    document.getElementById('estimator').removeAttribute('data-price');
+  }
+</script>
 <script src="/assets/js/pricing-ui-v3.2.js?v=9e6cd16d21df"></script>
-<script src="/assets/js/inquiry-form.js?v=df374e9c6f4e"></script>
-<script src="/assets/js/pages/inquiry.js?v=4ba6b5500a10"></script>
+<script src="/assets/js/inquiry-form.js?v=613698b02bd1"></script>
+<script src="/assets/js/pages/inquiry.js?v=d6892a2341bb"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>
 </html>
