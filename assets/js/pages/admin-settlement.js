@@ -66,9 +66,10 @@
   ['#payment-kind','#payment-amount','#payment-note','#payment-combined-confirm'].forEach(function(s){$(s).disabled=state.busy||!!isVoid;});
  }
  function splitView(){
-  var combined=!state.editing&&$('#payment-kind').value==='combined',d=state.data&&state.data.deposit;
+  var kind=$('#payment-kind').value,combined=!state.editing&&kind==='combined',d=state.data&&state.data.deposit;
   $('#payment-combined').hidden=!combined;$('#payment-combined-confirm').required=combined;
-  dialog.querySelector('label[for=payment-amount]').textContent=combined?'실제 총 입금액 (이용료 + 보증금 · 원)':'처리 금액 (원)';
+  dialog.querySelector('label[for=payment-amount]').textContent=combined?'실제 총 입금액 (이용료 + 보증금 · 원)':kind==='refund'?'이번 환불액 (원)':'이번 입금액 (원)';
+  dialog.querySelector('label[for=payment-processing-date]').textContent=kind==='refund'?'환불일':'입금일';
   if(!combined||!d)return;
   var total=Number($('#payment-amount').value),fee=total-d.amount,valid=Number.isSafeInteger(total)&&fee>0&&state.data.settlement.balance!=null&&fee<=state.data.settlement.balance&&!d.reason;
   $('#payment-split').innerHTML='<b>총 입금 '+won(total||0)+'</b><dl><div><dt>이용료 수납</dt><dd>'+won(Math.max(0,fee))+'</dd></div><div><dt>반환 보증금</dt><dd>'+won(d.amount)+'</dd></div></dl><p class="small">'+M.esc(d.reason||(!valid?'총 입금액에서 보증금을 뺀 금액이 남은 이용료 잔금 이내인지 확인해 주세요.':d.automatic?'저장하면 보증금 입금 확인과 최신 수납 내역의 확정서 발급을 함께 처리하고, 환급 계좌 등록 알림톡을 준비합니다. 이미 계좌를 등록한 고객은 재요청하지 않습니다. 발송 시간은 09:00–21:00입니다.':'현재 계좌 등록 알림 자동 발송이 꺼져 있습니다. 입금은 저장되며 계좌 등록 안내는 별도로 전달해 주세요.'))+'</p>';
@@ -110,9 +111,11 @@
   $('#payment-summary').innerHTML='<dl>'+S.rows(r.settlement).map(function(row){return '<div><dt>'+M.esc(row[0])+'</dt><dd><b>'+M.esc(row[1])+'</b></dd></div>';}).join('')+'</dl>';
   $('#payment-history').innerHTML=(r.entries||[]).map(function(e){
    var history=(r.history||[]).filter(function(h){return h.entry_id===e.id;}).sort(function(a,b){return a.id-b.id;});
+   var fields=S.manualPaymentParts(e.note),day=fields.date||kindLabel(e.kind)+'일 미기록';
    var original='원본 · '+e.created_at+' · '+kindLabel(e.original_kind)+' '+won(e.original_amount)+(e.original_note?' · '+e.original_note:'');
    var controls=canEditHistory()?'<div class="row" style="gap:6px;flex-wrap:wrap"><button class="btn btn-light btn-xs" type="button" data-payment-edit="'+e.id+'">'+(e.state==='void'?'복원·정정':'정정')+'</button>'+(e.state==='void'?'':'<button class="btn btn-light btn-xs" type="button" data-payment-void="'+e.id+'">기록 취소</button>')+'</div>':'';
-   return '<article class="payment-entry'+(e.state==='void'?' is-void':'')+'" data-payment-entry="'+e.id+'"><p class="small"><b>#'+e.id+' · '+(e.state==='void'?'기록 취소됨 · ':e.version?'정정됨 · ':'')+kindLabel(e.kind)+' '+won(e.amount)+'</b>'+(e.note?' · '+M.esc(e.note):'')+'</p>'+controls+'<details><summary>원본·변경 이력 ('+history.length+')</summary><p>'+M.esc(original)+'</p>'+history.map(function(h){return '<p>'+M.esc(h.created_at)+' · '+(h.action==='void'?'기록 취소':kindLabel(h.kind)+' '+won(h.amount)+(h.note?' · '+M.esc(h.note):''))+'<br>사유: '+M.esc(h.reason)+'</p>';}).join('')+'</details></article>';
+   var details=[fields.method,fields.account&&S.manualPaymentAccounts[fields.account]?.label,fields.memo].filter(Boolean).join(' · ');
+   return '<article class="payment-entry'+(e.state==='void'?' is-void':'')+'" data-payment-entry="'+e.id+'"><p class="small"><b>'+M.esc(day)+' · '+kindLabel(e.kind)+' '+won(e.amount)+'</b> · #'+e.id+(e.state==='void'?' · 기록 취소됨':e.version?' · 정정됨':'')+(details?' · '+M.esc(details):'')+'</p>'+controls+'<details><summary>원본·변경 이력 ('+history.length+')</summary><p>'+M.esc(original)+'</p>'+history.map(function(h){return '<p>'+M.esc(h.created_at)+' · '+(h.action==='void'?'기록 취소':kindLabel(h.kind)+' '+won(h.amount)+(h.note?' · '+M.esc(h.note):''))+'<br>사유: '+M.esc(h.reason)+'</p>';}).join('')+'</details></article>';
   }).join('')||'<p class="small muted">수기 기록이 없습니다. 온라인 결제 내역은 주문·결제에서 확인할 수 있습니다.</p>';
   if(r.history_truncated)$('#payment-history').insertAdjacentHTML('beforeend','<p class="tiny muted">변경 이력은 최근 1,000건을 표시합니다.</p>');
   $('#payment-more').hidden=!r.has_more;$('#payment-save').disabled=state.busy;editor();
@@ -177,6 +180,7 @@
   var paymentNote=$('#payment-note').value.trim();
   if(edit?.action!=='void'){
    var day=$('#payment-processing-date').value, method=$('#payment-processing-method').value;
+   if(!edit&&!day){error(Error('실제 '+($('#payment-kind').value==='refund'?'환불일':'입금일')+'을 선택해 주세요.'));$('#payment-processing-date').focus();return;}
    if(foodBooking()&&(!day||!method)){error(Error('처리일과 처리 수단을 선택해 주세요.'));return;}
    paymentNote=S.manualPaymentNote(day,method,paymentNote,$('#payment-processing-account').value);
    if(paymentNote.length>300){error(Error('메모를 조금 줄여 주세요.'));return;}
