@@ -1,0 +1,39 @@
+.event-photo-notice {
+  margin: 16px 0;
+  padding: 16px 18px;
+  border: 1px solid #dedbd5;
+  border-radius: 10px;
+  background: #f7f5f1;
+  color: #262b2e;
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.event-photo-notice h3 { margin: 0 0 6px; color: inherit; font-size: 16px; line-height: 1.4; }
+.event-photo-notice p { margin: 0; font-size: inherit; line-height: inherit; }
+.event-photo-notice p + p { margin-top: 8px; }
+.event-photo-links { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 10px; }
+.event-photo-links a { color: #2149aa; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; }
+.event-photo-sign { box-sizing: border-box; margin: 0; padding: clamp(16px, 5vw, 40px); background: #f7f5f1; color: #262b2e; font-family: "Pretendard Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; line-height: 1.55; word-break: keep-all; }
+.event-photo-sign *, .event-photo-sign *::before, .event-photo-sign *::after { box-sizing: inherit; }
+.event-photo-sign .photo-toolbar, .event-photo-sign article { width: min(100%, 720px); margin-inline: auto; }
+.event-photo-sign .photo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: 14px; }
+.event-photo-sign .photo-toolbar p { margin: 0; }
+.event-photo-sign button { min-height: 42px; padding: 8px 20px; border: 0; border-radius: 7px; background: #1f49ba; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.event-photo-sign article { padding: clamp(24px, 6vw, 55px); border: 1px solid #dedbd5; border-radius: 12px; background: #fff; }
+.event-photo-sign h1 { margin: 24px 0 18px; font-size: clamp(28px, 7vw, 46px); line-height: 1.2; }
+.event-photo-sign .photo-logo { width: 124px; height: auto; }
+.event-photo-sign article p { margin: 0 0 12px; font-size: clamp(16px, 3vw, 21px); }
+.event-photo-sign footer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding-top: 16px; border-top: 1px solid #dedbd5; }
+.event-photo-sign footer img { display: block; width: 88px; height: 88px; }
+.event-photo-sign footer a { color: #2149aa; font-weight: 700; text-underline-offset: .2em; }
+.event-photo-sign footer small { display: block; }
+@media print {
+  @page photography-sign { size: A4; margin: 18mm; }
+  .event-photo-sign { page: photography-sign; padding: 0; background: #fff; }
+  .event-photo-sign .photo-toolbar { display: none; }
+  .event-photo-sign article { width: auto; max-width: none; padding: 16mm 10mm; border: 0; border-radius: 0; break-inside: avoid; }
+  .event-photo-sign h1 { font-size: 36pt; }
+  .event-photo-sign article p { font-size: 16pt; }
+}

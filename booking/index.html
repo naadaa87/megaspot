@@ -11,11 +11,13 @@
 <!-- Standalone portal: its own shell does not use site.js's global contact widgets. -->
 <script src="/assets/js/food-services.js?v=851d0559534b" defer></script>
 <script src="/assets/js/settlement.js?v=d1bbd22c1b8d" defer></script>
-<script src="/assets/js/confirm-doc.js?v=071b7c820003" defer></script>
+<script src="/assets/js/confirm-doc.js?v=65e9183c3b31" defer></script>
 <script src="/assets/js/pages/deposit-account.js?v=3b96cf56c896" defer></script>
 <script src="/assets/js/pages/booking-portal.js?v=bac9cd316615" defer></script>
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=3649f4ce0b64">
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
+<link rel="stylesheet" href="/assets/css/event-photography.css?v=0837fafe8db4">
+<script src="/assets/js/event-photography.js?v=12fd30edff7d" defer></script>
 </head>
 <body class="bp-page">
 <a class="bp-skip" href="#main">본문으로 바로가기</a>
@@ -29,7 +31,7 @@
   <div id="bp-overview" class="bp-overview" aria-label="예약 준비 현황"></div>
   <nav class="bp-tabs" aria-label="예약 안내 목차"><a href="#reservation">예약확정서</a><a href="#payment">이용료·잔금</a><a href="#deposit">반환 보증금</a><a href="#refund">환급 계좌</a><a href="#arrival">입실 안내</a></nav>
   <div class="bp-layout"><div class="bp-sections">
-   <section id="reservation" class="bp-card"><div class="bp-section-head"><div><p class="bp-eyebrow">01 · RESERVATION</p><h2>예약 정보·확정서</h2></div><span id="bp-doc-badge" class="bp-badge"></span></div><div id="bp-booking-summary"></div><div id="bp-document"></div></section>
+   <section id="reservation" class="bp-card"><div class="bp-section-head"><div><p class="bp-eyebrow">01 · RESERVATION</p><h2>예약 정보·확정서</h2></div><span id="bp-doc-badge" class="bp-badge"></span></div><div id="bp-booking-summary"></div><aside data-event-photography="organizer"></aside><div id="bp-document"></div></section>
    <section id="payment" class="bp-card"><div class="bp-section-head"><div><p class="bp-eyebrow">PAYMENT</p><h2>이용료·예약금·잔금</h2></div><span id="bp-payment-badge" class="bp-badge"></span></div><div id="bp-payment"></div></section>
    <section id="deposit" class="bp-card"><div class="bp-section-head"><div><p class="bp-eyebrow">02 · DEPOSIT</p><h2>반환 보증금 · 이용료와 별도</h2></div><span id="bp-deposit-badge" class="bp-badge"></span></div><div id="bp-deposit"></div></section>
    <section id="refund" class="bp-card"><div class="bp-section-head"><div><p class="bp-eyebrow">03 · RETURN ACCOUNT</p><h2>환급 계좌·처리 상태</h2></div></div><div id="bp-refund-note"></div><section data-deposit-account data-portal-account aria-label="환급 계좌 등록"></section></section>

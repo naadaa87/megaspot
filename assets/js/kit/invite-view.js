@@ -58,7 +58,15 @@
       '<div class="inv-share"><button type="button" class="btn btn-light" data-ics>캘린더에 저장</button><button type="button" class="btn btn-light" data-share>초대장 전달하기</button></div>' +
       '<a class="inv-cta" href="/kit/"><div><b>나도 메가스팟에서 모임 열기</b><small>건대입구 190평·400평 공간 · 초대장과 진행 도구 무료</small></div><span class="arrow">→</span></a>' +
       '<p class="inv-foot">이 초대장은 주최자가 <a href="/kit/">메가스팟 모임 키트</a>로 만들었습니다.<br>메가스팟은 초대장 내용과 회비를 대신 받거나 확인하지 않습니다.</p>';
-    var slot = K.$('[data-rsvp]', root); if (slot) slot.outerHTML = rsvpHtml();
+    var slot = K.$('[data-rsvp]', root), photography = window.MEGASPOT_EVENT_PHOTOGRAPHY;
+    if (slot) {
+      if (photography && !inv.sample && ['megaspot-gundae', 'megaspot-gundae-2'].includes(inv.space?.id) && inv.phase !== 'after') {
+        var photoNotice = document.createElement('aside');
+        photography.mount(photoNotice, 'guest');
+        slot.before(photoNotice);
+      }
+      slot.outerHTML = rsvpHtml();
+    }
     toggleGoing();
     document.title = inv.title + ' · 모임 초대장 · 메가스팟';
     root.dataset.share = shareTitle;

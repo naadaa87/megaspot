@@ -264,6 +264,11 @@
     settlementRows(doc).forEach(function(row){L.push('· '+row[0]+': '+row[1]);});
     receptionRows(doc).forEach(function(row){L.push('· '+row[0]+': '+row[1]);});
     if (link) { L.push(''); L.push('예약확정서는 아래 주소에서 보시고 PDF·이미지로 저장하실 수 있습니다.'); L.push(link); }
+    if (!doc.food_event) {
+      L.push('', '[행사 촬영·홍보 활용 안내]',
+        '메가스팟은 행사장 전경과 진행 모습을 촬영할 수 있습니다. 참석자가 나온 사진은 얼굴과 개인 식별 정보를 가린 뒤 홈페이지·SNS·광고에 활용할 수 있습니다.',
+        '촬영이나 홍보 활용을 원하지 않으시면 행사 전에 메가스팟 운영팀에 알려 주세요.');
+    }
     L.push(''); L.push(doc.food_event?'행사 장소·일정 변경이 필요하시면 알려주세요. 감사합니다.':'이용 전에 주차·입장 안내를 따로 보내 드리겠습니다. 감사합니다.');
     return L.join('\n');
   }

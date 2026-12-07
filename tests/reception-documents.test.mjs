@@ -7,6 +7,14 @@ import C from '../assets/js/reception-calc.js';
 import {onRequestGet} from '../functions/api/confirm.js';
 import {publicDoc} from '../functions/api/_confirm.js';
 const ctx={window:{}};vm.runInNewContext(readFileSync(new URL('../assets/js/confirm-doc.js',import.meta.url),'utf8'),ctx);const X=ctx.window.MEGASPOT_CONFIRM;
+test('예약 확정 카카오톡 복사용 문구에 대관 촬영 안내를 표시한다',()=>{
+ const doc={code:'BK-TEST',customer:'검증 고객',date:'2026-12-17',space:{name:'메가스팟 건대 1호'},headcount:30};
+ const text=X.kakaoText(doc,'https://local.test/confirm');
+ assert.match(text,/행사 촬영·홍보 활용 안내/);
+ assert.match(text,/행사 전에 메가스팟 운영팀에 알려 주세요/);
+ assert.doesNotMatch(X.kakaoText({...doc,food_event:{location:'외부 행사장'}}),/촬영·홍보 활용 안내/);
+ assert.doesNotMatch(X.kakaoText({...doc,doc_type:'cancellation'}),/촬영·홍보 활용 안내/);
+});
 function extra(course='classic',people=50,format='table'){const q=C.quote(people,format,course);return {kind:'reception',label:q.courseName,amount:q.total,reception:{course,people,format}};}
 async function published(f,k){const r=await onRequestGet({env:f.env,request:new Request('https://local.test/api/confirm?c=BK-TEST&k='+k)});return {status:r.status,body:await r.json()};}
 for(const course of C.data.courses)for(const format of ['table','box','lunchbox'])test(`${course.name}·${format}: 견적 스냅샷과 확정서·고객 조회의 구성·금액 일치`,async t=>{
