@@ -15,16 +15,20 @@ def event_gallery():
  event_dir='/assets/img/reception/events/'
  video_path='/assets/video/reception/20261207-event-highlight.mp4'
  event_photos=[
-  ('식사 테이블 전체','음식과 식기를 준비한 행사 식사 테이블 전경'),
-  ('꽃 장식과 샌드위치 세팅','꽃 장식이 놓인 샌드위치 테이블과 행사 참석자'),
-  ('샌드위치와 핑거푸드','샌드위치와 한입 요리를 담은 행사 케이터링 테이블')
+  ('행사 케이터링 전경','긴 테이블에 차린 핑거푸드와 컵 음료','행사 공간에 길게 놓인 테이블과 음식, 테이블 주변 참석자'),
+  ('꽃 장식과 샌드위치 세팅','꽃 장식 사이로 배치한 샌드위치와 한입 메뉴','꽃 장식과 샌드위치가 놓인 테이블'),
+  ('샌드위치와 핑거푸드','바구니에 담은 샌드위치와 접시에 담은 한입 요리','샌드위치 바구니 너머로 보이는 한입 요리 접시와 음료')
  ]
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
  gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
  gallery+='<div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
- for i,(title,alt) in enumerate(event_photos,1):
-  path=f'{event_dir}20261207-event-{i}'
-  gallery+=f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="실제 행사 케이터링 사진" aria-label="{e(title)} 사진 크게 보기"><img src="{path}-thumb.webp" alt="{e(alt)}" width="960" height="720" loading="lazy" decoding="async"></a><figcaption>{e(title)}</figcaption></figure>'
+ for i,(title,detail,alt) in enumerate(event_photos,1):
+  path=f'{event_dir}20261207-event-{i}-retouched'
+  caption_id=f'cf-event-photo-detail-{i}'
+  gallery+=(f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="{e(detail)}" '
+            f'aria-label="{e(title)} 사진 크게 보기" aria-describedby="{caption_id}">'
+            f'<img src="{path}-thumb.webp" alt="{e(alt)}" width="960" height="720" loading="lazy" decoding="async"></a>'
+            f'<figcaption><strong>{e(title)}</strong><span id="{caption_id}">{e(detail)}</span></figcaption></figure>')
  gallery+='</div>'
  gallery+=f'''
 <figure class="cf-gallery-video">
