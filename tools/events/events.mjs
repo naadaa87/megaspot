@@ -23,7 +23,7 @@ export const TYPES = {
   dinner: { label: '네트워킹 디너', link: '/venues/networking/', linkLabel: '네트워킹 파티 장소 안내', desc: '식사와 스피치, 공연, 부스를 한 홀에서 이어 가는 저녁 행사' },
   viewing: { label: '뷰잉파티·단체 관람', link: '/venues/screening/', linkLabel: '상영회·뷰잉파티 장소 안내', desc: '대형 스크린으로 경기나 방송을 함께 보고 식사와 이벤트를 곁들이는 자리' },
   hackathon: { label: '해커톤·경진대회', link: '/venues/hackathon/', linkLabel: '해커톤·데모데이 장소 안내', desc: '팀·기업별 자리에서 작업하고 메인 홀에서 발표와 결선을 여는 하루 행사' },
-  campus: { label: '대학 행사', link: '/venues/campus/', linkLabel: '대학 행사 장소 안내', desc: '대학생 연말 모임, 학생회 갈라, 종강총회, 동아리 행사' },
+  campus: { label: '대학 행사', link: '/venues/campus/', linkLabel: '대학 행사 장소 안내', desc: '학생회 갈라, 결산총회, 종강총회, 동아리 행사' },
   public: { label: '기관·단체 프로그램', link: '/venues/year-end/', linkLabel: '송년회·신년회 장소 안내', desc: '센터와 단체가 회원을 초대해 여는 연말 프로그램' },
   talk: { label: '강연·정기 모임', link: '/venues/seminar/', linkLabel: '세미나·강연장 안내', desc: '초청 강연과 회원 교류를 함께 여는 정기 모임' },
   party: { label: '연말·새해 파티', link: '/venues/party/', linkLabel: '대형 파티 장소 안내', desc: 'DJ 공연과 스탠딩으로 밤늦게까지 이어지는 파티' },
@@ -69,7 +69,6 @@ export const NEWS = [
 
 export const INSTAGRAM_GALLERY = [
   { title: '2026 약대협 결산총회: 팜즈나잇', source: '대한약학대학학생협회', image: 'kpsa-pharms-night', url: PHARMS_NIGHT_POST },
-  { title: '대학생 연말 모임', source: '대학생 모임', image: 'campus-year-end' },   // 주최 측을 밝히지 않는 행사 — 바깥 링크 없이 학교·모임 이름을 가린 사진만
   { title: '뽕그루브 건대 연말 파티', source: '뽕그루브', image: 'bbong-groove', url: `${IG}/p/Dgb-W0DEsEK/` },
   { title: '섀도우버스 월드 그랑프리 뷰잉파티', source: 'Cygames KR', image: 'cygames-viewing-party', url: `${IG}/p/DgMhMDKh6aT/` },
   { title: '미리크리스마스', source: '광진구1인가구지원센터', image: 'gwangjin-christmas', url: `${IG}/p/DgOiygdifsQ/` },
@@ -215,15 +214,6 @@ export const EVENTS = [
       { kind: '주최 측 안내', label: '11월 모임 초청 강연 안내', where: 'Instagram · APEX', url: `${IG}/p/DfTQ3euk7Xx/` },
       { kind: '연사 후기', label: '강연을 마친 연사의 후기', where: 'Instagram · 컬처플레이', date: '2026-11-21', url: `${IG}/reel/DgB8RxiPP39/` },
     ],
-  },
-  {
-    // 2026-12-08 요청: 어느 학교·어느 모임인지 알 수 없게 — 학교·학과·행사 이름과 주최 측 게시물 링크를 싣지 않습니다
-    slug: 'campus-year-end-2026', venue: 'g2', type: 'campus', private: true,
-    date: '2026-12-04', start: '15:00', end: '21:00', timeText: '15:00–21:00',
-    title: '대학생 연말 모임', host: '대학생 모임',
-    summary: '대학생들이 한자리에 모인 연말 모임입니다. 토크 콘서트와 레크리에이션, 식사로 진행했습니다.',
-    facts: [['구성', '토크 콘서트 · 레크리에이션 · 식사'], ['참가', '모임 구성원 대상 · 사전 신청']],
-    sources: [],
   },
   {
     slug: 'shadowverse-wgp-viewing-2026', venue: 'g1', type: 'viewing',

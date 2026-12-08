@@ -137,17 +137,11 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
   assert.match(llms, /## 메가스팟 이벤트/);
 });
 
-test('주최 측을 밝히지 않는 행사는 바깥 링크 없이 싣는다 (2026-12-08)', async () => {
+test('삭제 요청을 받은 12월 4일 2호점 행사는 어디에도 싣지 않는다 (2026-12-08)', async () => {
   const { INSTAGRAM_GALLERY } = await import('../tools/events/events.mjs');
-  const hidden = EVENTS.filter(e => e.private);
-  assert.ok(hidden.length >= 1);
-  const page = readFileSync(new URL('../events/index.html', import.meta.url), 'utf8');
-  for (const e of hidden) {
-    assert.equal(e.sources.length, 0, e.slug + ' 출처 링크 없음');
-    const card = page.split(`id="e-${e.slug}"`)[1].split('</article>')[0];
-    assert.doesNotMatch(card, /instagram\.com/, e.slug + ' 카드에 바깥 링크 없음');
-  }
-  const g = INSTAGRAM_GALLERY.find(x => x.image === 'campus-year-end');
-  assert.ok(g && !g.url, '사진 모음에서도 링크 없음');
-  assert.ok(existsSync(new URL('../assets/img/events/instagram/campus-year-end.webp', import.meta.url)));
+  assert.ok(!EVENTS.some(e => e.venue === 'g2' && e.date === '2026-12-04'), '행사 카드 없음');
+  assert.ok(!INSTAGRAM_GALLERY.some(x => x.image === 'campus-year-end'), '사진 모음 없음');
+  assert.ok(!existsSync(new URL('../assets/img/events/instagram/campus-year-end.webp', import.meta.url)), '사진 파일 없음');
+  for (const f of ['events/index.html', 'index.html', 'spaces/megaspot-gundae-2/index.html', 'events/rocky-fanmeeting-2026/index.html', 'llms.txt', 'rss.xml', 'help/index.html'])
+    assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /campus-year-end|대학생 연말 모임/, f);
 });

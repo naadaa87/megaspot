@@ -400,7 +400,7 @@ function renderHub(S) {
       ${venueCard('g2', {
         src: `/assets/img/gundae2/m/${SP[VENUES.g2.space].cover}.webp`,
         alt: '메가스팟 건대 2호점 네이비 연회 세팅 시안', width: 1200, height: 900
-      }, '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 대학생 모임처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
+      }, '창이 넓은 밝은 홀로, 팬미팅과 해커톤처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
     </div>
   </div>
 </section>
