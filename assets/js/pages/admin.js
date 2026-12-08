@@ -339,7 +339,7 @@
         return '<div class="tr'+(SEL[it.ref]?' sel':'')+'" data-ref="'+esc(it.ref)+'" tabindex="0"><span class="tr-chk"><input type="checkbox" data-sel="'+esc(it.ref)+'"'+(SEL[it.ref]?' checked':'')+' aria-label="'+esc(it.ref)+' 선택"></span><span><b class="ref">'+esc(it.ref)+'</b><small class="'+(late?'late':'')+'">'+esc(String(it.created_at||'').slice(5,16))+' · '+ago(it.created_at)+'</small></span>'
           +'<span><b>'+esc(d.name||it.name||'')+'</b>'+spaceTag(it.space_id)+(d.reserve?' <span class="tag-rv">예약 신청</span>':'')+'<small>'+esc(d.phone||it.phone||'')+'</small><small>'+chTag(d.channel||'web', d.channel_note)+(d.came_from&&d.came_from.label&&(d.channel||'web')==='web'?'<span class="came">'+esc(d.came_from.label)+' 유입</span>':'')+(famAsk(d)?'<span class="came fam">+ '+esc(famAsk(d))+'</span>':'')+(d.cocktail?'<span class="came cat">'+(d.cocktail.status==='cancelled'?'칵테일 취소':'출장 칵테일 '+esc(d.cocktail.cups)+'잔'+(d.cocktail.status==='confirmed'?' · 확정':''))+'</span>':'')+(d.catering?'<span class="came cat'+(d.catering.status?' s-'+esc(d.catering.status):'')+'">'+(d.catering.status&&CST[d.catering.status]?'출장뷔페 '+CST[d.catering.status][0]:'+ 출장뷔페')+'</span>':'')+'</small><small>'+esc(TYPE[d.inquiry_type]||'행사 대관')+(d.member_id?' · 회원':'')+'</small></span>'
           +'<span>'+(d.inquiry_type==='partner'?esc(d.org||'제휴 제안'):esc(kd(d.date||it.event_date)))+'<small>'+esc([time, (d.headcount||it.headcount)?(d.headcount||it.headcount)+'명':'', PUR[d.purpose]||''].filter(Boolean).join(' · '))+'</small></span>'
-          +'<span>'+stBadge(it.status)+(it.status===DELETED&&d.deleted_at?'<small>삭제 '+esc(String(d.deleted_at).slice(5,16))+'</small>':'')+'</span>'
+          +'<span>'+stBadge(it.status)+(it.space_id==='food-only'&&['문의 접수','조건 확인','견적 발송','결제 대기'].includes(it.status)?foodPaymentBadge(it,false):'')+(it.status===DELETED&&d.deleted_at?'<small>삭제 '+esc(String(d.deleted_at).slice(5,16))+'</small>':'')+'</span>'
           +'<span>'+inquiryListAmount(it,d)+'</span>'
           +'<span class="inq-memo"><small class="inq-memo-label">운영 메모</small><span class="adm-operation-memo">'+esc(it.memo||'–')+'</span></span></div>';
       }).join('');
@@ -2661,7 +2661,10 @@
   }
   function reservationPaymentMatch(item,value){
     if(!value)return true;var status=item.payment_status||'unpaid';
-    return value==='outstanding'?reservationFilterMatch(item,'active','')&&['unpaid','reservation_paid','venue_paid','food_paid','partial_paid','needs_review'].includes(status):status===value;
+    if(value==='outstanding')return reservationFilterMatch(item,'active','')&&
+      ['unpaid','reservation_paid','venue_paid','food_paid','partial_paid','needs_review'].includes(status)&&
+      !(item.space_id==='food-only'&&status==='food_paid');
+    return status===value;
   }
   function reservationChannelMatch(item,value){
     if(!value)return true;
@@ -2751,8 +2754,8 @@
   var PAYMENT_CHECKS={unpaid:"입금 전",reservation_paid:"예약금 입금 완료",venue_paid:"대관비용 입금 완료",food_paid:"식음료 입금 완료",venue_fully_paid:"전체 입금 완료(대관)",fully_paid:"전체 입금 완료(대관+식음료)",partial_paid:"일부 입금·잔금 확인 필요",needs_review:"입금 범위 확인 필요"},paymentSaving=new Set();
   function foodPaymentBadge(item,calendar){
     var code=item.booking_code||item.code, status=item.payment_status||'unpaid', ref=item.ref,
-      text=status==='food_paid'?'잔금 입금 완료':status==='partial_paid'?'일부 입금':(PAYMENT_CHECKS[status]||'입금 전'),
-      short={reservation_paid:'예약금 완료',food_paid:'잔금 완료',partial_paid:'일부 입금'},
+      text=status==='food_paid'?'전체 입금 완료':status==='partial_paid'?'일부 입금':(PAYMENT_CHECKS[status]||'입금 전'),
+      short={reservation_paid:'예약금 완료',food_paid:'전체 입금 완료',partial_paid:'일부 입금'},
       label=calendar?(short[status]||text):text, name=item.name||item.customer_name||code||ref||'',
       buttonClass='adm-payment-badge'+(calendar?' cal-payment-badge':'');
     if(!code)return ref&&paymentEditable(item)?'<button type="button" class="'+buttonClass+'" data-payment-editor="inquiry/'+esc(ref)+'" aria-haspopup="dialog" aria-label="'+esc(name+' 결제 상태: '+text)+'" title="'+esc(text)+'">'+(calendar?'':'결제 · ')+esc(label)+' ⌄</button>':'';
@@ -2760,7 +2763,7 @@
     return '<select class="select rs-payment-status" data-food-payment="'+esc(code)+'" aria-label="'+esc(name+' 결제 상태·입금 기록: '+text)+'" title="'+esc(text)+'">'+
       '<option value="">'+esc(label)+'</option>'+
       (!['reservation_paid','food_paid'].includes(status)?'<option value="reservation">예약금 입금 완료</option>':'')+
-      (status!=='food_paid'?'<option value="balance">잔금 입금 완료</option>':'')+
+      (status!=='food_paid'?'<option value="balance">전체 입금 완료</option>':'')+
       '<option value="receipt">'+(status==='food_paid'?'추가 입금 기록':'일부 입금 기록')+'</option>'+
       '<option value="refund">환불 기록</option><option value="history">수납·환불 내역</option></select>';
   }

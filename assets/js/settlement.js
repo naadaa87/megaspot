@@ -1,7 +1,7 @@
 /* 이용료 수납과 반환 보증금을 구분하는 공통 정산 계산. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.MEGASPOT_SETTLEMENT=factory();})(typeof window!=='undefined'?window:globalThis,function(){
  'use strict';
- var manualPaymentMethods=['계좌이체','현금','현장 카드','기타'];
+ var manualPaymentMethods=['계좌이체','현금','현장 카드','페이앱','기타'];
  var manualPaymentAccounts={
   blank:{label:'블랭크',channel:'bank_corporate'},
   jiyu:{label:'지유공간개발',channel:'bank_corporate'},

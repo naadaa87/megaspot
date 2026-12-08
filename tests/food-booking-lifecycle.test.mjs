@@ -153,7 +153,7 @@ test('records a food reservation deposit before confirmation and carries that si
   });
   const endpoint='reservation-payment-checks/inquiry/'+ref;
   const incoming=await f.api(endpoint);
-  assert.deepEqual(Object.keys(incoming.choices),['unpaid','reservation_paid','partial_paid']);
+  assert.equal(incoming.choices.food_paid,'전체 입금 완료');
   const draft={status:'reservation_paid',expected_revision:incoming.payment_revision,
     expected_settlement_revision:incoming.settlement.revision,request_id:'deposit-before-confirm'};
   await f.api(endpoint,'PUT',{...draft,received_total:50000},400);
@@ -169,6 +169,36 @@ test('records a food reservation deposit before confirmation and carries that si
   const booking=(await f.api('bookings')).items[0];
   assert.equal(booking.payment_status,'reservation_paid');
   assert.equal(booking.settlement.balance,reception.total-200000);
+});
+
+test('food-only inquiries can record full payment once an amount is quoted', async t => {
+  const f=fixture();
+  t.after(()=>f.db.close());
+  const {ref}=await f.api('food-inquiries','POST',{
+    name:'식음료 고객',phone:'010-3333-4444',date:DAY,request_id:'food-full-before-confirmation',
+  });
+  const endpoint='reservation-payment-checks/inquiry/'+ref;
+  async function record(amount,status=200){
+    const before=await f.api(endpoint);
+    return f.api(endpoint,'PUT',{
+      status:'food_paid',received_total:amount,expected_revision:before.payment_revision,
+      expected_settlement_revision:before.settlement.revision,request_id:crypto.randomUUID(),
+      receipt_note:DAY+' · 페이앱',
+    },status);
+  }
+  await record(reception.total,400);
+  const quote=await f.api('quotes','POST',{...preparedQuote(),food_inquiry_ref:ref});
+  await record(reception.total-1,400);
+  assert.equal((await record(reception.total)).payment_status,'food_paid');
+  assert.equal((await f.api(endpoint)).settlement.balance,0);
+  assert.equal((await f.api('inquiries?type=food-only')).items[0].payment_status,'food_paid');
+  assert.equal((await f.api('reservations?from='+DAY+'&to='+DAY)).items.find(x=>x.ref===ref).payment_status,'food_paid');
+
+  const {booking_code}=await f.api('food-inquiries/'+ref,'PUT',{version:1,quote_no:quote.quote_no,confirm:true});
+  const booking=await f.api('reservation-payment-checks/booking/'+booking_code);
+  assert.equal(booking.payment_status,'food_paid');
+  assert.equal(booking.entries.length,1);
+  assert.match(booking.entries[0].note,/페이앱/);
 });
 
 test('changing a confirmed food order preserves receipts and uses the new total through cancellation', async t => {

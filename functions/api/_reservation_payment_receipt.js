@@ -25,6 +25,8 @@ export async function paymentReceiptAdmin(env,code,d){
   const issue=foodReservationDepositError(total-settlement.refunded,food.fee);
   if(issue)return err(issue);
  }
+ if(food&&d.status==='food_paid'&&(settlement.amount==null||total-settlement.refunded<=0||total-settlement.refunded<settlement.amount))
+  return err('전체 입금 완료는 견적 금액이 정해지고 잔금이 0원일 때 선택해 주세요.');
  if(['fully_paid','venue_fully_paid'].includes(d.status)&&settlement.amount!=null&&total-settlement.refunded<settlement.amount)return err('전체 입금 완료로 저장하려면 환불 반영 후 남은 잔금이 0원이어야 합니다. 실제 누적 입금액이나 결제 상태를 확인해 주세요.');
  if(typeof env.DB.batch!=='function')return err('수납과 상태의 일괄 저장을 지원하지 않습니다.',503);
  const added=total-settlement.received;

@@ -192,7 +192,7 @@ function classify(row,env) {
   const own=row.metadata_id!=null,inherit=row.inherited_id!=null;
   const fields=S.manualPaymentParts(row.note),manualAccount=S.manualPaymentAccounts[fields.account];
   const inferredChannel=manualAccount?.channel|| (
-    row.source==='online'&&(row.payapp_order||/^PayApp:/i.test(row.pay_method||'')||safe(row.order_data).provider==='payapp')?'payapp':'unknown');
+    fields.method==='페이앱'||row.source==='online'&&(row.payapp_order||/^PayApp:/i.test(row.pay_method||'')||safe(row.order_data).provider==='payapp')?'payapp':'unknown');
   const channel=own?row.metadata_channel:inherit?row.inherited_channel:inferredChannel;
   const account=own?row.metadata_account:inherit?row.inherited_account:channel==='payapp'?merchantAccount(row,env):manualAccount?.label||'';
   const raw=own&&row.metadata_components!=null?row.metadata_components:inherit?row.inherited_components:null;
@@ -206,7 +206,7 @@ function classify(row,env) {
     merchant_userid,pay_method,metadata_id,metadata_channel,metadata_account,metadata_components,
     inherited_id,inherited_channel,inherited_account,inherited_components,...publicRow}=row;
   return {...publicRow,movement_id:id,metadata_version:row.metadata_version||0,
-    channel:Object.hasOwn(channels,channel)?channel:'unknown',account:account||'',method:fields.method,allocation_basis:stale?'구성 재확인 필요':selected.basis,
+    channel:Object.hasOwn(channels,channel)?channel:'unknown',account:account||'',method:fields.method||(inferredChannel==='payapp'?'페이앱':''),allocation_basis:stale?'구성 재확인 필요':selected.basis,
     classification_stale:stale,
     original_amount:row.amount,all_components:parts,components:parts};
 }

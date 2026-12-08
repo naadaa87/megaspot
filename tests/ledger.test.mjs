@@ -50,6 +50,18 @@ test('ledger receipt becomes the one reservation record and is counted once even
   await ledgerPost(f,{...body,amount:120001},409);
 });
 
+test('a manual PayApp receipt is editable and classified as PayApp in the ledger and revenue',async t=>{
+  const f=setup(t);
+  await ledgerPost(f,cash({method:'payapp'}));
+  const details=await f.api(ledger);
+  const [entry]=active(details);
+  assert.equal(entry.method,'payapp');
+  assert.ok(entry.editable);
+  assert.equal((await journal(f,YESTERDAY)).net,120000);
+  const revenue=await f.api(eventRevenue+'&method='+encodeURIComponent('페이앱'));
+  assert.equal(revenue.total.net,120000);
+});
+
 test('an existing reservation receipt appears in the ledger without copying; refund from either screen is shared',async t=>{
   const f=setup(t);
   await bookingPost(f,{kind:'receipt',amount:300000,note:TODAY+' · 현금 · 시재 확인'});

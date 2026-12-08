@@ -50,7 +50,7 @@ import { portalAdmin } from '../_booking_portal.js';
 import { cateringAdmin } from '../_catering.js';
 import { FOOD_TIME_ERROR, foodTimeFields, preserveTimeOnlyPrice } from '../_food_time.js';
 import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, withBuffetSettlement } from '../_confirm.js';
-import { inquiryAmountSql, bookingAmountSql, amountOverrideSql } from '../_amounts.js';
+import { inquiryAmountSql, bookingAmountSql, amountOverrideSql, foodQuoteTotalSql, inquiryReceiptAmountSql } from '../_amounts.js';
 import {F,foodExtras,updateFood,syncFoodInput,cocktailAdmin,stripFoodItems,confirmationFoodData,foodDocuments} from '../_food_services.js';
 import { receptionAdmin, receptionExtra, receptionDocument, receptionChanged, withoutReceptionItems, receptionRevision, syncReceptionInput, receptionConflict } from '../_reception.js';
 import { depositPaidStatements, batch, bookingClashes, conflictResponse, linkedBookingChanges, bookingStatusStatements } from '../_admin_booking.js';
@@ -116,7 +116,6 @@ function itemizedRoomLines(source, lines) {
   if (lines.reduce((sum, line) => sum + (line.amount ?? 0), 0) !== base) return null;
   return lines.map(({label, desc, amount}) => ({label, desc, amount}));
 }
-const foodQuoteTotal = `(SELECT q.total FROM food_quote_links l JOIN quotes q ON q.quote_no=l.quote_no WHERE l.inquiry_ref=i.ref ORDER BY q.id DESC LIMIT 1)`;
 const archiveExists = `EXISTS(SELECT 1 FROM inquiries archived WHERE archived.ref=b.inquiry_ref AND archived.status='${DELETED}')`;
 const OPERATIONAL_BOOKING_SQL = `(b.space_id='${FOOD_SPACE}' OR NOT (b.status='cancelled' AND ${archiveExists}))`;
 const RESERVATION_LIST_SQL = `${OPERATIONAL_BOOKING_SQL} AND NOT (b.space_id='${FOOD_SPACE}' AND ${archiveExists})`;
@@ -458,7 +457,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     // ---- 문의 상세 · 직접 등록 · 체크리스트 ----
     const mDet = path.match(/^inquiries\/([A-Z0-9-]+)$/);
     if (mDet && method === 'GET') {
-      const r = await env.DB.prepare(`SELECT ref, space_id, status, name, phone, email, event_date, headcount, data, memo, created_at, updated_at, COALESCE(${inquiryAmountSql()},${foodQuoteTotal}) AS effective_amount FROM inquiries i WHERE ref = ?`).bind(mDet[1]).first();
+      const r = await env.DB.prepare(`SELECT ref, space_id, status, name, phone, email, event_date, headcount, data, memo, created_at, updated_at, ${inquiryReceiptAmountSql()} AS effective_amount FROM inquiries i WHERE ref = ?`).bind(mDet[1]).first();
       if (!r) return err('문의를 찾을 수 없습니다.', 404, 'NOT_FOUND');
       const c = await env.DB.prepare('SELECT checks FROM inquiry_checks WHERE ref = ?').bind(mDet[1]).first();
       const { results: qs } = await (r.space_id===FOOD_SPACE
@@ -804,7 +803,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     // ---- 문의 ----
     if (path === 'inquiries' && method === 'GET') {
       const st = str(url.searchParams.get('status'), 20), q = str(url.searchParams.get('q'), 60), ty = str(url.searchParams.get('type'), 20), ch = str(url.searchParams.get('ch'), 20);
-      let sql = `SELECT ref, space_id, status, name, phone, email, event_date, headcount, data, memo, created_at, updated_at, (SELECT q.total FROM quotes q WHERE q.inquiry_ref = i.ref ORDER BY q.id DESC LIMIT 1) AS quote_total, COALESCE(${inquiryAmountSql()},${foodQuoteTotal}) AS effective_amount,
+      let sql = `SELECT ref, space_id, status, name, phone, email, event_date, headcount, data, memo, created_at, updated_at, (SELECT q.total FROM quotes q WHERE q.inquiry_ref = i.ref ORDER BY q.id DESC LIMIT 1) AS quote_total, ${inquiryReceiptAmountSql()} AS effective_amount,
         CASE WHEN json_type(i.data,'$.catering')='object' AND json_extract(i.data,'$.included_catering_amount') IS NULL THEN (
           SELECT COALESCE(SUM(MAX(0, CAST(json_extract(x.value,'$.amount') AS REAL))),0)
           FROM json_each((SELECT CASE WHEN json_valid(q.data) THEN json_extract(q.data,'$.extras') END FROM quotes q WHERE q.inquiry_ref=i.ref ORDER BY q.id DESC LIMIT 1)) x
@@ -823,7 +822,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       sql += ' ORDER BY created_at DESC, ref DESC LIMIT 301 OFFSET ?'; b.push(page * 300);
       const { results } = await env.DB.prepare(sql).bind(...b).all();
       const items=(results||[]).slice(0,300).map(r=>({...r,data:safe(r.data)}));
-      const paymentChecks=await paymentChecksFor(env,items.map(x=>({kind:'pending',ref:x.ref,amount:x.effective_amount,status:x.status})));
+      const paymentChecks=await paymentChecksFor(env,items.map(x=>({kind:'pending',ref:x.ref,space_id:x.space_id,amount:x.effective_amount,status:x.status})));
       return json({ok:true,has_more:(results||[]).length>300,items:items.map(x=>({...x,...paymentChecks['inquiry:'+x.ref]}))});
     }
     // 선택한 문의 여러 건 삭제
@@ -1238,7 +1237,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         ORDER BY b.date ASC, COALESCE(b.start_h, json_extract(i.data, '$.start_h'), 99) ASC, b.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, offset).all();
       const iqQ = "(SELECT q.total FROM quotes q WHERE q.inquiry_ref = i.ref ORDER BY q.id DESC LIMIT 1)";
       const { results: pend } = await env.DB.prepare(`WITH wait_queue AS (${rankedWaitsSql('i.event_date BETWEEN ? AND ?')})
-        SELECT i.ref, i.space_id, i.status, i.name, i.phone, i.event_date, i.headcount, i.memo, i.created_at, (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = i.ref) AS deposit_paid, COALESCE(${iqQ},${foodQuoteTotal}) AS quote_total, COALESCE(${inquiryAmountSql()},${foodQuoteTotal}) AS effective_amount, ${amountOverrideSql()} AS amount_override,
+        SELECT i.ref, i.space_id, i.status, i.name, i.phone, i.event_date, i.headcount, i.memo, i.created_at, (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = i.ref) AS deposit_paid, COALESCE(${iqQ},${foodQuoteTotalSql()}) AS quote_total, ${inquiryReceiptAmountSql()} AS effective_amount, ${amountOverrideSql()} AS amount_override,
           json_extract(i.data, '$.total') AS inq_total, json_extract(i.data, '$.start_h') AS start_h, json_extract(i.data, '$.end_h') AS end_h, json_extract(i.data, '$.t_start') AS t_start, json_extract(i.data, '$.t_end') AS t_end,
           json_extract(i.data, '$.slot') AS slot, json_extract(i.data, '$.pkg') AS pkg, json_extract(i.data, '$.reserve') AS reserve, json_extract(i.data, '$.purpose') AS purpose, json_extract(i.data, '$.channel') AS channel, json_extract(i.data, '$.channel_note') AS channel_note, json_extract(i.data, '$.inquiry_type') AS inquiry_type, json_extract(i.data, '$.family') AS family, json_extract(i.data, '$.wait_rank') AS wait_rank, json_extract(i.data, '$.wait_restored_at') AS wait_restored_at,
           json_extract(i.data,'$.food_event') AS food_event, ${SERVICE_DATA_SQL} AS service_data, ${ORDER_OF_INQUIRY} AS cat_ord, CASE WHEN COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' THEN json_extract(i.data, '$.catering.summary') END AS cat_req,

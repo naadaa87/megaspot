@@ -456,7 +456,6 @@ async function saveSharedEntry(env,request,code,d,entryId=null) {
     if(c.error)return err(c.error);
     const v=c.value;
     if(!SHARED.includes(v.kind))return err('공통 기록에서는 수납·환불만 입력할 수 있습니다.');
-    if(v.method==='payapp')return err('페이앱 결제는 자동 반영됩니다. 연결 주문이나 결제 내역을 확인해 주세요.');
     Object.assign(body,{kind:v.kind,amount:v.amount,note:ledgerSettlementNote(v,prior?.note)});
     const {item,method_note,payer,proof,ref_no,recorded_by}=v;
     ledgerMetadata={item,method_note,payer,proof,ref_no,recorded_by};

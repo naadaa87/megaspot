@@ -219,14 +219,14 @@
     var o=cur.options, f=form||(form=blank()), money=MONEY.includes(f.kind), shared=isSharedKind(f.kind), isEdit=!!edit, editingShared=!!edit?.shared;
     var kindKeys=isEdit?KIND_ORDER.filter(function(k){return isSharedKind(k)===editingShared;}):KIND_ORDER;
     var kinds=kindKeys.map(function(k){ return '<label class="lg-seg'+(f.kind===k?' on':'')+'"><input type="radio" name="lg-kind" value="'+k+'"'+(f.kind===k?' checked':'')+'>'+esc(o.kinds[k])+'</label>'; }).join('');
-    var methodKeys=METHOD_ORDER.filter(function(k){return !!o.methods[k]&&(!shared||k!=='payapp');});
+    var methodKeys=METHOD_ORDER.filter(function(k){return !!o.methods[k];});
     if(editingShared&&!edit.method) methodKeys.push('');
     var methods=methodKeys.map(function(k){ return '<label class="lg-seg'+(f.method===k?' on':'')+'"><input type="radio" name="lg-method" value="'+k+'"'+(f.method===k?' checked':'')+'>'+esc(methodLabel(o,k)+(k==='other'?' (직접 입력)':''))+'</label>'; }).join('');
     var items=Object.keys(o.items).map(function(k){ return '<option value="'+k+'"'+(f.item===k?' selected':'')+'>'+esc(o.items[k])+'</option>'; }).join('');
     var proofs='<option value="">확인 전</option>'+Object.keys(o.proofs).map(function(k){ return '<option value="'+k+'"'+(f.proof===k?' selected':'')+'>'+esc(o.proofs[k])+'</option>'; }).join('');
     var bal=reservationBalance();
     return '<section class="lg-sec lg-form'+(isEdit?' is-edit':'')+'" id="lg-f" aria-labelledby="lg-f-title"><h3 id="lg-f-title">'+(isEdit?'기록 고치기':'수납·환불 기록하기')+'</h3>'
-      +'<p class="small lg-src">'+(shared?'이미 받은 입금 또는 완료한 환불을 기록하세요. 예약현황과 매출에도 함께 반영됩니다. 페이앱 입금·환불은 자동으로 표시됩니다.':'보증금·추가 청구·할인은 이 장부에서 관리합니다. 예약현황의 이용료 수납·환불이나 매출에는 반영되지 않습니다.')+'</p>'
+      +'<p class="small lg-src">'+(shared?'이미 받은 입금 또는 완료한 환불을 기록하세요. 예약현황과 매출에도 함께 반영됩니다. 페이앱은 자동 수납 내역에 없는 거래만 수기로 기록하세요.':'보증금·추가 청구·할인은 이 장부에서 관리합니다. 예약현황의 이용료 수납·환불이나 매출에는 반영되지 않습니다.')+'</p>'
       +'<div class="lg-segs" role="radiogroup" aria-label="종류">'+kinds+'</div>'
       +'<div class="lg-grid"><label>'+(f.kind==='refund'?'환불일자':money?'수납일자':'청구일')+'<input class="input" type="date" data-f="paid_on" max="'+esc(cur.today)+'" value="'+esc(f.paid_on||'')+'">'+(editingShared&&edit.date_estimated?'<small class="muted">기존 처리일 미기록 · 비워 두면 기록일 기준으로 표시</small>':'')+'</label>'
       +'<label>금액 (원)<span class="lg-amt"><input class="input" inputmode="numeric" autocomplete="off" data-f="amount" value="'+esc(f.amount===''?'':Number(f.amount).toLocaleString('ko-KR'))+'" placeholder="0">'
@@ -384,7 +384,7 @@
   });
   D.addEventListener('change',function(e){
     var t=e.target;
-    if(t.name==='lg-kind'){ readForm(); var k=t.value; form.kind=k; if(k.indexOf('deposit')===0) form.item='deposit'; else if(form.item==='deposit') form.item=k==='charge'?'extra':'rental'; if(!MONEY.includes(k)||(isSharedKind(k)&&form.method==='payapp')) form.method=''; render(); focusForm(); }
+    if(t.name==='lg-kind'){ readForm(); var k=t.value; form.kind=k; if(k.indexOf('deposit')===0) form.item='deposit'; else if(form.item==='deposit') form.item=k==='charge'?'extra':'rental'; if(!MONEY.includes(k)) form.method=''; render(); focusForm(); }
     else if(t.name==='lg-method'){ form.method=t.value; D.querySelectorAll('.lg-methods .lg-seg').forEach(function(l){ l.classList.toggle('on',l.querySelector('input').checked); }); var on=D.querySelector('#lg-f [data-f=method_note]'); if(on){ on.hidden=t.value!=='other'; if(!on.hidden) on.focus(); } }
   });
   D.addEventListener('cancel',function(e){if(saving)e.preventDefault();});

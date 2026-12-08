@@ -98,6 +98,7 @@ export function ledgerMovementCtes({scope='',receiptOnly=false,includeVoid=false
               ELSE 'bank_unspecified' END
           WHEN payment_note='현금' OR payment_note LIKE '현금 · %' THEN 'cash'
           WHEN payment_note='현장 카드' OR payment_note LIKE '현장 카드 · %' THEN 'pos'
+          WHEN payment_note='페이앱' OR payment_note LIKE '페이앱 · %' THEN 'payapp'
           WHEN payment_note='기타' OR payment_note LIKE '기타 · %' THEN 'other'
           ELSE '' END AS ledger_method
     FROM ledger_note
@@ -109,11 +110,11 @@ export function manualLedgerMethod({method,account}) {
     const channel=S.manualPaymentAccounts[account]?.channel;
     return channel==='bank_corporate'?'bank_corp':channel==='bank_personal'?'bank_personal':'bank_unspecified';
   }
-  return ({'현금':'cash','현장 카드':'pos','기타':'other'})[method]||'';
+  return ({'현금':'cash','현장 카드':'pos','페이앱':'payapp','기타':'other'})[method]||'';
 }
 export function ledgerSettlementNote(value, previousNote='') {
   const previous=S.manualPaymentParts(previousNote);
-  const method=({bank_corp:'계좌이체',bank_personal:'계좌이체',bank_unspecified:'계좌이체',cash:'현금',pos:'현장 카드',other:'기타'})[value.method]||'';
+  const method=({bank_corp:'계좌이체',bank_personal:'계좌이체',bank_unspecified:'계좌이체',cash:'현금',pos:'현장 카드',payapp:'페이앱',other:'기타'})[value.method]||'';
   const account=value.method===manualLedgerMethod(previous)?previous.account:({bank_corp:'bank_corporate',bank_personal:'bank_personal'})[value.method];
   return S.manualPaymentNote(value.paid_on,method,value.memo,account);
 }

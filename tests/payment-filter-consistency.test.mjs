@@ -6,6 +6,7 @@ test('실제 수납으로 추론한 상태도 예약 목록과 일자별 목록�
 test('대관만·식음료만·일부·범위 미확인은 미입금 확인 필터에 포함하고 전체 완료·취소는 제외한다',async()=>{
  const {readFileSync}=await import('node:fs'),vm=await import('node:vm');const source=readFileSync(new URL('../assets/js/pages/admin.js',import.meta.url),'utf8'),start=source.indexOf('  function reservationPaymentMatch('),end=source.indexOf('  function ',start+12),ctx=vm.createContext({reservationFilterMatch:it=>it.status!=='cancelled'});vm.runInContext(source.slice(start,end),ctx);
  for(const status of ['unpaid','reservation_paid','venue_paid','food_paid','partial_paid','needs_review']){assert(ctx.reservationPaymentMatch({payment_status:status,status:'confirmed'},'outstanding'));assert(ctx.reservationPaymentMatch({payment_status:status,status:'confirmed'},status));assert(!ctx.reservationPaymentMatch({payment_status:status,status:'cancelled'},'outstanding'));}
+ assert(!ctx.reservationPaymentMatch({space_id:'food-only',payment_status:'food_paid',status:'confirmed'},'outstanding'));
  assert(!ctx.reservationPaymentMatch({payment_status:'fully_paid',status:'confirmed'},'outstanding'));
 });
 test('두 전체 완료 상태만 미입금 확인에서 제외하고 각각의 필터로 구분한다',async()=>{

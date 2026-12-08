@@ -19,6 +19,18 @@ export function inquiryAmountSql(i = 'i') {
     ${quote(`${i}.ref`)}, ${total(i)}) END`;
 }
 
+export function foodQuoteTotalSql(i = 'i') {
+  return `(SELECT q.total FROM food_quote_links l JOIN quotes q ON q.quote_no=l.quote_no
+    WHERE l.inquiry_ref=${i}.ref AND NOT EXISTS (SELECT 1 FROM quote_deletions d WHERE d.quote_no=q.quote_no)
+    ORDER BY q.id DESC LIMIT 1)`;
+}
+
+export function inquiryReceiptAmountSql(i = 'i') {
+  return `CASE WHEN ${i}.space_id='food-only' AND NOT ${amountOverrideSql(i)}
+    THEN COALESCE(${inquiryAmountSql(i)},${foodQuoteTotalSql(i)})
+    ELSE ${inquiryAmountSql(i)} END`;
+}
+
 export function bookingAmountSql(b = 'b') {
   return `(SELECT CASE WHEN ${amountOverrideSql('i')} THEN ${total('i')} ELSE COALESCE(
     ${b}.amount, ${quote(`${b}.inquiry_ref`)}, ${total('i')}) END

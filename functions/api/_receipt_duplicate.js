@@ -1,5 +1,5 @@
 import {json,kstToday} from './_lib.js';
-import {ledgerMovementCtes,validLedgerDay} from './_ledger_movements.js';
+import {ledgerMovementCtes,manualLedgerMethod,validLedgerDay} from './_ledger_movements.js';
 import S from '../../assets/js/settlement.js';
 
 const REVIEW_CODE='RECEIPT_DUPLICATE_REVIEW';
@@ -114,7 +114,7 @@ export async function checkReceiptDuplicate(env,{
 }){
   const fields=S.manualPaymentParts(note), dateEstimated=!validLedgerDay(fields.date);
   const date=dateEstimated?kstToday():fields.date;
-  const method=({'계좌이체':'bank_unspecified','현금':'cash','현장 카드':'pos','기타':'other'})[fields.method]||'';
+  const method=manualLedgerMethod(fields);
   refNo=referenceKey(refNo);
   totalAmount=Number.isSafeInteger(totalAmount)&&totalAmount>amount?totalAmount:amount;
   const {results}=await env.DB.prepare(lookupSql())

@@ -22,10 +22,10 @@ test('식음료 월간 칸에서 결제 상태를 줄여 표시하고 전체 문
  assert.match(grid,/aria-label="예약 고객 결제 상태·입금 기록: 예약금 입금 완료"/);
  assert.match(grid,/title="예약금 입금 완료"/);
  assert.match(grid,/data-food-payment="FOOD-ONE"/);
- assert.match(grid,/<option value="balance">잔금 입금 완료<\/option>/);
+ assert.match(grid,/<option value="balance">전체 입금 완료<\/option>/);
  assert.match(grid,/<option value="refund">환불 기록<\/option>/);
  assert.match(list,/<option value="">예약금 입금 완료<\/option>/);
- assert.match(c.paymentBadge({...item,payment_status:'food_paid'},true),/<option value="">잔금 완료<\/option>/);
+ assert.match(c.paymentBadge({...item,payment_status:'food_paid'},true),/<option value="">전체 입금 완료<\/option>/);
 });
 
 test('빠른 입력에서 두 입금일의 이번 입금액을 각각 저장하고 장부·잔금을 자동 합산한다',async t=>{
