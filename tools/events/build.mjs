@@ -56,7 +56,7 @@ function validate() {
     if (!VENUES[e.venue]) throw new Error(e.slug + ': 호점 값 ' + e.venue);
     if (!TYPES[e.type]) throw new Error(e.slug + ': 유형 값 ' + e.type);
     if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || !/^\d\d:\d\d$/.test(e.start) || (e.end && !/^\d\d:\d\d$/.test(e.end))) throw new Error(e.slug + ': 날짜·시간 형식');
-    if (!e.sources || !e.sources.length) throw new Error(e.slug + ': 확인한 출처가 하나는 있어야 합니다');
+    if (!e.sources || (!e.sources.length && !e.private)) throw new Error(e.slug + ': 확인한 출처가 하나는 있어야 합니다 (주최 측을 밝히지 않는 행사는 private: true)');
     for (const s of e.sources) if (!/^https:\/\//.test(s.url)) throw new Error(e.slug + ': 출처 주소 ' + s.url);
     if (e.cover) pic(e.cover);
     if (e.hero) pic(e.hero);
@@ -274,6 +274,10 @@ function renderHub(S) {
         </div>`; };
   const gallery = INSTAGRAM_GALLERY.map(({ title, source, image, photo, url }) => {
     const { src } = pic({ src: photo || `/assets/img/events/instagram/${image}.webp` });
+    if (!url) return `<li><div class="ev-instagram-card">
+        <span class="ev-instagram-photo"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>
+        <span class="ev-instagram-caption"><strong>${esc(title)}</strong><small>${esc(source)}</small></span>
+      </div></li>`;   // 주최 측을 밝히지 않는 행사는 바깥 링크 없이
     return `<li><a class="ev-instagram-card" href="${esc(url)}" target="_blank" rel="noopener noreferrer">
         <span class="ev-instagram-photo"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>
         <span class="ev-instagram-caption"><strong>${esc(title)}</strong><small>${esc(source)}</small><span class="ev-instagram-arrow" aria-hidden="true">↗</span></span>
@@ -396,7 +400,7 @@ function renderHub(S) {
       ${venueCard('g2', {
         src: `/assets/img/gundae2/m/${SP[VENUES.g2.space].cover}.webp`,
         alt: '메가스팟 건대 2호점 네이비 연회 세팅 시안', width: 1200, height: 900
-      }, '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 학과 행사처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
+      }, '창이 넓은 밝은 홀로, 팬미팅과 해커톤, 대학생 모임처럼 좌석이 많거나 구역을 나눠 쓰는 행사가 열립니다.')}
     </div>
   </div>
 </section>

@@ -32,7 +32,7 @@ test('행사 목록: 호점·유형·날짜·출처가 모두 있고 두 호점�
     assert.ok(VENUES[e.venue], e.slug + ' 호점'); assert.ok(TYPES[e.type], e.slug + ' 유형');
     assert.match(e.date, /^\d{4}-\d\d-\d\d$/); assert.match(e.start, /^\d\d:\d\d$/);
     assert.ok(e.title && e.host && e.summary.length >= 30 && e.timeText, e.slug + ' 기본 내용');
-    assert.ok(e.sources.length >= 1 && e.sources.every(s => /^https:\/\//.test(s.url) && s.kind && s.where), e.slug + ' 출처');
+    assert.ok((e.sources.length >= 1 || e.private) && e.sources.every(s => /^https:\/\//.test(s.url) && s.kind && s.where), e.slug + ' 출처');
   }
   for (const k of Object.keys(VENUES)) assert.ok(EVENTS.some(e => e.venue === k), k + ' 행사');
   for (const [, pair] of SAME_DAY) { const [a, b] = pair.map(s => EVENTS.find(e => e.slug === s)); assert.equal(a.date, b.date); assert.notEqual(a.venue, b.venue); }
@@ -51,7 +51,7 @@ test('이벤트 화면: 제목·주소·호점 고르기·카드·구조화 데�
   for (const e of EVENTS) {
     assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
     assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${e.date}T${e.start}:00+09:00"`), e.slug + ' 날짜 값');
-    assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
+    if (e.sources.length) assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
   }
   const g = lds(s)[0]['@graph'], page = g.find(x => x['@type'] === 'CollectionPage'), list = page.mainEntity.itemListElement.map(x => x.item);
   assert.equal(list.length, EVENTS.length);
@@ -135,4 +135,19 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
     assert.ok(rss.includes(`<link>https://megaspot.kr${p}</link>`), 'rss ' + p);
   }
   assert.match(llms, /## 메가스팟 이벤트/);
+});
+
+test('주최 측을 밝히지 않는 행사는 바깥 링크 없이 싣는다 (2026-12-08)', async () => {
+  const { INSTAGRAM_GALLERY } = await import('../tools/events/events.mjs');
+  const hidden = EVENTS.filter(e => e.private);
+  assert.ok(hidden.length >= 1);
+  const page = readFileSync(new URL('../events/index.html', import.meta.url), 'utf8');
+  for (const e of hidden) {
+    assert.equal(e.sources.length, 0, e.slug + ' 출처 링크 없음');
+    const card = page.split(`id="e-${e.slug}"`)[1].split('</article>')[0];
+    assert.doesNotMatch(card, /instagram\.com/, e.slug + ' 카드에 바깥 링크 없음');
+  }
+  const g = INSTAGRAM_GALLERY.find(x => x.image === 'campus-year-end');
+  assert.ok(g && !g.url, '사진 모음에서도 링크 없음');
+  assert.ok(existsSync(new URL('../assets/img/events/instagram/campus-year-end.webp', import.meta.url)));
 });
