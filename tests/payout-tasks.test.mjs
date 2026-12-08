@@ -95,6 +95,39 @@ test('supplier payment rounds the 50% split, applies partials, and never records
   assert.equal(corrected.history.at(-1).correction.reason, '중복 입력 정정');
 });
 
+test('a full reception transfer pre-fills only the unpaid amount and closes both stages with one record', async t => {
+  const f = fixture({ booking: true, date: kstToday(2) });
+  t.after(() => f.db.close());
+  food(f, 'reception', { total: 3630000 });
+  const initial = await plan(f, { amount: 3630000 });
+  assert.deepEqual(initial.record_stages.map(stage => [stage.phase, stage.remaining]), [
+    ['advance', 1815000], ['balance', 1815000], ['full', 3630000],
+  ]);
+  assert.equal(initial.record_stages.at(-1).label, '전체 금액');
+
+  const partlyPaid = (await f.api(receptionPath, 'POST', bill(payment('advance', 315000), initial))).item;
+  assert.equal(partlyPaid.record_stages.at(-1).remaining, 3315000);
+  const tooMuch = bill(payment('full', 3630000), partlyPaid);
+  assert.match((await f.api(receptionPath, 'POST', tooMuch, 400)).error, /초과 지급/);
+
+  const transfer = bill(payment('full', 3315000), partlyPaid);
+  const done = (await f.api(receptionPath, 'POST', transfer)).item;
+  assert.deepEqual(done.stages.map(stage => stage.remaining), [0, 0]);
+  assert.equal(done.remaining, 0);
+  assert.equal(done.paid, 3630000);
+  assert.equal(done.lane, 'completed');
+  assert.equal(done.history.length, 2);
+  assert.deepEqual(done.history.at(-1).allocation, { advance: 1500000, balance: 1815000 });
+  assert.equal((await f.api(receptionPath, 'POST', transfer)).duplicate, true);
+
+  const corrected = (await f.api(receptionPath, 'POST', bill({
+    action: 'void', payment: done.history.at(-1).id, operator: '운영팀', note: '이체 내역 정정',
+  }, done))).item;
+  assert.equal(corrected.paid, 315000);
+  assert.deepEqual(corrected.stages.map(stage => stage.remaining), [1500000, 1815000]);
+  assert.equal(corrected.record_stages.at(-1).remaining, 3315000);
+});
+
 test('revisions protect real payouts while preserving history on reschedule, cancellation or removal', async () => {
   const f = fixture({ booking: true, date: kstToday() });
   food(f, 'reception', { people: 30, total: 1000000 });

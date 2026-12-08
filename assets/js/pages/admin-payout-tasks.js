@@ -197,7 +197,7 @@
   }
 
   function transfer(item, today) {
-    const active = item.stages.filter(stage => stage.remaining > 0);
+    const active = item.record_stages || item.stages.filter(stage => stage.remaining > 0);
     if (!item.can_record || !active.length) return '';
     return `<details class="payout-detail-section" open>
       <summary>실제 이체 기록</summary>
@@ -305,7 +305,8 @@
   function historyHtml(history) {
     if (!history.length) return '<p class="small muted">기록한 업체 이체 내역이 없습니다.</p>';
     return history.slice().reverse().map(payment => `<article class="payout-payment">
-      <strong>${esc(phaseNames[payment.phase])} ${money(payment.amount)}</strong> <span>${esc(day(payment.paid_on))} · ${esc(payment.operator)}</span>
+      <strong>${esc(payment.allocation ? '전체 금액' : phaseNames[payment.phase])} ${money(payment.amount)}</strong> <span>${esc(day(payment.paid_on))} · ${esc(payment.operator)}</span>
+      ${payment.allocation ? `<p class="small muted">예약금 ${money(payment.allocation.advance)} · 잔금 ${money(payment.allocation.balance)}</p>` : ''}
       ${payment.note ? `<p>${esc(payment.note)}</p>` : ''}
       ${payment.correction ? `<p class="small"><b>기록 정정</b> · ${esc(payment.correction.reason)} · ${esc(payment.correction.operator)}</p>`
         : `<details><summary>잘못 입력한 기록 정정</summary><form class="rf-fields" data-payout-action="void" data-payment="${payment.id}">
@@ -414,8 +415,12 @@
     }
     const payout = event.target.closest('[data-payout-action="record"]');
     if (!payout) return;
-    if (event.target.name === 'phase') payout.elements.amount.value = payout.elements.phase.selectedOptions[0].dataset.remaining;
-    payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= Number(payout.elements.phase.selectedOptions[0].dataset.remaining);
+    const remaining = Number(payout.elements.phase.selectedOptions[0].dataset.remaining);
+    if (event.target.name === 'phase') {
+      payout.elements.amount.value = remaining;
+      payout.elements.confirm_excess.checked = false;
+    }
+    payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= remaining;
   });
   modal.addEventListener('change', event => {
     if (!event.target.matches('[data-payout-draft-phase]') || !record) return;
