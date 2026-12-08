@@ -30,7 +30,12 @@ async function context(env, code) {
     return [sha256(JSON.stringify([scheduleRevision, row.headcount, event.quote_no, item])).then(revision => ({kind, item, revision}))];
   }));
   const headcountRevision = await sha256(JSON.stringify([row.reconfirmation, row.headcount, services.map(({kind,item}) => [kind,item.people ?? item.cups ?? null])]));
-  const menuRevision = await sha256(JSON.stringify([row.reconfirmation, services.map(({kind,item}) => [kind, menuFields[kind].map(key => item[key] ?? null)])]));
+  const menuSelections = services.map(({kind,item}) => {
+    const values = menuFields[kind].map(key => item[key] ?? null);
+    if (kind === 'catering' && item.ice) values.push(item.ice);
+    return [kind, values];
+  });
+  const menuRevision = await sha256(JSON.stringify([row.reconfirmation, menuSelections]));
   const bookingRevision = await sha256(JSON.stringify([scheduleRevision, headcountRevision, menuRevision, services.map(({revision}) => revision)]));
   return {
     row, event, saved, services, scheduleRevision, headcountRevision, menuRevision, bookingRevision,
@@ -122,7 +127,8 @@ function present(ctx) {
       const stale = Boolean(previous && previous.revision !== revision && previous.status !== 'not_ordered');
       return {
         kind, label:labels[kind],
-        item:str(item.courseName || item.course_name || item.menu_names?.join(', ') || item.title || labels[kind], 250),
+        item:str([item.courseName || item.course_name || item.menu_names?.join(', ') || item.title || labels[kind],
+          kind === 'catering' ? item.ice_name : ''].filter(Boolean).join(' · '), 250),
         people:item.people ?? null, cups:item.cups ?? null, format:str(item.formatName, 100),
         status:previous?.status || 'not_ordered', needs_review:stale,
       };

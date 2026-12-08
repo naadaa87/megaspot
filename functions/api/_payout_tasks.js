@@ -77,7 +77,9 @@ function sourceToken(source, row) {
   // Note-only and unrelated inquiry edits should not invalidate an agreed supplier amount.
   const terms = ['course','format','people','bill_people','unit_price','fee','total','bbq','beer','soju','cups','price',
     'bartender_fee','meal_time','provider','menu_ids','budget_per_person','menuNames','menus','nonalcohol'];
-  return sha256(JSON.stringify([source.kind, source.event_date, source.space, source.source_status, ...terms.map(key => d[key])]));
+  const values = terms.map(key => d[key]);
+  if (source.kind === 'catering' && d.ice) values.push(d.ice);
+  return sha256(JSON.stringify([source.kind, source.event_date, source.space, source.source_status, ...values]));
 }
 
 function paymentHistory(events) {

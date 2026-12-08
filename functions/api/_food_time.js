@@ -18,7 +18,7 @@ export function preserveTimeOnlyPrice(kind, value, previous) {
   if (!previous || !value || previous.removed || value.meal_time === undefined ||
       (previous.meal_time || '') === value.meal_time) return value;
   const fields = {
-    catering:['course','people','bbq','beer','soju','fee'],
+    catering:['course','people','bbq','beer','soju','ice','fee'],
     reception:['course','people','format','unit_price','menu_ids','request_note','budget_per_person'],
     cocktail:['cups','menus','nonalcohol'],
   };

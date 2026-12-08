@@ -161,7 +161,7 @@ const feeAmount = value => { const amount = savedAmount(value); return amount !=
 // These are the public calculation fields used by the inquiry estimate. Keep
 // quotes, contact details, notes and supplier costs out of the contract import.
 const FOOD_DETAIL_FIELDS = {
-  catering:['course','course_name','people','bill_people','tier_people','bbq','bbq_name','beer','soju','fee','supply','vat','total','lines','meal_time'],
+  catering:['course','course_name','people','bill_people','tier_people','bbq','bbq_name','beer','soju','ice','ice_name','fee','supply','vat','total','lines','meal_time'],
   reception:['courseName','people','formatName','food','fee','feeName','unitPrice','unit_price','supply','vat','total','vat_excluded','meal_time'],
   cocktail:['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','unit','meal_time']
 };

@@ -26,6 +26,7 @@ export async function payoutPrices(env, kinds) {
 function buffetSupply(saved, prices) {
   const course = CATERING.courses.find(row => row.id === saved.course);
   if ((saved.course && !course) || (saved.bbq && !CATERING.bbq.rows.some(row => row.id === saved.bbq))
+      || (saved.ice && !CATERING.ice.rows.some(row => row.id === saved.ice))
       || !money(saved.fee)) return null;
   const quantity = [saved.beer ?? 0, saved.soju ?? 0];
   if (!quantity.every(money) || quantity[0] > 20 || quantity[1] > 999) return null;
@@ -44,6 +45,7 @@ function buffetSupply(saved, prices) {
       key = 'course.' + course.id + (tier ? '.' + tier.people : '');
       count = tier ? billed / tier.people : billed;
     } else if (key === 'bbq') key = 'bbq.' + quote.bbq;
+    else if (key === 'ice') key = 'ice.' + quote.ice;
     else if (key === 'beer' || key === 'soju') count = quote[key];
     const supply = prices.get(key);
     if (!money(supply)) return null;

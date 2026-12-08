@@ -462,6 +462,11 @@ window.MEGASPOT_CATERING = {
   beer: { name: '생맥주', unit: '1통 20,000cc', kegCc: 20000, cupCc: 500, cups: 40, price: 120000,
     note: '냉동차로 옮겨 4~6℃를 유지합니다. 설치·서빙, 500cc 잔(인원수만큼), 냉각기, CO₂가 함께 나오고 설치비는 받지 않습니다.' },
   soju: { name: '소주', unit: '1병', price: 2000 },
+  ice: { rows: [
+    { id: 'kg5', kg: 5, name: '식용 얼음 5kg + 바스켓', price: 25000 },
+    { id: 'kg10', kg: 10, name: '식용 얼음 10kg + 바스켓', price: 40000 },
+    { id: 'kg20', kg: 20, name: '식용 얼음 20kg + 바스켓', price: 60000 }
+  ] },
   // 코스에 공통으로 들어가는 것
   perks: [
     { k: '세팅·수거', d: '뷔페 테이블 세팅과 행사 후 수거까지 진행합니다.' },

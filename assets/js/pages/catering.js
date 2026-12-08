@@ -3,11 +3,11 @@
   var M = window.MEGASPOT, C = window.MEGASPOT_CATERING_CALC; if (!M || !C) return;
   var D = C.data, esc = M.esc, won = C.won, foodTime=window.MEGASPOT_FOOD_TIME;
   var box = document.getElementById('cat-calc'), places=window.MEGASPOT_EVENT_LOCATION, locationFields;
-  var st = { people: 60, course: 'classic', bbq: '', beer: 0, soju: 0 };
+  var st = { people: 60, course: 'classic', bbq: '', beer: 0, soju: 0, ice: '' };
   var p0 = places.load('catering')?.selection; if(!p0)try { p0 = JSON.parse(sessionStorage.getItem('ms_catering') || 'null'); } catch (e) {}   // 이 탭에서 전에 고른 구성이 있으면 이어서 보여 줍니다
-  var hasPreset = p0 && (p0.course || p0.bbq || p0.beer || p0.soju);
+  var hasPreset = p0 && (p0.course || p0.bbq || p0.beer || p0.soju || p0.ice);
   var isExample = !hasPreset, exampleLabel = '클래식 60인 예시';
-  if (hasPreset) { st.course = p0.course || ''; st.people = p0.people || st.people; st.bbq = p0.bbq || ''; st.beer = p0.beer || 0; st.soju = C.sojuCount(p0.soju); st.meal_time=p0.meal_time||''; }
+  if (hasPreset) { st.course = p0.course || ''; st.people = p0.people || st.people; st.bbq = p0.bbq || ''; st.beer = p0.beer || 0; st.soju = C.sojuCount(p0.soju); st.ice = p0.ice || ''; st.meal_time=p0.meal_time||''; }
   var QUICK = [20, 30, 40, 60, 80, 100, 150, 200, 250, 300, 350];
 
   function courseCard(c){
@@ -23,11 +23,12 @@
       + '<div class="cc-people"><input class="input" type="number" inputmode="numeric" min="1" max="350" name="cc_people" value="' + st.people + '" aria-label="식사 인원"><span>명</span></div>'
       + '<div class="pick cc-quick">' + QUICK.map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div>'
       + '<div class="cc-step"><div class="cc-step-h"><span>2</span>코스</div><div class="cc-opts">' + C.courses(st.course).map(courseCard).join('')
-      + '<label class="cc-opt none"><input type="radio" name="cc_course" value=""' + (!st.course ? ' checked' : '') + '><span class="cc-opt-name"><b>뷔페 없이</b><small>바베큐·생맥주·소주만 주문</small></span><span class="cc-opt-price"></span></label></div></div>'
-      + '<div class="cc-step"><div class="cc-step-h"><span>3</span>바베큐 · 생맥주 · 소주 <small class="muted">(선택)</small></div>'
+      + '<label class="cc-opt none"><input type="radio" name="cc_course" value=""' + (!st.course ? ' checked' : '') + '><span class="cc-opt-name"><b>뷔페 없이</b><small>추가 옵션만 주문</small></span><span class="cc-opt-price"></span></label></div></div>'
+      + '<div class="cc-step"><div class="cc-step-h"><span>3</span>추가 옵션 <small class="muted">(선택)</small></div>'
       + '<div class="field-row"><div class="f"><label for="cc-bbq">' + esc(D.bbq.name) + '</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
       + '<div class="f"><label for="cc-beer">생맥주 (' + D.beer.cupCc + 'cc 잔 기준)</label><select class="select" id="cc-beer" name="cc_beer">' + C.beerOptions(st.beer) + '</select></div>'
-      + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div></div></div>'
+      + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div>'
+      + '<div class="f"><label for="cc-ice">식용 얼음 + 바스켓 (부가세 별도)</label><select class="select" id="cc-ice" name="cc_ice">' + C.iceOptions(st.ice) + '</select></div></div></div>'
       + '<div class="cc-step"><div class="field-row">'+places.fields('cc',places.load('catering')?.place)
       + '<div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time" required>'+foodTime.options(foodTime.valid(st.meal_time)?st.meal_time:'','시작 시간 선택')+'</select></div></div></div>'
       + '</form>'
@@ -40,7 +41,7 @@
     var f = box.querySelector('.cc-form');
     st.people = Math.max(0, Math.min(999, parseInt(f.cc_people.value, 10) || 0));
     var r = f.querySelector('[name=cc_course]:checked'); st.course = r ? r.value : '';
-    st.bbq = f.cc_bbq.value; st.beer = +f.cc_beer.value || 0; st.soju = C.sojuCount(f.cc_soju.value); st.meal_time=f.cc_meal_time?.value||'';
+    st.bbq = f.cc_bbq.value; st.beer = +f.cc_beer.value || 0; st.soju = C.sojuCount(f.cc_soju.value); st.ice = f.cc_ice.value; st.meal_time=f.cc_meal_time?.value||'';
   }
   function text(r){
     var L = ['[메가스팟 출장뷔페 문의]'];
@@ -49,6 +50,7 @@
     if (r.bbq) L.push('· 바베큐: ' + r.bbq.size + ' (' + r.bbq.people + ')');
     if (r.beer) L.push('· 생맥주: ' + r.beer + '통');
     if (r.soju) L.push('· 소주: ' + r.soju + '병 (1병 ' + won(D.soju.price) + ' · 부가세 별도)');
+    if (r.ice) L.push('· ' + r.ice.name + ' (' + won(r.ice.price) + ' · 부가세 별도)');
     L.push(r.requiresConsultation ? '· 금액: 상담 후 견적 · ' + r.warn[0] : '· 예상 금액: ' + won(r.total) + ' (공급가 ' + won(r.supply) + ' + 부가세 ' + won(r.vat) + ', ' + D.delivery.label + ' 포함)');
     L.push('· 행사 장소: '+places.label(locationFields.read()),'· 행사 날짜: ');
     if(st.meal_time)L.push('· '+foodTime.label('catering')+': '+st.meal_time);
@@ -59,10 +61,10 @@
     box.querySelectorAll('.cc-quick button').forEach(function(b){ b.classList.toggle('on', +b.dataset.n === st.people); });
     box.querySelectorAll('.cc-opt').forEach(function(l){ l.classList.toggle('on', l.querySelector('input').checked); });
     var r = C.quote(st), out = box.querySelector('[data-out=result]');
-    if (r.empty){ out.innerHTML = '<div class="eyebrow">Estimate</div><p class="mt-2 muted">코스나 바베큐·생맥주·소주를 고르면 예상 금액이 나옵니다.</p>'; return; }
+    if (r.empty){ out.innerHTML = '<div class="eyebrow">Estimate</div><p class="mt-2 muted">코스나 추가 옵션을 고르면 예상 금액이 나옵니다.</p>'; return; }
     if (r.requiresConsultation) {
       out.innerHTML = '<div class="eyebrow">Estimate</div><div class="cc-total"><span>선택한 구성<small>인원에 맞는 코스 확인 필요</small></span><b>상담 후 견적</b></div><p class="mt-2" role="status">' + esc(r.warn[0]) + '</p>'
-        + '<p class="small muted mt-2">제공 가능한 코스를 정하기 전에는 뷔페·바베큐·생맥주·소주 금액을 합계에 넣지 않습니다.</p><button type="button" class="btn btn-light mt-3" data-pick="basic">베이직 코스로 다시 계산</button>'
+        + '<p class="small muted mt-2">제공 가능한 코스를 정하기 전에는 뷔페·추가 옵션 금액을 합계에 넣지 않습니다.</p><button type="button" class="btn btn-light mt-3" data-pick="basic">베이직 코스로 다시 계산</button>'
         + '<a class="btn btn-primary cc-go" href="/inquiry/?service=catering" data-act="go">이 인원으로 코스 상담하기 →</a>';
       return;
     }
@@ -88,7 +90,7 @@
     box.addEventListener('change', function(e){
       var name=e.target.name;
       if(name==='cc_soju'){e.target.value=st.soju;return;}
-      if(['cc_course','cc_bbq','cc_beer'].includes(name))paintSelection();
+      if(['cc_course','cc_bbq','cc_beer','cc_ice'].includes(name))paintSelection();
     });
     box.addEventListener('click', function(e){
       var q = e.target.closest('.cc-quick button'); if (q){ box.querySelector('[name=cc_people]').value = q.dataset.n; paintSelection(); return; }

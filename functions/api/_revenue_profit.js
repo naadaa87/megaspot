@@ -26,7 +26,7 @@ export function profitPolicy(config) {
     cocktailRevision:config?.revision||0,cocktailTable:cocktailPricing(config).map(({cups,sale_price,vendor_supply,bartender_fee,margin})=>({cups,sale_price,vendor_supply,bartender_fee,margin}))};
 }
 
-const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','beer','soju'];
+const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','beer','soju','ice'];
 const safeSql=expr=>`CASE WHEN json_valid(${expr}) THEN ${expr} ELSE '{}' END`;
 const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')})`;
 const serviceSql=(expr,kind)=>`CASE WHEN json_type(${expr},'$.${kind}')='object' THEN ${fieldsSql(`json_extract(${expr},'$.${kind}')`,serviceFields)} END`;
@@ -91,6 +91,7 @@ function serviceLine(kind,sale,snapshot,policy) {
     if(!line.quantity)line.reasons.push(issue('billed_people_unknown','출장뷔페의 저장된 계산 인원을 확인해야 합니다.'));
     if(fee==null||tax&&fee>tax.supply)line.reasons.push(issue('buffet_setup_unknown','저장된 출장·세팅비를 확인해야 합니다.'));
     if(snapshot?.bbq||Number(snapshot?.beer)>0||Number(snapshot?.soju)>0)line.reasons.push(issue('buffet_options_cost_unknown','바베큐·주류의 별도 원가 기준을 확인해야 합니다.'));
+    if(snapshot?.ice)line.reasons.push(issue('buffet_ice_cost_unknown','식용 얼음과 바스켓의 별도 원가 기준을 확인해야 합니다.'));
     if(tax&&line.quantity&&fee!=null)costEx=tax.supply-line.quantity*10000-Math.min(fee,100000);
   }else if(kind==='reception') {
     line.quantity=money(snapshot?.people);

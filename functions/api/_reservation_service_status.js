@@ -15,7 +15,7 @@ function ready(kind,value){
  if(!value||value.removed)return false;
  if(kind==='reception')return Number(value.people)>0&&!!value.format&&value.total!=null&&Number(value.total)>0;
  if(kind==='cocktail')return [100,200,300,400].includes(Number(value.cups))&&F.amount(kind,{...value,status:'pending'})>0;
- return F.amount(kind,{...value,status:'pending'})>0&&!!(value.course||value.bbq||value.beer||value.soju);
+ return F.amount(kind,{...value,status:'pending'})>0&&!!(value.course||value.bbq||value.beer||value.soju||value.ice);
 }
 function serviceChanged(){
  return err('다른 화면에서 식음료 구성이 변경됐습니다. 최신 내용을 확인한 뒤 다시 변경해 주세요.',409,'SERVICE_CHANGED');
