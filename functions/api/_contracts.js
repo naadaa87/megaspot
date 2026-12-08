@@ -16,7 +16,7 @@ import Overview from '../../assets/js/inquiry-overview.js';
 
 export const CONTRACT_SETTINGS = 'rental_contract';
 const SEAL_KEY = 'rental_contract:seal';
-export const STATUS = { ready: '확인 대기', signed: '계약 완료', void: '취소' };
+export const STATUS = { draft: '초안', ready: '확인 대기', signed: '계약 완료', void: '취소' };
 const ID_RE = /^RC-\d{4}-[A-Z2-9]{4}$/;
 export const validId = id => ID_RE.test(String(id || ''));
 
@@ -63,8 +63,9 @@ export async function sealImages(env) {
 }
 // 계약서 한 장에 찍을 도장: 서명을 마쳤으면 그때 남긴 도장, 아니면 계약자 회사의 지금 도장
 export async function contractSeal(env, row) {
-  if (row.status === 'signed' && isPng(row.operator_seal)) return row.operator_seal;
-  return sealImage(env, CD.operatorKey(parse(row.data).operator));
+  const data = parse(row.data);
+  if (row.status === 'signed' && (isPng(row.operator_seal) || (CD.isService(data) && row.operator_seal === ''))) return row.operator_seal;
+  return sealImage(env, CD.operatorKey(data.operator));
 }
 export async function saveSeal(env, img, company) {
   const key = company ? companyKey(company) : '';
@@ -354,17 +355,20 @@ export function prefillFrom({ booking: b, inquiry: q, settings, quote, buffet, s
 
 // ---------- 화면에 보내는 값 ----------
 export function publicContract(row, opts = {}) {
-  const data = parse(row.data), renter = row.renter ? parse(row.renter) : data.renter || {};
+  const { source, ...data } = parse(row.data), renter = row.renter ? parse(row.renter) : data.renter || {};
   return { id: row.id, status: row.status, status_label: STATUS[row.status] || row.status, terms_version: row.terms_version || CD.TERMS_VERSION,
-    data: { ...data, id: row.id, renter }, totals: CD.totals(data.fee),
+    data: { ...data, id: row.id, renter }, totals: CD.isService(data) ? CD.serviceTotals(data) : CD.totals(data.fee),
     signed: row.status === 'signed' ? { at: kstTime(row.signed_at), signer: row.signer || '', hash: row.doc_hash || '' } : null,
     signature: row.status === 'signed' && !opts.noSignature ? row.signature || '' : '', viewed_at: row.viewed_at || null, sent_at: row.sent_at || null, created_at: row.created_at, updated_at: row.updated_at };
 }
 export function kstTime(ts) { const t = Date.parse(String(ts || '').replace(' ', 'T') + 'Z'); return Number.isFinite(t) ? new Date(t + 9 * 3600e3).toISOString().slice(0, 16).replace('T', ' ') : ''; }
 // 서명 시점의 계약 내용을 고정하는 확인값
-export async function docHash(row, renter, signer, signedAt, signature) {
-  const termsHash = await sha256(JSON.stringify([CD.TERMS_VERSION, CD.INTRO, CD.CLAUSES, CD.REFUND, CD.SIGN_TEXT]));
-  return sha256(JSON.stringify({ id: row.id, terms: termsHash, data: parse(row.data), renter, signer, signed_at: signedAt, signature: signature ? await sha256(signature) : 'typed' }));
+export async function docHash(row, renter, signer, signedAt, signature, seal) {
+  const data = parse(row.data);
+  const terms = CD.isService(data) ? [row.terms_version || CD.SERVICE_TERMS_VERSION] : [CD.TERMS_VERSION, CD.INTRO, CD.CLAUSES, CD.REFUND, CD.SIGN_TEXT];
+  const termsHash = await sha256(JSON.stringify(terms));
+  return sha256(JSON.stringify({ id: row.id, terms: termsHash, data, renter, signer, signed_at: signedAt, signature: signature ? await sha256(signature) : 'typed',
+    ...(CD.isService(data) ? { operator_seal: seal ? await sha256(seal) : 'none' } : {}) }));
 }
 
 // 보관 기간이 지난 계약서를 지웁니다 (서명 완료 5년 · 서명 전·취소 1년, 이용일 기준)
@@ -403,10 +407,10 @@ export function sampleContractVars() { return { 고객명: '운영자 시험', �
 // ---------- 이메일 (Resend) ----------
 export const emailReady = env => !!(env.RESEND_API_KEY && /@/.test(env.MAIL_FROM || ''));
 export function contractEmail(row, data, url) {
-  const c = data, r = c.renter || {}, who = r.rep || r.name || '대관자';
-  const subject = '[메가스팟] 공간대관 계약서 확인 안내 (' + row.id + ')';
-  const lines = [who + '님, 메가스팟 공간대관 계약서를 보내드립니다.', '', '예약 공간: ' + (CD.SPACES[c.space] || '메가스팟'), '이용 날짜: ' + (CD.dateText(c.date) || '협의'), '계약 번호: ' + row.id, '',
-    '아래 링크에서 내용과 대관자 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료하면 같은 화면에서 계약서 PDF와 이미지를 내려받을 수 있습니다.', url, '', '문의: 메가스팟 카카오톡 https://pf.kakao.com/_LnxbmX/chat · 010-2384-9580'];
+  const c = data, r = c.renter || {}, service = CD.isService(c), who = r.rep || r.name || (service ? '고객' : '대관자');
+  const title = CD.title(c), subject = '[메가스팟] ' + title + ' 확인 안내 (' + row.id + ')';
+  const lines = [who + '님, 메가스팟 ' + title + '를 보내드립니다.', '', (service ? '행사 장소: ' + c.location : '예약 공간: ' + (CD.SPACES[c.space] || '메가스팟')), '이용 날짜: ' + (CD.dateText(c.date) || '협의'), '계약 번호: ' + row.id, '',
+    '아래 링크에서 계약 내용과 ' + (service ? '고객' : '대관자') + ' 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료하면 같은 화면에서 계약서 PDF와 이미지를 내려받을 수 있습니다.', url, '', '문의: 메가스팟 카카오톡 https://pf.kakao.com/_LnxbmX/chat · 010-2384-9580'];
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const html = '<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:15px;line-height:1.7;color:#1E2225;max-width:560px">' +
     '<p style="font-weight:800;color:#1F53D5;letter-spacing:.1em;margin:0 0 12px">MEGASPOT</p>' + lines.slice(0, 7).map(l => l ? '<p style="margin:0">' + esc(l) + '</p>' : '<p style="margin:0">&nbsp;</p>').join('') +

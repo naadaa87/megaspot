@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { onRequest as api } from '../functions/api/contracts/[[path]].js';
 import { kstToday } from '../functions/api/_lib.js';
-import { CONTRACT_TEMPLATE, cleanContract, purgeContracts } from '../functions/api/_contracts.js';
+import { CONTRACT_TEMPLATE, cleanContract, linkKey, purgeContracts } from '../functions/api/_contracts.js';
 import { templateVars, renderTemplate } from '../functions/api/_custom_alimtalk.js';
 import CD from '../assets/js/kit/contract-doc.js';
 
@@ -353,7 +353,7 @@ test('화면 연결: 계약서 페이지·관리자 메뉴·개인정보처리�
   for (const s of ['contract-doc.js?v=', 'sign-pad.js?v=', 'contract-view.js?v=', 'invite-pdf.js?v=', 'contract-doc.css?v=', 'noindex']) assert.ok(page.includes(s), s);
   const admin = read('admin/index.html');
   for (const s of ['/assets/js/pages/admin-contracts.js?v=', '/assets/js/kit/contract-doc.js?v=', '/assets/css/admin-contracts.css?v=', '/assets/css/contract-doc.css?v=']) assert.ok(admin.includes(s), s);
-  assert.match(read('assets/js/pages/admin-navigation.js'), /\['contracts','대관 계약서'\]/);
+  assert.match(read('assets/js/pages/admin-navigation.js'), /\['contracts','계약서'\]/);
   assert.match(read('privacy/index.html'), /id="contract"/); assert.match(read('terms/index.html'), /제8조의4 \(공간대관 계약서와 전자 서명\)/);
   assert.match(read('robots.txt'), /Disallow: \/contract\//); assert.match(read('_headers'), /\/contract\/\*\n {2}X-Robots-Tag: noindex/);
 });
@@ -421,4 +421,143 @@ test('회사별 법인 도장과 서명 순간의 도장', async t => {
   // 계약서 그림: 도장은 '(인)' 위에 겹쳐 찍힘
   const h = CD.html({ operator: CD.OPERATOR }, { seal: PNG2 });
   assert.match(h, /cdoc-stamp cdoc-sealed"><span class="cdoc-in">\(인\)<\/span><img class="cdoc-seal"/);
+});
+
+const serviceSave = (f, body) => f.call('admin/service-save', { method: 'POST', admin: true, body });
+const serviceDetail = (f, id) => f.call('admin/detail?id=' + id, { admin: true });
+function serviceData(prefill, details = {}) {
+  return { ...prefill, event: prefill.event || '고객 행사', after: prefill.after || '행사 7일 전까지 수수료 없음', change: prefill.change || '일정 변경은 서면 합의',
+    renter: { name: '검증용 고객사', rep: '운영 테스트', phone: '010-2222-3333', email: 'customer@example.com', ...details.renter },
+    billing: 'separate', payment: '행사 5일 전까지 계좌이체', ...details };
+}
+function saveFoodQuote(f, { ref = 'Q-2612-TEST', inquiry = null, foodOnly = true, kinds = ['catering', 'reception', 'cocktail'] } = {}) {
+  const buffet = { course_name: '베이직', people: 30, meal_time: '19:00', supply: 1620000, vat: 162000, total: 1782000, fee: 100000, beer: 1, bbq: 'rotary', bbq_name: '돼지고기',
+    lines: [{ key: 'course', unitPrice: 40000, amount: 1200000 }, { key: 'bbq', amount: 200000 }, { key: 'beer', unitPrice: 120000, amount: 120000 }, { key: 'delivery', amount: 100000 }] };
+  const reception = { courseName: '핑거푸드', people: 30, food: 900000, fee: 100000, supply: 1000000, vat: 100000, total: 1100000, vat_excluded: true };
+  const cocktail = { cups: 100, price: 550000, bartender_fee: 100000, subtotal: 650000, vat: 65000, total: 715000, vat_excluded: true };
+  const extras = Object.entries({ catering: buffet, reception, cocktail }).filter(([kind]) => kinds.includes(kind)).map(([kind, value]) => ({ kind, [kind]: value, amount: value.total }));
+  const date = day(20), total = extras.reduce((sum, row) => sum + row.amount, 0);
+  const input = { foodOnly, location: '테스트 행사장', date, people: 30, foodStartTime: '17:00', foodEndTime: '01:00', start: 17, end: 21, space: 'megaspot-gundae-2',
+    cancellationTerms: { fee: 10000, cancellation: '계약 조건에 따른 환불', change: '최종 인원은 5일 전까지' } };
+  f.db.prepare('INSERT INTO quotes(quote_no,inquiry_ref,customer,event_date,total,data,created_at) VALUES(?,?,?,?,?,?,?)')
+    .run(ref, inquiry, '검증용 고객사', date, total + (foodOnly ? 0 : 900000), JSON.stringify({ input, extras }), '2026-12-01');
+  return { ref, date, total };
+}
+
+test('식음료 계약은 저장 견적의 세 종류와 세금을 불러오고 초안 발급·전자서명·변경 계약을 구분한다', async t => {
+  const f = fixture(t), quote = saveFoodQuote(f);
+  assert.equal((await f.call('admin/service-sources?type=food')).status, 401);
+  const list = await f.call('admin/service-sources?type=food&q=TEST', { admin: true });
+  assert.match(list.json.items[0].detail, /출장뷔페.*케이터링.*칵테일/);
+  const src = (await f.call('admin/service-prefill?type=food&ref=' + quote.ref, { admin: true })).json;
+  assert.equal(src.lockedPrice, true);
+  assert.deepEqual(CD.serviceTotals(src.data), { supply: 3270000, vat: 327000, total: quote.total, additional: quote.total });
+  assert.match(src.data.after, /10,000원/);
+  const data = serviceData(src.data, { service: { ...src.data.service, schedule: '15:00 세팅, 19:00 배식, 다음 날 01:00 철수', deadline: day(15), extra: '추가 인원은 1인 40,000원' } });
+  const auth = { operator_key: 'blank', source_ref: quote.ref };
+  assert.match((await serviceSave(f, { data, issue: true, source_ref: quote.ref })).json.error, /공급 사업자/);
+  const draft = await serviceSave(f, { data, ...auth });
+  assert.equal(draft.status, 200, JSON.stringify(draft.json));
+  const id = draft.json.id;
+  const saved = (await serviceDetail(f, id)).json;
+  assert.equal(saved.contract.status, 'draft');
+  assert.equal(saved.link, '');
+  assert.equal((await f.call('admin/sent', { method: 'POST', admin: true, body: { id } })).json.code, 'NOT_ISSUED');
+  assert.equal((await serviceSave(f, { data, ...auth })).json.code, 'DUPLICATE');
+  const draftKey = await linkKey(f.env, id, 1);
+  assert.equal((await f.call('view?id=' + id + '&k=' + draftKey)).json.code, 'NOT_ISSUED');
+  const tampered = { ...data, price: { items: [{ label: '변조된 금액', amount: 1 }], vat: 0 } };
+  assert.equal((await serviceSave(f, { id, data: tampered, ...auth, revision: saved.revision, issue: true })).status, 200);
+  assert.equal((await serviceSave(f, { id, data, ...auth, revision: saved.revision, issue: true })).json.code, 'CHANGED');
+  const issued = (await serviceDetail(f, id)).json, key = f.link(issued.link);
+  const view = (await f.call('view?' + new URLSearchParams(key))).json;
+  assert.equal(view.invite, null);
+  assert.equal(view.contract.data.source, undefined);
+  assert.equal(view.contract.totals.total, quote.total);
+  assert.equal(view.contract.data.operator.company, '주식회사 블랭크');
+  assert.equal(view.contract.terms_version, CD.SERVICE_TERMS_VERSION);
+  const paper = CD.html(view.contract.data);
+  for (const label of ['베이직', '40,000원', '생맥주', '통돌이 바비큐', '핑거푸드', '바텐더', '327,000원', '3,597,000원', '다음 날', '서비스 총액']) assert.ok(paper.includes(label), label);
+  assert.doesNotMatch(paper, /대관료|변조된 금액/);
+  assert.equal((await f.call('admin/send', { method:'POST', admin:true, body:{ id, channel:'kakao' } })).json.code, 'TEMPLATE_UNAVAILABLE');
+  assert.equal((await sign(f, key)).json.code, 'CHANGED');
+  const done = await sign(f, key, { revision: view.revision });
+  assert.equal(done.json.contract.status, 'signed');
+  assert.match(CD.html(done.json.contract.data, { signed_at: done.json.contract.signed.at }), /전자서명 기록/);
+  assert.equal((await serviceSave(f, { id, data, ...auth, revision: issued.revision })).json.code, 'LOCKED');
+  const amendment = await serviceSave(f, { amends: id, data: { ...data, price: { items: [{ label: '합의 후 수정된 항목', amount: 1000000 }], vat: 100000 } }, ...auth });
+  assert.equal(amendment.status, 200);
+  const newest = (await serviceDetail(f, amendment.json.id)).json;
+  assert.equal(newest.contract.data.amends, id);
+  assert.equal(newest.contract.totals.total, 1100000);
+  assert.equal((await serviceDetail(f, id)).json.contract.status, 'signed');
+  assert.equal((await serviceDetail(f, id)).json.successor, amendment.json.id);
+  assert.equal((await f.call('admin/list', { admin:true })).json.items.length, 0);
+  assert.equal((await f.call('admin/list?type=food', { admin:true })).json.items.length, 2);
+});
+
+test('대관 포함 식음료는 대응하는 기존 계약을 선택하면 추가 청구 0원으로 표시한다', async t => {
+  const f = fixture(t), inquiry = 'MS-2611-AAAA', quote = saveFoodQuote(f, { inquiry, foodOnly: false, kinds: ['reception'] });
+  const rental = await f.call('admin/save', { method:'POST', admin:true, body: {
+    operator_key: 'blank', inquiry_ref: inquiry, data: { renter: { name:'검증용 고객사', rep:'운영 테스트', phone:'010-2222-3333' },
+      space:'megaspot-gundae-2', date:quote.date, start:'17:00', end:'21:00', fee:{space:3000000} }
+  } });
+  assert.equal((await sign(f, f.link(rental.json.link))).status, 200);
+  const src = (await f.call('admin/service-prefill?type=food&ref=' + quote.ref, { admin:true })).json;
+  assert.equal(src.combined, true);
+  const base = serviceData(src.data, { service: { ...src.data.service, schedule:'행사 시작 한 시간 전 세팅', deadline:day(15), extra:'추가 주문 없음' }, billing:'included', payment:'' });
+  assert.equal((await serviceSave(f, { data:base, issue:true, source_ref:quote.ref, operator_key:'blank' })).status, 400);
+  const issued = await serviceSave(f, { data:{ ...base, parent:rental.json.id }, issue:true, source_ref:quote.ref, operator_key:'blank' });
+  assert.equal(issued.status, 200, JSON.stringify(issued.json));
+  const detail = (await serviceDetail(f, issued.json.id)).json;
+  assert.equal(detail.contract.totals.additional, 0);
+  assert.equal(detail.settlement, null);
+  assert.match(CD.html(detail.contract.data), /별도 청구 0원/);
+});
+
+test('MC 계약서는 배정 진행자와 고객 견적만 발급하고 요청 예산·출연료·내부 메모를 분리한다', async t => {
+  const f = fixture(t), ref = 'TR-2612-TEST', date = day(10);
+  f.db.prepare('INSERT INTO talents(slug,status,sort,data,private,created_at,updated_at) VALUES (?,?,?,?,?,?,?)')
+    .run('test-host', 'published', 1, '{"name":"확정 진행자"}', '{"phone":"010-9000-9000"}', '2026-12-01', '2026-12-01');
+  f.db.prepare('INSERT INTO talent_requests(ref,name,phone,email,event_date,data,admin,created_at) VALUES (?,?,?,?,?,?,?,?)')
+    .run(ref, '테스트 담당자', '010-5555-6666', 'client@example.com', date, JSON.stringify({ org:'테스트 회사', event_name:'시무식',
+      start_t:'17:00', end_t:'21:00', place:'other', place_detail:'외부 행사장', headcount:60, roles:['mc', 'recreation'], budget:'b200',
+      picks:[{name:'희망 진행자'}], message:'게임은 진행자가 준비' }),
+    JSON.stringify({ assigned:['test-host'], quote_amount:1540000, vat:'incl', talent_fee:837421, memo:'내부 정산 금액' }), '2026-12-01');
+  const src = (await f.call('admin/service-prefill?type=mc&ref=' + ref, { admin:true })).json;
+  assert.match(src.requested.message, /게임/);
+  assert.deepEqual(src.requested.names, ['희망 진행자']);
+  assert.equal(src.data.service.host, '확정 진행자');
+  const data = serviceData(src.data, { service:{ ...src.data.service, start:'17:20', end:'20:50', rehearsal:'16:30 도착', prep:'진행자가 게임 준비',
+    extra:'30분 초과 단위 별도 합의', replacement:'고객 확인 후 대체 진행자 배정' } });
+  assert.equal((await serviceSave(f, { data:{ ...data, service:{ ...data.service, host:'' } }, source_ref:ref, issue:true, operator_key:'blank' })).status, 400);
+  const issued = await serviceSave(f, { data, source_ref:ref, issue:true, operator_key:'blank' });
+  assert.equal(issued.status, 200);
+  const detail = (await serviceDetail(f, issued.json.id)).json, key = f.link(detail.link);
+  const view = (await f.call('view?' + new URLSearchParams(key))).json;
+  assert.equal(view.contract.totals.total, 1540000);
+  const paper = CD.html(view.contract.data);
+  assert.match(paper, /17:00 ~ 21:00/);
+  assert.match(paper, /17:20 ~ 20:50/);
+  assert.match(paper, /진행자가 게임 준비/);
+  assert.doesNotMatch(JSON.stringify(view) + paper, /837421|내부 정산|010-9000-9000|희망 진행자|b200|대관료/);
+  assert.equal((await sign(f, key, { revision:view.revision })).json.contract.status, 'signed');
+});
+
+test('같은 저장 견적의 식음료 단독 예약만 현재 수납과 잔금을 관리자에게 표시한다', async t => {
+  const f = fixture(t), quote = saveFoodQuote(f, { kinds: ['catering'] }), ref = 'MS-2612-FOOD', code = 'MS-2612-PAYM';
+  f.db.prepare('INSERT INTO inquiries (ref,space_id,status,name,phone,event_date,headcount,data,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(ref, 'food-only', '예약 확정', '검증 고객', '010-2222-3333', quote.date, 30, JSON.stringify({ food_event:{ quote_no:quote.ref }, total:quote.total }), '2026-12-01');
+  f.db.prepare('INSERT INTO food_quote_links(quote_no,inquiry_ref) VALUES (?,?)').run(quote.ref, ref);
+  f.booking(code, { ref, date:quote.date, amount:quote.total, space:'food-only' });
+  f.db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,created_at) VALUES (?,?,'receipt',?,?)").run(code, 'sample-receipt', 300000, '2026-12-01');
+  const src = (await f.call('admin/service-prefill?type=food&ref=' + quote.ref, { admin:true })).json;
+  const data = serviceData(src.data, { service:{ ...src.data.service, schedule:'19:00 제공', deadline:day(15), extra:'추가 인원 1인 40,000원' } });
+  const issued = await serviceSave(f, { data, source_ref:quote.ref, issue:true, operator_key:'blank' });
+  assert.equal(issued.status, 200, JSON.stringify(issued.json));
+  const detail = (await serviceDetail(f, issued.json.id)).json;
+  assert.deepEqual(detail.settlement, { booking:code, received:300000, balance:quote.total-300000 });
+  assert.equal((await f.call('view?' + new URLSearchParams(f.link(detail.link)))).json.settlement, undefined);
+  f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.food_event.quote_no',?) WHERE ref=?").run('Q-2612-NEWR', ref);
+  assert.equal((await serviceDetail(f, issued.json.id)).json.settlement, null);
 });

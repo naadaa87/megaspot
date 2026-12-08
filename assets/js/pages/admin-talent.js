@@ -144,6 +144,7 @@
     var cf=d.came_from||{}, info=function(k,v){ return v?'<div><dt>'+esc(k)+'</dt><dd>'+v+'</dd></div>':''; };
     box.innerHTML='<form class="adm-card tla-req" id="tla-req" novalidate>'
       +'<div class="tla-req-top"><div>'+pill(x.status,x.status_label)+' <b class="tla-ref">'+esc(x.ref)+'</b><span class="small muted"> · 접수 '+esc(String(x.created_at||'').slice(0,16))+' ('+esc(X.ago(x.created_at))+')</span></div><button type="button" class="btn btn-light btn-xs" data-close>닫기</button></div>'
+      +(x.status!=='cancelled'?'<div class="tla-tal-acts"><button type="button" class="btn btn-light btn-sm" data-service-contract="mc" data-source-ref="'+esc(x.ref)+'">MC 계약서 만들기</button></div>':'')
       +'<section><h3>고객</h3><dl class="tla-dl">'+info('이름',esc(x.name)+(x.member_id?' <em class="tla-tag">회원</em>':''))
         +info('휴대폰','<a href="tel:'+esc(digits(x.phone))+'">'+esc(x.phone)+'</a> · <a href="sms:'+esc(digits(x.phone))+'">문자</a>')+info('이메일',x.email?'<a href="mailto:'+esc(x.email)+'">'+esc(x.email)+'</a>':'')
         +info('회사·단체',esc(d.org||''))+info('예약·문의번호',esc(d.inquiry_ref||''))+info('들어온 곳',esc(d.channel==='web'?'홈페이지'+(cf.label?' · '+cf.label:''):'직접 등록'))+'</dl></section>'

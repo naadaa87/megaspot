@@ -21,16 +21,17 @@
   function phone(p) { p = String(p || '').replace(/\D/g, ''); return p.length === 11 ? p.slice(0, 3) + '-' + p.slice(3, 7) + '-' + p.slice(7) : p.length === 10 ? p.slice(0, 3) + '-' + p.slice(3, 6) + '-' + p.slice(6) : p; }
   function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
   function abs(u) { return /^https?:/.test(u) ? u : location.origin + u; }
-  var ST = { ready: 'st-pay', signed: 'st-ok', void: 'st-cancel' };
+  var ST = { draft: 'st-pay', ready: 'st-pay', signed: 'st-ok', void: 'st-cancel' };
   var SENT = { sending: '보내는 중', accepted: '접수', failed: '실패', unknown: '결과 확인 필요', skipped: '건너뜀' };
   var PURPOSE = {}; (window.MEGASPOT_PURPOSES || []).forEach(function (p) { PURPOSE[p.id] = p.label; });
 
   /* ---------- 화면 틀 ---------- */
   var sec = document.createElement('section'); sec.className = 'adm-view act-view'; sec.id = 'view-contracts'; sec.hidden = true;
-  sec.innerHTML = '<header class="adm-head"><div><h1>공간대관 계약서</h1><p class="small muted">예약·문의 정보를 불러와 계약서를 채우고 대관자에게 링크를 보냅니다. 대관자가 링크에서 정보를 확인하고 ‘확인’을 누르면 ‘계약 완료’로 바뀌며, 같은 링크에서 계약서 PDF·이미지와 모임 초대장을 내려받을 수 있습니다.</p></div>' +
-    '<div class="row act-head-act"><button class="btn btn-primary btn-sm" type="button" data-ca="new">새 계약서</button><button class="btn btn-light btn-sm" type="button" data-ca="settings">계약서 설정</button><button class="btn btn-light btn-sm" type="button" data-ca="reload">새로고침</button></div></header>' +
+  sec.innerHTML = '<header class="adm-head"><div><h1>계약서</h1><p class="small muted">대관·식음료·MC 계약서를 작성하고, 고객 서명과 PDF를 확인합니다.</p></div>' +
+    '<div class="row act-head-act"><button class="btn btn-primary btn-sm" type="button" data-ca="new">새 대관 계약서</button><button class="btn btn-light btn-sm" type="button" data-ca="settings">계약서 설정</button><button class="btn btn-light btn-sm" type="button" data-ca="reload">새로고침</button></div></header>' +
+    '<div class="act-types" id="act-types" role="group" aria-label="계약서 종류"><button type="button" data-type="" aria-pressed="true">공간대관</button><button type="button" data-type="food" aria-pressed="false">식음료</button><button type="button" data-type="mc" aria-pressed="false">행사 진행(MC)</button></div>' +
     '<div class="act-tiles" id="act-tiles"></div>' +
-    '<form class="adm-card act-filter" id="act-filter"><label>상태 <select class="input" name="status"><option value="">전체</option><option value="ready">확인 대기</option><option value="signed">계약 완료</option><option value="void">취소</option></select></label>' +
+    '<form class="adm-card act-filter" id="act-filter"><input type="hidden" name="type"><label>상태 <select class="input" name="status"><option value="">전체</option><option value="draft" hidden>초안</option><option value="ready">확인 대기</option><option value="signed">계약 완료</option><option value="void">취소</option></select></label>' +
     '<label class="grow">찾기 <input class="input" name="q" maxlength="40" placeholder="대관자·연락처·계약 번호·예약번호"></label><button class="btn btn-primary" type="submit">조회</button></form>' +
     '<p class="small muted" id="act-status" role="status"></p><div class="act-list" id="act-list"></div>';
   main.appendChild(sec);
@@ -50,21 +51,24 @@
     b.scrollTop = 0;
     return b;
   }
-  var f = $('#act-filter'), S = { cur: '' };
+  var f = $('#act-filter'), S = { cur: '', type: '', loadId: 0 };
 
   /* ---------- 목록 ---------- */
   function load() {
+    var current = ++S.loadId;
     $('#act-status').textContent = '불러오는 중…';
     return A('list?' + new URLSearchParams(new FormData(f)).toString()).then(function (r) {
+      if (current !== S.loadId) return;
       $('#act-status').textContent = '';
-      $('#act-tiles').innerHTML = [['확인 대기', r.counts.ready], ['계약 완료', r.counts.signed], ['취소', r.counts.void]].map(function (t) { return '<div class="act-tile"><span>' + t[0] + '</span><b>' + t[1] + '<small>건</small></b></div>'; }).join('');
-      $('#act-list').innerHTML = r.items.length ? r.items.map(row).join('') : '<div class="adm-card empty small">아직 계약서가 없습니다. ‘새 계약서’로 예약이나 문의를 불러와 만들어 보세요.</div>';
-    }, function (e) { $('#act-status').textContent = ''; oops(e); });
+      $('#act-tiles').classList.toggle('act-tiles-service', !!S.type);
+      $('#act-tiles').innerHTML = (S.type ? [['초안', r.counts.draft]] : []).concat([['확인 대기', r.counts.ready], ['계약 완료', r.counts.signed], ['취소', r.counts.void]]).map(function (t) { return '<div class="act-tile"><span>' + t[0] + '</span><b>' + t[1] + '<small>건</small></b></div>'; }).join('');
+      $('#act-list').innerHTML = r.items.length ? r.items.map(row).join('') : '<div class="adm-card empty small">이 조건에 맞는 계약서가 없습니다.</div>';
+    }, function (e) { if (current === S.loadId) { $('#act-status').textContent = ''; oops(e); } });
   }
   function row(x) {
-    var sub = x.status === 'signed' ? '계약 완료 ' + x.signed_at + ' · ' + x.signer : x.status === 'ready' ? (x.viewed_at ? '대관자가 열어 봄 ' + kst(x.viewed_at) : x.sent_at ? '보냄 ' + kst(x.sent_at) + ' · 아직 안 열어 봄' : '아직 보내지 않음') : '취소됨';
+    var sub = x.status === 'signed' ? '계약 완료 ' + x.signed_at + ' · ' + x.signer : x.status === 'ready' ? (x.viewed_at ? '대관자가 열어 봄 ' + kst(x.viewed_at) : x.sent_at ? '보냄 ' + kst(x.sent_at) + ' · 아직 안 열어 봄' : '아직 보내지 않음') : x.status === 'draft' ? '발급 전' : '취소됨';
     return '<button type="button" class="act-row" data-open="' + esc(x.id) + '"><span class="act-when"><b>' + esc(kd(x.date)) + '</b><small>' + esc((x.start || '') + (x.end ? '~' + x.end : '')) + ' · ' + esc(x.space.replace('메가스팟 ', '')) + '</small></span>' +
-      '<span class="act-who"><b>' + esc(x.renter || '-') + (x.rep && x.rep !== x.renter ? ' · ' + esc(x.rep) : '') + '</b><small>' + esc(x.id) + (x.booking_code ? ' · ' + esc(x.booking_code) : '') + (x.event ? ' · ' + esc(x.event) : '') + '</small></span>' +
+      '<span class="act-who"><b>' + esc(x.renter || '-') + (x.rep && x.rep !== x.renter ? ' · ' + esc(x.rep) : '') + '</b><small>' + esc(x.id) + (x.booking_code || x.source_ref ? ' · ' + esc(x.booking_code || x.source_ref) : '') + (x.event ? ' · ' + esc(x.event) : '') + '</small></span>' +
       '<span class="act-amt"><b>' + esc(won(x.total)) + '</b><small>' + esc(sub) + '</small></span><span class="st ' + (ST[x.status] || '') + '">' + esc(x.status_label) + '</span></button>';
   }
 
@@ -319,8 +323,8 @@
 
   /* ---------- 계약서 1건 ---------- */
   function open(id) {
-    S.cur = id; var body = drawer('공간대관 계약서 · ' + id);
-    return A('detail?id=' + encodeURIComponent(id)).then(function (d) { if (S.cur !== id) return; draw(body, d); }, function (e) { body.innerHTML = '<p class="small">' + esc(e.message) + '</p>'; oops(e); });
+    S.cur = id; var body = drawer('계약서 · ' + id);
+    return A('detail?id=' + encodeURIComponent(id)).then(function (d) { if (S.cur !== id || dr.hidden) return; if (C.isService(d.contract.data)) drawService(body, d); else draw(body, d); }, function (e) { body.innerHTML = '<p class="small">' + esc(e.message) + '</p>'; oops(e); });
   }
   function logHtml(list) {
     if (!list || !list.length) return '<p class="small muted">아직 카카오톡으로 보낸 기록이 없습니다.</p>';
@@ -440,14 +444,258 @@
     };
   }
 
+  function selectType(type) {
+    S.type = type;
+    f.elements.type.value = type;
+    f.elements.q.value = '';
+    f.elements.q.placeholder = type === 'food' ? '고객명·계약 번호·견적 번호' : type === 'mc' ? '고객명·계약 번호·섭외 요청 번호' : '대관자·연락처·계약 번호·예약번호';
+    $('[value="draft"]', f).hidden = !type;
+    f.elements.status.value = '';
+    $$('#act-types button', sec).forEach(function (button) { button.setAttribute('aria-pressed', String(button.dataset.type === type)); });
+    $('[data-ca="new"]', sec).textContent = type ? '새 ' + C.title({ type: type }) : '새 대관 계약서';
+    load();
+  }
+
+  function servicePicker(type) {
+    var body = drawer('새 ' + C.title({ type: type })); S.cur = '';
+    var food = type === 'food', label = food ? '저장 견적' : 'MC 섭외 요청';
+    body.innerHTML = '<div class="adm-card"><h3>' + label + ' 불러오기</h3><p class="small muted">' +
+      (food ? '식음료 단독 견적과 대관 견적의 식음료 항목을 불러올 수 있습니다.' : '고객 요청과 저장한 진행자 배정·고객 견적을 불러옵니다.') +
+      '</p><form class="act-search"><input class="input" name="q" maxlength="60" aria-label="' + label + ' 검색" placeholder="' +
+      (food ? '견적 번호·문의 번호·고객명' : '요청 번호·행사명·고객명') +
+      '"><button class="btn btn-primary" type="submit">검색</button><button type="button" class="btn btn-light" data-svc-blank>직접 작성</button></form></div><div data-svc-results class="act-srcs" aria-live="polite"></div>';
+    var results = $('[data-svc-results]', body), search = $('.act-search', body), seq = 0;
+    function run() {
+      var current = ++seq;
+      results.textContent = '불러오는 중…';
+      A('service-sources?' + new URLSearchParams({ type: type, q: search.elements.q.value.trim() })).then(function (res) {
+        if (current !== seq) return;
+        results.innerHTML = res.items.map(function (item) {
+          return '<button type="button" class="act-src" data-svc-ref="' + esc(item.ref) + '"><b>' + esc(item.name || item.ref) +
+            '</b><small>' + esc([item.ref, kd(item.date), item.detail].filter(Boolean).join(' · ')) + '</small></button>';
+        }).join('') || '<p class="small muted">일치하는 ' + label + '이 없습니다.</p>';
+      }, function (e) { if (current === seq) { results.textContent = e.message; oops(e); } });
+    }
+    search.onsubmit = function (e) { e.preventDefault(); run(); };
+    body.onclick = function (e) {
+      var source = e.target.closest('[data-svc-ref]');
+      if (source) fetchService(type, source.dataset.svcRef);
+      if (e.target.closest('[data-svc-blank]')) serviceForm({ type: type }, {});
+    };
+    run();
+  }
+
+  function fetchService(type, ref) {
+    S.cur = '';
+    var body = drawer(C.title({ type: type })), pending = body.firstElementChild;
+    A('service-prefill?' + new URLSearchParams({ type: type, ref: ref })).then(function (res) {
+      if (dr.hidden || S.cur || body.firstElementChild !== pending) return;
+      if (res.existing) { open(res.existing); return; }
+      serviceForm(res.data, { source: res, requested: res.requested });
+    }, function (e) {
+      if (body.firstElementChild === pending) { body.textContent = e.message; oops(e); }
+    });
+  }
+
+  function serviceForm(d, state) {
+    var food = d.type === 'food', svc = d.service || {}, r = d.renter || {}, p = d.price || {}, source = state.source || {};
+    var body = drawer(C.title(d) + (state.id ? ' · ' + state.id : state.amends ? ' · 변경 계약' : ' 작성'));
+    S.cur = state.id || '';
+    dr.classList.add('act-drawer-editing');
+    function input(name, label, value, type, attrs) {
+      return '<label class="act-field">' + label + '<input class="input" name="' + name + '" type="' + (type || 'text') + '" value="' + esc(value ?? '') + '" ' + (attrs || '') + '></label>';
+    }
+    function area(name, label, value, example, limit) {
+      return '<label class="act-field">' + label + '<textarea class="input" name="' + name + '" rows="2" maxlength="' + (limit || 1000) +
+        '" placeholder="' + esc(example || '') + '">' + esc(value || '') + '</textarea></label>';
+    }
+    function check(name, label, on) { return '<label><input type="checkbox" name="' + name + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; }
+    function card(label, html) { return '<section class="adm-card"><h3>' + label + '</h3>' + html + '</section>'; }
+    function times(prefix, start, end, overnight) {
+      return '<div class="act-2">' + input(prefix + 'start', '시작 시각', start, 'time') + input(prefix + 'end', '종료 시각', end, 'time') +
+        '</div><div class="act-checks">' + check(prefix + 'overnight', '다음 날 종료', overnight) + '</div>';
+    }
+    function priceRow(row) {
+      var lock = source.lockedPrice ? 'readonly' : '';
+      return '<div class="act-svc-price-row" data-svc-row>' + input('item_label', '항목', row.label, 'text', 'maxlength="90" ' + lock) +
+        input('item_detail', '산출 내역', row.detail, 'text', 'maxlength="180" ' + lock) + input('item_amount', '금액 (원)', row.amount, 'number', 'min="0" step="1" max="9000000000" ' + lock) +
+        (lock ? '' : '<button class="btn btn-light btn-sm" type="button" data-svc-remove aria-label="이 견적 항목 삭제">삭제</button>') + '</div>';
+    }
+    var operator = C.operatorKey(d.operator);
+    var about = '<fieldset class="act-required-group"><legend>공급 사업자</legend><div class="act-checks">' + C.COMPANIES.map(function (entry) {
+      return '<label><input type="radio" name="operator" value="' + esc(entry[0]) + '"' + (operator === entry[0] ? ' checked' : '') +
+        '> ' + esc(entry[1].company) + ' <small>' + esc(entry[1].bizno) + '</small></label>';
+    }).join('') + '</div></fieldset>';
+    var rFields = '<div class="act-2">' + input('name', '고객 상호·성명', r.name, 'text', 'maxlength="60"') + input('rep', '담당자', r.rep, 'text', 'maxlength="40"') +
+      input('phone', '연락처', r.phone, 'tel', 'maxlength="20"') + input('email', '이메일', r.email, 'email', 'maxlength="80"') +
+      input('bizno', '사업자등록번호', r.bizno, 'text', 'maxlength="20"') + input('address', '고객 주소', r.address, 'text', 'maxlength="120"') + '</div>';
+    var event = '<div class="act-2">' + input('event', '행사명', d.event, 'text', 'maxlength="80"') + input('date', '행사일', d.date, 'date') +
+      input('location', '장소·주소', d.location, 'text', 'maxlength="200"') + input('headcount', '행사 인원', d.headcount, 'number', 'min="1" max="20000"') +
+      '</div>' + times('', d.start, d.end, d.overnight);
+    var scope = food ? '<fieldset class="act-required-group"><legend>서비스 종류</legend><div class="act-checks">' + Object.keys(C.FOOD_LABELS).map(function (key) {
+      var on = (svc.kinds || []).includes(key);
+      return '<label><input type="checkbox" name="kind" value="' + key + '"' + (on ? ' checked' : '') + (source.ref ? ' disabled' : '') + '> ' + C.FOOD_LABELS[key] + '</label>';
+    }).join('') + '</div></fieldset>' + area('scope', '메뉴·수량 및 제공 범위', svc.scope, '메뉴, 인당 또는 잔 수량, 포함된 서비스', 1800) +
+      area('schedule', '세팅·제공·철수 일정', svc.schedule, '반입·세팅 시각, 식사 또는 음료 제공 시간, 철수 시간') +
+      area('dietary', '알레르기·식이 및 현장 요청 (선택)', svc.dietary, '필요한 대응·안내 내용만 적어 주세요.') +
+      input('deadline', '인원·구성 최종 확정일', svc.deadline, 'date') + area('extra', '추가 인원·옵션 조건', svc.extra, '추가 단가와 요청 기한 또는 해당 없음')
+      : input('host', '확정 진행자', svc.host, 'text', 'maxlength="120"') + '<p class="small muted">아래에는 실제 MC 진행 시간을 적어 주세요.</p>' +
+        times('mc_', svc.start, svc.end, svc.overnight) + area('rehearsal', '도착·리허설', svc.rehearsal, '도착 시각, 리허설 시각과 방식 또는 해당 없음') +
+        area('scope', '진행 범위', svc.scope, '전체 진행, 레크리에이션, 시상식 등', 1800) +
+        area('prep', '대본·큐시트·준비물 분담', svc.prep, '게임 준비, 상품, 시상 자료, 음향 등을 누가 준비하는지') +
+        area('extra', '시간 초과·추가 업무 조건', svc.extra, '추가 진행 가능 여부, 계산 단위와 금액') +
+        area('replacement', '대체 진행 조건', svc.replacement, '대체 진행자를 제안하는 절차와 고객 확인 방식');
+    var savedNotice = source.ref ? '<p class="small muted">연결 ' + esc(source.ref) + (source.combined ? ' · 대관 포함 견적에서 식음료 항목만 불러왔습니다.' : '') +
+      (source.estimate ? ' · 예산 기준으로 저장된 항목이 있습니다. 확정한 구성과 금액을 검토해 주세요.' : '') + '</p>' : '';
+    var req = state.requested;
+    var proposal = req && (req.names.length || req.message) ? '<details class="act-svc-reference"><summary>고객 요청 참고</summary>' +
+      (req.names.length ? '<p>희망 진행자 ' + esc(req.names.join(', ')) + '</p>' : '') + '<p>' + esc(req.message) + '</p></details>' : '';
+    var pricing = '<div data-svc-prices>' + (p.items?.length ? p.items : [{}]).map(priceRow).join('') + '</div>' + (source.lockedPrice ? '<p class="small muted">저장 견적의 항목과 부가세를 사용합니다.</p>' :
+      '<button type="button" class="btn btn-light btn-sm" data-svc-add>항목 추가</button>') +
+      input('vat', '부가세 (원, 없으면 0)', p.vat, 'number', 'min="0" step="1" max="9000000000" ' + (source.lockedPrice ? 'readonly' : '')) +
+      '<p class="act-total" aria-live="polite"><span>공급가액 <b data-svc-supply></b></span><span>서비스 총액 <b data-svc-total></b></span>' +
+      (p.expected == null ? '' : '<span>저장 견적의 식음료 합계 <b>' + won(p.expected) + '</b></span>') + '</p>';
+    var billing = '<label class="act-field">청구 방식<select class="select" name="billing"><option value="">선택</option><option value="separate"' +
+      (d.billing === 'separate' ? ' selected' : '') + '>서비스 금액 별도 청구</option><option value="included"' +
+      (d.billing === 'included' ? ' selected' : '') + '>서명 완료된 대관 계약에 이미 포함 · 별도 청구 0원</option></select></label>' +
+      '<div data-svc-parent>' + input('parent', '기존 대관 계약번호', d.parent, 'text', 'maxlength="20" placeholder="RC-…"') + '</div>' +
+      area('payment', '결제 방법·기한', d.payment, '선금·잔금, 결제 기한, 결제 방법. 포함 청구일 때는 필요한 안내만 적습니다.');
+    body.innerHTML = '<form id="act-service" class="act-form act-service-form" novalidate>' + savedNotice + proposal +
+      card('계약 당사자', about + rFields) + card('행사 정보', event) + card('서비스 범위', scope) + card('서비스 금액', pricing) +
+      card('청구 및 결제 약정', billing) + card('취소·변경 및 특약', area('after', '취소 및 환불 조건', d.after, '취소 시점별 수수료·환불 기준') +
+        area('change', '일정·구성 변경 조건', d.change, '변경 요청 기한, 가능 범위와 비용') + area('special', '특약 (선택)', d.special)) + '</form>';
+    var fm = $('#act-service', body), el = fm.elements, rows = $('[data-svc-prices]', fm);
+    var ready = state.status === 'ready';
+    footer.hidden = false;
+    footer.innerHTML = '<p data-err role="alert" hidden></p><div class="act-footer-actions">' +
+      (ready ? '<button class="btn btn-primary" type="submit" form="act-service">수정 저장</button>' :
+        '<button class="btn btn-light" type="submit" form="act-service">초안 저장</button><button class="btn btn-primary" type="submit" form="act-service" data-issue>발급하고 링크 만들기</button>') + '</div>';
+    function val(name) { return el[name].value.trim(); }
+    function number(field) { return field.value === '' || field.validity.badInput ? null : Number(field.value); }
+    function price() {
+      return { items: $$('[data-svc-row]', rows).map(function (row) { return {
+        label: $('[name=item_label]', row).value.trim(), detail: $('[name=item_detail]', row).value.trim(), amount: number($('[name=item_amount]', row))
+      }; }), vat: number(el.vat) };
+    }
+    function recalc() {
+      var t = C.serviceTotals({ price: price(), billing: val('billing') });
+      $('[data-svc-parent]', fm).hidden = val('billing') !== 'included';
+      $('[data-svc-supply]', fm).textContent = won(t.supply);
+      $('[data-svc-total]', fm).textContent = won(t.total);
+    }
+    fm.addEventListener('input', recalc);
+    fm.addEventListener('click', function (e) {
+      if (e.target.closest('[data-svc-add]') && rows.children.length < 40) {
+        rows.insertAdjacentHTML('beforeend', priceRow({}));
+        $('input', rows.lastElementChild).focus();
+      }
+      var remove = e.target.closest('[data-svc-remove]');
+      if (remove) { remove.closest('[data-svc-row]').remove(); recalc(); }
+    });
+    fm.onsubmit = function (e) {
+      e.preventDefault();
+      var issue = !!e.submitter?.hasAttribute('data-issue');
+      var renter = {};
+      ['name', 'rep', 'phone', 'email', 'bizno', 'address'].forEach(function (name) { renter[name] = val(name); });
+      var service = food ? { kinds: $$('[name=kind]:checked', fm).map(function (x) { return x.value; }), scope: val('scope'), schedule: val('schedule'),
+        dietary: val('dietary'), deadline: val('deadline'), extra: val('extra') } : { host: val('host'), start: val('mc_start'), end: val('mc_end'),
+        overnight: el.mc_overnight.checked, scope: val('scope'), rehearsal: val('rehearsal'), prep: val('prep'), extra: val('extra'), replacement: val('replacement') };
+      var data = { type: d.type, renter: renter, event: val('event'), date: val('date'), location: val('location'), headcount: number(el.headcount), start: val('start'),
+        end: val('end'), overnight: el.overnight.checked, service: service, price: price(), billing: val('billing'), parent: val('parent'),
+        payment: val('payment'), after: val('after'), change: val('change'), special: val('special') };
+      var error = $('[data-err]', footer), buttons = $$('button', footer);
+      buttons.forEach(function (button) { button.disabled = true; }); error.hidden = true;
+      A('service-save', { id: state.id, revision: state.revision, source_ref: source.ref, amends: state.amends, operator_key: el.operator.value, issue: issue, data: data })
+        .then(function (res) { load(); open(res.id); M.toast(issue ? '계약서를 발급했습니다. 고객에게 보낼 링크를 확인해 주세요.' : ready ? '수정 내용을 저장했습니다.' : '초안을 저장했습니다.'); },
+          function (ex) { buttons.forEach(function (button) { button.disabled = false; }); error.textContent = ex.message; error.hidden = false; X.guard(ex); });
+    };
+    recalc();
+  }
+
+  function drawService(body, d) {
+    var c = d.contract, data = c.data, r = data.renter, link = d.link && abs(d.link);
+    $('#act-d-title').textContent = C.title(data) + ' · ' + c.id;
+    var heading = '<div class="adm-card act-sum"><div><span class="st ' + (ST[c.status] || '') + '">' + esc(c.status_label) + '</span><h3>' + esc(data.event || '행사명 미정') +
+      '</h3><p class="small muted">' + esc([r.name, C.dateText(data.date), data.location, d.source?.ref].filter(Boolean).join(' · ')) + '</p></div><div class="act-sum-amt"><b>' +
+      won(c.totals.total) + '</b>' + (data.billing === 'included' ? '<span>대관 계약에 포함 · 별도 청구 0원</span>' : '') + '</div></div>';
+    function action(key, label, style) { return '<button type="button" class="btn btn-' + (style || 'light') + ' btn-sm" data-svc-action="' + key + '">' + label + '</button>'; }
+    var actions = '', context = '';
+    if (c.status === 'draft') {
+      context = '<p class="small muted">초안을 열어 필수 항목을 확인한 뒤 발급하면 고객용 링크가 만들어집니다.</p>';
+      actions = action('edit', '초안 열기', 'primary') + action('void', '초안 취소');
+    } else if (c.status === 'ready') {
+      context = '<p class="small muted">' + (c.viewed_at ? '고객이 ' + esc(kst(c.viewed_at)) + '에 열었습니다.' : c.sent_at ? esc(kst(c.sent_at)) + '에 발송을 기록했습니다.' : '고객에게 보낸 기록이 없습니다.') + '</p>';
+      actions = action('copy', '안내 문구와 링크 복사', 'primary') + action('edit', '내용 수정') + action('relink', '링크 다시 만들기') + action('void', '계약서 취소');
+    } else if (c.status === 'signed') {
+      context = '<p class="small muted">서명 ' + esc(c.signed.signer) + ' · ' + esc(c.signed.at) + (c.signed.hash ? ' · 문서 확인값 ' + esc(c.signed.hash.slice(0, 16)) : '') + '</p>';
+      actions = d.successor ? action('successor', '변경 계약 열기') : action('amend', '변경 계약 초안 만들기');
+      actions += action('copy', '안내 문구와 링크 복사') + action('void', '취소 처리');
+    } else context = '<p class="small muted">취소된 계약서입니다.</p>';
+    if (link && c.status !== 'void') {
+      actions += '<a class="btn btn-light btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener">' +
+        (c.status === 'signed' ? '계약서 보기·PDF 내려받기 ↗' : '고객 화면 미리보기 ↗') + '</a>';
+    }
+    var mail = c.status === 'ready' ? '<div class="act-acts act-svc-email"><label class="sr-only" for="act-svc-mail">받는 사람 이메일</label>' +
+      '<input class="input" id="act-svc-mail" type="email" placeholder="받는 사람 이메일" value="' + esc(d.email.to) + '">' +
+      action('email', d.email.ready ? '이메일 발송' : '메일 프로그램으로 열기') + '</div><p class="small" data-svc-status role="status"></p>' : '';
+    var payment = d.settlement ? '<div class="adm-card"><h3>현재 수납 현황</h3><p class="small muted">식음료 단독 예약 ' +
+      esc(d.settlement.booking) + ' · 조회 시점 기준</p><div class="act-total"><span>현재 수납액 <b>' + won(d.settlement.received) +
+      '</b></span><span>남은 잔금 <b>' + won(d.settlement.balance) + '</b></span></div></div>' : '';
+    body.innerHTML = heading + payment + '<div class="adm-card">' + context + '<div class="act-acts">' + actions + '</div>' + mail + '</div>' +
+      '<div class="adm-card"><h3>계약서 미리보기</h3><div class="act-paper">' + C.html(data, { seal: d.seal, signature: c.signature,
+        signed_at: c.signed?.at, signer: c.signed?.signer, hash: c.signed?.hash, draft: c.status !== 'signed' }) + '</div></div>';
+    var message = (r.rep || r.name || '고객') + '님, 메가스팟 ' + C.title(data) + '를 보내드립니다.\n' +
+      (c.status === 'signed' ? '아래에서 완료된 계약서 PDF를 내려받을 수 있습니다.' : '아래에서 계약 내용을 확인하고 서명해 주세요.') + '\n' + link;
+    body.onclick = function (e) {
+      var button = e.target.closest('[data-svc-action]'); if (!button) return;
+      var key = button.dataset.svcAction;
+      if (key === 'edit') return serviceForm(data, { id: c.id, status: c.status, source: d.source, revision: d.revision });
+      if (key === 'amend') {
+        var replacement = Object.assign({}, data, { price: Object.assign({}, data.price, { expected: null }) });
+        return serviceForm(replacement, { amends: c.id, source: d.source && Object.assign({}, d.source, { lockedPrice: false }) });
+      }
+      if (key === 'successor') return open(d.successor);
+      if (key === 'copy') return copy(message, '안내 문구와 링크를 복사했습니다.');
+      if (key === 'void' || key === 'relink') {
+        var confirmText = key === 'void' ? '이 계약서를 취소 처리할까요?' : '이전 링크는 열리지 않습니다. 링크를 다시 만들까요?';
+        if (!window.confirm(confirmText)) return;
+        button.disabled = true;
+        return A(key, { id: c.id }).then(function () { open(c.id); load(); }, function (ex) { button.disabled = false; oops(ex); });
+      }
+      var address = $('#act-svc-mail', body), status = $('[data-svc-status]', body);
+      if (!address.value.trim() || !address.checkValidity()) { address.focus(); status.textContent = '받는 사람 이메일을 확인해 주세요.'; return; }
+      if (!d.email.ready) {
+        location.href = 'mailto:' + encodeURIComponent(address.value.trim()) + '?subject=' + encodeURIComponent('[메가스팟] ' + C.title(data)) + '&body=' + encodeURIComponent(message);
+        return;
+      }
+      if (!window.confirm(address.value.trim() + '에 계약서 링크를 보낼까요?')) return;
+      button.disabled = true;
+      A('send', { id: c.id, channel: 'email', to: address.value.trim() }).then(function (res) {
+        button.disabled = false;
+        status.textContent = res.results.map(function (item) { return item.receiver + ' · ' + (SENT[item.status] || item.status); }).join(' / ');
+        load();
+      }, function (ex) { button.disabled = false; status.textContent = ex.message; X.guard(ex); });
+    };
+  }
+
   /* ---------- 이벤트 ---------- */
   f.addEventListener('submit', function (e) { e.preventDefault(); load(); });
   sec.addEventListener('click', function (e) {
+    var tab = e.target.closest('#act-types [data-type]'); if (tab) { selectType(tab.dataset.type); return; }
     var b = e.target.closest('[data-open]'); if (b) { open(b.dataset.open); return; }
     var a = e.target.closest('[data-ca]'); if (!a) return;
-    if (a.dataset.ca === 'new') picker();
+    if (a.dataset.ca === 'new') { if (S.type) servicePicker(S.type); else picker(); }
     if (a.dataset.ca === 'settings') settings();
     if (a.dataset.ca === 'reload') load();
+  });
+  document.addEventListener('click', function (e) {
+    var control = e.target.closest('[data-service-contract]');
+    if (!control || !X.visible()) return;
+    e.preventDefault();
+    var type = control.dataset.serviceContract, ref = control.dataset.sourceRef;
+    X.go('contracts');
+    selectType(type);
+    if (ref) fetchService(type, ref); else servicePicker(type);
   });
   X.register('contracts', load);
 })();

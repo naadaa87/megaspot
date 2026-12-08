@@ -1461,6 +1461,11 @@
     $('#q-save').disabled=quoteSaving||quoteHistorical||!R||Q.foodOnly&&!R.extras.length;
     $('#q-copy').disabled=$('#q-print').disabled=!R||Q.foodOnly&&!R.extras.length;
     $('#q-food-to-booking').hidden=!Q.foodOnly||!Q.quoteNo;
+    var contractButton=$('#q-service-contract');
+    if(contractButton){
+      contractButton.hidden=!Q.quoteNo||!R?.extras?.some(function(item){return ['catering','reception','cocktail'].includes(item.kind)&&item[item.kind];});
+      contractButton.dataset.sourceRef=Q.quoteNo||'';
+    }
     $('#q-food-to-booking').textContent=Q.foodInquiryRef?'기존 문의에 견적 적용':'기존 문의 선택·새 예약 등록';
     $('#q-reception').disabled=quoteHistorical;
     $('#q-reception').textContent=Q.receptionExcluded&&Q.reception_removed?'케이터링 다시 추가 →':'테이블 케이터링 추가 →';

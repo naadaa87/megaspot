@@ -28,6 +28,8 @@
 
   function summary(c) {
     var d = c.data, t = c.totals || C.totals(d.fee);
+    if (C.isService(d)) return '<div class="ct-sum"><div><span>행사 장소</span><b>' + esc(d.location) + '</b></div><div><span>행사일</span><b>' + esc(C.dateText(d.date)) + '</b></div>' +
+      '<div><span>행사 시간</span><b>' + esc(C.timeRange(d.start, d.end, d.overnight)) + '</b></div><div><span>' + (d.billing === 'included' ? '별도 청구' : '서비스 총액') + '</span><b>' + esc(C.won(t.additional)) + '</b></div></div>';
     return '<div class="ct-sum"><div><span>대관 공간</span><b>' + esc(C.SPACES[d.space] || '-') + '</b></div><div><span>이용일</span><b>' + esc(C.dateText(d.date) || '-') + '</b></div>' +
       '<div><span>이용 시간</span><b>' + esc((d.start || '') + ' ~ ' + (d.end || '')) + '</b></div><div><span>대관료 합계</span><b>' + esc(C.won(t.total)) + '</b></div></div>';
   }
@@ -47,9 +49,9 @@
   }
 
   function render() {
-    var c = S.contract; shot = null;
-    document.title = '공간대관 계약서 ' + c.id + ' · 메가스팟';
-    var head = '<div class="ct-top"><div><div class="eyebrow">Rental Contract</div><h1>공간대관 계약서</h1><p class="muted">계약 번호 ' + esc(c.id) + '</p></div>' +
+    var c = S.contract, service = C.isService(c.data), label = C.title(c.data), party = service ? '고객' : '대관자'; shot = null;
+    document.title = label + ' ' + c.id + ' · 메가스팟';
+    var head = '<div class="ct-top"><div><h1>' + esc(label) + '</h1><p class="muted">계약 번호 ' + esc(c.id) + '</p></div>' +
       '<span class="ct-badge st-' + esc(c.status) + '">' + esc(c.status_label) + '</span></div>';
     if (c.status === 'void') {
       root.innerHTML = head + '<div class="kit-panel" style="max-width:720px"><h2>취소된 계약서입니다</h2><p class="desc" style="margin-top:6px">이 계약서는 더 이상 쓰지 않습니다. 새 계약서를 받으셨다면 그 링크로 열어 주세요.</p><a class="btn btn-primary" href="' + HELP + '" target="_blank" rel="noopener">카카오톡으로 문의하기</a></div>';
@@ -65,15 +67,15 @@
     var r = renter;
     var field = function (k, label, attrs, hint) { return '<div class="f"><label for="ct-' + k + '">' + label + '</label><input class="input" id="ct-' + k + '" data-r="' + k + '" value="' + esc(r[k] || '') + '" ' + (attrs || '') + '>' + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</div>'; };
     root.innerHTML = head + summary(c) +
-      '<ol class="ct-steps"><li class="on"><b>1</b>계약 내용 확인</li><li><b>2</b>대관자 정보</li><li><b>3</b>확인하고 계약 완료</li></ol>' +
+      '<ol class="ct-steps"><li class="on"><b>1</b>계약 내용 확인</li><li><b>2</b>' + party + ' 정보</li><li><b>3</b>확인하고 계약 완료</li></ol>' +
       '<div class="ct-split"><div><div class="ct-doc-tools">' + tools(false) + '</div><div class="ct-paper" data-doc>' + docHtml() + '</div></div>' +
       '<form class="kit-panel ct-form" data-form novalidate><div class="form">' +
-      '<div><h2>대관자 정보</h2><p class="desc" style="margin:2px 0 0">메가스팟에서 받은 예약 정보로 미리 채웠습니다. 다른 곳만 고쳐 주세요.</p></div>' +
+      '<div><h2>' + party + ' 정보</h2><p class="desc" style="margin:2px 0 0">미리 채워진 내용을 확인하고 필요한 곳을 고쳐 주세요.</p></div>' +
       field('name', '상호·성명 <span class="req">*</span>', 'maxlength="60" autocomplete="organization"', '단체·회사라면 단체명, 개인이라면 이름') +
       '<div class="field-row">' + field('rep', '대표자·담당자 <span class="req">*</span>', 'maxlength="40" autocomplete="name"') + field('bizno', '사업자등록번호', 'maxlength="20" inputmode="numeric" placeholder="법인·단체인 경우"') + '</div>' +
       field('address', '주소', 'maxlength="120" autocomplete="street-address"') +
       '<div class="field-row">' + field('phone', '연락처 <span class="req">*</span>', 'maxlength="20" type="tel" inputmode="tel" autocomplete="tel"') + field('email', '이메일', 'maxlength="80" type="email" inputmode="email" autocomplete="email"') + '</div>' +
-      '<label class="ct-agree"><input type="checkbox" name="agree"><span>계약서 내용(대관료와 결제, 보증금, 취소와 환불, 지켜야 할 사항)을 확인했고, 이 화면에서 확인을 눌러 전자 방식으로 계약을 맺는 데 동의합니다. 확인한 시각과 접속 기록이 계약 확인용으로 보관됩니다. <a href="/privacy/#contract" target="_blank" rel="noopener">개인정보처리방침</a></span></label>' +
+      '<label class="ct-agree"><input type="checkbox" name="agree"><span>계약서 내용(' + (service ? '서비스 범위, 금액, 취소와 환불' : '대관료와 결제, 보증금, 취소와 환불, 지켜야 할 사항') + ')을 확인했고, 이 화면에서 확인을 눌러 전자 방식으로 계약을 맺는 데 동의합니다. 확인한 시각과 접속 기록이 계약 확인용으로 보관됩니다. <a href="/privacy/#contract" target="_blank" rel="noopener">개인정보처리방침</a></span></label>' +
       '<details class="ct-sign-opt"><summary>손글씨 서명 넣기 (선택)</summary><p class="hint" style="margin:6px 0 8px">그리지 않으면 대표자·담당자 이름이 전자 서명으로 들어갑니다.</p>' +
       '<div class="ct-pad"><canvas data-pad aria-label="서명 칸"></canvas><span class="ct-pad-hint" data-pad-hint>여기에 서명</span><div class="ct-pad-tools"><button type="button" class="btn btn-light btn-sm" data-undo>한 획 지우기</button><button type="button" class="btn btn-light btn-sm" data-clear>다시 쓰기</button></div></div></details>' +
       '<p class="kit-msg err" data-err role="alert"></p>' +
@@ -101,14 +103,14 @@
     e.preventDefault();
     var f = e.target, errEl = K.$('[data-err]', f), btn = f.querySelector('button[type=submit]');
     var say = function (m, el) { errEl.textContent = m; if (el) el.focus(); };
-    if (!renter.name) return say('대관자 상호·성명을 적어 주세요.', K.$('#ct-name'));
+    if (!renter.name) return say((C.isService(S.contract.data) ? '고객' : '대관자') + ' 상호·성명을 적어 주세요.', K.$('#ct-name'));
     if (!renter.rep) return say('대표자·담당자 이름을 적어 주세요.', K.$('#ct-rep'));
     if (String(renter.phone || '').replace(/\D/g, '').length < 9) return say('연락처를 확인해 주세요.', K.$('#ct-phone'));
     if (renter.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(renter.email)) return say('이메일 주소를 확인해 주세요.', K.$('#ct-email'));
     if (!f.agree.checked) return say('계약서 내용을 확인하고 동의 칸에 체크해 주세요.', f.agree);
     say(''); btn.disabled = true; btn.textContent = '계약을 저장하는 중…';
     api('sign', { id: id, k: key, revision: S.revision, renter: renter, signer: renter.rep, agree: true, signature: pad && !pad.isEmpty() ? pad.toDataURL() : '' }).then(function (j) {
-      S.contract = j.contract; render(); window.scrollTo({ top: 0, behavior: 'auto' });
+      S.contract = j.contract; if ('seal' in j) S.seal = j.seal; render(); window.scrollTo({ top: 0, behavior: 'auto' });
       K.toast('계약이 완료되었습니다. 계약서를 PDF나 이미지로 내려받아 보관해 주세요.');
     }, function (er) {
       btn.disabled = false; btn.textContent = '확인하고 계약 완료';
@@ -159,7 +161,7 @@
   }
   function shareNow(blob, say) {
     var file = new File([blob], fileName('jpg'), { type: 'image/jpeg' });
-    navigator.share({ files: [file], title: '메가스팟 공간대관 계약서 ' + S.contract.id }).then(function () { say('계약서 이미지를 보냈습니다.'); }, function (e) {
+    navigator.share({ files: [file], title: '메가스팟 ' + C.title(S.contract.data) + ' ' + S.contract.id }).then(function () { say('계약서 이미지를 보냈습니다.'); }, function (e) {
       if (e && e.name === 'AbortError') return;
       if (e && e.name === 'NotAllowedError') { say('이미지가 준비되었습니다. ‘이미지로 보내기’를 한 번 더 눌러 주세요.'); return; }
       saveBlob(blob, fileName('jpg')); say('공유 창을 열 수 없어 이미지를 내려받았습니다.');

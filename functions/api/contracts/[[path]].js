@@ -19,11 +19,14 @@ import { amountOverrideSql, inquiryAmountSql } from '../_amounts.js';
 import { settlementFor } from '../_settlement.js';
 import { bookingContacts, contactPhones, mobilePhone, bookingPhone2Sql } from '../_contacts.js';
 import { templateVars, maskPhone } from '../_custom_alimtalk.js';
+import { cleanService, serviceError, serviceSource, serviceSources, serviceType } from '../_service_contracts.js';
 import CD from '../../../assets/js/kit/contract-doc.js';
 
 const tooManyErr = () => err('짧은 시간에 너무 많은 요청이 들어왔습니다. 잠시 후 다시 시도해 주세요.', 429, 'TOO_MANY');
 async function limited(env, key, n, min) { try { if (await tooMany(env, key, n, min)) return true; await hit(env, key, min); } catch {} return false; }
 const byId = (env, id) => env.DB.prepare('SELECT * FROM rental_contracts WHERE id = ?').bind(id).first();
+const changes = result => Number(result.meta?.changes ?? result.changes);
+const serviceRevision = row => sha256(JSON.stringify([row.status, row.link_ver, row.data]));
 const changedContract = () => err('계약서가 수정되었습니다. 같은 링크를 다시 열고 변경된 내용을 확인해 주세요.', 409, 'CHANGED');
 const lockedContract = status => err(status === 'signed'
   ? '서명을 마친 계약서는 고칠 수 없습니다. 바꿀 내용이 있으면 취소하고 새로 만들어 주세요.'
@@ -55,12 +58,15 @@ async function inviteFor(env, row) {
 
 async function view(request, env, url) {
   const o = await opened(env, request, url.searchParams.get('id'), url.searchParams.get('k')); if (o.error) return o.error;
-  let row = o.row;
+  const row = o.row;
+  if (row.status === 'draft') return err('아직 발급되지 않은 계약서입니다.', 404, 'NOT_ISSUED');
+  const data = parse(row.data), isService = CD.isService(data);
+  if (isService && row.status === 'void') return json({ ok: true, contract: { id: row.id, status: 'void', status_label: STATUS.void, data: { type: data.type } } });
   if (row.status === 'ready' && !row.viewed_at && !(await isAdmin(request, env))) {
     try { await env.DB.prepare('UPDATE rental_contracts SET viewed_at = ? WHERE id = ? AND viewed_at IS NULL').bind(now(), row.id).run(); } catch {}
   }
   return json({ ok: true, contract: publicContract(row), ...(row.status === 'ready' ? {revision:await sha256(row.data)} : {}),
-    seal: await contractSeal(env, row), invite: row.status === 'void' ? null : await inviteFor(env, row) });
+    seal: await contractSeal(env, row), invite: row.status === 'void' || isService ? null : await inviteFor(env, row) });
 }
 
 async function sign(request, env) {
@@ -73,34 +79,36 @@ async function sign(request, env) {
   const data = parse(row.data), fee = data.fee;
   const hasBreakdown = (Array.isArray(fee?.space_items) && fee.space_items.length > 0) ||
     (Array.isArray(fee?.option_items) && fee.option_items.some(item => item?.detail));
-  if ((hasBreakdown || d.revision !== undefined) && d.revision !== await sha256(row.data)) return changedContract();
+  if ((CD.isService(data) || hasBreakdown || d.revision !== undefined) && d.revision !== await sha256(row.data)) return changedContract();
   if (data.booking_code) { const b = await env.DB.prepare('SELECT status FROM bookings WHERE booking_code = ?').bind(data.booking_code).first(); if (b && b.status === 'cancelled') return err('예약이 취소되어 서명할 수 없습니다. 메가스팟에 문의해 주세요.', 410, 'CANCELLED'); }
   const renter = cleanRenter({ ...data.renter, ...(d.renter || {}) });
-  if (!renter.name) return err('대관자 상호·성명을 적어 주세요.');
+  const party = CD.isService(data) ? '고객' : '대관자';
+  if (!renter.name) return err(party + ' 상호·성명을 적어 주세요.');
   if (!renter.rep) return err('대표자·담당자 이름을 적어 주세요.');
-  if (String(renter.phone).replace(/\D/g, '').length < 9) return err('대관자 연락처를 확인해 주세요.');
+  if (String(renter.phone).replace(/\D/g, '').length < 9) return err(party + ' 연락처를 확인해 주세요.');
   if (renter.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(renter.email)) return err('이메일 주소를 확인해 주세요.');
   const signer = (str(d.signer, 30) || renter.rep).replace(/\s+/g, ' ').trim();
   if (signer.length < 2) return err('서명하는 분의 이름을 적어 주세요.');
   if (d.agree !== true) return err('계약 내용을 확인하고 동의해 주세요.');
   const signature = d.signature ? String(d.signature) : '';
   if (signature) { const bad = pngError(signature, 200000); if (bad) return err(bad); }
-  const at = now(), hash = await docHash(row, renter, signer, at, signature);
+  const at = now();
   // 서명 순간의 운영자 도장을 함께 남깁니다 — 나중에 도장을 바꿔도 이 계약서에는 그대로 보입니다 (2026-12-01)
   const opSeal = await sealImage(env, CD.operatorKey(data.operator));
-  const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ? AND data = ?")
-    .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.TERMS_VERSION, at, row.id, row.link_ver, row.data).run();
+  const hash = await docHash(row, renter, signer, at, signature, opSeal);
+  const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, operator_seal = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ? AND data = ?")
+    .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.isService(data) ? row.terms_version || CD.SERVICE_TERMS_VERSION : CD.TERMS_VERSION, opSeal || (CD.isService(data) ? '' : null), at, row.id, row.link_ver, row.data).run();
   if (!Number(r.meta?.changes ?? r.changes)) return changedContract();
-  if (opSeal) { try { await env.DB.prepare('UPDATE rental_contracts SET operator_seal = ? WHERE id = ?').bind(opSeal, row.id).run(); } catch {} }
   await log(env, 'contract.signed', row.booking_code || row.id, 'customer', { id: row.id });
   const fresh = await byId(env, row.id);
-  return json({ ok: true, contract: publicContract(fresh) });
+  return json({ ok: true, contract: publicContract(fresh), seal: opSeal || '' });
 }
 
 // 계약서 링크로 모임 초대장 만들기 (링크가 예약자 확인을 대신합니다)
 async function makeInvite(request, env) {
   let d; try { d = await readJson(request, 24 * 1024); } catch (e) { return err(e.message); }
   const o = await opened(env, request, d.id, d.k); if (o.error) return o.error;
+  if (CD.isService(parse(o.row.data))) return err('공간대관 계약서에서 모임 초대장을 만들 수 있습니다.', 409, 'NOT_AVAILABLE');
   if (o.row.status === 'void') return err('취소된 계약서입니다.', 410, 'VOID');
   const code = parse(o.row.data).booking_code || o.row.booking_code;
   const bk = code && await env.DB.prepare(`SELECT b.booking_code, b.space_id, b.date, b.status FROM bookings b WHERE b.booking_code = ?`).bind(code).first();
@@ -125,14 +133,21 @@ async function makeInvite(request, env) {
 async function list(env, url) {
   try { await purgeContracts(env); } catch {}
   const st = str(url.searchParams.get('status'), 10), q = str(url.searchParams.get('q'), 40).toLowerCase(), qd = q.replace(/\D/g, '');
+  const type = serviceType(url.searchParams.get('type'));
+  const whereType = "COALESCE(json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END, '$.type'),'')";
+  const args = [type];
+  if (Object.hasOwn(STATUS, st)) args.push(st);
   const { results } = await env.DB.prepare(`SELECT id, booking_code, inquiry_ref, status, data, renter, signer, signed_at, viewed_at, sent_at, event_date, created_at, updated_at,
       (SELECT MAX(m.created_at) FROM contract_messages m WHERE m.contract_id = rental_contracts.id AND m.status IN ('accepted','unknown')) AS last_kakao
-    FROM rental_contracts ${STATUS[st] ? 'WHERE status = ?' : ''} ORDER BY CASE status WHEN 'ready' THEN 0 WHEN 'signed' THEN 1 ELSE 2 END, event_date DESC, created_at DESC LIMIT 300`).bind(...(STATUS[st] ? [st] : [])).all();
+    FROM rental_contracts WHERE ${whereType} = ? ${args.length > 1 ? 'AND status = ?' : ''}
+    ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'ready' THEN 1 WHEN 'signed' THEN 2 ELSE 3 END, event_date DESC, created_at DESC LIMIT 300`).bind(...args).all();
   let rows = (results || []).map(r => { const d = parse(r.data), rr = r.renter ? parse(r.renter) : d.renter || {}; return { id: r.id, status: r.status, status_label: STATUS[r.status], booking_code: d.booking_code || r.booking_code || '', inquiry_ref: r.inquiry_ref || '',
-    renter: rr.name || '', rep: rr.rep || '', phone: rr.phone || '', space: CD.SPACES[d.space] || '', date: d.date || '', start: d.start || '', end: d.end || '', event: d.event || '', total: CD.totals(d.fee).total,
+    source_ref: d.source?.ref || '', renter: rr.name || '', rep: rr.rep || '', phone: rr.phone || '', space: type ? d.location || '' : CD.SPACES[d.space] || '',
+    date: d.date || '', start: d.start || '', end: d.end || '', event: d.event || '', total: (type ? CD.serviceTotals(d) : CD.totals(d.fee)).total,
     viewed_at: r.viewed_at, sent_at: r.sent_at || r.last_kakao || null, signed_at: r.signed_at ? kstTime(r.signed_at) : '', signer: r.signer || '', created_at: r.created_at }; });
-  if (q) rows = rows.filter(r => [r.id, r.booking_code, r.inquiry_ref, r.renter, r.rep, r.event].some(v => String(v).toLowerCase().includes(q)) || (qd.length >= 4 && r.phone.replace(/\D/g, '').includes(qd)));
-  const counts = { ready: 0, signed: 0, void: 0 }; for (const r of results || []) if (counts[r.status] != null) counts[r.status]++;
+  if (q) rows = rows.filter(r => [r.id, r.booking_code, r.inquiry_ref, r.source_ref, r.renter, r.rep, r.event].some(v => String(v).toLowerCase().includes(q)) || (qd.length >= 4 && r.phone.replace(/\D/g, '').includes(qd)));
+  const counts = type ? { draft: 0, ready: 0, signed: 0, void: 0 } : { ready: 0, signed: 0, void: 0 };
+  for (const r of results || []) if (counts[r.status] != null) counts[r.status]++;
   return json({ ok: true, items: rows, counts });
 }
 async function sources(env, url) {
@@ -208,12 +223,32 @@ async function prefill(env, url) {
   const active = data.booking_code ? await env.DB.prepare("SELECT id FROM rental_contracts WHERE booking_code = ? AND status <> 'void' LIMIT 1").bind(data.booking_code).first() : null;
   return json({ ok: true, data, inquiry_ref: (q && q.ref) || (b && b.inquiry_ref) || '', existing: active ? active.id : null });
 }
+async function serviceSettlement(env, data) {
+  const source = data.source;
+  if (data.type !== 'food' || data.billing !== 'separate' || !source?.inquiryRef || source.combined) return null;
+  const { results } = await env.DB.prepare(`SELECT b.booking_code FROM bookings b JOIN inquiries i ON i.ref=b.inquiry_ref
+    WHERE i.ref=? AND b.space_id='food-only' AND b.date=? AND b.status IN ('confirmed','completed')
+      AND json_extract(CASE WHEN json_valid(i.data) THEN i.data ELSE '{}' END,'$.food_event.quote_no')=? LIMIT 2`)
+    .bind(source.inquiryRef, data.date, source.ref).all();
+  if (results?.length !== 1) return null;
+  const code = results[0].booking_code, settlement = await settlementFor(env, code);
+  if (!settlement || settlement.amount !== CD.serviceTotals(data).total) return null;
+  return { booking: code, received: settlement.net, balance: settlement.balance };
+}
 async function detail(env, url) {
   const id = str(url.searchParams.get('id'), 20).toUpperCase(), row = validId(id) && await byId(env, id);
   if (!row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
-  const data = parse(row.data), recips = await receivers(env, row, data);
-  return json({ ok: true, contract: { ...publicContract(row), signed_ip: row.signed_ip || '', signed_ua: row.signed_ua || '', inquiry_ref: row.inquiry_ref || '' }, link: await linkOf(env, row), seal: await contractSeal(env, row),
-    messages: await contractKakao.messages(env, row.id), recipients: recips, email: { ready: emailReady(env), to: (publicContract(row).data.renter || {}).email || '' }, kakao: await contractKakao.state(env) });
+  const data = parse(row.data), service = CD.isService(data), contract = { ...publicContract(row), signed_ip: row.signed_ip || '', signed_ua: row.signed_ua || '', inquiry_ref: row.inquiry_ref || '' };
+  if (service) {
+    const successor = row.status === 'signed' ? await env.DB.prepare(`SELECT id FROM rental_contracts
+      WHERE status<>'void' AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END,'$.amends')=? LIMIT 1`).bind(id).first() : null;
+    return json({ ok: true, contract, source: data.source || null, settlement: await serviceSettlement(env, data), successor: successor?.id || '', revision: await serviceRevision(row),
+      link: ['ready', 'signed'].includes(row.status) ? await linkOf(env, row) : '', seal: data.operator ? await contractSeal(env, row) : '',
+      email: { ready: emailReady(env), to: contract.data.renter.email || '' } });
+  }
+  const recips = await receivers(env, row, data);
+  return json({ ok: true, contract, link: await linkOf(env, row), seal: await contractSeal(env, row),
+    messages: await contractKakao.messages(env, row.id), recipients: recips, email: { ready: emailReady(env), to: contract.data.renter.email || '' }, kakao: await contractKakao.state(env) });
 }
 // 카카오톡을 보낼 수 있는 번호: 예약의 대표·추가 연락처, 연결된 문의 연락처, 계약서의 대관자 연락처
 async function receivers(env, row, data) {
@@ -227,6 +262,7 @@ async function receivers(env, row, data) {
 }
 async function save(request, env) {
   let d; try { d = await readJson(request, 96 * 1024); } catch (e) { return err(e.message); }
+  if (CD.isService(d.data)) return err('서비스 계약서 화면에서 저장해 주세요.', 409, 'WRONG_TYPE');
   const c = cleanContract(d.data); const bad = contractError(c); if (bad) return err(bad);
   const settings = await contractSettings(env), id = str(d.id, 20).toUpperCase(), ts = now();
   if (c.booking_code) {
@@ -240,6 +276,7 @@ async function save(request, env) {
   const full = { ...c, operator: chosen || settings.operator };
   if (id) {
     const row = validId(id) && await byId(env, id); if (!row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
+    if (CD.isService(parse(row.data))) return err('서비스 계약서 화면에서 저장해 주세요.', 409, 'WRONG_TYPE');
     if (row.status !== 'ready') return lockedContract(row.status);
     full.operator = chosen || parse(row.data).operator || settings.operator;
     const updated = await env.DB.prepare("UPDATE rental_contracts SET data = ?, booking_code = ?, event_date = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND data = ?")
@@ -258,6 +295,90 @@ async function save(request, env) {
   await log(env, 'contract.created', c.booking_code || nid, 'admin', { id: nid });
   return json({ ok: true, id: nid, link: await linkOf(env, { id: nid, link_ver: 1 }) });
 }
+async function searchService(env, url, route) {
+  const type = serviceType(url.searchParams.get('type'));
+  if (!type) return err('계약서 종류를 골라 주세요.');
+  if (route === 'service-sources') return json({ ok: true, items: await serviceSources(env, type, url.searchParams.get('q')) });
+  const source = await serviceSource(env, type, str(url.searchParams.get('ref'), 20).toUpperCase());
+  if (!source) return err('계약서로 불러올 저장 견적 또는 섭외 요청을 찾을 수 없습니다.', 404, 'NOT_FOUND');
+  const existing = await env.DB.prepare(`SELECT id FROM rental_contracts WHERE status<>'void'
+    AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END,'$.type')=?
+    AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END,'$.source.ref')=?
+    ORDER BY rowid DESC LIMIT 1`).bind(type, source.ref).first();
+  return json({ ok: true, ...source, existing: existing?.id || '' });
+}
+
+async function saveService(request, env) {
+  let input;
+  try { input = await readJson(request, 96 * 1024); } catch (e) { return err(e.message); }
+  const d = cleanService(input.data);
+  if (!d.type) return err('계약서 종류를 골라 주세요.');
+  const id = str(input.id, 20).toUpperCase(), amends = str(input.amends, 20).toUpperCase();
+  const row = id ? (validId(id) && await byId(env, id)) : null;
+  if (id && !row) return err('계약서를 찾을 수 없습니다.', 404, 'NOT_FOUND');
+  const prev = row ? parse(row.data) : {};
+  if (row && (prev.type !== d.type || !['draft', 'ready'].includes(row.status))) return lockedContract(row.status);
+  if (row && input.revision !== await serviceRevision(row)) return changedContract();
+
+  const old = !row && validId(amends) ? await byId(env, amends) : null;
+  const prior = old ? parse(old.data) : {};
+  if (!row && amends && (old?.status !== 'signed' || prior.type !== d.type)) return err('서명 완료된 같은 종류의 계약서에서 변경 계약을 만들 수 있습니다.', 409, 'LOCKED');
+
+  const ref = str(input.source_ref, 20).toUpperCase();
+  let source = row ? prev.source : old ? prior.source : null;
+  const sourceData = !row && !old && ref ? await serviceSource(env, d.type, ref) : null;
+  if (!row && !old && ref && !sourceData) return err('저장 견적 또는 섭외 요청을 다시 선택해 주세요.', 404, 'NOT_FOUND');
+  if (sourceData) source = { ref: sourceData.ref, lockedPrice: sourceData.lockedPrice, combined: sourceData.combined, inquiryRef: sourceData.inquiryRef || '',
+    estimate: sourceData.estimate === true };
+  if (old && source) source = { ...source, lockedPrice: false };
+  const original = row ? prev : old ? prior : sourceData?.data;
+  if (d.type === 'food' && source && original) {
+    d.price.expected = old ? null : original.price.expected;
+    d.service.kinds = original.service.kinds;
+    if (source.lockedPrice) d.price = original.price;
+  } else d.price.expected = null;
+  const company = CD.companyOf(str(input.operator_key, 10));
+  const settings = company ? await contractSettings(env) : null;
+  d.operator = company ? { ...settings.operator, ...company } : null;
+  if (source) d.source = source;
+  if (row ? prev.amends : old) d.amends = row ? prev.amends : old.id;
+  const status = input.issue === true || row?.status === 'ready' ? 'ready' : 'draft';
+  if (status === 'ready') {
+    const bad = serviceError(d); if (bad) return err(bad);
+    if (d.billing === 'included') {
+      const parent = await byId(env, d.parent), rental = parent && parse(parent.data);
+      const actual = parent?.renter ? parse(parent.renter) : rental?.renter;
+      const normalized = value => String(value || '').replace(/\s/g, '').toLowerCase();
+      const sameCustomer = actual && normalized(actual.name) === normalized(d.renter.name);
+      if (!rental || CD.isService(rental) || parent.status !== 'signed' || d.date !== rental.date || d.operator.bizno !== rental.operator?.bizno
+        || (!source?.inquiryRef && !sameCustomer)
+        || (source?.inquiryRef && source.inquiryRef !== parent.inquiry_ref)
+        || CD.totals(rental.fee).total < CD.serviceTotals(d).total) return err('같은 계약자의 서명 완료된 대관 계약번호와 서비스 금액을 확인해 주세요.');
+    } else d.parent = '';
+  }
+  const clean = JSON.stringify(d), ts = now();
+  if (row) {
+    const update = await env.DB.prepare("UPDATE rental_contracts SET data=?, status=?, event_date=?, updated_at=? WHERE id=? AND status=? AND data=? AND link_ver=?")
+      .bind(clean, status, d.date || null, ts, id, row.status, row.data, row.link_ver).run();
+    if (!changes(update)) return changedContract();
+    await log(env, status !== row.status ? 'contract.issued' : 'contract.updated', id, 'admin', { id, type: d.type });
+    return json({ ok: true, id });
+  }
+  const next = await uniqueRef(env, 'rental_contracts', 'id', 'RC');
+  const safeData = "CASE WHEN json_valid(data) THEN data ELSE '{}' END";
+  const insert = await env.DB.prepare(`INSERT INTO rental_contracts (id,status,link_ver,data,terms_version,event_date,created_at,updated_at)
+    SELECT ?,?,1,?,?,?,?,? WHERE NOT EXISTS (
+      SELECT 1 FROM rental_contracts WHERE status<>'void' AND json_extract(${safeData},'$.type')=? AND (
+        (?<>'' AND json_extract(${safeData},'$.amends')=?) OR (?='' AND ?<>'' AND json_extract(${safeData},'$.source.ref')=?)
+      )
+    ) AND (?='' OR EXISTS(SELECT 1 FROM rental_contracts WHERE id=? AND status='signed'))`)
+    .bind(next, status, clean, CD.SERVICE_TERMS_VERSION, d.date || null, ts, ts, d.type, d.amends || '', d.amends || '', d.amends || '',
+      source?.ref || '', source?.ref || '', d.amends || '', d.amends || '').run();
+  if (!changes(insert)) return err('이미 같은 내역으로 만든 계약서 또는 변경 계약이 있습니다. 목록에서 확인해 주세요.', 409, 'DUPLICATE');
+  await log(env, status === 'ready' ? 'contract.issued' : 'contract.created', next, 'admin', { id: next, type: d.type, amends: d.amends || '' });
+  return json({ ok: true, id: next });
+}
+
 async function adminAction(request, env, action) {
   let d; try { d = await readJson(request, 8 * 1024); } catch (e) { return err(e.message); }
   const id = str(d.id, 20).toUpperCase(), row = validId(id) && await byId(env, id);
@@ -270,9 +391,11 @@ async function adminAction(request, env, action) {
   }
   if (action === 'relink') {
     if (row.status !== 'ready') return err('서명 대기 중인 계약서만 링크를 다시 만들 수 있습니다.', 409, 'LOCKED');
-    await env.DB.prepare('UPDATE rental_contracts SET link_ver = link_ver + 1, viewed_at = NULL, sent_at = NULL, updated_at = ? WHERE id = ?').bind(now(), id).run();
+    const updated = await env.DB.prepare("UPDATE rental_contracts SET link_ver = link_ver + 1, viewed_at = NULL, sent_at = NULL, updated_at = ? WHERE id = ? AND status='ready' AND link_ver=?").bind(now(), id, row.link_ver).run();
+    if (!changes(updated)) return changedContract();
     return json({ ok: true, link: await linkOf(env, await byId(env, id)) });
   }
+  if (action === 'sent' && row.status === 'draft') return err('먼저 계약서를 발급해 주세요.', 409, 'NOT_ISSUED');
   if (action === 'sent') { await env.DB.prepare('UPDATE rental_contracts SET sent_at = COALESCE(sent_at, ?) WHERE id = ?').bind(now(), id).run(); return json({ ok: true }); }
   if (action === 'send') {
     if (row.status !== 'ready') return err('서명 대기 중인 계약서만 보낼 수 있습니다.', 409, 'LOCKED');
@@ -288,6 +411,7 @@ async function adminAction(request, env, action) {
       await log(env, 'contract.email', row.booking_code || id, 'admin', { id, status: r.status });
       return json({ ok: true, results: [{ receiver: to.replace(/^(.).*(@.*)$/, '$1***$2'), status: r.status, note: r.error || '' }] });
     }
+    if (CD.isService(data)) return err('식음료·MC 계약서는 링크 또는 이메일로 보내 주세요.', 409, 'TEMPLATE_UNAVAILABLE');
     const allowed = (await receivers(env, row, data)).map(x => x.phone);
     const want = [...new Set((Array.isArray(d.receivers) ? d.receivers : []).map(mobilePhone).filter(Boolean))];
     if (!want.length) return err('보낼 번호를 골라 주세요.');
@@ -346,6 +470,8 @@ async function admin(request, env, url, route, method) {
   if (method === 'GET' && route === 'sources') return sources(env, url);
   if (method === 'GET' && route === 'prefill') return prefill(env, url);
   if (method === 'GET' && route === 'detail') return detail(env, url);
+  if (method === 'GET' && ['service-sources', 'service-prefill'].includes(route)) return searchService(env, url, route);
+  if (method === 'POST' && route === 'service-save') return saveService(request, env);
   if (method === 'POST' && route === 'save') return save(request, env);
   if (method === 'POST' && ['void', 'relink', 'sent', 'send'].includes(route)) return adminAction(request, env, route);
   if (route === 'settings' && (method === 'GET' || method === 'POST')) return settingsRoute(request, env, method);
