@@ -228,8 +228,12 @@
     return stage.due >= today ? stage.due + '까지' : '';
   }
 
+  function payoutEvent(item) {
+    return [item.event_date, spaceName(item.space), item.booking || item.inquiry].filter(Boolean).join(' · ');
+  }
+
   function draftText(item, stage, today) {
-    const { vendor, bank, number, type } = item.payout_account;
+    const account = item.payout_account;
     const when = requestWhen(stage, today);
     const breakdown = item.kind === 'reception' && stage.phase === 'full'
       ? item.stages.filter(part => part.remaining > 0).map(part => {
@@ -237,36 +241,48 @@
         return '· ' + phaseNames[part.phase] + ' ' + money(part.remaining) + (date ? ' (' + date + ')' : '');
       })
       : [];
-    const booking = item.booking || item.inquiry;
-    const event = [item.event_date, spaceName(item.space), booking].filter(Boolean).join(' · ');
+    const event = payoutEvent(item);
     return [
-      '대표님, 아래 행사 ' + labels[item.kind] + ' ' + stage.label + ' 이체 부탁드립니다.',
+      '대표님, 아래 행사 ' + labels[item.kind] + ' ' + stage.label + (account ? ' 이체 부탁드립니다.' : ' 지급 건 확인 부탁드립니다.'),
       '',
-      event ? '행사: ' + event : '',
-      '보내실 금액: ' + money(stage.remaining),
+      ...(event ? ['행사: ' + event] : []),
+      (account ? '보내실 금액: ' : '남은 지급액: ') + money(stage.remaining),
       ...breakdown,
-      '입금처: ' + bank + ' ' + number,
-      '예금주: ' + vendor + (type ? ' (' + type + ')' : ''),
-      ...(when ? ['이체 요청일: ' + when] : []),
+      ...(account ? ['입금처: ' + account.bank + ' ' + account.number, '예금주: ' + account.vendor + (account.type ? ' (' + account.type + ')' : '')]
+        : ['입금처는 확인되는 대로 별도로 안내드리겠습니다.']),
+      ...(when ? [(account ? '이체 요청일: ' : '지급 일정: ') + when] : []),
+      ...(account ? ['', '이체하시면 알려주세요. 확인 후 지급 완료로 기록하겠습니다.'] : []),
+    ].join('\n');
+  }
+
+  function payoutStatusDraft(item) {
+    const event = payoutEvent(item), completed = item.lane === 'completed';
+    return [
+      '대표님, 아래 행사 ' + labels[item.kind] + (completed ? ' 업체 지급을 완료했습니다.' : ' 업체 지급 내역 확인 부탁드립니다.'),
       '',
-      '이체하시면 알려주세요. 확인 후 지급 완료로 기록하겠습니다.',
+      ...(event ? ['행사: ' + event] : []),
+      '현재까지 지급 기록: ' + money(item.paid),
+      completed ? '남은 지급액: 0원' : '남은 지급액과 입금처를 확인한 뒤 이체 요청을 다시 드리겠습니다.',
     ].join('\n');
   }
 
   function payoutRequest(item, today) {
-    if (!item.can_record || !['catering', 'reception'].includes(item.kind)) return '';
-    if (!item.payout_account) {
-      return '<p class="small muted payout-detail-section">업체명과 일치하는 계좌를 입금처 관리에 등록하면 대표님께 보낼 카톡을 만들 수 있습니다.</p>';
-    }
-    const pending = requestStages(item);
-    if (!pending.length) return '';
+    if (!['catering', 'reception'].includes(item.kind)) return '';
+    const pending = item.can_record ? requestStages(item) : [];
+    if (!pending.length && !item.paid) return '';
     const first = pending[0];
+    const advance = item.stages.find(stage => stage.phase === 'advance');
+    const advancePaid = advance?.paid > 0 && !advance.remaining;
+    const note = !first ? (item.lane === 'completed' ? '지급 완료 안내문을 복사할 수 있습니다.' : '지급 조건 확인 후 이체 요청 문구를 만들 수 있습니다. 현재 지급 기록은 안내문으로 복사할 수 있습니다.')
+      : !item.payout_account ? '업체명과 일치하는 입금처가 확인되면 계좌 정보가 안내문에 표시됩니다.' : '';
     return `<section class="payout-detail-section payout-request">
-      <h3>대표님께 이체 요청</h3>
+      <h3>${first ? '대표님께 이체 요청' : '대표님께 지급 안내'}</h3>
+      ${first && advancePaid ? `<p class="small muted">예약금 지급 완료 · 남은 잔금 ${money(first.remaining)}</p>` : ''}
+      ${note ? `<p class="small muted">${note}</p>` : ''}
       ${pending.length > 1 ? `<label>요청할 지급 단계<select class="select" data-payout-draft-phase>
         ${pending.map(stage => `<option value="${stage.phase}">${esc(stage.label)} · ${money(stage.remaining)}</option>`).join('')}
       </select></label>` : ''}
-      <label>카톡 안내문<textarea class="textarea" rows="9" data-payout-draft readonly>${esc(draftText(item, first, today))}</textarea></label>
+      <label>카톡 안내문<textarea class="textarea" rows="9" data-payout-draft readonly>${esc(first ? draftText(item, first, today) : payoutStatusDraft(item))}</textarea></label>
       <button type="button" class="btn btn-primary btn-sm" data-payout-copy>카톡 안내문 복사</button>
     </section>`;
   }
