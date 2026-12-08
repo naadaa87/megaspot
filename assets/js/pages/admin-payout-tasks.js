@@ -215,17 +215,36 @@
     </details>`;
   }
 
+  function requestStages(item) {
+    const pending = item.stages.filter(stage => stage.remaining > 0);
+    return (item.record_stages || pending).map(stage => {
+      const timing = pending.find(part => part.phase === stage.phase);
+      return { ...timing, ...stage, label: timing ? phaseNames[stage.phase] : stage.label };
+    });
+  }
+
+  function requestWhen(stage, today) {
+    if (stage.eligible && stage.eligible > today) return stage.eligible + '부터';
+    return stage.due >= today ? stage.due + '까지' : '';
+  }
+
   function draftText(item, stage, today) {
     const { vendor, bank, number, type } = item.payout_account;
-    const future = stage.eligible && stage.eligible > today;
-    const when = future ? stage.eligible + '부터' : stage.due >= today ? stage.due + '까지' : '';
+    const when = requestWhen(stage, today);
+    const breakdown = item.kind === 'reception' && stage.phase === 'full'
+      ? item.stages.filter(part => part.remaining > 0).map(part => {
+        const date = requestWhen(part, today);
+        return '· ' + phaseNames[part.phase] + ' ' + money(part.remaining) + (date ? ' (' + date + ')' : '');
+      })
+      : [];
     const booking = item.booking || item.inquiry;
     const event = [item.event_date, spaceName(item.space), booking].filter(Boolean).join(' · ');
     return [
-      '대표님, 아래 행사 ' + labels[item.kind] + ' ' + phaseNames[stage.phase] + ' 이체 부탁드립니다.',
+      '대표님, 아래 행사 ' + labels[item.kind] + ' ' + stage.label + ' 이체 부탁드립니다.',
       '',
       event ? '행사: ' + event : '',
       '보내실 금액: ' + money(stage.remaining),
+      ...breakdown,
       '입금처: ' + bank + ' ' + number,
       '예금주: ' + vendor + (type ? ' (' + type + ')' : ''),
       ...(when ? ['이체 요청일: ' + when] : []),
@@ -239,7 +258,8 @@
     if (!item.payout_account) {
       return '<p class="small muted payout-detail-section">업체명과 일치하는 계좌를 입금처 관리에 등록하면 대표님께 보낼 카톡을 만들 수 있습니다.</p>';
     }
-    const pending = item.stages.filter(stage => stage.remaining > 0);
+    const pending = requestStages(item);
+    if (!pending.length) return '';
     const first = pending[0];
     return `<section class="payout-detail-section payout-request">
       <h3>대표님께 이체 요청</h3>
@@ -424,7 +444,7 @@
   });
   modal.addEventListener('change', event => {
     if (!event.target.matches('[data-payout-draft-phase]') || !record) return;
-    const stage = record.item.stages.find(stage => stage.phase === event.target.value);
+    const stage = requestStages(record.item).find(stage => stage.phase === event.target.value);
     if (stage) $m('[data-payout-draft]').value = draftText(record.item, stage, record.today);
   });
   modal.addEventListener('click', async event => {
