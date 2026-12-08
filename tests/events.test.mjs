@@ -50,12 +50,13 @@ test('이벤트 화면: 제목·주소·호점 고르기·카드·구조화 데�
   for (const [k, v] of Object.entries(VENUES)) assert.ok(s.includes(`href="#${v.anchor}" data-ev-filter="${k}"`), v.label + ' 탭');
   for (const e of EVENTS) {
     assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
-    assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${e.date}T${e.start}:00+09:00"`), e.slug + ' 날짜 값');
+    const past = Date.parse(`${e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00');
+    assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${past ? e.date.slice(0, 7) : `${e.date}T${e.start}:00+09:00`}"`), e.slug + ' 날짜 값');
     if (e.sources.length) assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
   }
   const g = lds(s)[0]['@graph'], page = g.find(x => x['@type'] === 'CollectionPage'), list = page.mainEntity.itemListElement.map(x => x.item);
   assert.equal(list.length, EVENTS.length);
-  for (const ev of list) { assert.equal(ev['@type'], 'Event'); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.startDate, /\+09:00$/); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
+  for (const ev of list) { assert.equal(ev['@type'], 'Event'); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.startDate, /\+09:00$|^\d{4}-\d\d$/); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
   const faq = g.find(x => x['@type'] === 'FAQPage').mainEntity;
   assert.equal(faq.length, HUB.faq.length);
   assert.equal(faq.length, (s.split('class="ev-faq"')[1].split('</section>')[0].match(/<details/g) || []).length);
@@ -144,4 +145,24 @@ test('삭제 요청을 받은 12월 4일 2호점 행사는 어디에도 싣지 �
   assert.ok(!existsSync(new URL('../assets/img/events/instagram/campus-year-end.webp', import.meta.url)), '사진 파일 없음');
   for (const f of ['events/index.html', 'index.html', 'spaces/megaspot-gundae-2/index.html', 'events/rocky-fanmeeting-2026/index.html', 'llms.txt', 'rss.xml', 'help/index.html'])
     assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /campus-year-end|대학생 연말 모임/, f);
+});
+
+test('지난 행사는 몇 월에 열렸는지만 보인다 — 날짜·요일·시각 없음 (2026-12-08)', async () => {
+  const { buildAll: build } = await import('../tools/events/build.mjs');
+  const { files } = build();
+  const past = EVENTS.filter(e => Date.parse(`${e.end && e.endNextDay ? e.date : e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00'));
+  assert.ok(past.length >= 1);
+  const day = e => { const [y, m, d] = e.date.split('-').map(Number); return [new RegExp(`${m}월 ${d}일`), new RegExp(`${y}\\.${String(m).padStart(2, '0')}\\.${String(d).padStart(2, '0')}`), new RegExp(`(?<!dateModified":"|<lastmod>)${e.date}`), new RegExp(`${e.date}T${e.start}`)]; };   // 화면 자체의 수정일·lastmod 는 행사 날짜가 아님
+  for (const [f, body] of Object.entries(files)) for (const e of past) for (const re of day(e)) assert.doesNotMatch(body, re, `${f} 에 ${e.slug} 의 날짜·시각`);
+  const hub = files['events/index.html'];
+  for (const e of past) {
+    const card = hub.split(`id="e-${e.slug}"`)[1].split('</article>')[0];
+    assert.match(card, new RegExp(`<div class="ev-date is-month"><b>${Number(e.date.slice(5, 7))}월</b>`), e.slug + ' 월 표시');
+    assert.doesNotMatch(card, /<dt>시간<\/dt>/, e.slug + ' 시간 줄 없음');
+  }
+  // 다가오는 행사는 날짜·시간을 그대로 두고, 방문한 날 지나면 숨길 수 있게 표시가 붙어 있다
+  const up = EVENTS.find(e => !past.includes(e));
+  if (up) { const card = hub.split(`id="e-${up.slug}"`)[1].split('</article>')[0]; assert.match(card, /<b data-ev-exact>\d+<\/b>/); assert.match(card, /<div data-ev-exact><dt>시간<\/dt>/); }
+  const css = readFileSync(new URL('../assets/css/events.css', import.meta.url), 'utf8');
+  assert.match(css, /\[data-ev-state="past"\] \[data-ev-exact\]\{display:none!important\}/);
 });

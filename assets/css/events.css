@@ -317,3 +317,10 @@
     font-size: 13px;
   }
 }
+
+/* 지난 행사는 '몇 월'만 (2026-12-08) — 저장할 때 이미 지난 행사는 월만 그리고,
+   그 뒤에 지난 행사는 events.js 가 data-ev-state="past" 로 바꾸면 날짜·요일·시각(data-ev-exact)을 숨깁니다 */
+[data-ev-state="upcoming"] [data-ev-month]{display:none}
+[data-ev-state="past"] [data-ev-exact]{display:none!important}
+.ev-date.is-month b,.ev-date b[data-ev-month]{font-size:24px;padding:4px 0}
+.ev-row .dt.is-month b,.ev-row .dt b[data-ev-month]{font-size:18px}

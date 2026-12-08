@@ -40,6 +40,13 @@ const isUpcoming = e => Date.parse(endIso(e)) >= Date.parse(ASOF + 'T00:00:00+09
 const dateLong = e => { const p = parts(e.date); return `${p.y}년 ${p.m}월 ${p.day}일(${p.dow})`; };
 const dateShort = d => { const p = parts(d); return `${p.m}월 ${p.day}일(${p.dow})`; };
 const dotDate = d => { const p = parts(d); return `${p.y}.${String(p.m).padStart(2, '0')}.${String(p.day).padStart(2, '0')}`; };
+// 지난 행사는 몇 월에 열렸는지만 보입니다 (2026-12-08 결정) — 날짜·요일·시각을 화면·구조화 데이터·llms.txt 어디에도 내보내지 않습니다
+const isPast = e => !isUpcoming(e);
+const monthOf = d => d.slice(0, 7);                                        // 2026-11
+const monthKo = d => { const p = parts(d); return `${p.y}년 ${p.m}월`; };   // 2026년 11월
+const dotMonth = d => { const p = parts(d); return `${p.y}.${String(p.m).padStart(2, '0')}`; };
+const EXACT = /\d{1,2}월 ?\d{1,2}일|\d{4}[.\-/] ?\d{1,2}[.\-/] ?\d{1,2}|\b\d{1,2}:\d{2}\b|\d{1,2}시(?!간)( ?\d{1,2}분)?|[월화수목금토일]요일/;
+const pastFacts = e => e.facts.filter(([, v]) => !EXACT.test(text(v)));   // 마감일처럼 날짜가 든 항목은 지난 행사에서 뺍니다
 
 // ---------- 자료 확인 ----------
 const bySlug = Object.fromEntries(EVENTS.map(e => [e.slug, e]));
@@ -78,6 +85,14 @@ function validate() {
   for (const t of Object.values(TYPES)) if (!has(t.link + 'index.html')) throw new Error('없는 화면 ' + t.link);
   for (const [, slugs] of SAME_DAY) for (const s of slugs) if (!bySlug[s]) throw new Error('같은 날 묶음에 없는 행사: ' + s);
   if (text(HUB.title).length > 60 || HUB.desc.length > 160) throw new Error('이벤트 화면 제목·설명 길이');
+  // 지난 행사의 글에는 날짜·요일·시각을 쓰지 않습니다 — 행사가 지나 ASOF 를 바꿀 때 걸리면 그 문장을 '몇 월' 수준으로 고쳐 주세요
+  for (const e of EVENTS.filter(isPast)) {
+    const st = e.story || {}, bits = [['제목', e.title], ['요약', e.summary], ['장소 메모', e.venueNote], ['대표 사진 설명', e.cover && e.cover.alt], ['설명', st.desc], ['첫 문단', st.lead], ['한 줄 정리', st.voices],
+      ...(st.table || []).map(([k, v]) => ['표 · ' + k, v]), ...(st.flow || []).map(([, h, d]) => ['흐름', h + ' ' + d]), ...(st.tips || []).map(x => ['팁', x]),
+      ...(st.zones || []).map(z => ['구역', z.h + ' ' + z.p + ' ' + z.img.alt]), ...(st.gallery || []).map(g => ['사진', g.title + ' ' + g.alt]), ['안내 사진', st.notice && st.notice.alt + ' ' + st.notice.cap]];
+    for (const [k, v] of bits) if (v && EXACT.test(text(v))) throw new Error(`${e.slug}: 지난 행사라 날짜·시각을 뺄 곳 — ${k}: ${text(v).match(EXACT)[0]}`);
+  }
+  for (const [q, a] of HUB.faq) for (const e of EVENTS.filter(isPast)) { const p = parts(e.date); if (new RegExp(`${p.m}월 ${p.day}일`).test(q + a)) throw new Error('자주 묻는 질문에 지난 행사 날짜: ' + q); }
 }
 const sorted = () => {
   const up = EVENTS.filter(isUpcoming).sort((a, b) => startIso(a).localeCompare(startIso(b)));
@@ -96,7 +111,7 @@ function newsAll() {
 }
 function newsRow(n) {
   const e = n.event, about = e ? `${VENUES[e.venue].label} · ${e.title}` : n.about;
-  return `<li><a href="${esc(n.url)}" target="_blank" rel="noopener"><span class="k">${esc(n.kind)}</span><span class="l">${esc(n.label)}</span><span class="w">${esc(n.where)}${n.date ? ' · ' + dotDate(n.date) : ''}</span><span class="e">${esc(about)}</span><span class="x" aria-hidden="true">↗</span></a></li>`;
+  return `<li><a href="${esc(n.url)}" target="_blank" rel="noopener"><span class="k">${esc(n.kind)}</span><span class="l">${esc(n.label)}</span><span class="w">${esc(n.where)}${n.date ? ' · ' + (e && isPast(e) ? dotMonth(n.date) : dotDate(n.date)) : ''}</span><span class="e">${esc(about)}</span><span class="x" aria-hidden="true">↗</span></a></li>`;
 }
 function pickDiverse(list, n) {   // 한 행사·한 종류에 몰리지 않게 고릅니다
   const out = [], pass = key => { const seen = new Set(out.map(key)); for (const x of list) { if (out.length >= n) return; if (out.includes(x) || seen.has(key(x))) continue; seen.add(key(x)); out.push(x); } };
@@ -202,7 +217,7 @@ const crumbsLd = (url, trail) => ({ '@type': 'BreadcrumbList', '@id': url + '#br
 // ---------- 구조화 데이터 ----------
 function eventLd(e, withId) {
   const v = VENUES[e.venue], url = SITE + eventUrl(e);
-  return { '@type': 'Event', ...(withId ? { '@id': SITE + `/events/${e.slug}/#event` } : {}), name: e.title, description: e.summary, startDate: startIso(e), ...(e.end ? { endDate: endIso(e) } : {}),
+  return { '@type': 'Event', ...(withId ? { '@id': SITE + `/events/${e.slug}/#event` } : {}), name: e.title, description: e.summary, ...(isPast(e) ? { startDate: monthOf(e.date) } : { startDate: startIso(e), ...(e.end ? { endDate: endIso(e) } : {}) }),
     eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode', url,
     location: { '@type': 'Place', name: VENUE_NAME[v.space], url: SITE + v.path, address: POSTAL_ADDRESS },
     organizer: { '@type': 'Organization', name: e.host },
@@ -211,7 +226,8 @@ function eventLd(e, withId) {
 
 // ---------- 이벤트 화면의 카드 ----------
 function attrs(e, cls) {
-  return `class="${cls}${isUpcoming(e) ? ' is-upcoming' : ''}" data-ev-item data-ev-venue="${e.venue}" data-ev-start="${startIso(e)}" data-ev-end="${endIso(e)}" data-ev-state="${isUpcoming(e) ? 'upcoming' : 'past'}"`;
+  if (isPast(e)) return `class="${cls}" data-ev-item data-ev-venue="${e.venue}" data-ev-start="${monthOf(e.date)}" data-ev-end="${monthOf(e.date)}" data-ev-state="past"`;
+  return `class="${cls} is-upcoming" data-ev-item data-ev-venue="${e.venue}" data-ev-start="${startIso(e)}" data-ev-end="${endIso(e)}" data-ev-state="upcoming"`;
 }
 function sourceLinks(e, max) {   // 카드에는 종류·매체가 다른 출처를 하나씩만
   const seen = new Set(), pick = e.sources.filter(s => { const k = s.kind + '|' + s.where; if (seen.has(k)) return false; seen.add(k); return true; });
@@ -220,15 +236,19 @@ function sourceLinks(e, max) {   // 카드에는 종류·매체가 다른 출처
 function card(e) {
   const p = parts(e.date), v = VENUES[e.venue], t = TYPES[e.type], c = e.cover ? pic(e.cover) : null;
   const title = e.story ? `<a href="/events/${e.slug}/">${esc(e.title)}</a>` : esc(e.title);
-  const facts = [['시간', e.timeText], ...e.facts];
+  const past = isPast(e);
+  // 다가오는 행사도 방문한 날 지나면(events.js) 날짜·시간을 숨기고 '몇 월'만 보이게 data-ev-exact / data-ev-month 를 붙입니다
+  const facts = past ? pastFacts(e).map(f => [f, '']) : [[['시간', e.timeText], ' data-ev-exact'], ...e.facts.map(f => [f, EXACT.test(f[1]) ? ' data-ev-exact' : ''])];
+  const date = past ? `<div class="ev-date is-month"><b>${p.m}월</b><small>${p.y}</small></div>`
+    : `<div class="ev-date"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b><small>${p.y}</small></div>`;
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
-      <div class="ev-date"><b>${p.day}</b><span>${p.m}월 · ${p.dow}</span><small>${p.y}</small></div>${c ? `\n      <a class="ev-cover" href="/events/${e.slug}/" aria-label="${esc(e.title)} 행사 기록 보기"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540" loading="lazy" decoding="async"></a>` : ''}
+      ${date}${c ? `\n      <a class="ev-cover" href="/events/${e.slug}/" aria-label="${esc(e.title)} 행사 기록 보기"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540" loading="lazy" decoding="async"></a>` : ''}
       <div class="ev-body">
         <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag d" data-ev-dday></span></div>
         <h3>${title}</h3>
         <p class="ev-host">주최 ${esc(e.host)}</p>
         <p class="ev-sum">${esc(e.summary)}</p>
-        <dl class="ev-facts">${facts.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>${e.venueNote ? `\n        <p class="ev-note">${esc(e.venueNote)}</p>` : ''}
+        <dl class="ev-facts">${facts.map(([[k, val], a]) => `<div${a}><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>${e.venueNote ? `\n        <p class="ev-note">${esc(e.venueNote)}</p>` : ''}
         <p class="ev-links">${e.story ? `<a class="go" href="/events/${e.slug}/">행사 기록 보기 <span aria-hidden="true">→</span></a>` : ''}${sourceLinks(e, e.story ? 2 : 3)}</p>
       </div>
     </article>`;
@@ -241,10 +261,11 @@ function renderHub(S) {
   const usedTypes = Object.keys(TYPES).filter(k => EVENTS.some(e => e.type === k));
   const heroPics = EVENTS.filter(e => e.cover).slice(0, 2);
   const asof = parts(ASOF);
-  const same = SAME_DAY.map(([d, slugs]) => `<div class="ev-day">
-        <h3>${dateShort(d)}</h3>
-        <ul>${slugs.map(s => bySlug[s]).sort((a, b) => a.start.localeCompare(b.start) || a.venue.localeCompare(b.venue)).map(e => `<li><a class="ev-tag v-${e.venue}" href="${VENUES[e.venue].path}">${VENUES[e.venue].label}</a><b><a href="${eventUrl(e)}">${esc(e.title)}</a></b><span class="when">${esc(e.timeText)}</span></li>`).join('')}</ul>
-      </div>`).join('\n      ');
+  const same = SAME_DAY.map(([d, slugs]) => { const evs = slugs.map(s => bySlug[s]), past = evs.every(isPast);
+    return `<div class="ev-day">
+        <h3>${past ? `${monthKo(d)} · 같은 날` : dateShort(d)}</h3>
+        <ul>${evs.sort((a, b) => a.start.localeCompare(b.start) || a.venue.localeCompare(b.venue)).map(e => `<li><a class="ev-tag v-${e.venue}" href="${VENUES[e.venue].path}">${VENUES[e.venue].label}</a><b><a href="${eventUrl(e)}">${esc(e.title)}</a></b>${past ? '' : `<span class="when">${esc(e.timeText)}</span>`}</li>`).join('')}</ul>
+      </div>`; }).join('\n      ');
   const types = usedTypes.map(k => { const t = TYPES[k], list = EVENTS.filter(e => e.type === k);
     return `<li><b>${esc(t.label)}</b><p>${esc(t.desc)}</p><small>${list.map(e => `${VENUES[e.venue].label} · ${esc(e.title)}`).join('<br>')}</small><a class="read-more" href="${t.link}">${esc(t.linkLabel)} →</a></li>`; }).join('\n      ');
   const venueCard = (k, photo, line) => { const v = VENUES[k], s = SP[v.space]; if (!s) throw new Error('공간 정보 없음: ' + v.space);
@@ -306,7 +327,7 @@ function renderHub(S) {
         </div>
       </div>
       <div class="ev-hero-photos">
-        ${heroPics.map((e, i) => { const c = pic(e.cover); return `<figure><a href="/events/${e.slug}/"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540"${e.cover.pos ? ` style="object-position:${e.cover.pos}"` : ''}${i === 0 ? ' fetchpriority="high"' : ''}></a><figcaption><b>${VENUES[e.venue].label} · ${dotDate(e.date)}</b><span>${esc(e.title)}</span></figcaption></figure>`; }).join('\n        ')}
+        ${heroPics.map((e, i) => { const c = pic(e.cover); return `<figure><a href="/events/${e.slug}/"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540"${e.cover.pos ? ` style="object-position:${e.cover.pos}"` : ''}${i === 0 ? ' fetchpriority="high"' : ''}></a><figcaption><b>${VENUES[e.venue].label} · ${isPast(e) ? dotMonth(e.date) : dotDate(e.date)}</b><span>${esc(e.title)}</span></figcaption></figure>`; }).join('\n        ')}
       </div>
     </div>
   </div>
@@ -446,7 +467,7 @@ function renderStory(S, e) {
 <section class="ev-story-hero">
   <div class="container">
     ${crumbs([['메가스팟 이벤트', '/events/'], [e.title]])}
-    <div class="ev-tags mt-2"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag t">${dotDate(e.date)} ${parts(e.date).dow}요일</span></div>
+    <div class="ev-tags mt-2"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag t">${isPast(e) ? monthKo(e.date) : `${dotDate(e.date)} ${parts(e.date).dow}요일`}</span></div>
     <h1>${esc(e.title)}</h1>
     <p class="lead">${esc(st.lead)}</p>
     <div class="ev-story-grid">
@@ -458,9 +479,9 @@ function renderStory(S, e) {
 
 <section class="section" id="flow" aria-labelledby="ev-flow-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Timeline</div><h2 class="h-l mt-1" id="ev-flow-title">당일 흐름</h2></div><p>${esc(st.flowNote)}으로 정리했습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Timeline</div><h2 class="h-l mt-1" id="ev-flow-title">당일 흐름</h2></div><p>${esc(st.flowNote)}으로 ${isPast(e) ? '순서만 ' : ''}정리했습니다.</p></div>
     <ol class="ev-flow">
-      ${st.flow.map(([time, h, d]) => `<li>${/^\d\d:\d\d$/.test(time) ? `<time datetime="${e.date}T${time}">${time}</time>` : `<span class="t ko">${esc(time)}</span>`}<div><b>${esc(h)}</b>${d ? `<p>${esc(d)}</p>` : ''}</div></li>`).join('\n      ')}
+      ${st.flow.map(([time, h, d], i) => `<li>${isPast(e) ? `<span class="t">${String(i + 1).padStart(2, '0')}</span>` : /^\d\d:\d\d$/.test(time) ? `<time datetime="${e.date}T${time}">${time}</time>` : `<span class="t ko">${esc(time)}</span>`}<div><b>${esc(h)}</b>${d ? `<p>${esc(d)}</p>` : ''}</div></li>`).join('\n      ')}
     </ol>${st.programs ? `
     <h3 class="h-m" style="margin-top:36px">프로그램</h3>
     <p class="small" style="color:var(--ink-3);margin:6px 0 14px">${esc(st.programsNote)}</p>
@@ -493,7 +514,7 @@ function renderStory(S, e) {
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Online</div><h2 class="h-l mt-1" id="ev-src-title">온라인에 올라온 소식</h2></div><p>주최 측 안내와 보도, 후기를 원문으로 연결했습니다.</p></div>
     <p class="ev-voices">${esc(st.voices)}</p>
     <ul class="ev-src">
-      ${kinds.flatMap(k => e.sources.filter(s => s.kind === k)).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="k">${esc(s.kind)}</span><span class="l">${esc(s.label)}</span><span class="w">${esc(s.where)}${s.date ? ' · ' + dateShort(s.date).replace(/\(.\)$/, '') : ''}</span><span class="x" aria-hidden="true">↗</span></a></li>`).join('\n      ')}
+      ${kinds.flatMap(k => e.sources.filter(s => s.kind === k)).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="k">${esc(s.kind)}</span><span class="l">${esc(s.label)}</span><span class="w">${esc(s.where)}${s.date ? ' · ' + (isPast(e) ? `${parts(s.date).m}월` : dateShort(s.date).replace(/\(.\)$/, '')) : ''}</span><span class="x" aria-hidden="true">↗</span></a></li>`).join('\n      ')}
     </ul>
   </div>
 </section>
@@ -512,7 +533,7 @@ function renderStory(S, e) {
   <div class="container">
     <div class="ev-sec-head"><div><h2 class="h-m" id="ev-more-title">메가스팟의 다른 행사</h2></div><a class="read-more" href="/events/">메가스팟 이벤트 모두 보기 →</a></div>
     <div class="ev-more">
-      ${others.map(o => `<a href="${eventUrl(o)}"><small>${VENUES[o.venue].label} · ${dateShort(o.date)}</small><b>${esc(o.title)}</b></a>`).join('\n      ')}
+      ${others.map(o => `<a href="${eventUrl(o)}"><small>${VENUES[o.venue].label} · ${isPast(o) ? monthKo(o.date) : dateShort(o.date)}</small><b>${esc(o.title)}</b></a>`).join('\n      ')}
     </div>
     <p class="ev-policy">행사의 내용과 주장은 주최 측의 것이며, 메가스팟은 행사 장소를 제공했습니다. 이 글은 주최 측이 공개한 안내와 현장 기록을 바탕으로 정리했습니다. 고치거나 내릴 내용이 있으면 <a href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 채널</a>로 알려 주세요.</p>
   </div>
@@ -528,8 +549,9 @@ function renderStory(S, e) {
 
 // ---------- 다른 화면에 넣는 구간 ----------
 function row(e, showVenue) {
-  const p = parts(e.date), v = VENUES[e.venue];
-  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}"><span class="dt"><b>${p.day}</b><span>${p.m}월 · ${p.dow}</span></span><span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span><span>${esc(e.start)}</span></span><span class="ar" aria-hidden="true">→</span></a></li>`;
+  const p = parts(e.date), v = VENUES[e.venue], past = isPast(e);
+  const dt = past ? `<span class="dt is-month"><b>${p.m}월</b><span>${p.y}</span></span>` : `<span class="dt"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b></span>`;
+  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${past ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
 }
 function lists(events, showVenue, maxUp, maxPast) {
   const up = events.filter(isUpcoming).sort((a, b) => startIso(a).localeCompare(startIso(b))), past = events.filter(e => !isUpcoming(e)).sort((a, b) => startIso(b).localeCompare(startIso(a)));
@@ -602,11 +624,11 @@ function feeds() {
   const items = pages.map(p => `  <item>\n   <title>${esc(p.title)}</title>\n   <link>${SITE}${p.path}</link>\n   <guid isPermaLink="true">${SITE}${p.path}</guid>\n   <description>${esc(p.desc)}</description>\n   <pubDate>${rfc822(ASOF)}</pubDate>\n  </item>`).join('\n');
   let rss = feedBlock(read('rss.xml'), items, '</channel>', '  ');
   rss = rss.replace(/<lastBuildDate>([^<]*)<\/lastBuildDate>/, (m, d) => new Date(d).getTime() >= new Date(ASOF + 'T09:00:00+09:00').getTime() ? m : `<lastBuildDate>${rfc822(ASOF)}</lastBuildDate>`);
-  const { up, past } = sorted(), news = newsAll(), line = e => `- ${e.date} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host})`;
+  const { up, past } = sorted(), news = newsAll(), line = e => `- ${isPast(e) ? monthOf(e.date) : e.date} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host})`;
   const llmsBody = `## 메가스팟 이벤트 (행사 소식)
 
 - [메가스팟 이벤트](${SITE}/events/): 메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사 소식과 레퍼런스. 호점별로 골라 볼 수 있고, 참가 신청은 각 행사의 주최 측에서 받습니다
-${stories.map(e => `- [${e.title} 행사 기록](${SITE}/events/${e.slug}/): ${dateLong(e)} 메가스팟 ${VENUES[e.venue].label}. 당일 흐름, 공간 구성, 현장 사진, 주최 측 안내`).join('\n')}
+${stories.map(e => `- [${e.title} 행사 기록](${SITE}/events/${e.slug}/): ${isPast(e) ? monthKo(e.date) : dateLong(e)} 메가스팟 ${VENUES[e.venue].label}. 당일 흐름, 공간 구성, 현장 사진, 주최 측 안내`).join('\n')}
 - [소식·후기](${SITE}/events/#news): ${Object.entries(NEWS_GROUPS).map(([g, G]) => `${G.label} ${news.filter(n => n.group === g).length}건`).join(' · ')}을 원문 링크로 정리
 - 다가오는 행사 (${ASOF} 기준)
 ${up.map(e => '  ' + line(e)).join('\n') || '  - 공개된 예정 행사 없음'}

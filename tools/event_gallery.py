@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSET_DIR = '/assets/img/events/20261102'
 FOLDER_ASSET_DIR = '/assets/img/events/20261102-folder'
 RECENT_ASSET_DIR = '/assets/img/events/20261104-wine-setting'
-FAN_MEETING_ASSET_DIR = '/assets/img/events/20261128-fanmeeting'
+FAN_MEETING_ASSET_DIR = '/assets/img/events/2026-11-fanmeeting'
 FAN_MEETING_PHOTOS = [
     (2, '창가 간식 코너', '창가에 설치한 팬미팅 간식 코너'),
     (3, '간식 배식 코너', '간식을 준비하는 배식 코너'),
@@ -51,7 +51,7 @@ NAVY_LINEN_PHOTOS = [
 ]
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
-DINNER_ASSET_DIR = '/assets/img/events/20261128-dinner'
+DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
 OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted-v2'
 OB_YEAR_END_TITLE = '2026 IH Year-End Party'
 OB_YEAR_END_PHOTOS = [
@@ -151,7 +151,7 @@ def fan_meeting_gallery():
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
     return venue_album(
-        'FAN_MEETING', 'fan-meeting-gallery', '라키 데뷔 3주년 팬미팅', '행사 현장 · 2026년 11월 28일',
+        'FAN_MEETING', 'fan-meeting-gallery', '라키 데뷔 3주년 팬미팅', '행사 현장 · 2026년 11월',
         '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅', FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured,
         f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>',
     )
