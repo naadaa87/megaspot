@@ -5,7 +5,7 @@ import { refundWorkItems } from './_deposit_refunds.js';
 import { payoutPrices, suggestedPayout } from './_payout_pricing.js';
 
 const kinds = { reception: '케이터링', catering: '출장뷔페', cocktail: '칵테일' };
-const phases = { advance: '예약금 50%', balance: '잔금', full: '업체 대금' };
+const phases = { advance: '예약금', balance: '잔금', full: '업체 대금' };
 const fullRecordLabel = '전체 금액';
 const laneOrder = ['overdue', 'today', 'review', 'payable', 'upcoming', 'completed'];
 const requiredCutover = '2026-12-03';
@@ -118,9 +118,10 @@ function paidPerStage(history) {
 }
 
 function recordStages(item) {
-  const options = item.stages.filter(stage => stage.remaining > 0).map(({ phase, label, remaining }) => ({
-    phase, label: phase === 'full' ? fullRecordLabel : label, remaining,
-  }));
+  const options = item.stages.map(stage => ({
+    phase: stage.phase, label: stage.phase === 'full' ? fullRecordLabel : stage.label,
+    remaining: stage.request_amount ?? stage.remaining,
+  })).filter(stage => stage.remaining > 0);
   if (item.kind === 'reception' && item.remaining > 0) {
     options.push({ phase: 'full', label: fullRecordLabel, remaining: item.remaining });
   }
@@ -179,15 +180,17 @@ async function supplierItem(key, row, events, today, prices, detail = false) {
   }
   if (source.kind === 'reception') {
     const advanceEligible = isDate(source.confirmation) ? source.confirmation : config.recorded_on;
-    item.stages.push(supplierStage('advance', config.advance, advanceEligible, config.advance_due, paid.advance, today));
-    item.stages.push(supplierStage('balance', config.amount - config.advance, source.event_date, config.due, paid.balance, today));
+    // Keep the scheduled split for deadlines, and let actual transfers settle the total agreed amount.
+    const advanceAmount = Math.min(Math.max(config.advance, paid.advance), Math.max(0, config.amount - paid.balance));
+    const balance = supplierStage('balance', config.amount - advanceAmount, source.event_date, config.due, paid.balance, today);
+    if (totalPaid > 0) balance.request_amount = item.remaining;
+    item.stages.push(supplierStage('advance', advanceAmount, advanceEligible, config.advance_due, paid.advance, today), balance);
   } else {
     const eligible = source.kind === 'cocktail' || source.source_status !== 'confirmed' ? (config.due || config.recorded_on) : source.event_date;
     item.stages.push(supplierStage('full', config.amount, eligible, config.due, paid.full, today));
   }
-  // A payment can already have happened even when the amount has to be reconciled.
-  if (item.stages.some(stage => stage.paid > stage.amount)) {
-    item.reason = '예정액을 넘긴 지급 내역 확인 필요';
+  if (totalPaid > config.amount) {
+    item.reason = '업체 합의액을 넘긴 지급 내역 확인 필요';
   } else {
     item.lane = laneOrder.find(lane => item.stages.some(stage => stage.lane === lane)) || 'completed';
     const pending = item.stages.filter(stage => stage.remaining > 0);
@@ -323,7 +326,7 @@ function buildPayload(d, item, today) {
     if (!isDate(d.paid_on) || d.paid_on > today || !intMoney(d.amount) || d.amount === 0 || d.confirmed !== true) {
       return { error: '실제 이체를 확인하고 지급일과 지급액을 입력해 주세요.' };
     }
-    if (d.amount > stage.remaining && (d.confirm_excess !== true || !note)) {
+    if (d.amount > item.remaining && (d.confirm_excess !== true || !note)) {
       return { error: '남은 금액을 넘긴 실제 지급은 초과 지급 확인과 사유가 필요합니다.' };
     }
     const payload = { phase: stage.phase, paid_on: d.paid_on, amount: d.amount, note };

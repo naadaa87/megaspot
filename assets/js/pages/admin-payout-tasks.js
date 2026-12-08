@@ -76,7 +76,7 @@
         ? Math.round((Date.parse(today) - Date.parse(stage.eligible)) / 86400000) : 0;
       const subtitle = timing(stage);
       return `<div class="payout-stage"><b>${esc(stage.label)}</b>
-        <span>지급 ${money(stage.paid)} · 남은 금액 ${money(stage.remaining)}</span>
+        <span>지급 ${money(stage.paid)} · 남은 금액 ${money(stage.request_amount ?? stage.remaining)}</span>
         ${subtitle ? `<small>${esc(subtitle)}${elapsed ? ` · ${elapsed}일 경과` : ''}</small>` : ''}</div>`;
     }).join('');
   }
@@ -208,7 +208,7 @@
         ${field('실제 지급일', 'paid_on', today, 'date', 'required max="' + esc(today) + '"')}
         ${operatorField()}
         ${memo('이체 메모 · 초과 지급은 사유를 입력하세요')}
-        <label class="chk rf-wide payout-overage" hidden><input type="checkbox" name="confirm_excess"><span>예정액을 넘긴 실제 이체임을 확인했습니다.</span></label>
+        <label class="chk rf-wide payout-overage" hidden><input type="checkbox" name="confirm_excess"><span>업체 합의 총액을 넘긴 실제 이체임을 확인했습니다.</span></label>
         ${confirmed('업체 계좌로 실제 송금된 금액을 확인했습니다.')}
         <div class="rf-wide">${actionButton('이체 내역 저장')}</div>
       </form>
@@ -218,7 +218,7 @@
   function requestStages(item) {
     const pending = item.stages.filter(stage => stage.remaining > 0);
     return (item.record_stages || pending).map(stage => {
-      const timing = pending.find(part => part.phase === stage.phase);
+      const timing = item.stages.find(part => part.phase === stage.phase);
       return { ...timing, ...stage, label: timing ? phaseNames[stage.phase] : stage.label };
     });
   }
@@ -474,7 +474,7 @@
       payout.elements.amount.value = remaining;
       payout.elements.confirm_excess.checked = false;
     }
-    payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= remaining;
+    payout.querySelector('.payout-overage').hidden = Number(payout.elements.amount.value) <= record.item.remaining;
   });
   modal.addEventListener('change', event => {
     if (!event.target.matches('[data-payout-draft-phase]') || !record) return;

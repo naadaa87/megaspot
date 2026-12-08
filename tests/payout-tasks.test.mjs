@@ -128,6 +128,31 @@ test('a full reception transfer pre-fills only the unpaid amount and closes both
   assert.equal(corrected.record_stages.at(-1).remaining, 3315000);
 });
 
+test('reception balance uses the unpaid total after an off-plan deposit', async t => {
+  for (const [advance, remaining] of [[600000, 560500], [500000, 660500]]) {
+    const f = fixture({ booking: true, date: kstToday(2) });
+    t.after(() => f.db.close());
+    food(f, 'reception', { total: 1375000 });
+    const initial = await plan(f, { amount: 1160500 });
+    const paid = (await f.api(receptionPath, 'POST', bill(payment('advance', advance), initial))).item;
+
+    assert.equal(paid.can_record, true);
+    assert.equal(paid.remaining, remaining);
+    assert.equal(paid.record_stages.find(stage => stage.phase === 'balance').remaining, remaining);
+    assert.equal(paid.stages[1].request_amount, remaining);
+    assert.equal(paid.reason, '');
+    assert.equal(paid.history[0].amount, advance);
+    const over = bill(payment('balance', remaining + 1), paid);
+    assert.match((await f.api(receptionPath, 'POST', over, 400)).error, /초과 지급/);
+
+    const done = (await f.api(receptionPath, 'POST', bill(payment('balance', remaining), paid))).item;
+    assert.equal(done.lane, 'completed');
+    assert.equal(done.paid, initial.amount);
+    assert.equal(done.remaining, 0);
+    assert.deepEqual(done.stages.map(stage => stage.remaining), [0, 0]);
+  }
+});
+
 test('revisions protect real payouts while preserving history on reschedule, cancellation or removal', async () => {
   const f = fixture({ booking: true, date: kstToday() });
   food(f, 'reception', { people: 30, total: 1000000 });
