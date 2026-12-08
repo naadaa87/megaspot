@@ -73,14 +73,26 @@ function sourceDetails(row) {
   };
 }
 
-function sourceToken(source, row) {
-  const d = row ? parse(row.details) || {} : {};
-  // Note-only and unrelated inquiry edits should not invalidate an agreed supplier amount.
-  const terms = ['course','format','people','bill_people','unit_price','fee','total','bbq','beer','soju','cups','price',
-    'bartender_fee','meal_time','provider','menu_ids','budget_per_person','menuNames','menus','nonalcohol'];
-  const values = terms.map(key => d[key]);
-  if (source.kind === 'catering' && d.ice) values.push(d.ice);
+// Keep the original token for concurrent writes and for matching saved agreements from older versions.
+const sourceTerms = ['course','format','people','bill_people','unit_price','fee','total','bbq','beer','soju','cups','price',
+  'bartender_fee','meal_time','provider','menu_ids','budget_per_person','menuNames','menus','nonalcohol'];
+const saleTerms = new Set(['unit_price', 'total', 'price', 'budget_per_person']);
+const supplierTerms = [...sourceTerms.filter(key => !saleTerms.has(key)), 'tier_people', 'requires_consultation', 'vendor'];
+
+function sourceToken(source, details, terms = sourceTerms) {
+  const values = terms.map(key => details[key]);
+  if (source.kind === 'catering' && details.ice) values.push(details.ice);
   return sha256(JSON.stringify([source.kind, source.event_date, source.space, source.source_status, ...values]));
+}
+
+async function agreementMatches(config, source, details, token, agreementToken) {
+  if (!config) return false;
+  if (config.agreement_token) return config.agreement_token === agreementToken;
+  if (config.token === token) return true;
+  // For older agreements, the saved sales total can prove a total-only edit without guessing earlier fields.
+  const priorTotal = config.source?.customer_total;
+  return intMoney(priorTotal) &&
+    config.token === await sourceToken(source, { ...details, total: typeof details.total === 'string' ? String(priorTotal) : priorTotal });
 }
 
 function paymentHistory(events) {
@@ -130,12 +142,16 @@ function supplierStage(phase, amount, eligible, due, paid, today) {
 async function supplierItem(key, row, events, today, prices, detail = false) {
   const latest = events.at(-1), config = events.findLast(event => event.action === 'configure')?.payload;
   const source = row ? sourceDetails(row) : { ...config?.source, source_status: 'unavailable' };
-  const token = await sourceToken(source, row);
+  const details = parse(row?.details);
+  const [token, agreementToken] = await Promise.all([
+    sourceToken(source, details),
+    detail || config?.agreement_token ? sourceToken(source, details, supplierTerms) : '',
+  ]);
+  const agreed = await agreementMatches(config, source, details, token, agreementToken);
   const history = paymentHistory(events);
   const paid = paidPerStage(history);
   const totalPaid = paid.advance + paid.balance + paid.full;
-  const estimate = row?.source_status === 'confirmed' && (!config || config.token !== token)
-    ? suggestedPayout(row.kind, parse(row.details), prices) : null;
+  const estimate = row?.source_status === 'confirmed' && !agreed ? suggestedPayout(row.kind, details, prices) : null;
   const item = { ...source, customer_total: source.customer_total ?? null, suggested_amount: estimate,
     key, kind: source.kind || key.split(':')[0], revision: latest?.revision || 0,
     token, vendor: config?.vendor || '', amount: config?.amount ?? null, paid: totalPaid,
@@ -143,6 +159,7 @@ async function supplierItem(key, row, events, today, prices, detail = false) {
     lane: 'review', reason: '', can_record: false };
   if (detail) {
     item.history = history;
+    item.agreement_token = agreementToken;
     item.record_stages = [];
     item.plan = config ? { advance_due: config.advance_due, due: config.due, note: config.note, advance: config.advance } : null;
   }
@@ -155,7 +172,7 @@ async function supplierItem(key, row, events, today, prices, detail = false) {
     else item.reason = '업체·지급액 확인 필요';
     return item;
   }
-  if (config.token !== token) {
+  if (!agreed) {
     item.needs_recheck = true;
     item.reason = source.source_status === 'cancelled' ? '취소 후 업체 정산 확인 필요' : '일정·구성이 변경되어 업체 지급액 확인 필요';
     return item;
@@ -296,7 +313,7 @@ function buildPayload(d, item, today) {
         : previous > 0 && advancePaid >= previous ? Math.min(amount, previous) : Math.round(amount / 2);
     }
     return { payload: { vendor, amount, advance, advance_due: item.kind === 'reception' ? advanceDue : '', due, note,
-      token: item.token, recorded_on: today, source: { kind: item.kind, inquiry: item.inquiry, booking: item.booking,
+      token: item.token, agreement_token: item.agreement_token, recorded_on: today, source: { kind: item.kind, inquiry: item.inquiry, booking: item.booking,
         name: item.name, space: item.space, event_date: item.event_date, created: item.created, summary: item.summary,
         confirmation: item.confirmation, customer_total: item.customer_total } } };
   }

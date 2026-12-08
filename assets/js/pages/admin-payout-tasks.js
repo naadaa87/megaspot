@@ -232,6 +232,23 @@
     return [item.event_date, spaceName(item.space), item.booking || item.inquiry].filter(Boolean).join(' · ');
   }
 
+  function balanceDraftLines(item, stage) {
+    const advances = item.history.filter(payment => !payment.correction)
+      .map(payment => ({ paid_on: payment.paid_on,
+        amount: payment.phase === 'advance' ? payment.amount : payment.allocation?.advance }))
+      .filter(payment => payment.amount > 0)
+      .sort((a, b) => a.paid_on.localeCompare(b.paid_on));
+    const totalAdvance = advances.reduce((sum, payment) => sum + payment.amount, 0);
+    const advanceDate = advances.length === 1 ? ' (' + advances[0].paid_on + ' 지급)' : '';
+    return [
+      '업체 총 지급액: ' + money(item.amount),
+      '이미 지급한 예약금: ' + money(totalAdvance) + advanceDate,
+      ...(advances.length > 1 ? advances.map(payment => '· ' + payment.paid_on + ' 지급 ' + money(payment.amount)) : []),
+      ...(stage.paid > 0 ? ['이미 지급한 잔금: ' + money(stage.paid)] : []),
+      '이번에 보낼 잔금: ' + money(stage.remaining),
+    ];
+  }
+
   function draftText(item, stage, today) {
     const account = item.payout_account;
     const when = requestWhen(stage, today);
@@ -242,12 +259,13 @@
       })
       : [];
     const event = payoutEvent(item);
+    const amounts = stage.phase === 'balance' ? balanceDraftLines(item, stage)
+      : [(account ? '보내실 금액: ' : '남은 지급액: ') + money(stage.remaining), ...breakdown];
     return [
       '대표님, 아래 행사 ' + labels[item.kind] + ' ' + stage.label + (account ? ' 이체 부탁드립니다.' : ' 지급 건 확인 부탁드립니다.'),
       '',
       ...(event ? ['행사: ' + event] : []),
-      (account ? '보내실 금액: ' : '남은 지급액: ') + money(stage.remaining),
-      ...breakdown,
+      ...(stage.phase === 'balance' ? ['', ...amounts, ''] : amounts),
       ...(account ? ['입금처: ' + account.bank + ' ' + account.number, '예금주: ' + account.vendor + (account.type ? ' (' + account.type + ')' : '')]
         : ['입금처는 확인되는 대로 별도로 안내드리겠습니다.']),
       ...(when ? [(account ? '이체 요청일: ' : '지급 일정: ') + when] : []),

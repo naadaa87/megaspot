@@ -154,6 +154,35 @@ test('revisions protect real payouts while preserving history on reschedule, can
   assert.equal(changed.item.lane, 'review');
 });
 
+test('customer price edits keep saved supplier terms and still require review when the order changes', async t => {
+  for (const legacy of [false, true]) {
+    const f = fixture({ booking: true, date: kstToday(4) });
+    t.after(() => f.db.close());
+    food(f, 'reception', { total: 1200000, people: 30, unit_price: 40000 });
+    const initial = await plan(f);
+    if (legacy) {
+      f.db.prepare("UPDATE vendor_payout_events SET payload=json_remove(payload,'$.agreement_token') WHERE source_key=? AND action='configure'").run(receptionKey);
+    }
+    const prepaid = (await f.api(receptionPath, 'POST', bill(payment('advance', 400001), initial))).item;
+    f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.reception.total',1050000) WHERE ref='MS-TEST'").run();
+    if (!legacy) f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.reception.unit_price',35000) WHERE ref='MS-TEST'").run();
+    const { item } = await f.api(receptionPath);
+    assert.equal(item.customer_total, 1050000);
+    assert.equal(item.amount, initial.amount);
+    assert.equal(item.revision, prepaid.revision);
+    assert.equal(item.needs_recheck, undefined);
+    assert.equal(item.record_stages.find(stage => stage.phase === 'balance').remaining, 400000);
+    const recorded = (await f.api(receptionPath, 'POST', bill(payment('balance', 100000), item))).item;
+    assert.equal(recorded.paid, 500001);
+
+    f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.reception.people',35) WHERE ref='MS-TEST'").run();
+    const changed = (await f.api(receptionPath)).item;
+    assert.equal(changed.needs_recheck, true);
+    assert.equal(changed.can_record, false);
+    assert.equal(changed.paid, recorded.paid);
+  }
+});
+
 test('confirmed direct buffet shows up on its reservation and records only the actual supplier amount', async () => {
   const f = fixture({ booking: true, date: kstToday() });
   f.db.prepare("UPDATE bookings SET inquiry_ref=NULL WHERE booking_code='BK-TEST'").run();
