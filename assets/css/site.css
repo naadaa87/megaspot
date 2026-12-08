@@ -3282,6 +3282,9 @@ body :is(.card,.space-card,.prod-card,.purpose-card,.gq-card,.home-space-choice 
 }
 .gnb-header .lang-btn { height: 44px; }
 .gnb-menu-label { display: none; }
+/* ‘단체·모임 제휴’(2026-12-08)는 머리말에 자리가 넉넉한 1280px 이상에서만 바로 보이고, 그보다 좁으면 전체 메뉴에서 엽니다 */
+.site-header.gnb-header .gnb-nav .gnb-wide { display: none; }
+@media (min-width: 1280px) { .site-header.gnb-header .gnb-nav .gnb-wide { display: inline-flex; } }
 .gnb-mobile-nav {
   inset-block-start: calc(var(--header-h) + env(safe-area-inset-top) + 1px);
   padding: 20px 0 max(24px, env(safe-area-inset-bottom));
