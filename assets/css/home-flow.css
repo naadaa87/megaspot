@@ -200,3 +200,12 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 @media (max-width: 479px) {
   .page-home .df-form { grid-template-columns: minmax(0, 1fr); gap: 14px; }
 }
+
+/* 첫 화면 카카오톡 문의 (2026-12-08) */
+.home-intro-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 20px; }
+.home-intro-cta .btn { min-height: 46px; }
+.home-intro-hours { flex-basis: 100%; color: var(--ink-3); font-size: 13px; }
+@media (max-width: 560px) {
+  .home-intro-cta .btn-kakao { flex: 1 1 100%; }
+  .home-intro-cta .btn-light { flex: 1 1 0; padding: 0 12px; }
+}

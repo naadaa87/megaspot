@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { buildAll } from '../tools/seo-pages/build.mjs';
+import { CONTENTS } from '../tools/seo-pages/contents.mjs';
 import { HUBS, NAV } from '../tools/seo-pages/venues.mjs';
 import { GUIDES } from '../tools/seo-pages/guides.mjs';
 import * as cap from '../tools/seo-pages/capacity.mjs';
@@ -23,7 +24,7 @@ test('만든 페이지와 sitemap·rss 구간이 저장소 파일과 같다', ()
     assert.ok(existsSync(new URL(file, root)), file + ' 이 없습니다' + REBUILD);
     assert.ok(read(file) === body, file + ' 이 최신이 아닙니다 (공통 메뉴·공간 정보·문구가 바뀌었을 수 있습니다)' + REBUILD);
   }
-  assert.equal(pages.length, 1 + HUBS.length + 1 + GUIDES.length);
+  assert.equal(pages.length, 1 + HUBS.length + 1 + GUIDES.length + 1 + CONTENTS.length);   // 메가스팟 콘텐츠(/contents/) 2026-12-08
 });
 
 test('페이지마다 제목·설명·대표 주소·큰 제목이 하나씩 있고 서로 겹치지 않는다', () => {
@@ -54,6 +55,7 @@ test('구조화 데이터가 올바른 JSON 이고 경로·질문·글 정보가
       assert.equal(faq.mainEntity.length, shown.length, p.path);
       faq.mainEntity.forEach((q, i) => { assert.equal(esc(q.name), shown[i][0]); assert.equal(esc(q.acceptedAnswer.text), shown[i][1]); });
     }
+    if (p.path.startsWith('/contents/') && p.path !== '/contents/') { const a = graph.find(g => g['@type'] === 'Article'); assert.ok(a && a.headline && a.datePublished && a.author && a.publisher && a.about, p.path); }
     if (p.path.startsWith('/event-guide/') && p.path !== '/event-guide/') { const a = graph.find(g => g['@type'] === 'Article'); assert.ok(a && a.headline && a.datePublished && a.author && a.publisher, p.path); }
     if (p.path.startsWith('/venues/')) { const list = blocks.find(b => b['@type'] === 'ItemList'); assert.ok(list && list.itemListElement.length === list.numberOfItems && list.numberOfItems >= 1, p.path); }
   }
@@ -171,4 +173,23 @@ test('채울 것이 없거나 조회에 실패하면 정적 페이지를 그대�
   assert.equal(fillHub(guide, [{ id: 'SP-1', name: 'A' }]), guide, '자리 표시가 없는 문서는 건드리지 않음');
   assert.equal(fillHub(page, []), page);
   assert.ok(!hostCardHtml({ id: 'SP-1', name: '"><script>x</script>', type_labels: ['<i>'], summary: '', address: '', region_label: '' }).includes('<script>'));
+});
+
+test('메가스팟 콘텐츠: 메뉴·첫 화면 연결, 글마다 한눈에 보기·질문·숫자는 데이터에서 (2026-12-08)', () => {
+  const hub = pages.find(p => p.path === '/contents/');
+  assert.ok(hub, '/contents/ 첫 화면');
+  for (const g of CONTENTS) {
+    assert.ok(hub.html.includes(`href="/contents/${g.slug}/"`), g.slug + ' 첫 화면 링크');
+    const p = pages.find(x => x.path === `/contents/${g.slug}/`), h = p.html;
+    assert.match(h, /class="eg-answer"><b>한눈에 보기<\/b>/, g.slug + ' 한눈에 보기');
+    assert.ok((g.faq || []).length >= 3, g.slug + ' 자주 묻는 질문 3개 이상');
+    assert.match(h, /data-kakao>카카오톡 문의<\/a>/, g.slug + ' 카카오톡 문의');
+    assert.doesNotMatch(h, /undefined|NaN|\[object/, g.slug + ' 빈 값');
+  }
+  const how = pages.find(p => p.path === '/contents/how-to-book/');
+  assert.match(how.html, /"@type":"HowTo"/);
+  const nav = readFileSync(new URL('../tools/site-chrome/partials/mobile-nav.html', import.meta.url), 'utf8');
+  assert.match(nav, /href="\/contents\/">메가스팟 콘텐츠/);
+  assert.match(readFileSync(new URL('../llms.txt', import.meta.url), 'utf8'), /## 메가스팟 콘텐츠/);
+  assert.match(readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8'), /https:\/\/megaspot\.kr\/contents\/how-to-book\//);
 });

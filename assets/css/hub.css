@@ -163,3 +163,11 @@
   .eg-steps>li{padding-left:18px}
   .eg-steps>li>i{position:static;display:block;width:auto;margin-bottom:4px}
 }
+
+/* 메가스팟 콘텐츠 글 (2026-12-08) — 복사해서 쓰는 문의 양식, 글 끝 문의 상자 */
+.eg-answer p{font-size:15.5px;line-height:1.85;color:var(--ink);margin:0;user-select:all}
+.eg-body .eg-answer+.eg-answer{margin-top:14px}
+.eg-ask{margin:32px 0 0;padding:22px;border-radius:var(--radius-lg);background:var(--cobalt-soft);border:1px solid #D6E0FA}
+.eg-ask>b{display:block;font-size:17px;color:var(--ink)}
+.eg-ask p{margin:6px 0 14px;color:var(--ink-2);font-size:14.5px}
+.eg-ask .row{display:flex;flex-wrap:wrap;gap:8px}

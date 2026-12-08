@@ -14,6 +14,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { HUBS, INDEX as HUB_INDEX, NAV, DIRECT_COPY, UPDATED as HUB_UPDATED } from './venues.mjs';
 import { GUIDES, INDEX as GUIDE_INDEX, UPDATED as GUIDE_UPDATED, RELATED } from './guides.mjs';
+import { CONTENTS, INDEX as CONTENT_INDEX, UPDATED as CONTENT_UPDATED } from './contents.mjs';
 import * as cap from './capacity.mjs';
 import { PLATFORM } from '../../functions/api/_hostplat.js';
 import { PLACE } from '../../functions/api/_site_info.js';
@@ -413,6 +414,7 @@ function renderGuideIndex(S) {
   <div class="container">
     <div class="pf-sec-head"><div class="eyebrow">03 · Venues</div><h2 class="h-l mt-1">인원·목적별 공간 모음</h2><p class="lead">읽은 기준으로 바로 공간을 찾아보세요.</p></div>
     ${hubNav('')}
+    <p class="mt-3"><a class="pf-link" href="/contents/">메가스팟 콘텐츠 전체 보기 →</a> <span class="small muted">메가스팟 소개·예약 방법·건대 대관·행사별 아이디어 글을 함께 모았습니다.</span></p>
   </div>
 </section>`;
   const graph = [
@@ -421,6 +423,157 @@ function renderGuideIndex(S) {
     crumbsLd(url, [['메가스팟', '/'], ...trail])
   ];
   return page(S, { path: p, title: I.title, desc: I.desc, og: I.og, graph, bodyClass: 'page-guide page-guide-index', main });
+}
+
+
+// ---------- 메가스팟 콘텐츠 (/contents/…) — 2026-12-08 ----------
+// 행사 준비 가이드와 같은 글 틀을 쓰고, 공간 정보(c.g1·c.g2)와 위치(c.place)를 더 넘깁니다.
+const contentPath = slug => slug ? `/contents/${slug}/` : '/contents/';
+function contentCtx() {
+  const SP = spaces(), s = id => { const x = SP.list.find(v => v.id === id); if (!x) throw new Error('공간 정보 없음: ' + id); return x; };
+  const c = guideCtx(), P = c.P, hh = h => String(h % 24).padStart(2, '0') + ':00';
+  return { ...c, g1: s('megaspot-gundae'), g2: s('megaspot-gundae-2'), place: PLACE, open: hh(P.openFrom), close: hh(P.openTo), minHours: P.minHours, included: P.includedShort, corporate: P.corporate };
+}
+const contentFaq = (g, c) => (g.faq || []).map(([q, a]) => [q, typeof a === 'function' ? a(c) : a]);
+const contentLinks = (slugs, cls = '') => `<div class="hub-links ${cls}">${slugs.map(slug => { const g = CONTENTS.find(x => x.slug === slug); if (!g) throw new Error('콘텐츠가 없습니다: ' + slug); return `<a href="${contentPath(slug)}"><small>${esc(g.cat)}</small><b>${esc(text(g.h1))}</b><span>${esc(g.card)}</span></a>`; }).join('')}</div>`;
+function renderContent(S, g) {
+  const p = contentPath(g.slug), url = SITE + p, c = contentCtx(), headline = text(g.h1), trail = [['메가스팟 콘텐츠', '/contents/'], [headline, p]], faq = contentFaq(g, c);
+  const pub = g.date || CONTENT_UPDATED, mod = g.updated || g.date || CONTENT_UPDATED;
+  const body = g.body(c).trim(), toc = [...body.matchAll(/<h2 id="([^"]+)">([^<]+)<\/h2>/g)].map(m => [m[1], m[2]]);
+  const answer = (g.answer || []).map(a => typeof a === 'function' ? a(c) : a);
+  const hubs = (g.hubs || []).map(slug => { const h = HUBS.find(x => x.slug === slug); if (!h) throw new Error(g.slug + ': 모음이 없습니다 — ' + slug); return h; });
+  const at = CONTENTS.findIndex(x => x.slug === g.slug), ring = [...CONTENTS.slice(at + 1), ...CONTENTS.slice(0, at)];
+  const related = (g.next || []).map(sl => { const x = CONTENTS.find(y => y.slug === sl); if (!x) throw new Error(g.slug + ': 이어 읽을 글이 없습니다 — ' + sl); return x; });
+  const others = [...related, ...ring.filter(x => x.cat === g.cat), ...ring].filter((x, i, arr) => x.slug !== g.slug && arr.indexOf(x) === i).slice(0, 3);
+  const guideNext = (g.guides || ['capacity', 'site-visit', 'event-budget']).slice(0, 3);
+  const main = `
+<article>
+<header class="hl-hero eg-hero">
+  <div class="container eg-narrow">
+    ${crumbs(trail)}
+    <div class="eyebrow mt-2">MEGASPOT contents · ${esc(g.cat)}</div>
+    <h1 class="h-xl mt-1" style="font-size:clamp(30px,5vw,50px)">${g.h1}</h1>
+    <p class="lead">${esc(g.lead)}</p>
+    <div class="eg-meta"><span><b><a href="/about/">메가스팟 운영팀</a></b></span><span>업데이트 <time datetime="${mod}">${mod.replace(/-/g, '.')}</time></span></div>
+  </div>
+</header>
+<div class="container eg-narrow eg-body">
+${answer.length ? `<div class="eg-answer"><b>한눈에 보기</b><ul>${answer.map(a => `<li>${a}</li>`).join('')}</ul></div>` : ''}
+${toc.length > 3 ? `<nav class="eg-toc" aria-label="이 글의 순서"><b>이 글의 순서</b><ol>${toc.map(([id, t]) => `<li><a href="#${id}">${esc(t.replace(/^\d+\.\s*/, ''))}</a></li>`).join('')}</ol></nav>` : ''}
+${body}
+${faq.length ? `<h2 id="faq">자주 묻는 질문</h2>\n${faqHtml(faq)}` : ''}
+<div class="eg-ask"><b>우리 행사 조건으로 바로 물어보세요</b><p>날짜·시간·인원·모임 성격을 알려 주시면 가능 여부와 금액을 안내해 드립니다.</p><div class="row"><a class="btn btn-kakao btn-sm" href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 문의</a><a class="btn btn-primary btn-sm" href="/#date-first">날짜·견적 확인</a><a class="btn btn-light btn-sm" href="/visit/">사전답사 신청</a></div></div>
+<p class="eg-foot">이 글은 메가스팟이 대형 공간을 직접 운영하며 정리한 내용입니다. 금액과 조건은 요금표 기준이며 날짜·인원에 따라 달라집니다. 고칠 내용이 있으면 <a href="/inquiry/">문의</a>로 알려 주세요.</p>
+</div>
+</article>
+<section class="section sec-white sec-line">
+  <div class="container">
+    ${hubs.length ? `<div class="pf-sec-head"><div class="eyebrow">Venues</div><h2 class="h-l mt-1">이 글과 관련된 공간 모음</h2></div>
+    <div class="hub-links c3">${hubs.map(h => `<a href="${hubPath(h.slug)}"><small>공간 모음</small><b>${esc(h.og)}</b><span>${esc(h.listTitle)}을 한곳에서 봅니다.</span></a>`).join('')}</div>` : ''}
+    <div class="pf-sec-head${hubs.length ? ' mt-4' : ''}"><div class="eyebrow">Read next</div><h2 class="h-l mt-1">이어서 읽기</h2></div>
+    ${contentLinks(others.map(x => x.slug), 'c3')}
+    <div class="pf-sec-head mt-4"><div class="eyebrow">Event guide</div><h2 class="h-m mt-1">행사 준비 가이드</h2></div>
+    ${guideLinks(guideNext, 'c3')}
+    <p class="mt-3"><a class="pf-link" href="/contents/">메가스팟 콘텐츠 전체 보기 →</a> · <a class="pf-link" href="/event-guide/">행사 준비 가이드 →</a> · <a class="pf-link" href="/help/">자주 묻는 질문 검색 →</a></p>
+  </div>
+</section>`;
+  const org = { '@type': 'Organization', '@id': SITE + '/#org', name: '메가스팟', url: SITE + '/' };
+  const graph = [
+    { '@type': 'Article', '@id': url + '#article', headline, description: g.desc, inLanguage: 'ko', datePublished: pub, dateModified: mod, ...(g.keywords ? { keywords: g.keywords.join(', ') } : {}), image: `${SITE}/assets/img/brand/og-megaspot.jpg`,
+      author: org, publisher: { '@id': SITE + '/#org' }, mainEntityOfPage: { '@type': 'WebPage', '@id': url }, articleSection: g.cat, isPartOf: { '@id': SITE + '/contents/#webpage' }, about: { '@id': SITE + '/#org' },
+      speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.eg-answer', 'h1'] } },
+    crumbsLd(url, [['메가스팟', '/'], ...trail]), ...(faq.length ? [faqLd(url, faq)] : []),
+    ...(g.steps ? [{ '@type': 'HowTo', '@id': url + '#howto', name: headline, description: g.desc, inLanguage: 'ko', step: g.steps.map(([n, t], i) => ({ '@type': 'HowToStep', position: i + 1, name: n, text: t, url: `${url}#step${i + 1}` })) }] : [])
+  ];
+  return page(S, { path: p, title: g.title, desc: g.desc, og: g.og, graph, article: true, published: pub, modified: mod, bodyClass: 'page-guide-article page-content-article page-content-' + g.slug, main });
+}
+// 메가스팟 콘텐츠 첫 화면 — 새 글과 사이트 안의 모든 읽을거리(가이드·공간 모음·목적별 안내·이벤트·도구)를 한곳에 모읍니다
+function pageTitle(file) {   // 손으로 만든 화면의 h1 글자 (모음 카드 제목용)
+  const m = read(file).match(/<h1[^>]*>([\s\S]*?)<\/h1>/); if (!m) throw new Error('h1 이 없습니다: ' + file);
+  return text(m[1].replace(/<(small|span)[^>]*class="[^"]*(sub|desc|meta)[^"]*"[^>]*>[\s\S]*?<\/\1>/g, ''));
+}
+function renderContentIndex(S) {
+  const I = CONTENT_INDEX, p = contentPath(''), url = SITE + p, trail = [['메가스팟 콘텐츠', p]], c = contentCtx();
+  for (const g of CONTENTS) if (!I.cats.some(([cat]) => cat === g.cat)) throw new Error(g.slug + ': 갈래가 목록에 없습니다 — ' + g.cat);
+  for (const [, href] of I.keywords) if (!CONTENTS.some(g => contentPath(g.slug) === href) && !existsSync(path.join(ROOT, href.slice(1), 'index.html'))) throw new Error('검색어 칩의 화면이 없습니다: ' + href);
+  const card = g => `<a class="eg-card" href="${contentPath(g.slug)}"><small>${esc(g.cat)}</small><b>${esc(text(g.h1))}</b><span>${esc(g.card)}</span><em>읽어 보기 →</em></a>`;
+  const faq = I.faq.map(([q, a]) => [q, typeof a === 'function' ? a(c) : a]);
+  const planner = GUIDES.filter(g => !g.host);
+  const purpose = ['seminar', 'workshop', 'party', 'networking', 'culture', 'class', 'community', 'popup', 'shooting'].map(id => [`/purpose/${id}/`, pageTitle(`purpose/${id}/index.html`)]);
+  const play = ['draw', 'teams', 'wheel', 'bingo', 'quiz', 'balance', 'welcome'].map(id => [`/play/${id}/`, pageTitle(`play/${id}/index.html`)]);
+  const brand = [['/brand/', '메가스팟 브랜드 스토리', '이름의 뜻과 시작한 이유, 다른 점 여덟 가지'], ['/about/', '메가스팟 소개', '한눈에 보는 메가스팟과 운영 원칙'], ['/about/team/', '운영진 소개', '최시준·서영주 대표가 걸어온 길'], ['/events/', '메가스팟 이벤트', '건대 1호·2호에서 열렸거나 열릴 행사'], ['/help/', '자주 묻는 질문 검색', '예약·요금·주차·음식 질문을 검색'], ['/guide/', '이용 안내', '예약 절차·환불·이용 규칙']];
+  const nShown = CONTENTS.length + planner.length + HUBS.length + purpose.length + play.length + brand.length;
+  const main = `
+<section class="hl-hero eg-hero ct-hero">
+  <div class="container">
+    ${crumbs(trail)}
+    <div class="eyebrow mt-2">${esc(I.eyebrow)}</div>
+    <h1 class="h-xl mt-1">${I.h1}</h1>
+    <p class="lead" style="max-width:64ch">${esc(I.lead)}</p>
+    <ul class="ct-stats" aria-label="콘텐츠 수"><li><b>${CONTENTS.length}</b>메가스팟 콘텐츠</li><li><b>${planner.length}</b>행사 준비 가이드</li><li><b>${HUBS.length}</b>인원·목적별 공간 모음</li><li><b>${play.length}</b>무료 모임 도구</li></ul>
+    <nav class="ct-jump" aria-label="콘텐츠 갈래로 이동">${I.cats.map(([cat], i) => `<a href="#cat-${i + 1}">${esc(cat)}</a>`).join('')}<a href="#guides">행사 준비 가이드</a><a href="#venues">공간 모음</a><a href="#purpose">목적별 안내</a><a href="#tools">모임 도구</a><a href="#faq">자주 묻는 질문</a></nav>
+  </div>
+</section>
+<section class="section" id="keywords" aria-labelledby="ct-kw">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">Search</div><h2 class="h-l mt-1" id="ct-kw">찾는 말로 바로 가기</h2><p class="lead">자주 찾는 말과 그 답이 있는 화면을 이어 두었습니다.</p></div>
+    <ul class="ct-chips">${I.keywords.map(([k, href]) => `<li><a href="${href}">${esc(k)}</a></li>`).join('')}</ul>
+  </div>
+</section>
+${I.cats.map(([cat, lead], i) => `<section class="section${i % 2 ? '' : ' sec-white sec-line'}" id="cat-${i + 1}">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">${String(i + 1).padStart(2, '0')} · Contents</div><h2 class="h-l mt-1">${esc(cat)}</h2><p class="lead">${esc(lead)}</p></div>
+    <div class="eg-list">${CONTENTS.filter(g => g.cat === cat).map(card).join('')}</div>${i === 0 ? `
+    <div class="hub-links c3 mt-3">${brand.map(([h, t, d]) => `<a href="${h}"><small>메가스팟</small><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</div>` : ''}
+  </div>
+</section>`).join('\n')}
+<section class="section sec-white sec-line" id="guides">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 1).padStart(2, '0')} · Event guide</div><h2 class="h-l mt-1">행사 준비 가이드 ${planner.length}편</h2><p class="lead">장소 고르기부터 예산, 큐시트, 음식, 초대까지 큰 모임을 준비하는 담당자를 위한 글입니다.</p></div>
+    ${GUIDE_INDEX.cats.filter(([cat]) => planner.some(g => g.cat === cat)).map(([cat]) => `<h3 class="h-m mt-3">${esc(cat)}</h3>${guideLinks(planner.filter(g => g.cat === cat).map(g => g.slug), 'c3')}`).join('\n    ')}
+    <p class="mt-3"><a class="pf-link" href="/event-guide/">행사 준비 가이드 첫 화면 →</a></p>
+  </div>
+</section>
+<section class="section" id="venues">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 2).padStart(2, '0')} · Venues</div><h2 class="h-l mt-1">인원·목적·지역별 공간 모음</h2><p class="lead">50명·100명·200명 행사장부터 송년회·워크숍·팝업 장소까지, 조건별로 바로 공간을 찾아보세요.</p></div>
+    ${hubNav('')}
+  </div>
+</section>
+<section class="section sec-white sec-line" id="purpose">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 3).padStart(2, '0')} · Purpose</div><h2 class="h-l mt-1">목적별 안내 · 메가스팟 건대</h2><p class="lead">건대 직영 홀에서 세미나, 워크숍, 파티, 공연, 촬영을 열 때의 배치와 요금 예시입니다.</p></div>
+    <div class="hub-links c3">${purpose.map(([h, t]) => `<a href="${h}"><small>목적별 안내</small><b>${esc(t)}</b></a>`).join('')}</div>
+  </div>
+</section>
+<section class="section" id="tools">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 4).padStart(2, '0')} · Free tools</div><h2 class="h-l mt-1">무료 모임 도구</h2><p class="lead">경품 추첨, 팀 나누기, 돌림판, 빙고, 퀴즈, 밸런스 게임, 웰컴 스크린을 설치 없이 큰 화면에 띄워 씁니다.</p></div>
+    <div class="hub-links c3">${play.map(([h, t]) => `<a href="${h}"><small>모임 도구</small><b>${esc(t)}</b></a>`).join('')}</div>
+  </div>
+</section>
+<section class="section sec-white sec-line" id="faq">
+  <div class="container">
+    <div class="pf-sec-head"><div class="eyebrow">FAQ</div><h2 class="h-l mt-1">메가스팟에 대해 자주 묻는 질문</h2></div>
+    ${faqHtml(faq)}
+    <p class="mt-3 small muted">더 많은 질문은 <a class="pf-link" href="/help/">자주 묻는 질문 검색</a>에서 찾을 수 있습니다.</p>
+  </div>
+</section>
+<section class="section" aria-labelledby="ct-cta">
+  <div class="container">
+    <div class="ct-cta"><div><h2 class="h-m" id="ct-cta">읽고 나서, 우리 행사로 물어보세요</h2><p>날짜·시간·인원·모임 성격을 알려 주시면 가능 여부와 금액을 안내해 드립니다. 상담 평일 10:00–19:00.</p></div>
+    <div class="row"><a class="btn btn-kakao" href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 문의</a><a class="btn btn-primary" href="/#date-first">날짜·견적 확인</a><a class="btn btn-light" href="/inquiry/">예약·견적 문의</a></div></div>
+  </div>
+</section>`;
+  const parts = [...CONTENTS.map(g => ({ '@type': 'Article', headline: text(g.h1), url: SITE + contentPath(g.slug) })), ...planner.map(g => ({ '@type': 'Article', headline: text(g.h1), url: SITE + guidePath(g.slug) }))];
+  const graph = [
+    { '@type': 'CollectionPage', '@id': url + '#webpage', url, name: I.title, description: I.desc, inLanguage: 'ko', dateModified: CONTENTS.map(g => g.updated || g.date || CONTENT_UPDATED).sort().pop(), isPartOf: { '@id': SITE + '/#website' }, publisher: { '@id': SITE + '/#org' }, about: { '@id': SITE + '/#org' }, breadcrumb: { '@id': url + '#breadcrumb' },
+      mainEntity: { '@type': 'ItemList', name: '메가스팟 콘텐츠', numberOfItems: parts.length, itemListElement: parts.map((x, i) => ({ '@type': 'ListItem', position: i + 1, url: x.url, name: x.headline })) } },
+    crumbsLd(url, [['메가스팟', '/'], ...trail]), faqLd(url, faq)
+  ];
+  if (nShown < 40) throw new Error('콘텐츠 첫 화면 연결 수가 너무 적습니다: ' + nShown);
+  return page(S, { path: p, title: I.title, desc: I.desc, og: I.og, graph, bodyClass: 'page-guide page-content-index', main,
+    headExtra: `<link rel="stylesheet" href="/assets/css/contents.css?v=${createHash('sha256').update(read('assets/css/contents.css')).digest('hex').slice(0, 12)}">\n` });
 }
 
 // ---------- 모으기 ----------
@@ -432,6 +585,8 @@ export function buildPages() {
   for (const h of HUBS) add(hubPath(h.slug), renderHub(S, SP, h), h.title, h.desc, HUB_UPDATED, '0.8');
   add('/event-guide/', renderGuideIndex(S), GUIDE_INDEX.title, GUIDE_INDEX.desc, GUIDES.map(g => g.updated || g.date || GUIDE_UPDATED).sort().pop(), '0.7');
   for (const g of GUIDES) add(guidePath(g.slug), renderGuide(S, g), g.title, g.desc, g.updated || g.date || GUIDE_UPDATED, '0.7');
+  add('/contents/', renderContentIndex(S), CONTENT_INDEX.title, CONTENT_INDEX.desc, CONTENTS.map(g => g.updated || g.date || CONTENT_UPDATED).sort().pop(), '0.8');
+  for (const g of CONTENTS) add(contentPath(g.slug), renderContent(S, g), g.title, g.desc, g.updated || g.date || CONTENT_UPDATED, '0.7');
   return out;
 }
 const START = 'seo-pages:start', END = 'seo-pages:end';
@@ -488,12 +643,13 @@ function mark(src, name, body, anchor, where) {   // <!-- seo-pages:이름 --> �
 }
 // llms.txt 의 ‘공간 모음’과 ‘행사 준비 가이드’ 목록 — 모음이나 글을 더하면 여기서 함께 늘어납니다 (나머지 내용은 손으로 씁니다)
 function llmsText() {
-  const src = read('llms.txt'), a = '## 인원·목적별 공간 모음', b = '## 식음료와 행사 준비', i = src.indexOf(a), j = src.indexOf(b);
+  const src = read('llms.txt'), a = '## 인원·목적별 공간 모음', b = '## 식음료와 행사 준비', ci = src.indexOf('## 메가스팟 콘텐츠'), i = ci >= 0 && ci < src.indexOf(a) ? ci : src.indexOf(a), j = src.indexOf(b);   // 메가스팟 콘텐츠 구간(2026-12-08)도 이 도구가 씁니다
   if (i < 0 || j < i) throw new Error('llms.txt 에서 목록을 넣을 자리를 찾지 못했습니다');
   const hub = slug => HUBS.find(h => h.slug === slug), planner = GUIDES.filter(g => !g.host);
   const hubs = NAV.map(g => `### ${g.group}별\n\n${g.items.map(([slug]) => `- [${hub(slug).og}](${SITE}${hubPath(slug)})`).join('\n')}`).join('\n\n');
   const guides = GUIDE_INDEX.cats.filter(([cat]) => planner.some(g => g.cat === cat)).map(([cat]) => `### ${cat}\n\n${planner.filter(g => g.cat === cat).map(g => `- [${text(g.h1)}](${SITE}${guidePath(g.slug)}): ${g.card}`).join('\n')}`).join('\n\n');
-  return src.slice(0, i) + `${a}\n\n- [초대형 공간 모음](${SITE}/venues/): 인원·목적·시간·지역별 대형 공간 모음의 첫 화면\n\n${hubs}\n\n## 행사 준비 가이드\n\n- [행사 준비 가이드 전체 목록](${SITE}/event-guide/): 큰 모임을 준비하는 담당자를 위한 글 ${planner.length}편\n\n${guides}\n\n` + src.slice(j);
+  const ct = `## 메가스팟 콘텐츠\n\n- [메가스팟 콘텐츠 전체](${SITE}/contents/): 메가스팟 소개·예약 방법·건대 대관 가이드·행사별 아이디어·장소 비교 글 ${CONTENTS.length}편과 사이트 안의 가이드·공간 모음을 한곳에\n${CONTENTS.map(g => `- [${text(g.h1)}](${SITE}${contentPath(g.slug)}): ${g.card}`).join('\n')}\n\n`;
+  return src.slice(0, i) + ct + `${a}\n\n- [초대형 공간 모음](${SITE}/venues/): 인원·목적·시간·지역별 대형 공간 모음의 첫 화면\n\n${hubs}\n\n## 행사 준비 가이드\n\n- [행사 준비 가이드 전체 목록](${SITE}/event-guide/): 큰 모임을 준비하는 담당자를 위한 글 ${planner.length}편\n\n${guides}\n\n` + src.slice(j);
 }
 // 서비스·공간 화면 아래쪽의 ‘함께 읽으면 좋은 글’ — 관련 글로 이어지는 길을 만들어 둡니다
 function relatedHtml(slugs) {

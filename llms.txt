@@ -63,6 +63,23 @@
 - [日本語](https://megaspot.kr/ja/): 일본어 안내 — 같은 구성
 - [简体中文](https://megaspot.kr/zh/): 중국어(간체) 안내 — 같은 구성
 
+## 메가스팟 콘텐츠
+
+- [메가스팟 콘텐츠 전체](https://megaspot.kr/contents/): 메가스팟 소개·예약 방법·건대 대관 가이드·행사별 아이디어·장소 비교 글 13편과 사이트 안의 가이드·공간 모음을 한곳에
+- [메가스팟 한눈에 보기, 처음 찾아온 분을 위한 한 장 정리](https://megaspot.kr/contents/megaspot-at-a-glance/): 위치·규모·인원·이용 시간·요금 계산·보증금·주차·문의를 한 장에 정리했습니다.
+- [건대 1호 vs 2호, 우리 행사엔 어느 홀이 맞을까](https://megaspot.kr/contents/gundae-1-vs-2/): 면적·인원·화면·분위기를 비교하고 인원·행사별로 맞는 홀을 골라 드립니다.
+- [메가스팟 예약 방법, 날짜 확인부터 보증금 환급까지 6단계](https://megaspot.kr/contents/how-to-book/): 날짜 확인 → 신청 → 안내 → 결제·확정 → 이용 안내 → 보증금 환급 순서와 준비할 것.
+- [건대 대관 장소 찾는 법, 건대입구역 100명 이상 행사장 고르기](https://megaspot.kr/contents/gundae-venue-guide/): 교통·주차·시간·음식 기준으로 건대입구 100명 이상 행사장을 고르는 법.
+- [광진구 행사장 대관 가이드, 화양동·건대입구에서 큰 모임 열기](https://megaspot.kr/contents/gwangjin-event-venue/): 광진구에서 단체 모임·연회·세미나 장소를 찾을 때 확인할 것과 이동 동선.
+- [크리스마스 파티 대관, 50명·100명 연말 파티 장소 고르기](https://megaspot.kr/contents/christmas-party-venue/): 12월 성수기, 50명·100명 크리스마스 파티 장소와 시간·음식·진행 정하기.
+- [팬미팅 장소 대관, 객석부터 특전회 동선까지](https://megaspot.kr/contents/fan-meeting-venue/): 객석 배치·화면·입장 동선·특전회 공간·포토존까지 팬미팅 장소 체크리스트.
+- [결혼식 2부·애프터파티, 하객과 한 번 더 즐기는 자리](https://megaspot.kr/contents/wedding-after-party/): 예식장과의 거리, 시간, 음식·주류, 진행 순서까지 애프터파티 준비 순서.
+- [연말 모임 레크리에이션, 50명·100명이 함께하는 아이디어 12가지](https://megaspot.kr/contents/year-end-recreation/): 준비물 거의 없이 큰 화면으로 하는 50명·100명 단체 게임과 진행 아이디어.
+- [호텔 연회장·웨딩홀·공간 대관, 우리 행사엔 어떤 장소가 맞을까](https://megaspot.kr/contents/venue-types-compare/): 호텔 연회장·웨딩홀·컨벤션·공간 대관·식당 단체석의 비용 구조와 장단점 비교.
+- [대관 문의 메시지 템플릿, 한 번에 정확한 견적 받기](https://megaspot.kr/contents/inquiry-message-template/): 날짜·시간·인원·모임 성격·필요한 것 — 복사해 쓰는 대관 문의 양식.
+- [대관비 줄이는 7가지 방법, 같은 공간을 더 합리적으로 빌리기](https://megaspot.kr/contents/save-venue-cost/): 요일·시간대·패키지·인원 기준·정기 예약으로 대관비를 줄이는 방법.
+- [외국인 참석자가 있는 행사, 안내부터 음식까지 체크리스트](https://megaspot.kr/contents/foreign-guests-event/): 영문 길 안내·다국어 진행·음식 제한·결제까지, 외국인 참석자 행사 체크리스트.
+
 ## 인원·목적별 공간 모음
 
 - [초대형 공간 모음](https://megaspot.kr/venues/): 인원·목적·시간·지역별 대형 공간 모음의 첫 화면

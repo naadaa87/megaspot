@@ -55,7 +55,7 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
   assert.deepEqual(hrefs(groups[1]), ['/guide/', '/parking/', '/parking/purchase/']);
   assert.deepEqual(hrefs(groups[2]), serviceLinks);
   assert.deepEqual(hrefs(groups[3]), ['/community/', '/meetups/start/', '/invite/new/', '/play/']);
-  assert.deepEqual(hrefs(groups[4]), ['/brand/', '/about/team/', '/about/']);
+  assert.deepEqual(hrefs(groups[4]), ['/brand/', '/about/team/', '/contents/', '/about/']);
   assert.deepEqual(hrefs(groups[5]), ['/login/', '/host/']);
   assert.match(header, /aria-expanded="false" aria-controls="mobile-nav"/);
   assert.match(header, /class="gnb-menu-label">전체 메뉴<\/span>/);
