@@ -74,14 +74,14 @@
     var parsed=Array.isArray(c.lines)?c.lines:[];
     var fee=amount(c.fee),people=amount(c.people),bill=amount(c.bill_people)||people,beer=amount(c.beer),soju=amount(c.soju);
     var course=copyLine(c.course_name),bbq=copyLine(c.bbq_name),tier=amount(c.tier_people);
-    var addOns=bbqExtras(c),taxRate=addOns.length&&taxed&&Math.round(supply/10)===vat?10:null;
+    var addOns=bbqExtras(c),taxRate=(addOns.length||c.ice)&&taxed&&Math.round(supply/10)===vat?10:null;
     var selected=[
       {key:'course',label:course||'뷔페 코스',qty:bill,unit:'명',on:!!(course||c.course)},
       {key:'bbq',label:(bbqLabel||'바베큐')+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
-      ...addOns.map(function(row){return {...row,label:copyLine(row.label),on:true,addOn:true};}),
+      ...addOns.map(function(row){return {...row,label:copyLine(row.label),on:true,itemTax:true};}),
       {key:'beer',label:'생맥주',qty:beer,unit:'통',on:beer>0},
       {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
-      {key:'ice',label:copyLine(c.ice_name)||'식용 얼음 + 바스켓',qty:1,unit:'세트',on:!!c.ice},
+      {key:'ice',label:copyLine(c.ice_name)||'식용 얼음 + 바스켓',qty:1,unit:'세트',on:!!c.ice,itemTax:true},
       {key:'delivery',label:'출장·세팅비',on:fee>0}
     ].filter(function(row){return row.on;});
     var valid=taxed&&parsed.length===selected.length&&parsed.reduce(function(sum,row){return sum+(amount(row?.amount)??NaN);},0)===supply&&selected.every(function(row){
@@ -100,7 +100,7 @@
       var qty=row.qty>0?row.qty.toLocaleString('ko-KR')+row.unit:'';
       var item={label:row.label,detail:detail||qty,amount:price};
       // Only show an item VAT share when it can be separated without allocating rounding differences.
-      if(row.addOn&&saved&&taxRate&&Number.isSafeInteger(price)&&price%10===0)item.vat=price/10;
+      if(row.itemTax&&saved&&taxRate&&Number.isSafeInteger(price)&&price%10===0)item.vat=price/10;
       return item;
     });
     var after=[];

@@ -197,7 +197,7 @@ test('quote print and customer copy identify stored buffet headcount even with a
   }
 });
 
-test('buffet PDF and both customer guides preserve stored ice and show BBQ option quantity, unit price and VAT', async t => {
+test('saved buffet and option revisions retain separate snapshots and show quantities, unit prices and VAT', async t => {
   const f = fixture();
   t.after(() => f.db.close());
   const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
@@ -215,11 +215,12 @@ test('buffet PDF and both customer guides preserve stored ice and show BBQ optio
   await saveFoodPricing(f.env,'catering',currentCatalog);
 
   const ui = quoteUi(), {ctx} = ui;
+  ctx.go=()=>{};
   for (const file of ['data/catering','catering-calc']) vm.runInContext(source('assets/js/'+file+'.js'),ctx);
   ctx.CC=ctx.window.MEGASPOT_CATERING_CALC;
   ctx.CD=ctx.CC.data;
   const admin = source('assets/js/pages/admin.js');
-  for (const [from,to] of [['  function ctCustText(', '  function ctMenuText('], ['  function ctMatchesSaved(', '  function ctToQuote(']]) {
+  for (const [from,to] of [['  function ctCustText(', '  function ctMenuText('], ['  function ctMatchesSaved(', '  /* ---- 예약·문의 불러오기']]) {
     vm.runInContext(admin.slice(admin.indexOf(from),admin.indexOf(to)),ctx);
   }
   ctx.loadSavedQuote(originalQuote,'');
@@ -230,6 +231,7 @@ test('buffet PDF and both customer guides preserve stored ice and show BBQ optio
   assert.equal(stored.total,total);
   for (const output of [stored.text,stored.html,ctx.ctCustText()]) {
     assert.match(output,/1세트당 40,000원 × 1세트/);
+    assert.match(output,/부가세 4,000원/);
     assert.doesNotMatch(output,/1세트당 50,000원 × 1세트/);
     for (const [line,vat] of [
       ['1세트당 60,000원 × 2세트','12,000원'],
@@ -256,4 +258,46 @@ test('buffet PDF and both customer guides preserve stored ice and show BBQ optio
   assert.match(freshGuide,/1봉당 20,000원 × 3봉 = 60,000원 \(부가세 6,000원\)/);
   assert.match(freshGuide,/1개당 15,000원 × 4개 = 60,000원 \(부가세 6,000원\)/);
   assert.equal(ctx.ctQuoteRow().amount,oldCatering.total+11000);
+
+  const revisions = [
+    {selection:{ice:'kg20'}, delta:35000, lines:[
+      ['식용 얼음 20kg', '1세트당 75,000원 × 1세트', '75,000원', '7,500원'],
+    ]},
+    {selection:{bbq_extras:{vegetables:3,sausage:2,pineapple:5}}, delta:65000, lines:[
+      ['식용 얼음 10kg', '1세트당 50,000원 × 1세트', '50,000원', '5,000원'],
+      ['통돼지 바베큐용 야채', '1세트당 60,000원 × 3세트', '180,000원', '18,000원'],
+      ['소세지 1kg', '1봉당 20,000원 × 2봉', '40,000원', '4,000원'],
+      ['파인애플 1개', '1개당 15,000원 × 5개', '75,000원', '7,500원'],
+    ]},
+  ];
+  for (const revision of revisions) {
+    ctx.loadSavedQuote(originalQuote,'');
+    ctx.CT = {...selection, ...revision.selection, standaloneQuote:ctx.Q, savedCatering:originalQuote.data.extras[0].catering,
+      date:ctx.Q.date, customer:ctx.Q.customer, space:ctx.Q.space, time:'18:30'};
+    ctx.CR = ctx.CC.quote(ctx.CT);
+    const calculatorGuide = ctx.ctCustText();
+    ctx.ctToQuote();
+    const draft = ui.documents();
+    assert.equal(draft.total,total+revision.delta*1.1);
+    const revised = await f.api('quotes','POST',JSON.parse(JSON.stringify(ctx.payload())));
+    assert.notEqual(revised.quote_no,original.quote_no);
+    const recent = (await f.api('quotes')).items;
+    assert.deepEqual(recent.find(q => q.quote_no === original.quote_no),originalQuote);
+    const reopened = recent.find(q => q.quote_no === revised.quote_no);
+    const saved = reopened.data.extras[0].catering;
+    assert.equal(saved.supply,oldCatering.supply+revision.delta);
+    assert.equal(saved.vat,oldCatering.vat+revision.delta/10);
+    ctx.loadSavedQuote(reopened,'');
+    const documents = ui.documents();
+    assert.equal(documents.total,draft.total);
+    for (const [name,quantity,net,vat] of revision.lines) {
+      for (const guide of [calculatorGuide,documents.text]) {
+        const line = guide.split('\n').find(line => line.includes(name));
+        assert(line?.includes(quantity+' = '+net+' (부가세 '+vat+')'),line);
+      }
+      const printed = documents.html.split('</tr>').find(line => line.includes(name) && line.includes(quantity));
+      assert(printed?.includes('부가세 '+vat));
+      assert(printed?.endsWith('>'+net+'</td>'));
+    }
+  }
 });
