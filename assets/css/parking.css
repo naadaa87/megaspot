@@ -11,7 +11,14 @@
 @media(min-width:800px){.parking-hero-grid{grid-template-columns:1.3fr 1fr;gap:80px}.parking-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.parking-nearby,.parking-discover-grid{grid-template-columns:1fr 1fr;gap:60px}.parking-hero{padding:80px 0}}
 @media(max-width:480px){.parking-hero{padding:38px 0}.parking-pass{padding:24px}.parking-actions .btn{flex:1 1 auto}.parking-notice{padding:18px}.parking-notice a{margin-left:0}}
 .parking-ticket>.lead{margin-top:16px}
-.parking-ticket-options{display:grid;gap:14px;margin-top:28px}
+.parking-standard-rates{margin-top:24px;padding:16px 20px;border:1px solid var(--concrete-2);border-radius:var(--radius-lg,12px);display:flex;align-items:baseline;flex-wrap:wrap;gap:8px 24px}
+.parking-standard-rates h3,.parking-ticket-options-title{font-size:17px}
+.parking-standard-rates dl{display:flex;flex-wrap:wrap;gap:6px 24px;margin:0}
+.parking-standard-rates dl>div{display:flex;align-items:baseline;gap:8px}
+.parking-standard-rates dt{color:var(--ink-2)}
+.parking-standard-rates dd{margin:0;font-weight:700;white-space:nowrap}
+.parking-ticket-options-title{margin-top:24px}
+.parking-ticket-options{display:grid;gap:14px;margin-top:12px}
 .parking-ticket-options>div{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:23px 26px;border:1px solid var(--concrete-2);border-radius:var(--radius-lg,12px);background:var(--concrete-3)}
 .parking-ticket-options span{font-size:17px;font-weight:700}
 .parking-ticket-options b{color:var(--cobalt);font-size:clamp(24px,4vw,30px);white-space:nowrap}
