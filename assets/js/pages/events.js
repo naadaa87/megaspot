@@ -6,7 +6,8 @@
   var items = [].slice.call(document.querySelectorAll('[data-ev-item]'));
   if (!items.length) return;
   var now = Date.now(), DAY = 864e5;
-  var startOf = function (el) { return Date.parse(el.getAttribute('data-ev-start')); };
+  var dateOnly = function (el) { return el.getAttribute('data-ev-start').length === 10; };
+  var startOf = function (el) { return Date.parse(el.getAttribute('data-ev-start') + (dateOnly(el) ? 'T00:00:00+09:00' : '')); };
   var endOf = function (el) { return Date.parse(el.getAttribute('data-ev-end')); };
   var kday = function (ms) { var d = new Date(ms + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };   // 한국 날짜
 
@@ -19,7 +20,7 @@
     var dd = el.querySelector('[data-ev-dday]');
     if (dd) {
       var n = Math.round((kday(s) - kday(now)) / DAY);
-      dd.textContent = !up ? '' : (now >= s ? '진행 중' : (n === 0 ? '오늘' : 'D-' + n));
+      dd.textContent = !up ? '' : (!dateOnly(el) && now >= s ? '진행 중' : (n === 0 ? '오늘' : 'D-' + n));
     }
   });
 

@@ -34,7 +34,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 // ---------- 날짜 ----------
 const parts = d => { const [y, m, day] = d.split('-').map(Number); return { y, m, day, dow: DOW[new Date(Date.UTC(y, m - 1, day)).getUTCDay()] }; };
 const plusDay = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
-const startIso = e => `${e.date}T${e.start}:00+09:00`;
+const startIso = e => e.start ? `${e.date}T${e.start}:00+09:00` : e.date;
 const endIso = e => e.end ? `${e.endNextDay ? plusDay(e.date) : e.date}T${e.end}:00+09:00` : `${e.date}T23:59:59+09:00`;
 const isUpcoming = e => Date.parse(endIso(e)) >= Date.parse(ASOF + 'T00:00:00+09:00');
 const dateLong = e => { const p = parts(e.date); return `${p.y}년 ${p.m}월 ${p.day}일(${p.dow})`; };
@@ -62,7 +62,7 @@ function validate() {
     if (!/^[a-z0-9-]+$/.test(e.slug)) throw new Error('slug 는 영문 소문자·숫자·-만: ' + e.slug);
     if (!VENUES[e.venue]) throw new Error(e.slug + ': 호점 값 ' + e.venue);
     if (!TYPES[e.type]) throw new Error(e.slug + ': 유형 값 ' + e.type);
-    if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || !/^\d\d:\d\d$/.test(e.start) || (e.end && !/^\d\d:\d\d$/.test(e.end))) throw new Error(e.slug + ': 날짜·시간 형식');
+    if (!/^\d{4}-\d\d-\d\d$/.test(e.date) || (e.start != null && !/^\d\d:\d\d$/.test(e.start)) || (e.end && (!e.start || !/^\d\d:\d\d$/.test(e.end)))) throw new Error(e.slug + ': 날짜·시간 형식');
     if (!e.sources || (!e.sources.length && !e.private)) throw new Error(e.slug + ': 확인한 출처가 하나는 있어야 합니다 (주최 측을 밝히지 않는 행사는 private: true)');
     for (const s of e.sources) if (!/^https:\/\//.test(s.url)) throw new Error(e.slug + ': 출처 주소 ' + s.url);
     if (e.cover) pic(e.cover);
@@ -242,7 +242,7 @@ function card(e) {
   const title = e.story ? `<a href="/events/${e.slug}/">${esc(e.title)}</a>` : esc(e.title);
   const past = isPast(e);
   // 다가오는 행사도 방문한 날 지나면(events.js) 날짜·시간을 숨기고 '몇 월'만 보이게 data-ev-exact / data-ev-month 를 붙입니다
-  const facts = past ? pastFacts(e).map(f => [f, '']) : [[['시간', e.timeText], ' data-ev-exact'], ...e.facts.map(f => [f, EXACT.test(f[1]) ? ' data-ev-exact' : ''])];
+  const facts = past ? pastFacts(e).map(f => [f, '']) : [...(e.timeText ? [[['시간', e.timeText], ' data-ev-exact']] : []), ...e.facts.map(f => [f, EXACT.test(f[1]) ? ' data-ev-exact' : ''])];
   const date = past ? `<div class="ev-date is-month"><b>${p.m}월</b><small>${p.y}</small></div>`
     : `<div class="ev-date"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b><small>${p.y}</small></div>`;
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
@@ -268,7 +268,7 @@ function renderHub(S) {
   const same = SAME_DAY.map(([d, slugs]) => { const evs = slugs.map(s => bySlug[s]), past = evs.every(isPast);
     return `<div class="ev-day">
         <h3>${past ? `${monthKo(d)} · 같은 날` : dateShort(d)}</h3>
-        <ul>${evs.sort((a, b) => a.start.localeCompare(b.start) || a.venue.localeCompare(b.venue)).map(e => `<li><a class="ev-tag v-${e.venue}" href="${VENUES[e.venue].path}">${VENUES[e.venue].label}</a><b><a href="${eventUrl(e)}">${esc(e.title)}</a></b>${past ? '' : `<span class="when">${esc(e.timeText)}</span>`}</li>`).join('')}</ul>
+        <ul>${evs.sort((a, b) => startIso(a).localeCompare(startIso(b)) || a.venue.localeCompare(b.venue)).map(e => `<li><a class="ev-tag v-${e.venue}" href="${VENUES[e.venue].path}">${VENUES[e.venue].label}</a><b><a href="${eventUrl(e)}">${esc(e.title)}</a></b>${past || !e.timeText ? '' : `<span class="when">${esc(e.timeText)}</span>`}</li>`).join('')}</ul>
       </div>`; }).join('\n      ');
   const types = usedTypes.map(k => { const t = TYPES[k], list = EVENTS.filter(e => e.type === k);
     return `<li><b>${esc(t.label)}</b><p>${esc(t.desc)}</p><small>${list.map(e => `${VENUES[e.venue].label} · ${esc(e.title)}`).join('<br>')}</small><a class="read-more" href="${t.link}">${esc(t.linkLabel)} →</a></li>`; }).join('\n      ');
@@ -555,7 +555,7 @@ function renderStory(S, e) {
 function row(e, showVenue) {
   const p = parts(e.date), v = VENUES[e.venue], past = isPast(e);
   const dt = past ? `<span class="dt is-month"><b>${p.m}월</b><span>${p.y}</span></span>` : `<span class="dt"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b></span>`;
-  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${past ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
+  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${past || !e.start ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
 }
 function lists(events, showVenue, maxUp, maxPast) {
   const up = events.filter(isUpcoming).sort((a, b) => startIso(a).localeCompare(startIso(b))), past = events.filter(e => !isUpcoming(e)).sort((a, b) => startIso(b).localeCompare(startIso(a)));

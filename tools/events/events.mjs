@@ -12,7 +12,7 @@
 //  · 행사마다 적은 sources(주최 측 안내·보도·후기)는 이벤트 화면의 '소식·후기' 구간(#news)에도 모여 나옵니다.
 //    행사 카드가 없는 소식은 아래 NEWS 에 따로 적습니다. 직접 열어 확인하지 못한 글은 넣지 않습니다.
 
-export const ASOF = '2026-12-08';
+export const ASOF = '2026-12-09';
 
 export const VENUES = {
   g1: { space: 'megaspot-gundae', label: '건대 1호점', path: '/spaces/megaspot-gundae/', anchor: 'gundae-1' },
@@ -23,6 +23,7 @@ export const VENUES = {
 export const TYPES = {
   fan: { label: '팬미팅·팬 이벤트', link: '/purpose/culture/', linkLabel: '공연·상영회 공간 안내', desc: '스크린과 연단을 둔 테이블 좌석에 간식 코너와 포토존을 더한 구성' },
   dinner: { label: '네트워킹 디너', link: '/venues/networking/', linkLabel: '네트워킹 파티 장소 안내', desc: '식사와 스피치, 공연, 부스를 한 홀에서 이어 가는 저녁 행사' },
+  networking: { label: '네트워킹·교류', link: '/venues/networking/', linkLabel: '네트워킹 행사 장소 안내', desc: '처음 만난 참가자들이 팀별 미션이나 관심사 매칭을 통해 교류하는 모임' },
   viewing: { label: '뷰잉파티·단체 관람', link: '/venues/screening/', linkLabel: '상영회·뷰잉파티 장소 안내', desc: '대형 스크린으로 경기나 방송을 함께 보고 식사와 이벤트를 곁들이는 자리' },
   hackathon: { label: '해커톤·경진대회', link: '/venues/hackathon/', linkLabel: '해커톤·데모데이 장소 안내', desc: '팀·기업별 자리에서 작업하고 메인 홀에서 발표와 결선을 여는 하루 행사' },
   campus: { label: '대학 행사', link: '/venues/campus/', linkLabel: '대학 행사 장소 안내', desc: '학생회 갈라, 결산총회, 종강총회, 동아리 행사' },
@@ -67,11 +68,6 @@ export const NEWS_GROUPS = {
 // 행사 카드가 없는 소식 — order 는 목록에서 놓일 자리를 정하는 날짜이고 화면에는 나오지 않습니다
 export const NEWS = [
   { kind: '주최 측 안내', label: '12월 파티 & 클래스 일정 안내', where: 'Instagram · 뽕그루브', about: '뽕그루브 건대 연말 파티', order: '2026-12-03', url: `${IG}/p/Dgb-W0DEsEK/` },
-  { kind: '보도', label: '혼자 떠나는 여행객을 위한 서울 교류 모임', where: '매일경제', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-08', order: '2026-12-08', url: 'https://www.mk.co.kr/news/pick/12228901' },
-  { kind: '보도', label: '크리스마스이브에 열리는 하나투어 교류 행사', where: '헤럴드경제', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-08', order: '2026-12-08', url: 'https://biz.heraldcorp.com/article/10961999' },
-  { kind: '보도', label: '국내외 7개 도시에서 이어지는 네트워킹 행사', where: '뉴스핌', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://www.newspim.com/news/view/20261207000327' },
-  { kind: '보도', label: '혼자 온 또래 여행객을 잇는 글로벌 밍글링 타임', where: '디지틀조선일보', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://digitalchosun.dizzo.com/site/data/html_dir/2026/12/07/2026120780032.html' },
-  { kind: '주최 측 안내', label: '글로벌 밍글링 타임 서울편 공식 발표', where: '하나투어 뉴스룸', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://hanatourcompany.com/kr/newsroom/news/view?idx=3264' },
 ];
 
 export const INSTAGRAM_GALLERY = [
@@ -277,6 +273,20 @@ export const EVENTS = [
     facts: [['구성', '동아리 시상식 · 약대협 활동보고 · 레크리에이션'], ['참가', '약대생 대상 사전 모집']],
     sources: [
       { kind: '주최 측 안내', label: '팜즈나잇 일정과 모집 안내', where: 'Instagram · 대한약학대학학생협회', date: '2026-11-15', url: PHARMS_NIGHT_POST },
+    ],
+  },
+  {
+    slug: 'hanatour-global-mingling-time-2026', venue: 'g1', type: 'networking',
+    date: '2026-12-24',
+    title: '하나투어 글로벌 밍글링 타임 서울편', host: '하나투어',
+    summary: '혼자 여행을 즐기는 또래 참가자들이 팀별 미션과 여행 취향 매칭을 통해 서로 알아가는 크리스마스이브 네트워킹 행사입니다.',
+    facts: [['구성', '팀별 미션 · 여행 취향 매칭 게임'], ['대상', '20~35세 1인 참가자 140명'], ['참가', '세부 일정과 신청은 주최 측 안내에서 확인']],
+    sources: [
+      { kind: '주최 측 안내', label: '글로벌 밍글링 타임 서울편 공식 발표', where: '하나투어 뉴스룸', date: '2026-12-07', url: 'https://hanatourcompany.com/kr/newsroom/news/view?idx=3264' },
+      { kind: '보도', label: '혼자 떠나는 여행객을 위한 서울 교류 모임', where: '매일경제', date: '2026-12-08', url: 'https://www.mk.co.kr/news/pick/12228901' },
+      { kind: '보도', label: '크리스마스이브에 열리는 하나투어 교류 행사', where: '헤럴드경제', date: '2026-12-08', url: 'https://biz.heraldcorp.com/article/10961999' },
+      { kind: '보도', label: '국내외 7개 도시에서 이어지는 네트워킹 행사', where: '뉴스핌', date: '2026-12-07', url: 'https://www.newspim.com/news/view/20261207000327' },
+      { kind: '보도', label: '혼자 온 또래 여행객을 잇는 글로벌 밍글링 타임', where: '디지틀조선일보', date: '2026-12-07', url: 'https://digitalchosun.dizzo.com/site/data/html_dir/2026/12/07/2026120780032.html' },
     ],
   },
   {

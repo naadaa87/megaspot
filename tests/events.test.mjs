@@ -30,8 +30,9 @@ test('행사 목록: 호점·유형·날짜·출처가 모두 있고 두 호점�
   for (const e of EVENTS) {
     assert.ok(!slugs.has(e.slug), e.slug + ' 중복'); slugs.add(e.slug);
     assert.ok(VENUES[e.venue], e.slug + ' 호점'); assert.ok(TYPES[e.type], e.slug + ' 유형');
-    assert.match(e.date, /^\d{4}-\d\d-\d\d$/); assert.match(e.start, /^\d\d:\d\d$/);
-    assert.ok(e.title && e.host && e.summary.length >= 30 && e.timeText, e.slug + ' 기본 내용');
+    assert.match(e.date, /^\d{4}-\d\d-\d\d$/);
+    if (e.start != null) { assert.match(e.start, /^\d\d:\d\d$/); assert.ok(e.timeText, e.slug + ' 시간 안내'); }
+    assert.ok(e.title && e.host && e.summary.length >= 30, e.slug + ' 기본 내용');
     assert.ok((e.sources.length >= 1 || e.private) && e.sources.every(s => /^https:\/\//.test(s.url) && s.kind && s.where), e.slug + ' 출처');
   }
   for (const k of Object.keys(VENUES)) assert.ok(EVENTS.some(e => e.venue === k), k + ' 행사');
@@ -51,16 +52,28 @@ test('이벤트 화면: 제목·주소·호점 고르기·카드·구조화 데�
   for (const e of EVENTS) {
     assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
     const past = Date.parse(`${e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00');
-    assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${past ? e.date.slice(0, 7) : `${e.date}T${e.start}:00+09:00`}"`), e.slug + ' 날짜 값');
+    assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${past ? e.date.slice(0, 7) : e.start ? `${e.date}T${e.start}:00+09:00` : e.date}"`), e.slug + ' 날짜 값');
     if (e.sources.length) assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
   }
   const g = lds(s)[0]['@graph'], page = g.find(x => x['@type'] === 'CollectionPage'), list = page.mainEntity.itemListElement.map(x => x.item);
   assert.equal(list.length, EVENTS.length);
-  for (const ev of list) { assert.equal(ev['@type'], 'Event'); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.startDate, /\+09:00$|^\d{4}-\d\d$/); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
+  for (const ev of list) { assert.equal(ev['@type'], 'Event'); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.startDate, /\+09:00$|^\d{4}-\d\d(?:-\d\d)?$/); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
   const faq = g.find(x => x['@type'] === 'FAQPage').mainEntity;
   assert.equal(faq.length, HUB.faq.length);
   assert.equal(faq.length, (s.split('class="ev-faq"')[1].split('</section>')[0].match(/<details/g) || []).length);
   assert.match(s, /\/assets\/js\/pages\/events\.js\?v=[0-9a-f]{12}" defer><\/script>/);
+});
+
+test('하나투어 일정은 건대 1호점으로 표시하고 구조화 데이터에도 날짜만 기록한다', () => {
+  const hub = read('events/index.html'), event = EVENTS.find(e => e.slug === 'hanatour-global-mingling-time-2026');
+  const card = hub.split(`id="e-${event.slug}"`)[1].split('</article>')[0];
+  assert.match(card, /v-g1[^>]*>건대 1호점/);
+  assert.doesNotMatch(card, /<dt>시간<\/dt>/);
+  const page = lds(hub)[0]['@graph'].find(x => x['@type'] === 'CollectionPage');
+  const entry = page.mainEntity.itemListElement.find(x => x.item.name === event.title).item;
+  assert.equal(entry.startDate, '2026-12-24');
+  assert.equal(entry.location.name, '메가스팟 건대 1호');
+  assert.equal(entry.endDate, undefined);
 });
 
 test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파일이 모두 있다', () => {
