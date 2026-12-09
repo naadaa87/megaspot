@@ -103,14 +103,15 @@ for(const format of ['table','box'])test(`recent standalone manual ${format}: ch
 
 test('the lower-priced references are available for table and box, with distinct course records and grouped web content',async t=>{
  const f=fixture();t.after(()=>f.db.close());
- for(const unit of [10000,15000,20000])for(const format of ['table','box']){
-  const id='cf-value-'+unit,q=C.quote(31,format,id),fee=format==='table'?250000:30000;
+ const values=[['cf-value-10000',12000,5000],['cf-value-15000',15000,10000],['cf-value-20000',20000,15000]];
+ for(const [id,unit,cost] of values)for(const format of ['table','box']){
+  const q=C.quote(31,format,id),fee=format==='table'?250000:30000;
   assert.equal(q.total,Math.round((31*unit+fee)*1.1));assert.equal(receptionCustomer({course:id,people:31,format}).total,q.total);
   assert(C.course(id).menus.length>=3);
-  const pricing=await f.api('reception/pricing'),row=pricing.rows.find(r=>r.id==='course.'+id);assert.equal(row.sale_price,unit);assert.equal(row.vendor_supply,unit-5000);
+  const pricing=await f.api('reception/pricing'),row=pricing.rows.find(r=>r.id==='course.'+id);assert.equal(row.sale_price,unit);assert.equal(row.vendor_supply,cost);
   await saveQuote(f.api,{total:500000+q.total,extras:[{kind:'reception',label:q.courseName,amount:q.total,reception:{course:id,people:31,format}}]});
  }
- const html=source('reception/index.html');assert.equal((html.match(/class="cf-value-package"/g)||[]).length,1);for(const unit of [10000,15000,20000])assert(html.includes('data-reception-course="cf-value-'+unit+'"'));
+ const html=source('reception/index.html');assert.equal((html.match(/class="cf-value-package"/g)||[]).length,1);for(const [id] of values)assert(html.includes('data-reception-course="'+id+'"'));
  assert(!html.includes('cf-manual'));assert(!C.activeCourses('snackbox').some(c=>c.group==='value'));
 });
 

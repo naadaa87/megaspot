@@ -63,7 +63,7 @@ for i,co in enumerate(value_courses):
 for i,co in enumerate(reference_courses):
  y=251-i*51;rect(48,y-24,864,46,SOFT);text(65,y+5,co['name'],16,INK,'B');para(65,y-13,co['intro'],405,9);price(510,y,'course.'+co['id'],17)
 para(48,62,'1인 금액 × 인원에 출장세팅비 또는 배송비를 더한 뒤 부가세 10%를 추가합니다. 메뉴와 제공량은 상담 후 확정합니다.',864,10);end()
-begin('실속 구성 · 1만~2만 원 참고 메뉴','테이블 세팅·박스 케이터링용 참고 예시입니다. 식사 대용 여부와 제공량은 행사에 맞춰 상담합니다.')
+begin('실속 구성 · 가격대별 참고 메뉴','테이블 세팅·박스 케이터링용 참고 예시입니다. 식사 대용 여부와 제공량은 행사에 맞춰 상담합니다.')
 for i,co in enumerate(value_courses):
  x=48+i*295;rect(x,103,276,257,SOFT);text(x+16,332,co['name'],20,INK,'B');price(x+16,299,'course.'+co['id'],16)
  para(x+16,264,co['intro'],242,11,leading=17)

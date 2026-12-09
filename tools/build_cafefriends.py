@@ -52,6 +52,98 @@ def event_gallery():
  for filename,label in [('field-80.jpg','꽃과 기물을 활용한 테이블 연출'),('field-65.jpg','긴 테이블에 준비한 핑거푸드'),('field-76.jpg','공간 분위기에 맞춘 케이터링'),('field-75.jpg','박스형 메뉴와 다과 진열'),('field-78.jpg','개별 다과와 샌드위치 구성')]:
   gallery+=f'<figure><a href="{IMG+filename}" data-field-photo data-title="{e(label)}">{photo(filename.replace(".jpg",".webp"),label+" 협력사 현장 사례")}</a><figcaption>{e(label)}</figcaption></figure>'
  return gallery+'</div></div></div></section>'
+def value_package():
+    photos = {
+        "cf-value-10000": '''
+      <figure class="cf-gallery cf-value-option-photo" id="sandwich-set-12000">
+        <a class="cf-value-photo-frame" href="/assets/img/reception/events/20261209-sandwich-12000-overview.webp" data-field-photo
+          data-title="샌드위치·컵과일 세트 전경" data-caption="샌드위치 · 컵과일 · 커피 또는 과일 주스"
+          aria-label="샌드위치·컵과일 세트 전경 사진 크게 보기">
+          <img src="/assets/img/reception/events/20261209-sandwich-12000-overview-1000.webp"
+            srcset="/assets/img/reception/events/20261209-sandwich-12000-overview-1000.webp 1000w, /assets/img/reception/events/20261209-sandwich-12000-overview.webp 2022w"
+            sizes="auto, (min-width: 900px) 365px, calc(100vw - 90px)"
+            alt="커피와 주스 디스펜서 옆에 컵과일과 샌드위치를 진열한 테이블"
+            width="1000" height="385" loading="lazy" decoding="async">
+        </a>
+        <figcaption>
+          <span>샌드위치·컵과일 세트</span>
+          <a href="/assets/img/reception/events/20261209-sandwich-12000-closeup.webp" data-field-photo
+            data-title="샌드위치·컵과일 세트 상세" data-caption="개별 포장한 샌드위치와 컵과일"
+            aria-label="샌드위치·컵과일 세트 상세 사진 크게 보기">상세 사진</a>
+        </figcaption>
+      </figure>''',
+        "cf-value-15000": '''
+      <figure class="cf-gallery cf-value-option-photo" id="sandwich-set">
+        <a class="cf-value-photo-frame" href="/assets/img/reception/events/20261209-sandwich-set.webp" data-field-photo
+          data-title="샌드위치 세트" data-caption="샌드위치, 컵과일, 쿠키와 음료를 진열한 모습"
+          aria-label="샌드위치 세트 사진 크게 보기">
+          <img src="/assets/img/reception/events/20261209-sandwich-set-1080.webp"
+            srcset="/assets/img/reception/events/20261209-sandwich-set-1080.webp 1080w, /assets/img/reception/events/20261209-sandwich-set.webp 2172w"
+            sizes="auto, (min-width: 900px) 365px, calc(100vw - 90px)"
+            alt="테이블에 진열한 병 음료, 개별 포장한 쿠키 3종, 컵과일과 샌드위치"
+            width="1080" height="360" loading="lazy" decoding="async">
+        </a>
+        <figcaption>샌드위치 세트</figcaption>
+      </figure>''',
+        "cf-value-20000": '''
+      <figure class="cf-gallery cf-value-option-photo cf-value-reference-photo">
+        <a class="cf-value-photo-frame" href="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp" data-field-photo
+          data-title="크로아상 샌드위치 참고 사진"
+          data-caption="사진 Cafeterías Nebraska · CC BY 2.0"
+          aria-label="크로아상 샌드위치 참고 사진 크게 보기">
+          <img src="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
+            alt="검은 접시에 담긴 크로아상 샌드위치 세 개"
+            width="1063" height="591" loading="lazy" decoding="async">
+        </a>
+        <figcaption>
+          <span>샌드위치 참고 사진</span>
+          <small>사진 <a href="https://commons.wikimedia.org/wiki/File:Croissant_sandwiches_(8691108157).jpg">Cafeterías Nebraska</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · 썸네일 일부 자름</small>
+        </figcaption>
+      </figure>''',
+    }
+    section = '''<article class="cf-value-package" id="course-value">
+  <div class="cf-value-heading">
+    <div><p class="eyebrow">Simple &amp; flexible</p><h3>실속 구성</h3></div>
+    <p>가벼운 회의 다과부터 핑거푸드까지, 세 가지 가격대를 한눈에 비교해 보세요.</p>
+  </div>
+  <div class="cf-value-options">'''
+    for course in DATA['offerings']:
+        if course.get('group') != 'value':
+            continue
+        course_id = e(course['id'])
+        menus = ''.join(f'<li>{e(menu)}</li>' for menu in course['menus'])
+        section += f'''
+    <div class="cf-value-option" id="course-{course_id}">{photos.get(course['id'], '')}
+      <h4>{e(course['name'])}</h4>
+      <p class="cf-package-price" data-cf-price="{course_id}">1인 {course['price']:,}원 · 부가세 별도</p>
+      <p>{e(course['intro'])}</p>
+      <ul class="cf-course-menu">{menus}</ul>
+      <a class="btn btn-light btn-sm" href="#calc" data-reception-course="{course_id}">이 가격대로 계산 →</a>
+    </div>'''
+    return section + '''
+  </div>
+  <p class="cf-reference-note">메뉴와 제공량은 계절과 요청에 따라 조정할 수 있습니다. 테이블 출장세팅비 또는 박스 배송비와 부가세는 별도입니다.</p>
+  <figure class="cf-gallery cf-value-cookie" id="cookie-set-10000">
+    <a class="cf-value-photo-frame" href="/assets/img/reception/events/20261209-cookie-10000-overview.webp" data-field-photo
+      data-title="쿠키 다과 코스 전경" data-caption="쿠키 9종 · 음료 또는 커피 · 1인 10,000원 (부가세 별도)"
+      aria-label="쿠키 다과 코스 사진 3장 크게 보기">
+      <img src="/assets/img/reception/events/20261209-cookie-10000-overview-1000.webp"
+        alt="커피 디스펜서와 바구니에 담은 여러 종류의 쿠키를 나란히 놓은 다과 테이블"
+        width="1000" height="385" loading="lazy" decoding="async">
+    </a>
+    <div hidden>
+      <a href="/assets/img/reception/events/20261209-cookie-10000-side.webp" data-field-photo
+        data-title="쿠키 다과 코스 테이블 세팅" data-caption="커피 디스펜서와 종이컵 옆으로 쿠키 바구니가 놓인 다과 테이블">쿠키 다과 테이블 사진</a>
+      <a href="/assets/img/reception/events/20261209-cookie-10000-detail.webp" data-field-photo
+        data-title="쿠키 다과 코스 상세" data-caption="바구니마다 종류별로 나누어 진열한 쿠키">쿠키 상세 사진</a>
+    </div>
+    <figcaption>
+      <div><h4>쿠키 다과 코스</h4><span>쿠키 9종 · 음료 또는 커피</span></div>
+      <div class="cf-value-cookie-price"><b>1인 10,000원</b><small>부가세 별도</small></div>
+    </figcaption>
+  </figure>
+</article>'''
+
 def build_web():
  p=ROOT/'reception/index.html';html=p.read_text();title='메가스팟 출장 케이터링 | 테이블 세팅·박스·다과·도시락';desc='행사에 맞는 다섯 가지 제공 방식과 식사·샌드위치·핑거푸드·디저트·떡·한과·음료 메뉴. 희망 구성과 인원·메뉴를 골라 메가스팟에 상담하세요.'
  html=re.sub(r'<title>.*?</title>',f'<title>{title}</title>',html)
@@ -67,10 +159,7 @@ def build_web():
  for i,f in enumerate(DATA['formats'],1):
   main+=f'<article class="cf-format"><figure>{photo(f["image"],f["caption"])}<figcaption>{e(f["caption"])}</figcaption></figure><div class="cf-format-body"><div class="eyebrow">0{i} / {e(f["tag"])}</div><h3>{e(f["name"])}</h3><p>{e(f["intro"])}</p><p class="tiny muted">{e(f["check"])}</p><a class="btn btn-light btn-sm" href="#calc" data-reception-format="{f["id"]}">이 방식 선택 →</a></div></article>'
  main+='</div></div></section><section class="section sec-line" id="packages"><div class="container">'+head('Made for your event','고르기 어려울 때, 이 메뉴를 참고하세요','테이블 세팅·박스 케이터링의 1인 가격대별 참고 메뉴입니다. 예산과 취향을 알려 주시면 메뉴를 함께 조정합니다.')
- main+='<article class="cf-value-package" id="course-value"><div class="cf-value-heading"><div><p class="eyebrow">Simple & flexible</p><h3>실속 구성 · 1만~2만 원</h3></div><p>가벼운 회의 다과부터 핑거푸드까지, 세 가지 가격대를 한눈에 비교해 보세요.</p></div><div class="cf-value-options">'
- for co in [c for c in DATA['offerings'] if c.get('group')=='value']:
-  main+=f'<div class="cf-value-option" id="course-{co["id"]}"><h4>{e(co["name"])}</h4><p class="cf-package-price" data-cf-price="{co["id"]}">1인 {co["price"]:,}원 · 부가세 별도</p><p>{e(co["intro"])}</p><ul class="cf-course-menu">{''.join('<li>'+e(m)+'</li>' for m in co['menus'])}</ul><a class="btn btn-light btn-sm" href="#calc" data-reception-course="{co["id"]}">이 가격대로 계산 →</a></div>'
- main+='</div><p class="cf-reference-note">1인 가격대별 참고 메뉴이며 고정 구성은 아닙니다. 계절과 요청에 따라 메뉴·제공량을 조정할 수 있습니다. 테이블 출장세팅비 또는 박스 배송비와 부가세는 별도입니다.</p></article><div class="cf-packages">'
+ main+=value_package()+'<div class="cf-packages">'
  for co in [c for c in DATA['offerings'] if c['id']!='cf-custom' and c.get('group')!='value']:
   main+=f'<article class="cf-package" id="course-{co["id"]}">{photo(co["image"],co["name"]+" 메뉴 참고 사진")}<div><p class="tiny muted">{e(co["tag"])}</p><h3>{e(co["name"])}</h3><p>{e(co["intro"])}</p><ul class="cf-course-menu">{''.join('<li>'+e(m)+'</li>' for m in co['menus'])}</ul><p class="cf-reference-note">1인 가격대별 참고 메뉴이며 고정 구성은 아닙니다. 계절과 요청에 따라 변경 가능합니다.</p><p class="cf-package-price" data-cf-price="{co["id"]}">1인 {co['price']:,}원 · 부가세 별도</p><a class="btn btn-light btn-sm" href="#calc" data-reception-course="{co["id"]}">이 가격대로 계산 →</a></div></article>'
  main+='</div></div></section><section class="section sec-white sec-line" id="calc"><div class="container">'+head('Plan your catering','우리 행사에 맞게 구성해 보세요','제공 방식·행사 인원·희망 메뉴를 남겨 주세요. 정해지지 않은 부분은 상담에서 함께 결정합니다.')
