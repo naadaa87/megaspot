@@ -239,6 +239,7 @@ export const EVENTS = [
     title: 'ForwardThon 2026 · FDE 해커톤', host: '위시켓 (운영 AIDP × 요즘IT)',
     summary: '참여 기업의 실제 데이터와 과제로 하루 동안 해법을 만들어 발표하는 해커톤입니다. 오전 질의와 오후 기업별 발표를 거쳐 메인 홀에서 결선을 엽니다.',
     facts: [['규모', '개인 참가 100명 선발'], ['구성', '기업별 발표 · 메인 홀 결선 · 점심 제공']],
+    newsThumbnail: { src: '/assets/img/events/news/forwardthon-2026.webp', credit: '요즘IT', poster: true },
     sources: [
       { kind: '주최 측 안내', label: '참가 모집 글 — 일정과 진행 방식', where: '요즘IT', date: '2026-11-16', url: 'https://yozm.wishket.com/magazine/detail/4044/' },
       { kind: '행사 안내', label: 'ForwardThon 2026 행사 정보', where: '데브이벤트', url: 'https://devevent.app/event/detail/3609' },
@@ -281,6 +282,7 @@ export const EVENTS = [
     title: '하나투어 글로벌 밍글링 타임 서울편', host: '하나투어',
     summary: '혼자 여행을 즐기는 또래 참가자들이 팀별 미션과 여행 취향 매칭을 통해 서로 알아가는 크리스마스이브 네트워킹 행사입니다.',
     facts: [['구성', '팀별 미션 · 여행 취향 매칭 게임'], ['대상', '20~35세 1인 참가자 140명'], ['참가', '세부 일정과 신청은 주최 측 안내에서 확인']],
+    newsThumbnail: { src: '/assets/img/events/news/hanatour-mingling-2026.webp', credit: '하나투어 제공', poster: true },
     sources: [
       { kind: '주최 측 안내', label: '글로벌 밍글링 타임 서울편 공식 발표', where: '하나투어 뉴스룸', date: '2026-12-07', url: 'https://hanatourcompany.com/kr/newsroom/news/view?idx=3264' },
       { kind: '보도', label: '혼자 떠나는 여행객을 위한 서울 교류 모임', where: '매일경제', date: '2026-12-08', url: 'https://www.mk.co.kr/news/pick/12228901' },

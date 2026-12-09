@@ -113,9 +113,30 @@ function newsAll() {
     return { ...n, group, i, order };
   }).sort((a, b) => b.order.localeCompare(a.order) || a.i - b.i);
 }
-function newsRow(n) {
+const instagramByUrl = new Map(INSTAGRAM_GALLERY.filter(post => post.url).map(post => [post.url, post]));
+function instagramPhoto(post) {
+  return post.photo || `/assets/img/events/instagram/${post.image}.webp`;
+}
+function newsThumbnail(n) {
+  const post = instagramByUrl.get(n.url);
+  if (post) return { src: instagramPhoto(post), poster: Boolean(post.image) };
+  const e = n.event;
+  if (e?.newsThumbnail) return e.newsThumbnail;
+  if (e?.cover) return { src: pic(e.cover).thumb };
+  const related = e?.sources.map(s => instagramByUrl.get(s.url)).find(Boolean);
+  if (related) return { src: instagramPhoto(related), poster: Boolean(related.image) };
+  return { src: '/assets/img/brand/apple-touch-icon.png', mark: true };
+}
+function newsRow(n, preview = false, showAbout = true) {
   const e = n.event, about = e ? `${VENUES[e.venue].label} · ${e.title}` : n.about;
-  return `<li><a href="${esc(n.url)}" target="_blank" rel="noopener"><span class="k">${esc(n.kind)}</span><span class="l">${esc(n.label)}</span><span class="w">${esc(n.where)}${n.date ? ' · ' + (e && isPast(e) ? dotMonth(n.date) : dotDate(n.date)) : ''}</span><span class="e">${esc(about)}</span><span class="x" aria-hidden="true">↗</span></a></li>`;
+  const copy = `<span class="k">${esc(n.kind)}</span><span class="l">${esc(n.label)}</span><span class="w">${esc(n.where)}${n.date ? ' · ' + (e && isPast(e) ? dotMonth(n.date) : dotDate(n.date)) : ''}</span>${showAbout ? `<span class="e">${esc(about)}</span>` : ''}`;
+  let details = copy;
+  if (preview) {
+    const { src, poster, credit, mark } = newsThumbnail(n);
+    if (!src.startsWith('/assets/img/') || !has(src)) throw new Error('소식 썸네일을 찾을 수 없습니다: ' + src);
+    details = `<span class="ev-news-thumb${poster ? ' is-poster' : ''}${mark ? ' is-mark' : ''}"><img src="${esc(src)}" width="126" height="87" alt="" loading="lazy" decoding="async"></span><span class="ev-news-copy">${copy}${credit ? `<span class="ev-news-credit">이미지 · ${esc(credit)}</span>` : ''}</span>`;
+  }
+  return `<li><a href="${esc(n.url)}" target="_blank" rel="noopener">${details}<span class="x" aria-hidden="true">↗</span></a></li>`;
 }
 function pickDiverse(list, n) {   // 한 행사·한 종류에 몰리지 않게 고릅니다
   const out = [], pass = key => { const seen = new Set(out.map(key)); for (const x of list) { if (out.length >= n) return; if (out.includes(x) || seen.has(key(x))) continue; seen.add(key(x)); out.push(x); } };
@@ -130,7 +151,7 @@ function newsStrip(list, title) {   // 첫 화면 띠 · 공간 상세 구역에
       <div class="ev-band-news">
         <div class="ev-band-news-head"><h3 class="h-s">${title}</h3><a class="read-more" href="/events/#news">소식·후기 ${list.length}건 모두 보기 →</a></div>
         <ul class="ev-src news two">
-          ${pick.map(newsRow).join('\n          ')}
+          ${pick.map(n => newsRow(n)).join('\n          ')}
         </ul>
       </div>`;
 }
@@ -287,18 +308,19 @@ function renderHub(S) {
     return `<div class="ev-news-group" id="news-${g}">
           <h3>${esc(G.label)} <small>${list.length}건</small></h3>
           <p>${esc(G.note)}</p>
-          <ul class="ev-src news">
-            ${list.slice(0, max).map(newsRow).join('\n            ')}
+          <ul class="ev-src news with-thumbnails">
+            ${list.slice(0, max).map(n => newsRow(n, true)).join('\n            ')}
           </ul>${rest.length ? `
           <details class="ev-news-more">
             <summary>${esc(G.label)} ${rest.length}건 더 보기</summary>
-            <ul class="ev-src news">
-            ${rest.map(newsRow).join('\n            ')}
+            <ul class="ev-src news with-thumbnails">
+            ${rest.map(n => newsRow(n, true)).join('\n            ')}
             </ul>
           </details>` : ''}
         </div>`; };
-  const gallery = INSTAGRAM_GALLERY.map(({ title, source, image, photo, url }) => {
-    const { src } = pic({ src: photo || `/assets/img/events/instagram/${image}.webp` });
+  const gallery = INSTAGRAM_GALLERY.map(post => {
+    const { title, source, url } = post;
+    const { src } = pic({ src: instagramPhoto(post) });
     if (!url) return `<li><div class="ev-instagram-card">
         <span class="ev-instagram-photo"><img src="${esc(src)}" alt="" loading="lazy" decoding="async"></span>
         <span class="ev-instagram-caption"><strong>${esc(title)}</strong><small>${esc(source)}</small></span>
@@ -372,13 +394,9 @@ function renderHub(S) {
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">03</span>News &amp; reviews</div><h2 class="h-l mt-1" id="ev-news-title">온라인에 올라온 소식·후기</h2></div><p>행사 후기와 언론 보도, 주최 측 공지를 원문으로 연결했습니다. 누르면 해당 게시물이 새 창에서 열립니다.</p></div>
     <div class="ev-news">
-      <div class="ev-news-col">
-        ${newsGroup('review', 8)}
-        ${newsGroup('press', 8)}
-      </div>
-      <div class="ev-news-col">
-        ${newsGroup('notice', 8)}
-      </div>
+      ${newsGroup('press', 8)}
+      ${newsGroup('review', 8)}
+      ${newsGroup('notice', 8)}
     </div>
     <p class="ev-asof">게시물의 내용과 사진은 각 작성자의 것입니다. 게시일은 확인한 것만 적었습니다.</p>
   </div>
@@ -517,8 +535,8 @@ function renderStory(S, e) {
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Online</div><h2 class="h-l mt-1" id="ev-src-title">온라인에 올라온 소식</h2></div><p>주최 측 안내와 보도, 후기를 원문으로 연결했습니다.</p></div>
     <p class="ev-voices">${esc(st.voices)}</p>
-    <ul class="ev-src">
-      ${kinds.flatMap(k => e.sources.filter(s => s.kind === k)).map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener"><span class="k">${esc(s.kind)}</span><span class="l">${esc(s.label)}</span><span class="w">${esc(s.where)}${s.date ? ' · ' + (isPast(e) ? `${parts(s.date).m}월` : dateShort(s.date).replace(/\(.\)$/, '')) : ''}</span><span class="x" aria-hidden="true">↗</span></a></li>`).join('\n      ')}
+    <ul class="ev-src with-thumbnails">
+      ${kinds.flatMap(k => e.sources.filter(s => s.kind === k)).map(s => newsRow({ ...s, event: e }, true, false)).join('\n      ')}
     </ul>
   </div>
 </section>

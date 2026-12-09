@@ -99,6 +99,11 @@ test('소식·후기: 출처가 세 묶음으로 빠짐없이 나오고 첫 화�
   for (const n of all) { assert.ok(kinds.includes(n.kind), '묶음에 없는 종류: ' + n.kind); assert.ok(block.includes(link(n.url)), n.url); }
   for (const n of NEWS) assert.ok(/^https:\/\//.test(n.url) && n.label && n.where && n.about && /^\d{4}-\d\d-\d\d$/.test(n.order), n.label);
   assert.equal((block.match(/<li>/g) || []).length, all.length, '소식 줄 수');
+  const previews = [...block.matchAll(/class="ev-news-thumb[^"]*"><img src="([^"]+)"/g)];
+  assert.equal(previews.length, all.length, '모든 보도·후기·공지에 썸네일이 표시된다');
+  for (const [, src] of previews) assert.ok(src.startsWith('/assets/img/') && existsSync(new URL('..' + src, import.meta.url)), src);
+  assert.match(block, /hanatour-mingling-2026[.]webp/);
+  assert.match(block, /forwardthon-2026[.]webp/);
   for (const [g, G] of Object.entries(NEWS_GROUPS)) {
     const n = all.filter(x => G.kinds.includes(x.kind)).length;
     assert.ok(n >= 1, G.label); assert.ok(block.includes(`id="news-${g}"`) && block.includes(`<h3>${G.label} <small>${n}건</small></h3>`), G.label + ' 묶음');
