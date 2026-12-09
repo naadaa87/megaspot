@@ -95,6 +95,16 @@
 }
 .cf-gallery-events figure.cf-gallery-menu>a{border-radius:var(--radius) var(--radius) 0 0}
 .cf-gallery-events figure.cf-gallery-menu img{aspect-ratio:3/1}
+.cf-gallery-menu-photos{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+  overflow:hidden;
+  border-radius:var(--radius) var(--radius) 0 0;
+}
+.cf-gallery-menu-photos a:focus-visible{outline-offset:-3px}
+.cf-gallery-events figure.cf-gallery-menu .cf-gallery-menu-photos img{aspect-ratio:auto}
+@media(max-width:719px){.cf-gallery-menu-photos{grid-template-columns:minmax(0,1fr)}}
 .cf-gallery-menu figcaption{
   position:static;
   display:flex;
