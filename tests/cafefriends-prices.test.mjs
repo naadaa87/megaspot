@@ -15,6 +15,9 @@ test('published sets keep their sale tiers and menu options, and all fee boundar
   if(co.id==='cf-value-15000'){
    assert.deepEqual(co.menus,['크로아상 샌드위치','브리치즈 부르스게타','과일 브라우니','과일 꽂이','미니 까눌레']);
    assert.deepEqual(catalogMenus,['크로아상 샌드위치','브리치즈 부르스게타','과일 꽂이']);
+  }else if(co.id==='cf-value-20000'){
+   assert.deepEqual(co.menus,['유부초밥(불고기,김치)','크로아상 샌드위치','브리치즈 부르스게타','과일 브라우니','과일 꽂이','미니 까눌레']);
+   assert.deepEqual(catalogMenus,['토핑유부초밥(불고기,김치) 2P','크로아상 샌드위치','브리치즈 부르스게타','과일 꽂이']);
   }else{
    assert.equal(co.menus.filter(name=>name==='음료(커피/과일 주스)').length,1);
    assert(co.menus.length>=(co.group==='value'?3:9));
