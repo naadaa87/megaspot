@@ -98,7 +98,7 @@ function currentContent(c,kind){
  if(kind.startsWith('parking_'))return null;
  const template=JOURNEY_TEMPLATES[kind]||depositTemplateFor(kind,c.deposit.codes[kind])||CUSTOMER_ALIMTALK[kind];if(!template)return null;
  const hours=eventTime(c.b)?.hours||[c.b.start_h,c.b.end_h],clock=h=>h==null?'확인 필요':(h>=24?'다음날 ':'')+String(Math.floor(h%24)).padStart(2,'0')+':'+String(Math.round(h%1*60)).padStart(2,'0');
- const vars={번호:c.b.booking_code,호점:c.b.space_id==='megaspot-gundae-2'?'2호':'1호',고객명:c.b.customer_name,공간명:SPACES[c.b.space_id],이용일:c.b.date,이용시간:hours.map(clock).join('~'),예약번호:c.b.booking_code,잔금:Number(c.settlement.balance).toLocaleString('ko-KR'),수납액:Number(c.settlement.net).toLocaleString('ko-KR'),납부기한:c.schedule.due_date,번호:c.b.booking_code,금액:'처리 시 확정'};
+ const vars={호점:c.b.space_id==='megaspot-gundae-2'?'2호':'1호',고객명:c.b.customer_name,공간명:SPACES[c.b.space_id],이용일:c.b.date,이용시간:hours.map(clock).join('~'),예약번호:c.b.booking_code,잔금:Number(c.settlement.balance).toLocaleString('ko-KR'),수납액:Number(c.settlement.net).toLocaleString('ko-KR'),납부기한:c.schedule.due_date,번호:c.b.booking_code,금액:'처리 시 확정'};
  if(DEPOSIT_TEMPLATES[kind]&&c.deposit.b)Object.assign(vars,depositNoticeVariables(c.deposit.b,{payload:JSON.stringify(payload(c.deposit.b)),occurred_at:now()},'예약자 전용 코드'));
  return {source:'current',message:kind==='booking_confirmed'?portalGuideMessage(c.b,hours):template.content.replace(/#\{([^}]+)\}/g,(_,k)=>vars[k]??'발송 시 확정'),buttons:template.buttons.map(b=>({...b,linkMo:/#\{/.test(b.linkMo)?'':b.linkMo,linkPc:/#\{/.test(b.linkPc)?'':b.linkPc})),note:'현재 예약·납부 정보로 구성한 안내 예시입니다. 실제 과거 수신 내용과 다를 수 있으며, 조회만으로 발송하거나 전용 링크를 새로 만들지 않습니다.'};
 }
