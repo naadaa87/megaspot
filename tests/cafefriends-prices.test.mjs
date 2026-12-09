@@ -18,6 +18,12 @@ test('published sets keep their sale tiers and menu options, and all fee boundar
   }else if(co.id==='cf-value-20000'){
    assert.deepEqual(co.menus,['유부초밥(불고기,김치)','크로아상 샌드위치','브리치즈 부르스게타','과일 브라우니','과일 꽂이','미니 까눌레']);
    assert.deepEqual(catalogMenus,['토핑유부초밥(불고기,김치) 2P','크로아상 샌드위치','브리치즈 부르스게타','과일 꽂이']);
+  }else if(co.id==='cf-light'){
+   assert.deepEqual(co.menus,[
+    '유부초밥(불고기,김치)','깻잎 들기름 파스타','리코타치즈샐러드','크로아상 샌드위치','브리치즈 부르스게타',
+    '킹크래미 월남쌈','떡갈비 야채꼬치','감바스 새우타르트','치킨볼 꽂이','망고 푸딩','과일 꽂이','미니 까눌레',
+   ]);
+   assert.deepEqual(catalogMenus,['토핑유부초밥(불고기,김치) 2P','크로아상 샌드위치','브리치즈 부르스게타','과일 꽂이']);
   }else if(co.id==='cf-classic'){
    assert.deepEqual(co.menus,[
     '유부초밥(불고기,김치)','깻잎 들기름 파스타','리코타치즈샐러드','크로아상 샌드위치','브리치즈 부르스게타',
