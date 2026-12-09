@@ -27,7 +27,7 @@ const FIELDS={
   'alimtalk/send':['tpl_code','receiver_1','recvname_1','subject_1','message_1','button_1','fsubject_1','fmessage_1']
 };
 const PARKING_SMS = new Set(['UN_2583','UN_2586','UN_2587','UN_2588','UN_2589','UN_2591','UN_2592','UN_3966']);
-const NEW_CUSTOMER_CODES=new Set(['UO_0282','UO_7437','UN_4761','UN_4762','UN_4763','UN_4764','UN_4765','UN_4766','UN_4767','UN_4768','UN_6619','UN_6620','UN_6621','UN_2935','UN_6623','UN_6624']);
+const NEW_CUSTOMER_CODES=new Set(['UP_0445','UO_0282','UO_7437','UN_4761','UN_4762','UN_4763','UN_4764','UN_4765','UN_4766','UN_4767','UN_4768','UN_6619','UN_6620','UN_6621','UN_2935','UN_6623','UN_6624']);
 const CUSTOMER_FALLBACK_CODES=new Set(['UN_2584','UN_3085','UN_3115','UN_2935','UN_2759','UN_2760','UN_2761','UN_8363',...NEW_CUSTOMER_CODES]);
 export function relayLedger(db){
   db.exec('CREATE TABLE IF NOT EXISTS relay_requests(id TEXT PRIMARY KEY,hash TEXT NOT NULL,response TEXT,created_at INTEGER NOT NULL)');
@@ -82,7 +82,8 @@ export async function relayRequest(request,env,ledger,upstream=fetch){
       : /^\[메가스팟 (?:문의 접수|예약 신청 접수|결제 완료 · 예약 확정 보류|공간 예약 취소|이용료 환불 완료|주차권 부분 환불 완료)\]\n/;
     const end=transactionAdmin?'\nhttps://megaspot.kr/admin/#transaction-notifications':'\n문의: https://pf.kakao.com/_LnxbmX/chat';
     const depositIntake=transactionAdmin&&data.msg==='[메가스팟 보증금 확인 요청]\n환급 계좌 접수가 들어왔습니다. 관리자에서 확인해 주세요.\nhttps://megaspot.kr/admin/#deposit-refunds';
-    if(!validReceiver||(!depositIntake&&(!heading.test(data.msg||'')||!data.msg.endsWith(end)||data.msg.length>600)))
+    const cardRefund=transactionAdmin&&/^\[메가스팟 카드 보증금 환급 조치 요청\]\n/.test(data.msg||'')&&data.msg.endsWith('\nhttps://megaspot.kr/admin/#deposit-refunds')&&data.msg.length<=600;
+    if(!validReceiver||(!depositIntake&&!cardRefund&&(!heading.test(data.msg||'')||!data.msg.endsWith(end)||data.msg.length>600)))
       return json({error:'Invalid transaction notice'},400);
   }
   // 입점 호스트 알림(새 문의·견적 수락·입금 알림·취소·심사 결과·이용료): 정해진 머리말로 시작하고 호스트센터 주소로 끝나는 문자만 보냅니다.

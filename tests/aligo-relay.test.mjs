@@ -136,3 +136,15 @@ test('환급 계좌 접수 문자는 허용된 담당자에게 고정된 내부 
  assert.equal((await send('01011112222',DEPOSIT_INTAKE_MESSAGE)).status,200);
  assert.equal(f.calls.length,1);
 });
+
+test('카드 보증금 안내에는 대체 문자를 쓰고 환급 요청 문자는 지정 운영자에게만 허용',async t=>{
+ const f=fixture(t);f.env.ALIGO_PARKING_ADMIN_RECEIVERS='01011112222';
+ const v=f.input();
+ Object.assign(v.data,{tpl_code:'UP_0445',fmessage_1:'카드 보증금 환급 안내'});
+ assert.equal((await f.send(v)).status,200);
+ assert.equal(f.calls[0].body.get('failover'),'Y');
+ const msg='[메가스팟 카드 보증금 환급 조치 요청]\n예약번호: BK-TEST\nhttps://megaspot.kr/admin/#deposit-refunds';
+ const admin=receiver=>f.input({path:'transaction/admin/send',data:{receiver,msg}});
+ assert.equal((await f.send(admin('01099999999'))).status,400);
+ assert.equal((await f.send(admin('01011112222'))).status,200);
+});

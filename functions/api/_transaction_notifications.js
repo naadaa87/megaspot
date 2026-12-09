@@ -1,3 +1,5 @@
+import {CARD_DEPOSIT_ADMIN,CARD_DEPOSIT_CUSTOMER,CARD_DEPOSIT_TITLE,CARD_DEPOSIT_ADMIN_TITLE,CARD_DEPOSIT_TEMPLATE} from './_card_deposit_notice_template.js';
+import {cardRefundNoticeWindow,currentCardRefundNotice,isCardRefundNotice,queueCardRefundNotices} from './_card_deposit_notices.js';
 import {DEPOSIT_INTAKE_NOTICE,DEPOSIT_INTAKE_MESSAGE,depositIntakeRecipients} from './_deposit_intake.js';
 import {overdueBalancePrefix} from './_overdue_balance_operation.js';
 import {unpaidAdminTitles,currentUnpaidAdminNotice,unpaidAdminTrial,unpaidAdminPhones} from './_unpaid_admin_notices.js';
@@ -20,6 +22,8 @@ const ADMIN_URL='https://megaspot.kr/admin/#transaction-notifications';
 const HELP_URL='https://pf.kakao.com/_LnxbmX/chat';
 const TITLES={
  ...unpaidAdminTitles,
+ [CARD_DEPOSIT_CUSTOMER]:CARD_DEPOSIT_TITLE,
+ [CARD_DEPOSIT_ADMIN]:CARD_DEPOSIT_ADMIN_TITLE,
  [DEPOSIT_INTAKE_NOTICE]:'보증금 확인 요청',
  booking_confirmed:'예약 확정 안내',balance_reminder:'이용료 잔금 안내',rental_paid:'이용료 납부 완료',booking_arrival:'방문 전 안내',
  inquiry:'문의 접수',reservation_request:'예약 신청 접수',payment_review:'결제 완료 · 예약 확정 보류',
@@ -30,7 +34,12 @@ function configured(env){
  return env.ALIGO_RELAY_URL===RELAY&&String(env.ALIGO_RELAY_SECRET||'').length>=32;
 }
 
+const renderCardRefund=(template,row)=>template.content.replace(/#\{번호\}/g,row.ref).replace(/#\{이용일\}/g,row.visit_date);
 export function transactionMessage(row){
+ if(row.kind===CARD_DEPOSIT_CUSTOMER)return renderCardRefund(CARD_DEPOSIT_TEMPLATE,row);
+ if(row.kind===CARD_DEPOSIT_ADMIN)return '[메가스팟 '+CARD_DEPOSIT_ADMIN_TITLE+']\n예약번호: '+row.ref+
+  '\n이용일: '+row.visit_date+'\n보증금: '+Number(row.amount).toLocaleString('ko-KR')+'원'+
+  '\n시설 상태와 정산 내역을 확인한 후 페이앱에서 보증금 카드 결제를 취소해 주세요.\nhttps://megaspot.kr/admin/#deposit-refunds';
  if(row.kind===DEPOSIT_INTAKE_NOTICE&&row.audience==='admin')return DEPOSIT_INTAKE_MESSAGE;
  const amount=row.amount==null?'':Number(row.amount).toLocaleString('ko-KR')+'원';
  const ref='번호: '+row.ref;
@@ -99,7 +108,7 @@ async function dispatchFeedback(env,row){
 
 async function dispatch(env,row){
  if(row.kind==='booking_feedback')return dispatchFeedback(env,row);
- if(row.audience==='customer'){
+ if(row.audience==='customer'&&row.kind!==CARD_DEPOSIT_CUSTOMER){
   let contacts=null;
   if(row.booking_code)contacts=await bookingContacts(env,row.booking_code);
   if(!contacts&&['inquiry','reservation_request'].includes(row.kind))contacts=await env.DB.prepare("SELECT phone,json_extract(data,'$.phone2') AS phone2 FROM inquiries WHERE ref=?").bind(row.ref).first();
@@ -111,6 +120,14 @@ async function dispatch(env,row){
  }
  const receiver=guidePhone(row.receiver);
  if(!receiver)return state(env,row.id,'failed',row.audience==='admin'?'관리자 문자 수신 번호를 확인해 주세요.':'문자 수신 가능한 휴대폰 번호를 확인해 주세요.');
+ if(isCardRefundNotice(row.kind)){
+  const today=dayAt(Date.now());
+  if(!row.event_key.endsWith(':'+today))return state(env,row.id,'cancelled','카드 보증금 안내 예정일 경과');
+  if(!cardRefundNoticeWindow())return;
+  const current=await currentCardRefundNotice(env,row,receiver);
+  if(!current)return state(env,row.id,'cancelled','결제수단, 환급 상태, 일정 또는 연락처가 변경되었습니다.');
+  row={...row,...current};
+ }
  if(row.kind===DEPOSIT_INTAKE_NOTICE){
   const current=await env.DB.prepare(`SELECT 1 FROM deposit_intake di JOIN bookings b USING(booking_code)
    JOIN booking_refunds r USING(booking_code) LEFT JOIN booking_deposit_methods dm USING(booking_code)
@@ -167,12 +184,12 @@ async function dispatch(env,row){
  if(!Number(claim.meta?.changes??claim.changes))return;
  try{
   if(template){
-   const message=journey?journey.render(template):template.content.replace(/#\{번호\}/g,row.ref).replace(/#\{금액\}/g,Number(row.amount).toLocaleString('ko-KR'));
+   const message=journey?journey.render(template):row.kind===CARD_DEPOSIT_CUSTOMER?renderCardRefund(template,row):template.content.replace(/#\{번호\}/g,row.ref).replace(/#\{금액\}/g,Number(row.amount).toLocaleString('ko-KR'));
    const subject=TITLES[row.kind],buttons=journey?journey.buttonsFor(template):[];
-   await saveNotificationContent(env,'transaction',row.id,{receiver,message,buttons,template_code:template.code,fallback_message:customerFallback(subject,journey?message:msg,buttons).fmessage_1});
+   await saveNotificationContent(env,'transaction',row.id,{receiver,message,buttons,template_code:template.code,fallback_message:customerFallback(subject,journey||row.kind===CARD_DEPOSIT_CUSTOMER?message:msg,buttons).fmessage_1});
    const r=await provider('alimtalk/send',{tpl_code:template.code,receiver_1:receiver,subject_1:subject,message_1:message,
     ...(journey?{button_1:JSON.stringify({button:buttons})}:{}),
-    ...customerFallback(subject,journey?message:msg,buttons)},requestId);
+    ...customerFallback(subject,journey||row.kind===CARD_DEPOSIT_CUSTOMER?message:msg,buttons)},requestId);
    if(r?.code==null||!/^[-]?\d+$/.test(String(r.code)))return state(env,row.id,'unknown','알림톡 접수 결과 확인 필요');
    if(Number(r.code)!==0)return state(env,row.id,'failed','알리고 접수 거절 ('+Number(r.code)+')');
    if(!/^\d{1,30}$/.test(String(r.info?.mid||''))||Number(r.info?.scnt)!==1||Number(r.info?.fcnt||0)!==0)
@@ -231,6 +248,7 @@ export async function transactionNoticeTick(env){
  await env.DB.prepare(`UPDATE transaction_notifications SET status='cancelled',error='알림 유효기간 경과',updated_at=datetime('now')
   WHERE status='queued' AND occurred_at<datetime('now','-1 day') AND kind NOT IN ('booking_confirmed','rental_paid')`).run();
  const scheduleHour=new Date(Date.now()+9*3600000).getUTCHours();
+ await queueCardRefundNotices(env);
  const {results:queued}=await env.DB.prepare("SELECT * FROM transaction_notifications WHERE status='queued' AND (kind NOT IN ('balance_reminder','rental_paid','booking_arrival','booking_feedback','balance_overdue_admin','deposit_unpaid_admin') OR ?=1) ORDER BY CASE WHEN error LIKE '승인된 알림톡%' THEN 1 ELSE 0 END,updated_at,id LIMIT 12").bind(scheduleHour>=9&&scheduleHour<21?1:0).all();
  if(!queued?.length)return;
  const ready=await aligoProvider(env,'transaction/status');
