@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {fixture,saveQuote,quoteInput} from './helpers/admin-fixture.mjs';
+import {quoteUi} from './helpers/admin-quote-fixture.mjs';
 import {readFoodPricing,publicFoodPricing,foodPricingData,saveFoodPricing} from '../functions/api/_food_pricing.js';
 import {foodHtml} from '../functions/api/_food_html.js';
 import {cateringQuote} from '../functions/api/_catering.js';
@@ -132,7 +133,7 @@ test('changing a saved standalone buffet quote replaces only its buffet charge i
   vm.runInContext('function invalidateQuote(reprice){ Q.quoteNo=""; if(reprice!==false) savedQuoteSnapshot=null; }', ctx);
   const admin = source('assets/js/pages/admin.js');
   vm.runInContext(admin.slice(admin.indexOf('  function activeQuoteRevision('), admin.indexOf('  function quoteBookingState(')), ctx);
-  vm.runInContext(admin.slice(admin.indexOf('  function ctToQuote(){'), admin.indexOf('  /* ---- 예약·문의 불러오기', admin.indexOf('  function ctToQuote(){'))), ctx);
+  vm.runInContext(admin.slice(admin.indexOf('  function ctMatchesSaved('), admin.indexOf('  /* ---- 예약·문의 불러오기')), ctx);
 
   for (const [before, after, oldTotal, newTotal] of [[20, 30, 1924500, 2254500], [30, 20, 2254500, 1924500], [30, 34, 2254500, 2474500], [34, 30, 2474500, 2254500]]) {
     const oldBuffet = ctx.CC.quote({ course: 'small', people: before, fee: 75000 });
@@ -194,4 +195,65 @@ test('quote print and customer copy identify stored buffet headcount even with a
       assert(output.includes(ctx.won(total)));
     }
   }
+});
+
+test('buffet PDF and both customer guides preserve stored ice and show BBQ option quantity, unit price and VAT', async t => {
+  const f = fixture();
+  t.after(() => f.db.close());
+  const source = file => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  const selection = {course:'basic', people:60, bbq:'kg80', bbq_extras:{vegetables:2,sausage:3,pineapple:4}, ice:'kg10', fee:100000};
+  const oldCatalog = change(await readFoodPricing(f.env,'catering'), 'ice.kg10', 40000);
+  await saveFoodPricing(f.env,'catering',oldCatalog);
+  const oldCatering = cateringQuote(selection, selection.fee, foodPricingData('catering',oldCatalog));
+  const row = {kind:'catering', label:'출장뷔페', amount:oldCatering.total, catering:oldCatering};
+  const extras = [row], total = 630000 + row.amount;
+  const input = quoteInput({extras});
+  const original = await f.api('quotes','POST',{customer:input.customer,event_date:input.date,total,
+    data:{input,extras,date:input.date,people:input.people,lines:[{label:'공간료',amount:700000}],subtotal:700000,discount:70000,total,validUntil:input.date}});
+  const originalQuote = (await f.api('quotes')).items.find(q => q.quote_no === original.quote_no);
+  const currentCatalog = change(await readFoodPricing(f.env,'catering'), 'ice.kg10', 50000);
+  await saveFoodPricing(f.env,'catering',currentCatalog);
+
+  const ui = quoteUi(), {ctx} = ui;
+  for (const file of ['data/catering','catering-calc']) vm.runInContext(source('assets/js/'+file+'.js'),ctx);
+  ctx.CC=ctx.window.MEGASPOT_CATERING_CALC;
+  ctx.CD=ctx.CC.data;
+  const admin = source('assets/js/pages/admin.js');
+  for (const [from,to] of [['  function ctCustText(', '  function ctMenuText('], ['  function ctMatchesSaved(', '  function ctToQuote(']]) {
+    vm.runInContext(admin.slice(admin.indexOf(from),admin.indexOf(to)),ctx);
+  }
+  ctx.loadSavedQuote(originalQuote,'');
+  ctx.CT = {...selection, standaloneQuote:ctx.Q, savedCatering:originalQuote.data.extras[0].catering, date:input.date, time:'18:30'};
+  ctx.CR = ctx.CC.quote(ctx.CT);
+
+  const stored = ui.documents();
+  assert.equal(stored.total,total);
+  for (const output of [stored.text,stored.html,ctx.ctCustText()]) {
+    assert.match(output,/1세트당 40,000원 × 1세트/);
+    assert.doesNotMatch(output,/1세트당 50,000원 × 1세트/);
+    for (const [line,vat] of [
+      ['1세트당 60,000원 × 2세트','12,000원'],
+      ['1봉당 20,000원 × 3봉','6,000원'],
+      ['1개당 15,000원 × 4개','6,000원'],
+    ]) {
+      assert(output.includes(line));
+      assert(output.includes('부가세 '+vat));
+    }
+    assert.match(output,/부가세 10%/);
+  }
+  const duplicate = JSON.parse(JSON.stringify(ctx.payload()));
+  assert.equal(duplicate.source_quote_no,original.quote_no);
+  const copy = await f.api('quotes','POST',duplicate);
+  assert.notEqual(copy.quote_no,original.quote_no);
+  const quotes = (await f.api('quotes')).items;
+  assert.deepEqual(quotes.find(q => q.quote_no === original.quote_no),originalQuote);
+  assert.equal(quotes.find(q => q.quote_no === copy.quote_no).data.extras[0].catering.lines.find(line => line.key === 'ice').unitPrice,40000);
+
+  ctx.CT = {...selection, date:input.date, time:'18:30'};
+  const freshGuide = ctx.ctCustText();
+  assert.match(freshGuide,/1세트당 50,000원 × 1세트/);
+  assert.match(freshGuide,/1세트당 60,000원 × 2세트 = 120,000원 \(부가세 12,000원\)/);
+  assert.match(freshGuide,/1봉당 20,000원 × 3봉 = 60,000원 \(부가세 6,000원\)/);
+  assert.match(freshGuide,/1개당 15,000원 × 4개 = 60,000원 \(부가세 6,000원\)/);
+  assert.equal(ctx.ctQuoteRow().amount,oldCatering.total+11000);
 });

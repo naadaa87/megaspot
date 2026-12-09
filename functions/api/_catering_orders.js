@@ -4,8 +4,8 @@
 //  · 문의 없이 등록한 예약(예약 관리에서 바로 잡은 예약)은 예약번호로만 연결됩니다.
 import { json, err, str, isDate, now, uniqueRef, log, kstToday, spaceOk, readJson } from './_lib.js';
 import {readFoodPricing,foodPricingData} from './_food_pricing.js';
-import { cateringAdmin } from './_catering.js';
-import { FOOD_TIME_ERROR, foodTimeFields, preserveTimeOnlyPrice } from './_food_time.js';
+import { cateringAdmin, preserveCateringPrice } from './_catering.js';
+import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
 import { batch } from './_admin_booking.js';
 import {updateFood,F,directFoodRevision,directRevisionStatement} from './_food_services.js';
 import {inquiryAmountSql} from './_amounts.js';
@@ -206,10 +206,7 @@ async function saveOrder(env, d, cur, tg) {
   const previousTime = cur ? {meal_time:cur.meal_time || ''} : inquiryData.catering;
   const time = foodTimeFields(d, previousTime, {meal_time:inquiryData.food_request?.catering?.time});
   if (!time) return err(FOOD_TIME_ERROR);
-  if (d.config !== undefined) {
-    const previous = cur ? {...prev,status:cur.status,meal_time:cur.meal_time} : inquiryData.catering;
-    q = preserveTimeOnlyPrice('catering',{...q,...time,status},previous);
-  }
+  if (d.config !== undefined) q = preserveCateringPrice(q, cur ? prev : inquiryData.catering);
   const o = {
     inquiry_ref: tg.inquiry_ref || (cur && cur.inquiry_ref) || '', booking_code: tg.booking_code || (cur && cur.booking_code) || '',
     space_id: spaceOk(has('space_id') ? d.space_id : (cur ? cur.space_id : (b ? b.space_id : (i ? i.space_id : '')))),

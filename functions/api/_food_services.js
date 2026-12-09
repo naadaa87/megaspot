@@ -1,5 +1,5 @@
 import F from '../../assets/js/food-services.js';
-import {cateringAdmin} from './_catering.js';
+import {cateringAdmin,preserveCateringPrice} from './_catering.js';
 import {cocktailFrom} from './_cocktail.js';
 import {FOOD_TIME_ERROR,foodTimeFields} from './_food_time.js';
 export {F};
@@ -18,6 +18,17 @@ export function updateFood(data,kind,value){
  if(data.quote_input)next.quote_input=F.syncQuote(data.quote_input,next,false);
  return {data:next,changed};
 }
+
+function cateringQuoteRow(raw, catalog, saved, prior, amount) {
+ const calculated = cateringAdmin(raw,catalog,saved,prior);
+ for (const candidate of [saved,prior]) {
+  if (candidate?.total !== amount) continue;
+  const withSavedPrice = preserveCateringPrice(calculated,candidate);
+  if (withSavedPrice !== calculated) return withSavedPrice;
+ }
+ return calculated;
+}
+
 export function foodExtras(extras,previous,prices,revision,cateringData,original={}){
  const rows=Array.isArray(extras)?extras:[],result={amount:0,selections:{},included:{}};
  for(const kind of F.types){const found=rows.filter(x=>F.isRow(kind,x));if(found.length>1)return {error:'같은 식음료 항목은 견적에 한 번만 추가해 주세요.'};const row=found[0];if(!row){result.included[kind]=0;continue;}
@@ -25,7 +36,7 @@ export function foodExtras(extras,previous,prices,revision,cateringData,original
   const time=foodTimeFields(raw,saved,prior);if(!time)return {error:FOOD_TIME_ERROR};
   const preserve=saved&&raw&&F.key(kind,{...raw,meal_time:saved.meal_time})===F.key(kind,saved)&&Number(row.amount)===F.amount(kind,saved);
   const normalized=preserve?(kind==='cocktail'?F.publicCocktail(saved):{...saved}):raw?(row[kind]?
-    (kind==='catering'?cateringAdmin(raw,cateringData,saved,prior):cocktailAdmin(raw,prices,revision,saved,prior)):{...raw}):null;
+    (kind==='catering'?cateringQuoteRow(raw,cateringData,saved,prior,Number(row.amount)):cocktailAdmin(raw,prices,revision,saved,prior)):{...raw}):null;
   if(normalized){
     Object.assign(normalized,time);
     if(kind==='catering'){normalized.status=raw.status||'pending';normalized.meal_time??='';normalized.order_ref=raw.order_ref||'';}

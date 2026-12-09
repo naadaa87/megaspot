@@ -73,8 +73,10 @@ test('real administrator copies select the correct menu, tier and supplier amoun
  Object.assign(ctx,{CC:ctx.window.MEGASPOT_CATERING_CALC,CSET:settings.value,E:{kdateY:x=>x},spaceName:()=> '건대 1호',spaceOk:x=>x,M:{CONFIG:{}},custParts:x=>[x,'']});
  ctx.CT_GUIDE=Object.values(F.cateringPolicy);
  ctx.CD=ctx.CC.data;ctx.won=ctx.CC.won;ctx.window.MEGASPOT_FOOD_ADMIN_PRICES={catering:pricing.rows};
+ for(const name of ['food-services','inquiry-overview'])vm.runInContext(source('assets/js/'+name+'.js'),ctx);
  const admin=source('assets/js/pages/admin.js');
- for(const name of ['ctVendorLines','ctCustText','ctMenuText','ctOrderText']){
+ vm.runInContext(admin.slice(admin.indexOf('  function quoteBuffet('),admin.indexOf('  function foodCancellationLines(')),ctx);
+ for(const name of ['ctVendorLines','ctCustText','ctMenuText','ctOrderText','ctMatchesSaved','ctQuoteRow']){
   const start=admin.indexOf('  function '+name+'('),end=admin.indexOf('\n  function ',start+1);
   vm.runInContext(admin.slice(start,end),ctx);
  }
@@ -88,7 +90,8 @@ test('real administrator copies select the correct menu, tier and supplier amoun
   assert(menu.includes('식사 '+people+'명'));
   assert(customer.includes(ctx.won(ctx.CR.total)));
   for(const rule of Object.values(F.cateringPolicy)){assert(customer.includes(rule));assert(order.includes(rule));}
-  assert(customer.includes((people<30?20:30)+'인 코스 단가 × '+people+'명'));
+  assert(customer.includes((people<30?20:30)+'인 코스 단가 적용'));
+  assert(customer.includes(ctx.won(ctx.CR.course.price)+' × '+people+'명'));
   assert(order.includes((course==='small-basic'?'소수 베이직':'소수 스페셜')+' '+people+'명'));
   assert.doesNotMatch(order,/공급가 미입력|공급가 확인 필요/);
   if(course==='small-basic'){assert(menu.includes('로제햄버거스테이크'));assert(!menu.includes('장어데리야끼'));}

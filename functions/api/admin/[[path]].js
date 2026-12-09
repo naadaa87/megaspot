@@ -47,7 +47,7 @@ import { payoutTasksAdmin } from '../_payout_tasks.js';
 import { depositMethodSql } from '../_deposit_payment_methods.js';
 import {paymentScheduleAdmin} from '../_booking_payment_schedule.js';
 import { portalAdmin } from '../_booking_portal.js';
-import { cateringAdmin } from '../_catering.js';
+import { cateringAdmin, preserveCateringPrice } from '../_catering.js';
 import { FOOD_TIME_ERROR, foodTimeFields, preserveTimeOnlyPrice } from '../_food_time.js';
 import { cleanDoc, parseDoc, publicDoc, confirmToken, confirmationConditions, withBuffetSettlement } from '../_confirm.js';
 import { inquiryAmountSql, bookingAmountSql, amountOverrideSql, foodQuoteTotalSql, inquiryReceiptAmountSql } from '../_amounts.js';
@@ -998,7 +998,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if(!foodTimeFields(d[kind],old[kind],requestedTime))return err(FOOD_TIME_ERROR);
         let value=kind==='cocktail'?cocktailAdmin(d[kind],cocktailRates.prices,cocktailRates.revision,old[kind],requestedTime):cateringAdmin(d[kind],foodPricingData('catering',await readFoodPricing(env,'catering')),old[kind],requestedTime);if(d[kind]!==null&&!value)return err('식음료 구성을 확인해 주세요.');
         if(kind==='catering'&&value){value.status=d[kind].status||old.catering?.status||'pending';if(!['pending','confirmed','cancelled'].includes(value.status))return err('출장뷔페 상태를 확인해 주세요.');value.order_ref=old.catering?.order_ref||'';value.meal_time??='';}
-        if(value)value=preserveTimeOnlyPrice(kind,value,old[kind]);
+        if(value)value=kind==='catering'?preserveCateringPrice(value,old[kind]):preserveTimeOnlyPrice(kind,value,old[kind]);
         else value={...(old[kind]||{}),status:'cancelled',removed:true};
         const base={...old};if((Number(old['included_'+kind+'_amount'])>0||old[kind+'_in_quote'])&&item.effective_amount!=null)base.total=item.effective_amount;
         const result=updateFood(base,kind,value);for(const key of [kind,'total','amount_override','included_'+kind+'_amount','reception_revision','quote_input'])if(result.data[key]!==undefined){jp.push("'$."+key+"',json(?)");jb.push(JSON.stringify(result.data[key]));}

@@ -15,9 +15,9 @@
     unit=amount(unit);
     return unit!==null&&count>0&&unit*count===total?'1'+(measure==='명'?'인':measure)+'당 '+money(unit)+' × '+count.toLocaleString('ko-KR')+measure:'';
   }
-  function taxBreakdown(supply,vat,total){
+  function taxBreakdown(supply,vat,total,taxRate){
     supply=amount(supply);vat=amount(vat);
-    return supply!==null&&vat!==null&&supply+vat===total?[priceLine('공급가액',supply),priceLine('부가세',vat)]:[];
+    return supply!==null&&vat!==null&&supply+vat===total?[priceLine('공급가액',supply),priceLine('부가세'+(taxRate?' '+taxRate+'%':''),vat)]:[];
   }
   function taxLabel(note){
     if(/부가세\s*(?:10%\s*)?포함/.test(note||''))return '부가세 포함';
@@ -74,10 +74,11 @@
     var parsed=Array.isArray(c.lines)?c.lines:[];
     var fee=amount(c.fee),people=amount(c.people),bill=amount(c.bill_people)||people,beer=amount(c.beer),soju=amount(c.soju);
     var course=copyLine(c.course_name),bbq=copyLine(c.bbq_name),tier=amount(c.tier_people);
+    var addOns=bbqExtras(c),taxRate=addOns.length&&taxed&&Math.round(supply/10)===vat?10:null;
     var selected=[
       {key:'course',label:course||'뷔페 코스',qty:bill,unit:'명',on:!!(course||c.course)},
       {key:'bbq',label:(bbqLabel||'바베큐')+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
-      ...bbqExtras(c).map(function(row){return {...row,label:copyLine(row.label),on:true};}),
+      ...addOns.map(function(row){return {...row,label:copyLine(row.label),on:true,addOn:true};}),
       {key:'beer',label:'생맥주',qty:beer,unit:'통',on:beer>0},
       {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
       {key:'ice',label:copyLine(c.ice_name)||'식용 얼음 + 바스켓',qty:1,unit:'세트',on:!!c.ice},
@@ -97,19 +98,23 @@
       if(unit===null&&price!==null&&row.qty>0&&price%row.qty===0)unit=price/row.qty;
       var detail=unitLine(unit,row.qty,row.unit,price);
       var qty=row.qty>0?row.qty.toLocaleString('ko-KR')+row.unit:'';
-      return {label:row.label,detail:detail||qty,amount:price};
+      var item={label:row.label,detail:detail||qty,amount:price};
+      // Only show an item VAT share when it can be separated without allocating rounding differences.
+      if(row.addOn&&saved&&taxRate&&Number.isSafeInteger(price)&&price%10===0)item.vat=price/10;
+      return item;
     });
     var after=[];
     if(total!==null&&!valid&&!single&&selected.some(function(row){return row.key!=='delivery';}))after.push('개별 품목 금액은 확인 후 안내드립니다.');
     if(total!==null&&!taxed)after.push('부가세·출장·세팅비 세부 조건은 확인 후 안내드립니다.');
-    return {conditions:conditions,items:items,supply:taxed?supply:null,vat:taxed?vat:null,total:total,after:after};
+    return {conditions:conditions,items:items,supply:taxed?supply:null,vat:taxed?vat:null,total:total,after:after,...(taxRate?{taxRate:taxRate}:{})};
   }
   function quoteServiceCopyLines(summary){
     var details=summary.items.map(function(row){
       var label=row.label+(row.detail?' · '+row.detail:'');
-      return row.amount===null?label:priceLine(label+(row.detail.includes(' × ')?' =':''),row.amount);
+      return row.amount===null?label:priceLine(label+(row.detail.includes(' × ')?' =':''),row.amount)+(row.vat!=null?' (부가세 '+money(row.vat)+')':'');
     });
-    return summary.conditions.concat(details,taxBreakdown(summary.supply,summary.vat,summary.total));
+    var basis=summary.taxRate?['품목별 금액은 부가세 별도입니다.'] : [];
+    return summary.conditions.concat(basis,details,taxBreakdown(summary.supply,summary.vat,summary.total,summary.taxRate));
   }
   function cateringBreakdown(c,total){
     var summary=cateringQuoteAmounts(c,total);

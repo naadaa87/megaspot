@@ -132,6 +132,44 @@ test('견적서와 복사문이 같은 저장 단가·품목별 금액·세액�
  assert.doesNotMatch(text,/발주처 메모/);
 });
 
+test('통돌이 바비큐 추가 신청 품목의 저장 수량·단가·공급가액·부가세를 함께 안내한다',()=>{
+ const extras=[
+  {key:'bbqExtra.vegetables',label:'통돼지 바베큐용 야채 1세트 (40인)',qty:'2세트',unitPrice:60000,amount:120000},
+  {key:'bbqExtra.sausage',label:'소세지 1kg(10개)',qty:'3봉',unitPrice:20000,amount:60000},
+  {key:'bbqExtra.pineapple',label:'파인애플 1개',qty:'4개',unitPrice:15000,amount:60000}
+ ];
+ const buffet={bbq:'kg40',bbq_name:'40kg',people:40,bbq_extras:{vegetables:2,sausage:3,pineapple:4},
+  fee:100000,supply:1180000,vat:118000,amount:1298000};
+ const bbqLine={key:'bbq',amount:840000},feeLine={key:'delivery',amount:100000};
+ for(const rows of [extras,extras.map(item=>({...item,label:item.label+' · '+item.qty}))]){
+  const saved={...buffet,lines:[bbqLine,...rows,feeLine]};
+  const summary=O.buffetQuoteBreakdown(saved);
+  assert.equal(summary.taxRate,10);
+  assert.deepEqual(summary.items.slice(1,-1),[
+   {label:extras[0].label,detail:'1세트당 60,000원 × 2세트',amount:120000,vat:12000},
+   {label:extras[1].label,detail:'1봉당 20,000원 × 3봉',amount:60000,vat:6000},
+   {label:extras[2].label,detail:'1개당 15,000원 × 4개',amount:60000,vat:6000}
+  ]);
+  for(const text of [O.buffetQuoteText(saved),O.quoteFoodText('catering',summary).join('\n')]){
+   assert.match(text,/품목별 금액은 부가세 별도입니다\./);
+   assert.match(text,/통돼지 바베큐용 야채 1세트 \(40인\) · 1세트당 60,000원 × 2세트 = 120,000원 \(부가세 12,000원\)/);
+   assert.match(text,/소세지 1kg\(10개\) · 1봉당 20,000원 × 3봉 = 60,000원 \(부가세 6,000원\)/);
+   assert.match(text,/파인애플 1개 · 1개당 15,000원 × 4개 = 60,000원 \(부가세 6,000원\)/);
+   assert.match(text,/공급가액 1,180,000원\n부가세 10% 118,000원\n출장뷔페 총합 1,298,000원 \(부가세 포함\)/);
+  }
+ }
+ const withoutBreakdown=O.buffetQuoteBreakdown(buffet);
+ assert.ok(withoutBreakdown.items.every(item=>item.vat===undefined));
+ const otherRate=O.buffetQuoteBreakdown({...buffet,vat:100000,amount:1280000,lines:[bbqLine,...extras,feeLine]});
+ assert.equal(otherRate.taxRate,undefined);
+ assert.ok(otherRate.items.every(item=>item.vat===undefined));
+ const rounding=O.buffetQuoteBreakdown({...buffet,supply:1180004,amount:1298004,lines:[bbqLine,
+  {...extras[0],unitPrice:60002,amount:120004},...extras.slice(1),feeLine]});
+ assert.equal(rounding.taxRate,10);
+ assert.equal(rounding.items[1].vat,undefined);
+ assert.equal(rounding.items[2].vat,6000);
+});
+
 test('예전 견적과 합계 불일치에서는 확인된 금액만 견적서에 넣는다',()=>{
  const buffet={course:'basic',course_name:'베이직',people:35,bill_people:40,fee:100000,supply:1700000,vat:170000,amount:1870000};
  const single=O.buffetQuoteBreakdown(buffet);

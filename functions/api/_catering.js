@@ -3,6 +3,7 @@
 // 계산 방식은 assets/js/catering-calc.js 의 quote() 와 같습니다.
 import { CATERING } from './_catalog.js';
 import { foodTimeFields } from './_food_time.js';
+import F from '../../assets/js/food-services.js';
 const won = n => (Math.round(n) || 0).toLocaleString('ko-KR') + '원';
 export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 바꾼 출장·세팅비 (없으면 기본값)
   const D = data; if (!D || !o) return null;
@@ -85,4 +86,28 @@ export function cateringAdmin(c,data,previous,original) {
   const q = time && cateringQuote(c, c.fee,data); if (!q || q.requires_consultation) return null;
   q.note = String(c.note == null ? '' : c.note).slice(0, 300); q.by = 'admin';
   return {...q,...time};
+}
+
+// Rates change independently of saved buffet selections. Keep the stored price
+// breakdown when all selections that determine the amount are unchanged.
+export function preserveCateringPrice(value, previous) {
+  if (!value || !previous || previous.removed) return value;
+  const comparable = (selection, key) => {
+    if (key === 'bbq_extras') return JSON.stringify(F.bbqExtras(selection));
+    if (key === 'beer' || key === 'soju') return String(Number(selection[key]) || 0);
+    return String(selection[key] ?? '');
+  };
+  const fields = ['course','people','bbq','bbq_extras','beer','soju','ice','fee'];
+  if (!fields.every(key => comparable(value,key) === comparable(previous,key))) return value;
+
+  const {supply,vat,total,lines} = previous;
+  if (!Number.isSafeInteger(supply) || supply <= 0 || !Number.isSafeInteger(vat) || vat < 0 || total !== supply + vat) return value;
+  // Some older quotes stored only totals. Do not fill in past line prices from today's catalog.
+  const itemized = Array.isArray(lines) &&
+    lines.every(line => Number.isSafeInteger(line?.amount) && line.amount >= 0) &&
+    lines.reduce((sum,line) => sum + line.amount, 0) === supply &&
+    (!previous.ice || lines.some(line => line.key === 'ice' && line.amount > 0));
+
+  const {course_name,bill_people,tier_people,bbq_name,ice_name,summary,version} = previous;
+  return {...value,course_name,bill_people,tier_people,bbq_name,ice_name,supply,vat,total,lines:itemized?lines:undefined,summary,version};
 }

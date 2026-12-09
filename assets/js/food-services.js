@@ -27,7 +27,10 @@
     var lines=Array.isArray(value?.lines)?value.lines:[];
     return Object.entries(bbqExtras(value)).map(function(entry){
       var id=entry[0],key='bbqExtra.'+id,saved=lines.find(function(row){return row?.key===key;});
-      return {key:key,label:saved?.label||bbqExtraLabels[id][0],qty:entry[1],unit:bbqExtraLabels[id][1]};
+      var qty=entry[1],unit=bbqExtraLabels[id][1],suffix=' · '+qty+unit;
+      var label=typeof saved?.label==='string'&&saved.label?saved.label:bbqExtraLabels[id][0];
+      if(label.endsWith(suffix))label=label.slice(0,-suffix.length);
+      return {key:key,label:label,qty:qty,unit:unit};
     });
   }
   function amount(kind,value){if(!value||value.status==='cancelled'||value.removed)return 0;return Math.max(0,Number(kind==='cocktail'?(value.vat_excluded===true?value.total:value.price):value.total)||0);}
