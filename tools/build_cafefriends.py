@@ -21,7 +21,7 @@ def event_gallery():
  ]
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
  gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
- gallery+='<div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
+ gallery+='<div class="cf-gallery-media"><div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
  for i,(filename,title,detail,alt) in enumerate(event_photos,1):
   path=event_dir+filename
   caption_id=f'cf-event-photo-detail-{i}'
@@ -46,6 +46,7 @@ def event_gallery():
   </video>
   <figcaption id="cf-gallery-video-caption">테이블 세팅 현장 영상</figcaption>
 </figure>
+</div>
 '''
  gallery+='<div class="cf-gallery-partner"><h3 id="cf-gallery-partner-title" class="h-s">협력사 현장 사례</h3><p class="small muted">메뉴와 세팅 범위는 행사 공간과 예산에 맞춰 상담합니다.</p>'
  gallery+='<div class="cf-gallery" role="group" aria-labelledby="cf-gallery-partner-title">'
