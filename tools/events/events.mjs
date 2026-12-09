@@ -57,6 +57,12 @@ export const SAME_DAY = [
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
 const PHARMS_NIGHT_POST = `${IG}/p/Dfw2vfjPfQD/`;
+const ROCKY_POSTER = {
+  src: '/assets/img/events/2026-11-fanmeeting/notice-poster.webp',
+  alt: '현장에 붙은 라키 솔로 데뷔 3주년 팬미팅 포스터',
+  width: 1400,
+  height: 490,
+};
 
 // 소식·후기 구간(#news)의 묶음 — sources 의 kind 를 세 갈래로 나눕니다
 export const NEWS_GROUPS = {
@@ -90,6 +96,7 @@ export const EVENTS = [
     summary: '가수 라키(ROCKY)의 솔로 데뷔 3주년 팬미팅입니다. 100분 팬미팅에 이어 하이터치와 1:1 특전회까지 2호점 한 공간에서 이어서 진행했습니다.',
     facts: [['구성', '테이블 좌석 · 스크린 앞 연단 · 창가 간식 코너 · 풍선 포토존'], ['참가', '사전 예매']],
     cover: { dir: '2026-11-fanmeeting', n: 17, alt: '객석 뒤에서 본 팬미팅 홀 전체 — 흰 테이블 좌석과 메인 홀' },
+    cardPoster: ROCKY_POSTER,
     sources: [
       { kind: '주최 측 안내', label: 'VIP 선예매·현장 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-19', url: `${X}/wonijin_ent/status/2123347042642575440` },
       { kind: '주최 측 안내', label: '1:1 특전회 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-23', url: `${X}/wonijin_ent/status/2124835359364177950` },
@@ -124,7 +131,7 @@ export const EVENTS = [
         { h: '창가 간식 코너', p: '창가 쪽에 간식 코너를 따로 차렸습니다. 주최 측은 현장에서 간식을 한정 수량으로 제공한다고 미리 안내했습니다.', img: { dir: '2026-11-fanmeeting', n: 2, alt: '창가에 설치한 팬미팅 간식 코너' } },
         { h: '풍선 포토존', p: '창가와 천장을 노란 풍선으로 꾸며 사진을 남길 자리를 만들었습니다.', img: { dir: '2026-11-fanmeeting', n: 13, alt: '창가와 바닥에 풍선으로 준비한 포토존' } },
       ],
-      notice: { src: '/assets/img/events/2026-11-fanmeeting/notice-poster.webp', w: 1400, h: 490, alt: '현장에 붙은 행사 포스터 아랫부분 — ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING, 메가스팟 건대 2호 (일시는 가림)', cap: '현장에 붙은 행사 포스터. 장소가 ‘메가스팟 건대 2호’로 적혀 있습니다.' },
+      notice: { ...ROCKY_POSTER, alt: '현장에 붙은 행사 포스터 아랫부분 — ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING, 메가스팟 건대 2호 (일시는 가림)', cap: '현장에 붙은 행사 포스터. 장소가 ‘메가스팟 건대 2호’로 적혀 있습니다.' },
       galleryCaption: '메가스팟 건대 2호점 · 라키 솔로 데뷔 3주년 팬미팅',
       gallery: [
         { dir: '2026-11-fanmeeting', n: 17, title: '팬미팅 홀 전체', alt: '객석 뒤에서 본 테이블 배치와 메인 홀 전체' },
@@ -151,6 +158,7 @@ export const EVENTS = [
     summary: '전국에서 모인 청년들이 저녁을 함께하며 교류한 네트워킹 디너쇼입니다. 스피치와 공개 대담, 공연, 플리마켓, 사진전을 한 홀에서 다섯 시간 동안 진행했습니다.',
     facts: [['구성', '긴 테이블 디너 · 스크린 앞 무대와 패널 좌석 · 뷔페 · 부스'], ['참가', '개별 초청·사전 참석 확정']],
     cover: { dir: '2026-11-dinner', n: 1, alt: 'THE TABLE 2026 행사에서 건대 1호점 메인 홀에 모인 참석자들의 단체 사진' },
+    cardPoster: { src: '/assets/img/events/instagram/wave-the-table.webp', alt: 'THE TABLE 2026 청년 네트워킹 디너쇼 포스터', width: 900, height: 900 },
     sources: [
       { kind: '주최 측 안내', label: '행사 안내와 프로그램', where: 'Instagram · 6.3청년연대 WAVE', date: '2026-11-17', url: `${IG}/p/Df3D47mmjEo/` },
       { kind: '주최 측 안내', label: '참석 예정 인원 공지', where: 'Instagram · 6.3청년연대 WAVE', date: '2026-11-26', url: `${IG}/p/DgMMKiuz1GK/` },

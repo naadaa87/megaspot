@@ -76,6 +76,18 @@ test('하나투어 일정은 건대 1호점으로 표시하고 구조화 데이�
   assert.equal(entry.endDate, undefined);
 });
 
+test('지난 행사 포스터는 확대할 수 있고 행사 기록 링크도 유지된다', () => {
+  const past = files['events/index.html'].split('id="past"')[1].split('</section>')[0];
+  for (const slug of ['the-table-2026', 'rocky-fanmeeting-2026', 'apex-talk-2026-11']) {
+    const event = EVENTS.find(e => e.slug === slug);
+    const poster = event.cardPoster || event.cover;
+    const card = past.split(`id="e-${slug}"`)[1].split('</article>')[0];
+    assert.ok(card.includes(`class="ev-cover is-poster" href="${poster.src}" target="_blank"`), slug);
+    assert.ok(card.includes(`<img src="${poster.src}"`), slug);
+    if (event.story) assert.ok(card.includes(`class="go" href="/events/${slug}/"`), slug);
+  }
+});
+
 test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파일이 모두 있다', () => {
   assert.ok(stories.length >= 2);
   for (const e of stories) {
