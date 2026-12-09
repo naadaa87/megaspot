@@ -67,6 +67,27 @@
   .cat-gallery-media { grid-template-columns: minmax(0, 64fr) minmax(0, 27fr); }
   .cat-gallery-video { width: 100%; }
 }
+.cat-bbq-gallery {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(10px, 2vw, 20px);
+}
+.cat-bbq-gallery .cat-ph { aspect-ratio: 3 / 4; }
+.cat-bbq-gallery .cat-ph span { padding-inline: 12px; }
+@media (min-width: 720px) {
+  .cat-bbq-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+.cat-bbq-addons {
+  min-width: 0;
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px solid var(--concrete);
+  border-radius: var(--radius);
+}
+.cat-bbq-addons legend { padding-inline: 6px; font-weight: 700; }
+.cat-bbq-addon-hint { margin-bottom: 10px; }
+.cat-bbq-addons:not(:disabled) .cat-bbq-addon-hint { display: none; }
+.cat-bbq-addons:disabled input { background: var(--concrete-3); }
+.cat-table.cat-bbq-options { width: 100%; min-width: 0; }
 </style>
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
 </head>
@@ -306,7 +327,7 @@
 <section class="section sec-white sec-line" id="calc">
   <div class="container">
     <div class="section-head split"><div><div class="eyebrow"><span class="idx">04</span>Estimate</div><h2 class="h-l">코스와 인원을 고르면<br>금액이 바로 나옵니다</h2></div>
-      <p class="lead">바베큐·생맥주와 소주(1병 <data data-catering-price="soju" value="2000">2,000</data>원 · 부가세 별도), 식용 얼음과 바스켓도 함께 넣어 볼 수 있습니다. 메가스팟 건대 또는 외부 행사장을 선택해 계산한 구성 그대로 상담할 수 있습니다.</p></div>
+      <p class="lead">바베큐와 추가 신청 품목, 생맥주·소주, 식용 얼음과 바스켓도 견적에 넣어 볼 수 있습니다. 메가스팟 건대 또는 외부 행사장을 선택해 계산한 구성 그대로 상담할 수 있습니다.</p></div>
     <div id="cat-calc" class="cat-calc"><noscript><p>계산기는 자바스크립트가 켜져 있어야 동작합니다. 카카오톡이나 전화로 인원과 코스를 알려 주시면 바로 계산해 드립니다.</p></noscript></div>
   </div>
 </section>
@@ -317,13 +338,57 @@
     <div class="section-head split"><div><div class="eyebrow"><span class="idx">05</span>BBQ &amp; draft beer</div><h2 class="h-l">바베큐와 생맥주도<br>함께 주문할 수 있습니다</h2></div>
       <p class="lead">뒤풀이나 파티처럼 술자리가 함께 있는 행사에 잘 맞습니다. 뷔페 코스에 더하거나 따로 주문할 수 있습니다.</p></div>
     <div class="grid grid-2" style="gap:28px;align-items:start">
-      <div><h3 class="h-m">바베큐 (현장 통돌이 조리)</h3><p class="small muted mt-1">행사 현장에서 통돌이로 바베큐를 조리합니다. 젓가락·일회용 접시·소스(쌈장·새우젓·머스타드)가 함께 나옵니다.</p>
-        <div class="table-wrap mt-2"><table class="cat-table compact"><thead><tr><th>중량 (생고기 기준)</th><th>드시는 인원</th><th class="r">가격 (부가세 별도)</th><th class="r">부가세 포함</th></tr></thead><tbody><tr><th scope="row">반두</th><td>20~25명</td><td class="r"><b><data data-catering-price="bbq.half" value="675000">675,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.half.gross" value="742500">742,500</data>원</td></tr><tr><th scope="row">40kg</th><td>30~40명</td><td class="r"><b><data data-catering-price="bbq.kg40" value="840000">840,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg40.gross" value="924000">924,000</data>원</td></tr><tr><th scope="row">50kg</th><td>50명</td><td class="r"><b><data data-catering-price="bbq.kg50" value="930000">930,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg50.gross" value="1023000">1,023,000</data>원</td></tr><tr><th scope="row">60kg</th><td>60명</td><td class="r"><b><data data-catering-price="bbq.kg60" value="1020000">1,020,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg60.gross" value="1122000">1,122,000</data>원</td></tr><tr><th scope="row">70kg</th><td>70명</td><td class="r"><b><data data-catering-price="bbq.kg70" value="1110000">1,110,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg70.gross" value="1221000">1,221,000</data>원</td></tr><tr><th scope="row">80kg</th><td>80명</td><td class="r"><b><data data-catering-price="bbq.kg80" value="1200000">1,200,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg80.gross" value="1320000">1,320,000</data>원</td></tr><tr><th scope="row">90kg</th><td>90명</td><td class="r"><b><data data-catering-price="bbq.kg90" value="1290000">1,290,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg90.gross" value="1419000">1,419,000</data>원</td></tr><tr><th scope="row">100kg</th><td>100명</td><td class="r"><b><data data-catering-price="bbq.kg100" value="1380000">1,380,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg100.gross" value="1518000">1,518,000</data>원</td></tr><tr><th scope="row">110kg</th><td>110명</td><td class="r"><b><data data-catering-price="bbq.kg110" value="1470000">1,470,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg110.gross" value="1617000">1,617,000</data>원</td></tr></tbody></table></div></div>
+      <div><h3 class="h-m">바베큐 (현장 통돌이 조리)</h3>
+        <p class="small muted mt-1">바베큐 기계, 조리사 1명, 쌈장, 바베큐 소스가 기본으로 포함됩니다. 순대는 서비스로 제공합니다.</p>
+        <div class="table-wrap mt-2"><table class="cat-table compact"><thead><tr><th>중량 (생고기 기준)</th><th>드시는 인원</th><th class="r">가격 (부가세 별도)</th><th class="r">부가세 포함</th></tr></thead><tbody><tr><th scope="row">반두</th><td>20~25명</td><td class="r"><b><data data-catering-price="bbq.half" value="675000">675,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.half.gross" value="742500">742,500</data>원</td></tr><tr><th scope="row">40kg</th><td>30~40명</td><td class="r"><b><data data-catering-price="bbq.kg40" value="840000">840,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg40.gross" value="924000">924,000</data>원</td></tr><tr><th scope="row">50kg</th><td>50명</td><td class="r"><b><data data-catering-price="bbq.kg50" value="930000">930,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg50.gross" value="1023000">1,023,000</data>원</td></tr><tr><th scope="row">60kg</th><td>60명</td><td class="r"><b><data data-catering-price="bbq.kg60" value="1020000">1,020,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg60.gross" value="1122000">1,122,000</data>원</td></tr><tr><th scope="row">70kg</th><td>70명</td><td class="r"><b><data data-catering-price="bbq.kg70" value="1110000">1,110,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg70.gross" value="1221000">1,221,000</data>원</td></tr><tr><th scope="row">80kg</th><td>80명</td><td class="r"><b><data data-catering-price="bbq.kg80" value="1200000">1,200,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg80.gross" value="1320000">1,320,000</data>원</td></tr><tr><th scope="row">90kg</th><td>90명</td><td class="r"><b><data data-catering-price="bbq.kg90" value="1290000">1,290,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg90.gross" value="1419000">1,419,000</data>원</td></tr><tr><th scope="row">100kg</th><td>100명</td><td class="r"><b><data data-catering-price="bbq.kg100" value="1380000">1,380,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg100.gross" value="1518000">1,518,000</data>원</td></tr><tr><th scope="row">110kg</th><td>110명</td><td class="r"><b><data data-catering-price="bbq.kg110" value="1470000">1,470,000</data>원</b></td><td class="r muted"><data data-catering-price="bbq.kg110.gross" value="1617000">1,617,000</data>원</td></tr></tbody></table></div>
+        <section class="mt-3" aria-labelledby="catering-bbq-options-title">
+          <h4 class="h-s" id="catering-bbq-options-title">바베큐 추가 신청 품목</h4>
+          <div class="table-wrap mt-2">
+            <table class="cat-table compact cat-bbq-options" aria-labelledby="catering-bbq-options-title">
+              <thead><tr><th scope="col">구성</th><th scope="col" class="r">단가 (부가세 별도)</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">통돼지 바베큐용 야채 <small>1세트 · 40인분</small></th><td class="r"><data data-catering-price="bbqExtra.vegetables" value="60000">60,000</data>원</td></tr>
+                <tr><th scope="row">소세지 <small>1kg · 10개</small></th><td class="r"><data data-catering-price="bbqExtra.sausage" value="20000">20,000</data>원</td></tr>
+                <tr><th scope="row">파인애플 <small>1개</small></th><td class="r"><data data-catering-price="bbqExtra.pineapple" value="15000">15,000</data>원</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
       <div class="cat-beer card"><div class="eyebrow">Draft beer</div><h3 class="h-m mt-1">생맥주 · 1통 20,000cc</h3>
         <p class="cat-big mt-2"><b><data data-catering-price="beer" value="120000">120,000</data>원</b><span>1통 · 부가세 별도 (부가세 포함 <data data-catering-price="beer.gross" value="132000">132,000</data>원)</span></p>
         <p class="small muted mt-2">냉동차로 옮겨 4~6℃를 유지합니다. 설치·서빙, 500cc 잔(인원수만큼), 냉각기, CO₂가 함께 나오고 설치비는 받지 않습니다.</p>
         <ul class="cat-dots mt-2"><li>500cc 기준 1통에 약 40잔이 나옵니다.</li><li>필요한 통 수를 알려 주시면 인원에 맞춰 잔을 준비합니다.</li><li>메가스팟 건대 1호·2호 모두 주류 반입이 가능합니다. 소음과 정리 기준만 지켜 주세요.</li></ul></div>
     </div>
+    <section class="mt-4" id="catering-bbq-photos" aria-labelledby="catering-bbq-photos-title">
+      <h3 class="h-m" id="catering-bbq-photos-title">통돌이 바베큐 현장 사진</h3>
+      <div class="cat-gallery cat-bbq-gallery mt-2">
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-1.webp" data-lightbox="catering-bbq" aria-label="통돌이 바베큐 기계와 현장 조리 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-1-thumb.webp" srcset="/assets/img/catering/bbq/20261209-rotisserie-1-thumb.webp 720w, /assets/img/catering/bbq/20261209-rotisserie-1.webp 1071w" sizes="auto, (min-width: 720px) 33vw, 50vw" alt="행사장 통돌이 기계에서 통돼지 바베큐를 조리하는 모습" width="720" height="960" loading="lazy" decoding="async">
+          <span>통돌이 바베큐 기계와 현장 조리</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-2.webp" data-lightbox="catering-bbq" aria-label="통돌이에서 구운 통돼지 바베큐 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-2-thumb.webp" srcset="/assets/img/catering/bbq/20261209-rotisserie-2-thumb.webp 720w, /assets/img/catering/bbq/20261209-rotisserie-2.webp 1071w" sizes="auto, (min-width: 720px) 33vw, 50vw" alt="철망 바스켓을 사용해 통돼지를 굽는 통돌이 바베큐 조리 과정" width="720" height="960" loading="lazy" decoding="async">
+          <span>통돌이에서 구운 통돼지 바베큐</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-3.webp" data-lightbox="catering-bbq" aria-label="야외 행사 통돌이 바베큐 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-3-thumb.webp" alt="야외 행사에 설치한 통돌이와 구운 돼지고기" width="540" height="960" loading="lazy" decoding="async">
+          <span>야외 행사 통돌이 바베큐</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-4.webp" data-lightbox="catering-bbq" aria-label="조리사의 바베큐 상차림 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-4-thumb.webp" srcset="/assets/img/catering/bbq/20261209-rotisserie-4-thumb.webp 720w, /assets/img/catering/bbq/20261209-rotisserie-4.webp 1800w" sizes="auto, (min-width: 720px) 33vw, 50vw" alt="통돌이 옆에서 조리사가 순대와 바베큐를 준비한 상차림" width="720" height="720" loading="lazy" decoding="async">
+          <span>조리사의 바베큐 상차림</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-5.webp" data-lightbox="catering-bbq" aria-label="바베큐와 서비스 순대 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-5-thumb.webp" srcset="/assets/img/catering/bbq/20261209-rotisserie-5-thumb.webp 720w, /assets/img/catering/bbq/20261209-rotisserie-5.webp 1080w" sizes="auto, (min-width: 720px) 33vw, 50vw" alt="바베큐를 손질하는 조리사와 순대가 담긴 뷔페 용기" width="720" height="960" loading="lazy" decoding="async">
+          <span>바베큐와 서비스 순대</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/bbq/20261209-rotisserie-6.webp" data-lightbox="catering-bbq" aria-label="소세지·파인애플 추가 신청 예시 사진 크게 보기">
+          <img src="/assets/img/catering/bbq/20261209-rotisserie-6-thumb.webp" srcset="/assets/img/catering/bbq/20261209-rotisserie-6-thumb.webp 720w, /assets/img/catering/bbq/20261209-rotisserie-6.webp 1071w" sizes="auto, (min-width: 720px) 33vw, 50vw" alt="통돼지와 함께 통돌이에서 조리한 소세지와 파인애플" width="720" height="960" loading="lazy" decoding="async">
+          <span>소세지·파인애플 추가 신청 예시</span>
+        </a>
+      </div>
+    </section>
     <section class="mt-4" id="catering-paid-options" aria-labelledby="catering-option-heading">
       <h3 class="h-m" id="catering-option-heading">메가스팟 추가 옵션 가격표</h3>
       <p class="small muted mt-1">50인 이상 행사에는 기본 아이스버킷 1개(얼음 포함)를 제공합니다. 아래 유료 옵션은 식용 얼음과 바스켓을 추가할 때 선택할 수 있습니다.</p>
@@ -331,9 +396,9 @@
         <table class="cat-table compact" style="width:100%;min-width:0" aria-labelledby="catering-option-heading">
           <thead><tr><th scope="col">구성</th><th scope="col" class="r">공급가액</th><th scope="col" class="r">VAT 포함</th></tr></thead>
           <tbody>
-          <tr><th scope="row">식용 얼음 5kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg5" value="25000">25,000</data>원</td><td class="r"><b><data data-catering-price="ice.kg5.gross" value="27500">27,500</data>원</b></td></tr>
-          <tr><th scope="row">식용 얼음 10kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg10" value="40000">40,000</data>원</td><td class="r"><b><data data-catering-price="ice.kg10.gross" value="44000">44,000</data>원</b></td></tr>
-          <tr><th scope="row">식용 얼음 20kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg20" value="60000">60,000</data>원</td><td class="r"><b><data data-catering-price="ice.kg20.gross" value="66000">66,000</data>원</b></td></tr>
+          <tr><th scope="row">식용 얼음 5kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg5" value="31250">31,250</data>원</td><td class="r"><b><data data-catering-price="ice.kg5.gross" value="34375">34,375</data>원</b></td></tr>
+          <tr><th scope="row">식용 얼음 10kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg10" value="50000">50,000</data>원</td><td class="r"><b><data data-catering-price="ice.kg10.gross" value="55000">55,000</data>원</b></td></tr>
+          <tr><th scope="row">식용 얼음 20kg + 바스켓</th><td class="r"><data data-catering-price="ice.kg20" value="75000">75,000</data>원</td><td class="r"><b><data data-catering-price="ice.kg20.gross" value="82500">82,500</data>원</b></td></tr>
           </tbody>
         </table>
       </div>
@@ -526,12 +591,12 @@
   </div>
 </footer>
 <script src="/assets/js/site.js?v=0efea97b8c0d"></script>
-<script src="/assets/js/data/catering.js?v=392fc100417f"></script>
+<script src="/assets/js/data/catering.js?v=f8a4993e7bc5"></script>
 <script src="/assets/js/food-time.js?v=b4efcdf78a49"></script>
-<script src="/assets/js/catering-calc.js?v=6f00cd470138"></script>
+<script src="/assets/js/catering-calc.js?v=be0a280a1f10"></script>
 <script src="/assets/js/pages/food-service-links.js?v=4cb1babf76cd"></script>
 <script src="/assets/js/event-location.js?v=be336ea3926e"></script>
-<script src="/assets/js/pages/catering.js?v=caabb032a3e9"></script>
+<script src="/assets/js/pages/catering.js?v=5c15d435b6c5"></script>
 <script src="/assets/js/service-journey.js?v=20261109example1"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>

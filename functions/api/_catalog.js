@@ -966,7 +966,12 @@ window.MEGASPOT_CATERING = {
   // 바베큐: 행사 현장에서 통돌이로 조리합니다. 인원은 중량에 맞춘 권장 인원입니다.
   bbq: {
     name: '바베큐 (현장 통돌이 조리)',
-    note: '행사 현장에서 통돌이로 바베큐를 조리합니다. 젓가락·일회용 접시·소스(쌈장·새우젓·머스타드)가 함께 나옵니다.',
+    note: '통돌이 바베큐 기계, 조리사 1명, 쌈장, 바베큐소스가 포함됩니다. 순대는 서비스로 제공합니다.',
+    extras: [
+      { id: 'vegetables', name: '통돼지 바베큐용 야채 1세트 (40인)', unit: '세트', price: 60000 },
+      { id: 'sausage', name: '소세지 1kg(10개)', unit: '봉', price: 20000 },
+      { id: 'pineapple', name: '파인애플 1개', unit: '개', price: 15000 }
+    ],
     rows: [
       { id: 'half', size: '반두', people: '20~25명', pmax: 25, price: 675000 },
       { id: 'kg40', size: '40kg', people: '30~40명', pmax: 40, price: 840000 },
@@ -984,9 +989,9 @@ window.MEGASPOT_CATERING = {
     note: '냉동차로 옮겨 4~6℃를 유지합니다. 설치·서빙, 500cc 잔(인원수만큼), 냉각기, CO₂가 함께 나오고 설치비는 받지 않습니다.' },
   soju: { name: '소주', unit: '1병', price: 2000 },
   ice: { rows: [
-    { id: 'kg5', kg: 5, name: '식용 얼음 5kg + 바스켓', price: 25000 },
-    { id: 'kg10', kg: 10, name: '식용 얼음 10kg + 바스켓', price: 40000 },
-    { id: 'kg20', kg: 20, name: '식용 얼음 20kg + 바스켓', price: 60000 }
+    { id: 'kg5', kg: 5, name: '식용 얼음 5kg + 바스켓', price: 31250 },
+    { id: 'kg10', kg: 10, name: '식용 얼음 10kg + 바스켓', price: 50000 },
+    { id: 'kg20', kg: 20, name: '식용 얼음 20kg + 바스켓', price: 75000 }
   ] },
   // 코스에 공통으로 들어가는 것
   perks: [

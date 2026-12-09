@@ -1,4 +1,5 @@
 import Time from '../../assets/js/food-time.js';
+import F from '../../assets/js/food-services.js';
 
 export const FOOD_TIME_ERROR = '식음료 제공 시간은 30분 단위로 선택해 주세요.';
 
@@ -18,11 +19,12 @@ export function preserveTimeOnlyPrice(kind, value, previous) {
   if (!previous || !value || previous.removed || value.meal_time === undefined ||
       (previous.meal_time || '') === value.meal_time) return value;
   const fields = {
-    catering:['course','people','bbq','beer','soju','ice','fee'],
+    catering:['course','people','bbq','bbq_extras','beer','soju','ice','fee'],
     reception:['course','people','format','unit_price','menu_ids','request_note','budget_per_person'],
     cocktail:['cups','menus','nonalcohol'],
   };
   const comparable = (entry, key) => {
+    if (key === 'bbq_extras') return JSON.stringify(F.bbqExtras(entry));
     if (key === 'status') return entry.status || 'pending';
     if (key === 'budget_per_person' && /^cf-budget-/.test(entry.course || '')) return '';
     if (key === 'nonalcohol') return String(!!entry.nonalcohol);

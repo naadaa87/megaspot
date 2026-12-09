@@ -2,6 +2,7 @@ import { paymentSchedule } from './_booking_payment_schedule.js';
 import { FOOD_SPACE, foodEvent } from './_food_booking.js';
 import { err, isDate, json, log, now, readJson, sha256, str } from './_lib.js';
 import { settlementFor } from './_settlement.js';
+import F from '../../assets/js/food-services.js';
 
 const stages = ['delivery', 'setup', 'teardown'];
 const labels = {catering:'출장뷔페', reception:'출장 케이터링', cocktail:'출장 칵테일'};
@@ -32,7 +33,11 @@ async function context(env, code) {
   const headcountRevision = await sha256(JSON.stringify([row.reconfirmation, row.headcount, services.map(({kind,item}) => [kind,item.people ?? item.cups ?? null])]));
   const menuSelections = services.map(({kind,item}) => {
     const values = menuFields[kind].map(key => item[key] ?? null);
-    if (kind === 'catering' && item.ice) values.push(item.ice);
+    if (kind === 'catering') {
+      if (item.ice) values.push(item.ice);
+      const extras = F.bbqExtras(item);
+      if (Object.keys(extras).length) values.push(extras);
+    }
     return [kind, values];
   });
   const menuRevision = await sha256(JSON.stringify([row.reconfirmation, menuSelections]));
@@ -125,10 +130,13 @@ function present(ctx) {
     orders:services.map(({kind,item,revision}) => {
       const previous = saved.orders?.[kind];
       const stale = Boolean(previous && previous.revision !== revision && previous.status !== 'not_ordered');
+      const details = [item.courseName || item.course_name || item.menu_names?.join(', ') || item.title || labels[kind]];
+      if (kind === 'catering') {
+        details.push(item.ice_name, ...F.bbqExtraRows(item).map(row => row.label+' · '+row.qty+row.unit));
+      }
       return {
         kind, label:labels[kind],
-        item:str([item.courseName || item.course_name || item.menu_names?.join(', ') || item.title || labels[kind],
-          kind === 'catering' ? item.ice_name : ''].filter(Boolean).join(' · '), 250),
+        item:str(details.filter(Boolean).join(' · '), 250),
         people:item.people ?? null, cups:item.cups ?? null, format:str(item.formatName, 100),
         status:previous?.status || 'not_ordered', needs_review:stale,
       };

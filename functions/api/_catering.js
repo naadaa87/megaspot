@@ -13,8 +13,17 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   const ice = D.ice.rows.find(row => row.id === String(o.ice || '')) || null;
   const iceFields = ice ? {ice: ice.id, ice_name: ice.name} : {};
   const people = Math.max(0, Math.min(999, Math.round(+o.people || 0)));
+  const extraCounts = o.bbq_extras;
+  const bbqExtras = bbq ? D.bbq.extras.flatMap(item => {
+    const value = Number(extraCounts?.[item.id]);
+    const quantity = Number.isFinite(value) ? Math.max(0, Math.min(999, Math.round(value))) : 0;
+    return quantity ? [{...item,quantity}] : [];
+  }) : [];
+  const bbqExtraFields = bbqExtras.length
+    ? {bbq_extras:Object.fromEntries(bbqExtras.map(item => [item.id,item.quantity]))}
+    : {};
   if (course && course.max && people > course.max) return {
-    course: course.id, course_name: course.name, people, bill_people: null, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...iceFields,
+    course: course.id, course_name: course.name, people, bill_people: null, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...iceFields, ...bbqExtraFields,
     fee: null, supply: null, vat: null, total: null, version: D.version, requires_consultation: true,
     summary: course.name + ' ' + people + '명 희망 — 상담 후 견적 (' + course.max + '인 초과 · 인원에 맞는 코스 재선택 필요)'
   };
@@ -37,6 +46,10 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
       ...(price % divisor === 0 ? {unitPrice:price / divisor} : {})});
   }
   if (bbq) lines.push({key:'bbq', label:'바베큐 '+bbq.size, amount:bbq.price});
+  for (const item of bbqExtras) {
+    lines.push({key:'bbqExtra.'+item.id,label:item.name,qty:item.quantity+item.unit,
+      unitPrice:item.price,amount:item.price*item.quantity});
+  }
   if (beer) lines.push({key:'beer', label:'생맥주', qty:beer+'통', unitPrice:D.beer.price, amount:beer * D.beer.price});
   if (soju) lines.push({key:'soju', label:'소주', qty:soju+'병', unitPrice:D.soju.price, amount:soju * D.soju.price});
   if (ice) lines.push({key:'ice', label:ice.name, qty:'1세트', unitPrice:ice.price, amount:ice.price});
@@ -50,11 +63,12 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   const parts = [];
   if (course) parts.push(course.name + (course.kind === 'flat' ? '' : ' 코스') + ' ' + bill + '명');
   if (bbq) parts.push('바베큐 ' + bbq.size);
+  for (const item of bbqExtras) parts.push(item.name+' · '+item.quantity+item.unit);
   if (beer) parts.push('생맥주 ' + beer + '통');
   if (soju) parts.push('소주 ' + soju + '병');
   if (ice) parts.push(ice.name);
   return { course: course ? course.id : '', course_name: course ? course.name : '', people, bill_people: bill, tier_people: tierPeople, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...iceFields,
-           fee: supply ? dfee : 0, supply, vat, total: supply + vat, version: D.version, lines,
+           ...bbqExtraFields, fee: supply ? dfee : 0, supply, vat, total: supply + vat, version: D.version, lines,
            summary: supply ? parts.join(' · ') + ' — 예상 ' + won(supply + vat) + ' (부가세 포함)' : '출장뷔페 상담 희망 (코스 미정' + (people ? ' · ' + people + '명' : '') + ')' };
 }
 // 신청서에서 '출장뷔페도 함께 상담받기'를 체크한 경우에만 값을 남깁니다.

@@ -3,6 +3,7 @@
 import { err, isDate, json, kstToday, now, readJson, sha256, str } from './_lib.js';
 import { refundWorkItems } from './_deposit_refunds.js';
 import { payoutPrices, suggestedPayout } from './_payout_pricing.js';
+import F from '../../assets/js/food-services.js';
 
 const kinds = { reception: '케이터링', catering: '출장뷔페', cocktail: '칵테일' };
 const phases = { advance: '예약금', balance: '잔금', full: '업체 대금' };
@@ -81,7 +82,11 @@ const supplierTerms = [...sourceTerms.filter(key => !saleTerms.has(key)), 'tier_
 
 function sourceToken(source, details, terms = sourceTerms) {
   const values = terms.map(key => details[key]);
-  if (source.kind === 'catering' && details.ice) values.push(details.ice);
+  if (source.kind === 'catering') {
+    if (details.ice) values.push(details.ice);
+    const extras = F.bbqExtras(details);
+    if (Object.keys(extras).length) values.push(extras);
+  }
   return sha256(JSON.stringify([source.kind, source.event_date, source.space, source.source_status, ...values]));
 }
 

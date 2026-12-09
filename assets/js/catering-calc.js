@@ -19,14 +19,47 @@
   function fromPrice(c){ return c.tiers ? c.tiers[0].price : c.price; }
   function liveMin(c){ return c.liveMin || 100; }
   function sojuCount(n){ return Math.max(0, Math.min(999, Math.round(+n || 0))); }
+  function bbqExtraCount(value){
+    var n=Number(value);
+    return Number.isFinite(n)?Math.max(0,Math.min(999,Math.round(n))):0;
+  }
+  function bbqExtraSelection(raw){
+    var selection={};
+    D.bbq.extras.forEach(function(item){
+      var count=bbqExtraCount(raw&&raw[item.id]);
+      if(count)selection[item.id]=count;
+    });
+    return selection;
+  }
+  function bbqExtraFields(id,name,selected){
+    var values=bbqExtraSelection(selected);
+    return D.bbq.extras.map(function(item){
+      var inputId=id+'-'+item.id;
+      return '<div class="f"><label for="'+inputId+'">'+esc(item.name)+'</label>'
+        + '<input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="'+inputId+'" name="'+name+'_'+item.id+'" value="'+(values[item.id]||0)+'">'
+        + '<small class="muted">'+esc('1'+item.unit+' '+won(item.price)+' · 부가세 별도')+'</small></div>';
+    }).join('');
+  }
+  function readBbqExtras(root,name){
+    var values={};
+    D.bbq.extras.forEach(function(item){
+      var input=root.querySelector('[name="'+name+'_'+item.id+'"]');
+      if(input)values[item.id]=input.value;
+    });
+    return bbqExtraSelection(values);
+  }
   function quote(o){
     o = o || {};
     var c = course(o.course), b = bbqRow(o.bbq), beer = Math.max(0, Math.min(20, Math.round(+o.beer || 0)));
     var soju = sojuCount(o.soju), ice = iceRow(o.ice);
+    var extras = b ? bbqExtraSelection(o.bbq_extras) : {};
+    var bbqExtras = D.bbq.extras.filter(function(item){ return extras[item.id]>0; }).map(function(item){
+      return Object.assign({},item,{quantity:extras[item.id]});
+    });
     var people = Math.max(0, Math.min(999, Math.round(+o.people || 0))), lines = [], warn = [], billPeople = people;
     var fee = o.fee != null && o.fee !== '' && !isNaN(+o.fee) ? Math.max(0, Math.round(+o.fee)) : D.delivery.fee;
     if (c && c.max && people > c.max) {
-      return { course: c, bbq: b, beer: beer, soju: soju, ice: ice, people: people, billPeople: null, lines: [], supply: null, vat: null, total: null, fee: null, perPerson: null,
+      return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, ice: ice, people: people, billPeople: null, lines: [], supply: null, vat: null, total: null, fee: null, perPerson: null,
         requiresConsultation: true, warn: [c.name + '은 ' + c.max + '인까지입니다. 인원에 맞는 코스를 다시 고르거나 상담해 주세요.'], empty: false };
     }
     if (c) {
@@ -53,6 +86,11 @@
       }
     }
     if (b) lines.push({ key: 'bbq', label: '바베큐 ' + b.size + ' (' + b.people + ')', amount: b.price, people: b.pmax });
+    bbqExtras.forEach(function(item){
+      var qty = item.quantity+item.unit;
+      lines.push({ key:'bbqExtra.'+item.id, label:item.name+' · '+qty, qty:qty,
+        unitPrice:item.price, amount:item.price*item.quantity, people:0 });
+    });
     if (beer) lines.push({ key: 'beer', label: '생맥주 ' + beer + '통 (' + D.beer.unit + ', 약 ' + (beer * D.beer.cups) + '잔)', amount: beer * D.beer.price, people: 0 });
     if (soju) lines.push({ key: 'soju', label: '소주 1병 ' + won(D.soju.price) + ' × ' + soju + '병', amount: soju * D.soju.price, people: 0 });
     if (ice) lines.push({ key: 'ice', label: ice.name, qty: '1세트', unitPrice: ice.price, amount: ice.price, people: 0 });
@@ -60,13 +98,14 @@
     var supply = lines.reduce(function(a, x){ return a + x.amount; }, 0), vat = Math.round(supply * D.vat), total = supply + vat;
     if (c && people > 350) warn.push('350명 초과는 공간과 제공 가능 여부를 별도 상담해 주세요.');
     if (c && c.live && billPeople >= liveMin(c)) warn.push(liveMin(c) + '인 이상이라 즉석 코너(' + c.live.replace(/ — .*/, '') + ')가 함께 운영됩니다.');
-    return { course: c, bbq: b, beer: beer, soju: soju, ice: ice, people: people || billPeople, billPeople: billPeople, lines: lines, supply: supply, vat: vat, total: total, fee: fee,
+    return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, ice: ice, people: people || billPeople, billPeople: billPeople, lines: lines, supply: supply, vat: vat, total: total, fee: fee,
              perPerson: billPeople ? Math.round(total / billPeople) : 0, warn: warn, empty: !lines.length };
   }
   function parts(r){
     var p = [];
     if (r.course) p.push(r.course.name + (r.course.kind === 'flat' ? '' : ' 코스') + ' ' + (r.requiresConsultation ? r.people : r.billPeople) + '명' + (r.requiresConsultation ? ' 희망' : ''));
     if (r.bbq) p.push('바베큐 ' + r.bbq.size);
+    (r.bbqExtras||[]).forEach(function(item){ p.push(item.name+' · '+item.quantity+item.unit); });
     if (r.beer) p.push('생맥주 ' + r.beer + '통');
     if (r.soju) p.push('소주 ' + r.soju + '병');
     if (r.ice) p.push(r.ice.name);
@@ -81,7 +120,7 @@
   /* ---------- 고른 구성 넘기기 (출장뷔페 페이지 → 예약 신청) ---------- */
   // go: 고객이 '신청'으로 넘어가겠다고 고른 구성일 때만 true → 그때만 다른 화면의 신청서에 미리 체크됩니다
   var foodTime=window.MEGASPOT_FOOD_TIME;
-  function savePreset(o, go){ try { sessionStorage.setItem(KEY, JSON.stringify({ course: o.course || '', people: +o.people || 0, bbq: o.bbq || '', beer: +o.beer || 0, soju: sojuCount(o.soju), ice: iceRow(o.ice)?.id || '', meal_time: foodTime&&foodTime.valid(o.meal_time)?o.meal_time:'', go: go !== false, t: Date.now() })); } catch (e) {} }
+  function savePreset(o, go){ try { sessionStorage.setItem(KEY, JSON.stringify({ course: o.course || '', people: +o.people || 0, bbq: o.bbq || '', bbq_extras: bbqRow(o.bbq)?bbqExtraSelection(o.bbq_extras):{}, beer: +o.beer || 0, soju: sojuCount(o.soju), ice: iceRow(o.ice)?.id || '', meal_time: foodTime&&foodTime.valid(o.meal_time)?o.meal_time:'', go: go !== false, t: Date.now() })); } catch (e) {} }
   function clearPreset(){ try { sessionStorage.removeItem(KEY); } catch (e) {} }
   function preset(){
     var q = null; try { q = new URLSearchParams(location.search); } catch (e) {}
@@ -134,6 +173,8 @@
       + '<div class="f"><label for="' + id + '-beer">생맥주</label><select class="select" id="' + id + '-beer" name="' + name + '_beer">' + beerOptions(p.beer) + '</select></div>'
       + '<div class="f"><label for="' + id + '-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="' + id + '-soju" name="' + name + '_soju" value="' + sojuCount(p.soju) + '"></div></div>'
       + '<div class="f"><label for="' + id + '-ice">식용 얼음 + 바스켓 (부가세 별도)</label><select class="select" id="' + id + '-ice" name="' + name + '_ice">' + iceOptions(p.ice) + '</select></div>'
+      + '<fieldset class="f" data-cat-bbq-extras'+(bbqRow(p.bbq)?'':' hidden disabled')+'><legend>바베큐 추가 신청 품목</legend>'
+      + '<div class="field-row three">'+bbqExtraFields(id+'-bbq-extra',name+'_bbq_extra',p.bbq_extras)+'</div></fieldset>'
       + (foodTime?'<div class="f"><label for="'+id+'-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="'+id+'-meal-time" name="'+name+'_meal_time" data-food-service-time="catering">'+foodTime.options(foodTime.valid(p.meal_time)?p.meal_time:'','시작 시간 선택')+'</select></div>':'')
       + '<p class="cat-ask-sum" data-cat-sum></p>'
       + '<p class="tiny muted">출장뷔페는 메가스팟이 대관 일정에 맞춰 함께 준비합니다. 코스를 정하지 않아도 신청할 수 있고, 상담하면서 메뉴와 인원을 정합니다. <a href="/catering/" target="_blank" rel="noopener" style="text-decoration:underline">코스·메뉴 보기</a></p>'
@@ -145,6 +186,7 @@
     var o = { on: true, course: field(root, name, 'course').value, bbq: field(root, name, 'bbq').value, beer: +field(root, name, 'beer').value || 0 };
     var si = field(root, name, 'soju'); o.soju = sojuCount(si && si.value);
     o.ice = iceRow(field(root, name, 'ice')?.value)?.id || '';
+    if(bbqRow(o.bbq))o.bbq_extras=readBbqExtras(root,name+'_bbq_extra');
     var time=field(root,name,'meal_time');if(time&&foodTime&&foodTime.valid(time.value))o.meal_time=time.value;
     var pv = parseInt(field(root, name, 'people').value, 10);
     o.people = pv > 0 ? pv : (+fallbackPeople || 0);
@@ -159,6 +201,12 @@
     function paint(){
       var gp = getPeople ? +getPeople() || 0 : 0, pi = field(root, name, 'people');
       if (gp && !pi.value) pi.placeholder = '비워 두면 대관 인원 ' + gp + '명으로 계산';
+      var extraFields=box.querySelector('[data-cat-bbq-extras]');
+      if(extraFields){
+        var active=!!bbqRow(field(root,name,'bbq')?.value);
+        extraFields.hidden=extraFields.disabled=!active;
+        if(!active)extraFields.querySelectorAll('input').forEach(function(input){input.value='0';});
+      }
       var o = read(root, name, gp), time = field(root, name, 'meal_time');
       box.classList.toggle('on', !!o); body.hidden = !o;
       if (time) time.required = !!o;
@@ -175,5 +223,5 @@
     return { paint: paint };
   }
   window.MEGASPOT_CATERING_CALC = { quote: quote, summary: summary, parts: parts, course: course, courses: courses, priceText: priceText, bbqRow: bbqRow, fromPrice: fromPrice, liveMin: liveMin, won: won, man: man, data: D,
-    preset: preset, savePreset: savePreset, clearPreset: clearPreset, formBlock: formBlock, bind: bind, read: read, courseOptions: courseOptions, bbqOptions: bbqOptions, beerOptions: beerOptions, sojuCount: sojuCount, iceOptions: iceOptions };
+    preset: preset, savePreset: savePreset, clearPreset: clearPreset, formBlock: formBlock, bind: bind, read: read, courseOptions: courseOptions, bbqOptions: bbqOptions, beerOptions: beerOptions, sojuCount: sojuCount, iceOptions: iceOptions, bbqExtraFields: bbqExtraFields, readBbqExtras: readBbqExtras };
 })();

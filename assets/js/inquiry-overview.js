@@ -68,6 +68,7 @@
     if(saved?.deposit>0)after.push(priceLine('반환 보증금 별도',saved.deposit));
     return {lines:saved?lines.concat(saved.lines):lines,tax:saved?.tax,after:after};
   }
+  function bbqExtras(c){return foodServices?.bbqExtraRows?.(c)||[];}
   function cateringQuoteAmounts(c,total,bbqLabel){
     var supply=amount(c.supply),vat=amount(c.vat),taxed=supply!==null&&vat!==null&&supply+vat===total;
     var parsed=Array.isArray(c.lines)?c.lines:[];
@@ -76,6 +77,7 @@
     var selected=[
       {key:'course',label:course||'뷔페 코스',qty:bill,unit:'명',on:!!(course||c.course)},
       {key:'bbq',label:(bbqLabel||'바베큐')+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
+      ...bbqExtras(c).map(function(row){return {...row,label:copyLine(row.label),on:true};}),
       {key:'beer',label:'생맥주',qty:beer,unit:'통',on:beer>0},
       {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
       {key:'ice',label:copyLine(c.ice_name)||'식용 얼음 + 바스켓',qty:1,unit:'세트',on:!!c.ice},
@@ -223,7 +225,7 @@
     var c=d.catering;
     if(c&&!c.removed){var cancelled=c.status==='cancelled'||c.removed,status=c.removed?'저장 구성 삭제':({pending:'확정 대기',confirmed:'확정',ordered:'발주 완료',completed:'제공 완료',cancelled:'취소'}[c.status]||c.status);
       var policy=foodServices&&foodServices.cateringPolicy,terms=!cancelled&&c.total>0&&(c.course||c.course_name)&&policy?[policy.setup,policy.meal,policy.clearing,policy.tableware]:[];
-      rows.push({kind:'catering',title:'출장뷔페',detail:c.summary?String(c.summary).replace(/\s*—\s*예상.*$/,''): [c.course_name||'코스 상담 후 결정',c.people?c.people+'명':'',c.bbq_name?'바베큐 '+c.bbq_name:'',c.beer?'생맥주 '+c.beer+'통':'',c.soju?'소주 '+c.soju+'병':'',c.ice_name||''].filter(Boolean).join(' · '),amount:amount(c.total),cancelled:cancelled,
+      rows.push({kind:'catering',title:'출장뷔페',detail:c.summary?String(c.summary).replace(/\s*—\s*예상.*$/,''): [c.course_name||'코스 상담 후 결정',c.people?c.people+'명':'',c.bbq_name?'바베큐 '+c.bbq_name:'',c.beer?'생맥주 '+c.beer+'통':'',c.soju?'소주 '+c.soju+'병':'',c.ice_name||''].concat(bbqExtras(c).map(function(row){return row.label+' · '+row.qty+row.unit;})).filter(Boolean).join(' · '),amount:amount(c.total),cancelled:cancelled,
         customerNote:[c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시작 시간 '+c.meal_time:'',...terms].filter(Boolean).join('\n'),
         note:[status?'진행 상태: '+status:'',c.total>0?'부가세·출장·세팅비 포함':'코스·인원 상담 후 견적',c.meal_time?'식사 시작 시간 '+c.meal_time:'',c.note?'메모: '+c.note:''].filter(Boolean).join('\n')});
       // A zero from an undecided buffet is a missing quote, rather than a free service.

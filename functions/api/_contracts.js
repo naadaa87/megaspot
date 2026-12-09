@@ -97,7 +97,7 @@ const MAX_FEE_ITEMS = 20;
 function cleanFeeItems(values, defaultLabel) {
   return (Array.isArray(values) ? values : []).slice(0, MAX_FEE_ITEMS).map(item => {
     const label = line(item?.label, 80), amount = money(item?.amount);
-    const detail = typeof item?.detail === 'string' ? text(item.detail, 600, 10) : '';
+    const detail = typeof item?.detail === 'string' ? text(item.detail, 600, 16) : '';
     return {label,amount,...(detail?{detail}:{})};
   }).filter(item=>item.label || item.amount).map(item=>({...item,label:item.label || defaultLabel}));
 }
@@ -162,7 +162,7 @@ const feeAmount = value => { const amount = savedAmount(value); return amount !=
 // These are the public calculation fields used by the inquiry estimate. Keep
 // quotes, contact details, notes and supplier costs out of the contract import.
 const FOOD_DETAIL_FIELDS = {
-  catering:['course','course_name','people','bill_people','tier_people','bbq','bbq_name','beer','soju','ice','ice_name','fee','supply','vat','total','lines','meal_time'],
+  catering:['course','course_name','people','bill_people','tier_people','bbq','bbq_name','bbq_extras','beer','soju','ice','ice_name','fee','supply','vat','total','lines','meal_time'],
   reception:['courseName','people','formatName','food','fee','feeName','unitPrice','unit_price','supply','vat','total','vat_excluded','meal_time'],
   cocktail:['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','unit','meal_time']
 };
@@ -171,7 +171,7 @@ function foodCalculation(kind, value, amount) {
   const publicValue = Object.fromEntries(FOOD_DETAIL_FIELDS[kind].filter(key=>Object.hasOwn(value,key)).map(key=>[key,value[key]]));
   const row = Overview.build({data:{[kind]:publicValue}},{includeRoom:false}).rows[0];
   if (row?.amount !== amount || row.breakdown?.tax !== '부가세 포함') return '';
-  return text(row.breakdown.lines.filter(Boolean).join('\n'),600,10);
+  return text(row.breakdown.lines.filter(Boolean).join('\n'),600,16);
 }
 
 function foodOption(kind, value, amount) {

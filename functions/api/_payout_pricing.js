@@ -47,6 +47,10 @@ function buffetSupply(saved, prices) {
     } else if (key === 'bbq') key = 'bbq.' + quote.bbq;
     else if (key === 'ice') key = 'ice.' + quote.ice;
     else if (key === 'beer' || key === 'soju') count = quote[key];
+    else if (key.startsWith('bbqExtra.')) {
+      count = quote.bbq_extras?.[key.slice('bbqExtra.'.length)];
+      if (!positive(count)) return null;
+    }
     const supply = prices.get(key);
     if (!money(supply)) return null;
     total += Math.round(supply * count);

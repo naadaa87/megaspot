@@ -11,9 +11,9 @@ import O from '../assets/js/inquiry-overview.js';
 
 const read = path => readFileSync(new URL('../'+path, import.meta.url), 'utf8');
 const options = [
-  {id:'kg5', kg:5, price:25000, total:27500},
-  {id:'kg10', kg:10, price:40000, total:44000},
-  {id:'kg20', kg:20, price:60000, total:66000},
+  {id:'kg5', kg:5, price:31250, total:34375},
+  {id:'kg10', kg:10, price:50000, total:55000},
+  {id:'kg20', kg:20, price:75000, total:82500},
 ];
 
 test('ice options match the advertised supply price and VAT in both calculators', () => {
@@ -86,9 +86,9 @@ test('adding, changing and removing an ice option updates the linked quote and b
   let {item:order} = await f.api('catering/orders','POST',{inquiry_ref:'MS-TEST',config});
   let {item:inquiry} = await f.api('inquiries/MS-TEST');
   const input = F.syncQuote(quoteInput(),inquiry.data,true);
-  await saveQuote(f.api,{total:630000+base+27500,input,extras:input.extras});
+  await saveQuote(f.api,{total:630000+base+34375,input,extras:input.extras});
   const saved = (await f.api('inquiries/MS-TEST')).quotes[0];
-  for (const [ice, amount] of [['kg5',27500],['kg20',66000],['',0]]) {
+  for (const [ice, amount] of [['kg5',34375],['kg20',82500],['',0]]) {
     ({item:inquiry} = await f.api('inquiries/MS-TEST'));
     ({item:order} = await f.api('catering/orders/'+order.ref,'PATCH',{
       config:{...config,ice}, reception_revision:inquiry.data.reception_revision,
@@ -111,6 +111,6 @@ test('adding, changing and removing an ice option updates the linked quote and b
     assert.equal(F.documentRows(doc).some(([,text])=>text.includes('식용 얼음')),Boolean(ice));
   }
   const historical = (await f.api('inquiries/MS-TEST')).quotes.find(row=>row.quote_no===saved.quote_no);
-  assert.equal(historical.total,630000+base+27500);
+  assert.equal(historical.total,630000+base+34375);
   assert.equal(historical.data.extras.find(row=>row.kind==='catering').catering.ice,'kg5');
 });

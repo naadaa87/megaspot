@@ -3,6 +3,7 @@ import {revenueBookingCohort,revenueBookingScope} from './_revenue_bookings.js';
 import {readCocktailPricing,cocktailPricing} from './_cocktail_pricing.js';
 import {FOOD_SPACE} from './_food_booking.js';
 import {savedCleaningEstimateQuote} from './_revenue_estimate.js';
+import F from '../../assets/js/food-services.js';
 
 const names={rental:'공간 대관·인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',cleaning:'청소 지원',manager:'현장 매니저',banner:'현수막',other:'기타·확인 필요'};
 const foodKinds=['catering','reception','cocktail'];
@@ -26,7 +27,7 @@ export function profitPolicy(config) {
     cocktailRevision:config?.revision||0,cocktailTable:cocktailPricing(config).map(({cups,sale_price,vendor_supply,bartender_fee,margin})=>({cups,sale_price,vendor_supply,bartender_fee,margin}))};
 }
 
-const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','beer','soju','ice'];
+const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','bbq_extras','beer','soju','ice'];
 const safeSql=expr=>`CASE WHEN json_valid(${expr}) THEN ${expr} ELSE '{}' END`;
 const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')})`;
 const serviceSql=(expr,kind)=>`CASE WHEN json_type(${expr},'$.${kind}')='object' THEN ${fieldsSql(`json_extract(${expr},'$.${kind}')`,serviceFields)} END`;
@@ -92,6 +93,7 @@ function serviceLine(kind,sale,snapshot,policy) {
     if(fee==null||tax&&fee>tax.supply)line.reasons.push(issue('buffet_setup_unknown','저장된 출장·세팅비를 확인해야 합니다.'));
     if(snapshot?.bbq||Number(snapshot?.beer)>0||Number(snapshot?.soju)>0)line.reasons.push(issue('buffet_options_cost_unknown','바베큐·주류의 별도 원가 기준을 확인해야 합니다.'));
     if(snapshot?.ice)line.reasons.push(issue('buffet_ice_cost_unknown','식용 얼음과 바스켓의 별도 원가 기준을 확인해야 합니다.'));
+    if(Object.keys(F.bbqExtras(snapshot)).length)line.reasons.push(issue('buffet_bbq_extras_cost_unknown','바베큐 추가 신청 품목의 별도 원가 기준을 확인해야 합니다.'));
     if(tax&&line.quantity&&fee!=null)costEx=tax.supply-line.quantity*10000-Math.min(fee,100000);
   }else if(kind==='reception') {
     line.quantity=money(snapshot?.people);

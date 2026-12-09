@@ -3,11 +3,11 @@
   var M = window.MEGASPOT, C = window.MEGASPOT_CATERING_CALC; if (!M || !C) return;
   var D = C.data, esc = M.esc, won = C.won, foodTime=window.MEGASPOT_FOOD_TIME;
   var box = document.getElementById('cat-calc'), places=window.MEGASPOT_EVENT_LOCATION, locationFields;
-  var st = { people: 60, course: 'classic', bbq: '', beer: 0, soju: 0, ice: '' };
+  var st = { people: 60, course: 'classic', bbq: '', bbq_extras: {}, beer: 0, soju: 0, ice: '' };
   var p0 = places.load('catering')?.selection; if(!p0)try { p0 = JSON.parse(sessionStorage.getItem('ms_catering') || 'null'); } catch (e) {}   // 이 탭에서 전에 고른 구성이 있으면 이어서 보여 줍니다
   var hasPreset = p0 && (p0.course || p0.bbq || p0.beer || p0.soju || p0.ice);
   var isExample = !hasPreset, exampleLabel = '클래식 60인 예시';
-  if (hasPreset) { st.course = p0.course || ''; st.people = p0.people || st.people; st.bbq = p0.bbq || ''; st.beer = p0.beer || 0; st.soju = C.sojuCount(p0.soju); st.ice = p0.ice || ''; st.meal_time=p0.meal_time||''; }
+  if (hasPreset) { st.course = p0.course || ''; st.people = p0.people || st.people; st.bbq = p0.bbq || ''; st.bbq_extras = p0.bbq_extras || {}; st.beer = p0.beer || 0; st.soju = C.sojuCount(p0.soju); st.ice = p0.ice || ''; st.meal_time=p0.meal_time||''; }
   var QUICK = [20, 30, 40, 60, 80, 100, 150, 200, 250, 300, 350];
 
   function courseCard(c){
@@ -28,7 +28,10 @@
       + '<div class="field-row"><div class="f"><label for="cc-bbq">' + esc(D.bbq.name) + '</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
       + '<div class="f"><label for="cc-beer">생맥주 (' + D.beer.cupCc + 'cc 잔 기준)</label><select class="select" id="cc-beer" name="cc_beer">' + C.beerOptions(st.beer) + '</select></div>'
       + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div>'
-      + '<div class="f"><label for="cc-ice">식용 얼음 + 바스켓 (부가세 별도)</label><select class="select" id="cc-ice" name="cc_ice">' + C.iceOptions(st.ice) + '</select></div></div></div>'
+      + '<div class="f"><label for="cc-ice">식용 얼음 + 바스켓 (부가세 별도)</label><select class="select" id="cc-ice" name="cc_ice">' + C.iceOptions(st.ice) + '</select></div></div>'
+      + '<fieldset class="cat-bbq-addons" id="cc-bbq-extras"' + (st.bbq ? '' : ' disabled') + '><legend>바베큐 추가 신청 품목</legend>'
+      + '<p class="small muted cat-bbq-addon-hint">통돌이 바베큐 중량을 선택하면 수량을 입력할 수 있습니다.</p>'
+      + '<div class="field-row three">' + C.bbqExtraFields('cc-bbq-extra','cc_bbq_extra',st.bbq_extras) + '</div></fieldset></div>'
       + '<div class="cc-step"><div class="field-row">'+places.fields('cc',places.load('catering')?.place)
       + '<div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time" required>'+foodTime.options(foodTime.valid(st.meal_time)?st.meal_time:'','시작 시간 선택')+'</select></div></div></div>'
       + '</form>'
@@ -41,13 +44,23 @@
     var f = box.querySelector('.cc-form');
     st.people = Math.max(0, Math.min(999, parseInt(f.cc_people.value, 10) || 0));
     var r = f.querySelector('[name=cc_course]:checked'); st.course = r ? r.value : '';
-    st.bbq = f.cc_bbq.value; st.beer = +f.cc_beer.value || 0; st.soju = C.sojuCount(f.cc_soju.value); st.ice = f.cc_ice.value; st.meal_time=f.cc_meal_time?.value||'';
+    st.bbq = f.cc_bbq.value;
+    var bbqExtras = f.querySelector('#cc-bbq-extras');
+    bbqExtras.disabled = !st.bbq;
+    if (bbqExtras.disabled) bbqExtras.querySelectorAll('input[type="number"]').forEach(function(input){ input.value = 0; });
+    st.bbq_extras = C.readBbqExtras(f,'cc_bbq_extra');
+    st.beer = +f.cc_beer.value || 0; st.soju = C.sojuCount(f.cc_soju.value); st.ice = f.cc_ice.value; st.meal_time=f.cc_meal_time?.value||'';
   }
   function text(r){
     var L = ['[메가스팟 출장뷔페 문의]'];
     if (r.course) L.push('· 코스: ' + r.course.name + (r.course.kind === 'flat' ? (r.billPeople > r.course.tiers[1].people ? ' (30인 코스 단가 기준)' : ' (정액)') : ' (1인 ' + won(r.course.price) + ')'));
     L.push('· 식사 인원: ' + (st.people || r.billPeople) + '명' + (r.billPeople && r.billPeople !== st.people ? ' (계산 기준 ' + r.billPeople + '명)' : ''));
-    if (r.bbq) L.push('· 바베큐: ' + r.bbq.size + ' (' + r.bbq.people + ')');
+    if (r.bbq) {
+      L.push('· 바베큐: ' + r.bbq.size + ' (' + r.bbq.people + ')');
+      r.bbqExtras.forEach(function(item){
+        L.push('· ' + item.name + ' × ' + item.quantity + ' (단가 ' + won(item.price) + ' · 부가세 별도)');
+      });
+    }
     if (r.beer) L.push('· 생맥주: ' + r.beer + '통');
     if (r.soju) L.push('· 소주: ' + r.soju + '병 (1병 ' + won(D.soju.price) + ' · 부가세 별도)');
     if (r.ice) L.push('· ' + r.ice.name + ' (' + won(r.ice.price) + ' · 부가세 별도)');
@@ -86,10 +99,16 @@
   if (box) {
     render();
     window.addEventListener('pageshow',locationFields.sync);
-    box.addEventListener('input', function(e){ if (e.target.name === 'cc_people' || e.target.name === 'cc_soju') paintSelection(); });
+    box.addEventListener('input', function(e){
+      if (['cc_people','cc_soju'].includes(e.target.name) || e.target.name?.startsWith('cc_bbq_extra_')) paintSelection();
+    });
     box.addEventListener('change', function(e){
       var name=e.target.name;
       if(name==='cc_soju'){e.target.value=st.soju;return;}
+      if(name?.startsWith('cc_bbq_extra_')){
+        e.target.value = st.bbq_extras[name.slice('cc_bbq_extra_'.length)] || 0;
+        return;
+      }
       if(['cc_course','cc_bbq','cc_beer','cc_ice'].includes(name))paintSelection();
     });
     box.addEventListener('click', function(e){
@@ -118,7 +137,21 @@
     document.getElementById('calc').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   // 사진 크게 보기
-  var ph = [].slice.call(document.querySelectorAll('.cat-ph'));
-  var items = ph.map(function(a){ return { src: a.getAttribute('href'), title: (a.querySelector('span') || {}).textContent || '', tag: '출장뷔페' }; });
-  ph.forEach(function(a, i){ a.addEventListener('click', function(e){ if (!M.openLightbox) return; e.preventDefault(); M.openLightbox(items, i); }); });
+  var photoGroups = new Map();
+  document.querySelectorAll('.cat-ph[data-lightbox]').forEach(function(link){
+    var key = link.dataset.lightbox;
+    if (!photoGroups.has(key)) photoGroups.set(key, []);
+    photoGroups.get(key).push(link);
+  });
+  photoGroups.forEach(function(photos, key){
+    var tag = key === 'catering-bbq' ? '통돌이 바베큐' : '출장뷔페';
+    var items = photos.map(function(a){ return { src: a.getAttribute('href'), title: a.querySelector('span')?.textContent || '', tag: tag }; });
+    photos.forEach(function(a, i){
+      a.addEventListener('click', function(e){
+        if (!M.openLightbox || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        M.openLightbox(items, i);
+      });
+    });
+  });
 })();
