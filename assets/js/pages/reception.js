@@ -15,6 +15,15 @@
    });
   });
  });
+ var photoLink=document.querySelector('[data-reception-photo-dialog]');
+ if(photoLink){
+  var photoDialog=document.getElementById(photoLink.getAttribute('aria-controls'));
+  photoLink.addEventListener('click',function(e){
+   if(!photoDialog.showModal||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+   e.preventDefault();
+   photoDialog.showModal();
+  });
+ }
  if(!M||!C||!box||!C.data.activeCatalog||!window.MEGASPOT_RECEPTION_CHOICES)return;
  var D=C.data.activeCatalog,$=function(s){return document.querySelector(s);},esc=M.esc,chosen=[],filter='all',expanded=false;
  var people=$('#reception-people'),format=$('#reception-format'),course=$('#reception-course'),budget=$('#reception-budget'),note=$('#reception-note'),out=$('[data-reception-result]');

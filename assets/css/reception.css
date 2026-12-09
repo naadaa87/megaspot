@@ -123,7 +123,32 @@
 .cf-value-option-photo{display:block;margin:0;scroll-margin-top:110px}
 .cf-value-photo-frame{overflow:hidden;border-radius:var(--radius);background:var(--concrete-2)}
 .cf-value-photo-frame img{display:block;aspect-ratio:2.6/1;object-fit:contain}
-.cf-value-reference-photo img{object-fit:cover;object-position:center 78%;background:#fff}
+.cf-value-reference-photo .cf-value-photo-frame img{object-fit:cover;object-position:center 78%;background:#fff}
+.cf-reference-dialog{
+  width:min(calc(100% - 24px),1120px);
+  max-height:calc(100dvh - 24px);
+  margin:auto;
+  padding:clamp(12px,2vw,24px);
+  border:0;
+  border-radius:var(--radius);
+  background:var(--ink);
+  color:var(--white);
+}
+.cf-reference-dialog::backdrop{background:rgb(20 22 24 / 88%)}
+body:has(.cf-reference-dialog[open]){overflow:hidden}
+.cf-reference-dialog form{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.cf-reference-dialog button{
+  flex:none;
+  width:44px;
+  height:44px;
+  border:1px solid var(--concrete);
+  border-radius:var(--radius);
+  color:inherit;
+  font-size:24px;
+}
+.cf-reference-dialog img{display:block;width:100%;height:auto;max-height:calc(100dvh - 180px);aspect-ratio:auto;object-fit:contain}
+.cf-reference-dialog p{margin-top:12px;text-align:center}
+.cf-reference-dialog a{display:inline;text-decoration:underline;text-underline-offset:2px}
 .cf-value-option-photo figcaption{
   display:flex;
   flex-wrap:wrap;
@@ -131,12 +156,11 @@
   justify-content:space-between;
   align-items:baseline;
   gap:2px 8px;
-  min-height:44px;
+  min-height:24px;
   padding:6px 0 0;
   font-size:12px;
   line-height:1.45;
 }
-.cf-value-option-photo figcaption small{font-size:11px}
 .cf-value-option-photo figcaption a{display:inline;text-decoration:underline;text-underline-offset:2px}
 .cf-value-cookie{
   grid-template-columns:clamp(96px,24vw,178px) minmax(0,1fr);

@@ -88,18 +88,27 @@ def value_package():
       </figure>''',
         "cf-value-20000": '''
       <figure class="cf-gallery cf-value-option-photo cf-value-reference-photo">
-        <a class="cf-value-photo-frame" href="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp" data-field-photo
-          data-title="크로아상 샌드위치 참고 사진"
-          data-caption="사진 Cafeterías Nebraska · CC BY 2.0"
+        <a class="cf-value-photo-frame" href="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
+          data-reception-photo-dialog aria-haspopup="dialog" aria-controls="cf-reference-photo"
           aria-label="크로아상 샌드위치 참고 사진 크게 보기">
           <img src="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
             alt="검은 접시에 담긴 크로아상 샌드위치 세 개"
             width="1063" height="591" loading="lazy" decoding="async">
         </a>
-        <figcaption>
-          <span>샌드위치 참고 사진</span>
-          <small>사진 <a href="https://commons.wikimedia.org/wiki/File:Croissant_sandwiches_(8691108157).jpg">Cafeterías Nebraska</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · 썸네일 일부 자름</small>
-        </figcaption>
+        <dialog class="cf-reference-dialog" id="cf-reference-photo" aria-labelledby="cf-reference-photo-title">
+          <form method="dialog">
+            <strong id="cf-reference-photo-title">크로아상 샌드위치 참고 사진</strong>
+            <button type="submit" autofocus aria-label="닫기">×</button>
+          </form>
+          <img src="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
+            alt="검은 접시에 담긴 크로아상 샌드위치 세 개"
+            width="1063" height="591" loading="lazy" decoding="async">
+          <p>
+            <a href="https://commons.wikimedia.org/wiki/File:Croissant_sandwiches_(8691108157).jpg" target="_blank" rel="noopener">Croissant sandwiches · Cafeterías Nebraska</a>
+            · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a> · 목록에서는 사진 일부가 잘려 표시됩니다
+          </p>
+        </dialog>
+        <figcaption>샌드위치 참고 사진</figcaption>
       </figure>''',
     }
     section = '''<article class="cf-value-package" id="course-value">

@@ -41,7 +41,7 @@
 
 
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Service", "name": "메가스팟 출장 케이터링", "url": "https://megaspot.kr/reception/", "description": "행사에 맞는 다섯 가지 제공 방식과 식사·샌드위치·핑거푸드·디저트·떡·한과·음료 메뉴. 희망 구성과 인원·메뉴를 골라 메가스팟에 상담하세요.", "image": "https://megaspot.kr/assets/img/reception/cafefriends/field-80.jpg", "provider": {"@type": "Organization", "name": "메가스팟", "url": "https://megaspot.kr/"}}</script>
-<link rel="stylesheet" href="/assets/css/reception.css?v=523cc214542a">
+<link rel="stylesheet" href="/assets/css/reception.css?v=4eef2ed3cb8d">
 <link rel="stylesheet" href="/assets/css/drinks.css?v=20261102-bottle">
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=3649f4ce0b64">
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
@@ -200,18 +200,27 @@
     </div>
     <div class="cf-value-option" id="course-cf-value-20000">
       <figure class="cf-gallery cf-value-option-photo cf-value-reference-photo">
-        <a class="cf-value-photo-frame" href="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp" data-field-photo
-          data-title="크로아상 샌드위치 참고 사진"
-          data-caption="사진 Cafeterías Nebraska · CC BY 2.0"
+        <a class="cf-value-photo-frame" href="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
+          data-reception-photo-dialog aria-haspopup="dialog" aria-controls="cf-reference-photo"
           aria-label="크로아상 샌드위치 참고 사진 크게 보기">
           <img src="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
             alt="검은 접시에 담긴 크로아상 샌드위치 세 개"
             width="1063" height="591" loading="lazy" decoding="async">
         </a>
-        <figcaption>
-          <span>샌드위치 참고 사진</span>
-          <small>사진 <a href="https://commons.wikimedia.org/wiki/File:Croissant_sandwiches_(8691108157).jpg">Cafeterías Nebraska</a> · <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a> · 썸네일 일부 자름</small>
-        </figcaption>
+        <dialog class="cf-reference-dialog" id="cf-reference-photo" aria-labelledby="cf-reference-photo-title">
+          <form method="dialog">
+            <strong id="cf-reference-photo-title">크로아상 샌드위치 참고 사진</strong>
+            <button type="submit" autofocus aria-label="닫기">×</button>
+          </form>
+          <img src="/assets/img/reception/cafefriends/croissant-sandwich-reference.webp"
+            alt="검은 접시에 담긴 크로아상 샌드위치 세 개"
+            width="1063" height="591" loading="lazy" decoding="async">
+          <p>
+            <a href="https://commons.wikimedia.org/wiki/File:Croissant_sandwiches_(8691108157).jpg" target="_blank" rel="noopener">Croissant sandwiches · Cafeterías Nebraska</a>
+            · <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a> · 목록에서는 사진 일부가 잘려 표시됩니다
+          </p>
+        </dialog>
+        <figcaption>샌드위치 참고 사진</figcaption>
       </figure>
       <h4>실속 C</h4>
       <p class="cf-package-price" data-cf-price="cf-value-20000">1인 20,000원 · 부가세 별도</p>
@@ -347,7 +356,7 @@
 <script src="/assets/js/reception-calc.js?v=d9f21b77e2ac"></script>
 <script src="/assets/js/reception-choice-ui.js?v=7caccb105990"></script>
 <script src="/assets/js/event-location.js?v=be336ea3926e"></script>
-<script src="/assets/js/pages/reception.js?v=a6462a71a93d"></script>
+<script src="/assets/js/pages/reception.js?v=a0eebd71e0c0"></script>
 <script src="/assets/js/service-journey.js?v=20261102journey3"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
 </body>
