@@ -67,6 +67,11 @@ export const NEWS_GROUPS = {
 // 행사 카드가 없는 소식 — order 는 목록에서 놓일 자리를 정하는 날짜이고 화면에는 나오지 않습니다
 export const NEWS = [
   { kind: '주최 측 안내', label: '12월 파티 & 클래스 일정 안내', where: 'Instagram · 뽕그루브', about: '뽕그루브 건대 연말 파티', order: '2026-12-03', url: `${IG}/p/Dgb-W0DEsEK/` },
+  { kind: '보도', label: '혼자 떠나는 여행객을 위한 서울 교류 모임', where: '매일경제', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-08', order: '2026-12-08', url: 'https://www.mk.co.kr/news/pick/12228901' },
+  { kind: '보도', label: '크리스마스이브에 열리는 하나투어 교류 행사', where: '헤럴드경제', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-08', order: '2026-12-08', url: 'https://biz.heraldcorp.com/article/10961999' },
+  { kind: '보도', label: '국내외 7개 도시에서 이어지는 네트워킹 행사', where: '뉴스핌', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://www.newspim.com/news/view/20261207000327' },
+  { kind: '보도', label: '혼자 온 또래 여행객을 잇는 글로벌 밍글링 타임', where: '디지틀조선일보', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://digitalchosun.dizzo.com/site/data/html_dir/2026/12/07/2026120780032.html' },
+  { kind: '주최 측 안내', label: '글로벌 밍글링 타임 서울편 공식 발표', where: '하나투어 뉴스룸', about: '하나투어 글로벌 밍글링 타임 서울편 · 메가스팟 건대', date: '2026-12-07', order: '2026-12-07', url: 'https://hanatourcompany.com/kr/newsroom/news/view?idx=3264' },
 ];
 
 export const INSTAGRAM_GALLERY = [
@@ -225,6 +230,7 @@ export const EVENTS = [
     facts: [['구성', '대형 스크린 단체 관람 · 식사·다과 · 미니 이벤트·럭키 드로우'], ['참가', '사전 신청(12월 6일 마감) 뒤 선정 · 12월 7일 개별 안내']],
     sources: [
       { kind: '주최 측 안내', label: '뷰잉파티 초대 공지', where: 'Instagram · Cygames Korea', url: `${IG}/p/DgMhMDKh6aT/` },
+      { kind: '주최 측 안내', label: '한국 뷰잉파티 공식 모집 안내', where: '네이버 게임 라운지 · 섀도우버스 월즈 비욘드', url: 'https://game.naver.com/lounge/Shadowverse_Worlds_Beyond/board/detail/8511824' },
       { kind: '보도', label: 'WGP 2026 결승 한국서 응원한다', where: '플레이포럼', date: '2026-11-30', url: 'https://www.playforum.net/news/articleView.html?idxno=635971' },
       { kind: '보도', label: '섀도우버스 한국 뷰잉파티 개최', where: '뉴스탭', date: '2026-12-01', url: 'https://www.newstap.co.kr/news/articleView.html?idxno=338694' },
       { kind: '보도', label: '세계 대회 국내 단체 관람 행사 마련', where: '경향게임스', url: 'https://www.khgames.co.kr/news/articleView.html?idxno=310859' },

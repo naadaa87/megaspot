@@ -102,12 +102,16 @@ const sorted = () => {
 const eventUrl = e => e.story ? `/events/${e.slug}/` : `/events/#e-${e.slug}`;
 
 // ---------- 소식·후기 ----------
-// 행사마다 적은 출처와 NEWS 를 한 목록으로 모읍니다. 후기·보도는 게시일(없으면 행사일), 공지는 행사일이 늦은 것부터 놓습니다.
+// 보도는 확인된 게시일 최신순으로 두고 게시일이 없는 기사는 뒤에 모읍니다.
 const groupOf = kind => Object.keys(NEWS_GROUPS).find(g => NEWS_GROUPS[g].kinds.includes(kind));
 function newsAll() {
   const list = [...EVENTS.flatMap(e => e.sources.map(s => ({ ...s, event: e }))), ...NEWS.map(n => ({ ...n, event: null }))];
-  return list.map((n, i) => { const group = groupOf(n.kind); return { ...n, group, i, order: n.event ? (group === 'notice' ? n.event.date : n.date || n.event.date) : n.order }; })
-    .sort((a, b) => b.order.localeCompare(a.order) || a.i - b.i);
+  return list.map((n, i) => {
+    const group = groupOf(n.kind);
+    const eventOrder = n.event && (group === 'notice' ? n.event.date : n.date || n.event.date);
+    const order = group === 'press' ? n.date || '' : eventOrder || n.order;
+    return { ...n, group, i, order };
+  }).sort((a, b) => b.order.localeCompare(a.order) || a.i - b.i);
 }
 function newsRow(n) {
   const e = n.event, about = e ? `${VENUES[e.venue].label} · ${e.title}` : n.about;
@@ -115,7 +119,7 @@ function newsRow(n) {
 }
 function pickDiverse(list, n) {   // 한 행사·한 종류에 몰리지 않게 고릅니다
   const out = [], pass = key => { const seen = new Set(out.map(key)); for (const x of list) { if (out.length >= n) return; if (out.includes(x) || seen.has(key(x))) continue; seen.add(key(x)); out.push(x); } };
-  const who = x => x.event ? x.event.slug : x.url;
+  const who = x => x.event?.slug || x.about || x.url;
   pass(who); pass(x => who(x) + '|' + x.kind); pass(x => x.url);
   return out.sort((a, b) => list.indexOf(a) - list.indexOf(b));
 }
