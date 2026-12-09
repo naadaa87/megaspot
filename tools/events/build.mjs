@@ -122,7 +122,7 @@ function newsThumbnail(n) {
   if (post) return { src: instagramPhoto(post), poster: Boolean(post.image) };
   const e = n.event;
   if (e?.newsThumbnail) return e.newsThumbnail;
-  if (e?.cover) return { src: pic(e.cover).thumb };
+  if (e?.cover) return { src: pic(e.cover).thumb, poster: e.cover.poster };
   const related = e?.sources.map(s => instagramByUrl.get(s.url)).find(Boolean);
   if (related) return { src: instagramPhoto(related), poster: Boolean(related.image) };
   return { src: '/assets/img/brand/apple-touch-icon.png', mark: true };
@@ -261,13 +261,15 @@ function sourceLinks(e, max) {   // 카드에는 종류·매체가 다른 출처
 function card(e) {
   const p = parts(e.date), v = VENUES[e.venue], t = TYPES[e.type], c = e.cover ? pic(e.cover) : null;
   const title = e.story ? `<a href="/events/${e.slug}/">${esc(e.title)}</a>` : esc(e.title);
+  const coverLink = c ? (e.story ? eventUrl(e) : c.src) : '';
+  const coverLabel = e.story ? '행사 기록 보기' : e.cover?.poster ? '포스터 크게 보기 (새 창)' : '사진 크게 보기 (새 창)';
   const past = isPast(e);
   // 다가오는 행사도 방문한 날 지나면(events.js) 날짜·시간을 숨기고 '몇 월'만 보이게 data-ev-exact / data-ev-month 를 붙입니다
   const facts = past ? pastFacts(e).map(f => [f, '']) : [...(e.timeText ? [[['시간', e.timeText], ' data-ev-exact']] : []), ...e.facts.map(f => [f, EXACT.test(f[1]) ? ' data-ev-exact' : ''])];
   const date = past ? `<div class="ev-date is-month"><b>${p.m}월</b><small>${p.y}</small></div>`
     : `<div class="ev-date"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b><small>${p.y}</small></div>`;
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
-      ${date}${c ? `\n      <a class="ev-cover" href="/events/${e.slug}/" aria-label="${esc(e.title)} 행사 기록 보기"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540" loading="lazy" decoding="async"></a>` : ''}
+      ${date}${c ? `\n      <a class="ev-cover${e.cover.poster ? ' is-poster' : ''}" href="${esc(coverLink)}"${e.story ? '' : ' target="_blank" rel="noopener"'} aria-label="${esc(e.title)} ${coverLabel}"><img src="${esc(c.thumb)}" alt="${esc(e.cover.alt)}" width="${e.cover.width || 720}" height="${e.cover.height || 540}" loading="lazy" decoding="async"></a>` : ''}
       <div class="ev-body">
         <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag d" data-ev-dday></span></div>
         <h3>${title}</h3>
@@ -284,7 +286,7 @@ function renderHub(S) {
   const p = '/events/', url = SITE + p, { up, past } = sorted(), SP = spaces();
   const n = k => EVENTS.filter(e => e.venue === k).length;
   const usedTypes = Object.keys(TYPES).filter(k => EVENTS.some(e => e.type === k));
-  const heroPics = EVENTS.filter(e => e.cover).slice(0, 2);
+  const heroPics = EVENTS.filter(e => e.story && e.cover).slice(0, 2);
   const asof = parts(ASOF);
   const same = SAME_DAY.map(([d, slugs]) => { const evs = slugs.map(s => bySlug[s]), past = evs.every(isPast);
     return `<div class="ev-day">

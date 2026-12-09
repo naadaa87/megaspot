@@ -213,6 +213,7 @@ export const EVENTS = [
     summary: '젊은 사업가들이 매달 모이는 APEX의 11월 모임입니다. 초청 연사의 강연 「당신은 무엇을 팔고 있습니까?」와 회원 교류로 진행됐습니다.',
     facts: [['구성', '초청 강연 · 회원 교류'], ['참가', '회원 모임']],
     venueNote: '주최 측 안내의 장소 표기는 ‘메가스팟 건대’입니다.',
+    cover: { src: '/assets/img/events/instagram/apex-november-talk.webp', alt: 'APEX 초청 강연 「당신은 무엇을 팔고 있습니까?」 포스터', width: 719, height: 900, poster: true },
     sources: [
       { kind: '주최 측 안내', label: '11월 모임 초청 강연 안내', where: 'Instagram · APEX', url: `${IG}/p/DfTQ3euk7Xx/` },
       { kind: '연사 후기', label: '강연을 마친 연사의 후기', where: 'Instagram · 컬처플레이', date: '2026-11-21', url: `${IG}/reel/DgB8RxiPP39/` },
