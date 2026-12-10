@@ -77,25 +77,25 @@ test('KT&G의 136만원 구성에서 6만원을 할인해도 계약 130만원과
   exact(report);assert.equal(headline.booked,1300000);assert.equal(item.date,date);assert.equal(item.contractAmount,1300000);
   assert.equal(item.complete,true);assert.equal(item.serviceCost,130000);assert.equal(item.profit,1170000);
   assert.equal(report.summary.totalCost,130000);assert.equal(report.summary.totalProfit,1170000);assert.equal(report.summary.unknownBookingCount,0);
-  const expected={rental:755147,people:238971,cleaning:191176,banner:114706};
+  const expected={rental:730000,people:250000,cleaning:200000,banner:120000};
   assert.deepEqual(Object.fromEntries(item.composition.components.map(row=>[row.id,row.amount])),expected);
   for(const [kind,sale]of Object.entries(expected))assert.equal(item.lines.find(row=>row.kind===kind).sale,sale,kind);
   const cleaning=item.lines.find(row=>row.kind==='cleaning'),banner=item.lines.find(row=>row.kind==='banner');
-  assert.equal(cleaning.cost,90000);assert.equal(cleaning.profit,101176);
-  assert.equal(banner.cost,40000);assert.equal(banner.profit,74706);
+  assert.equal(cleaning.cost,90000);assert.equal(cleaning.profit,110000);
+  assert.equal(banner.cost,40000);assert.equal(banner.profit,80000);
   assert.equal(report.composition.unclassifiedAmount,0);
-  assert.equal(report.composition.categories.find(row=>row.id==='rental').amount,994118);
-  assert.equal(report.composition.categories.find(row=>row.id==='addons').amount,305882);
+  assert.equal(report.composition.categories.find(row=>row.id==='rental').amount,980000);
+  assert.equal(report.composition.categories.find(row=>row.id==='addons').amount,320000);
   assert.deepEqual(db.prepare('SELECT amount,date FROM bookings WHERE booking_code=?').get(code),before.booking);
   assert.deepEqual(db.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=?').get(ref),before.quote);
 });
 
-test('공간료에 지정한 할인은 예약 구성·원가·수납 분석에서 공간료에만 반영한다',async t=>{
+test('별도 지정이 없는 견적 할인도 예약 구성·원가·수납 분석에서 여러 공간료 행에만 반영한다',async t=>{
   const {db,api}=setup(t),code='RENTAL-DISCOUNT';
   const core=[{label:'공간료 · 낮',amount:70000},{label:'공간료 · 저녁',amount:720000},{label:'인원',amount:250000},
     {label:'청소지원',amount:200000},{label:'현수막',amount:120000}];
   const ref=booking(db,code,{core,amount:1300000,options:{cleaning:true,banner:true}});
-  db.prepare("UPDATE quotes SET data=json_set(data,'$.discount',60000,'$.discountScope','rental') WHERE inquiry_ref=?").run(ref);
+  db.prepare("UPDATE quotes SET data=json_set(data,'$.discount',60000) WHERE inquiry_ref=?").run(ref);
   payment(db,code,1300000);
   const report=await api(path),receipts=await api('revenue?'+query),item=report.items[0];
   exact(report);

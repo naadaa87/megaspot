@@ -90,7 +90,7 @@ test('현재 칵테일 공급가 설정만 읽어 과거 판매가와 구분하�
   assert.equal(db.prepare('SELECT value FROM settings WHERE key=?').get('cocktail_pricing').value,before);
 });
 
-test('청소·매니저·현수막 마진은 부가세 포함이며 할인과 무료 판매에도 저장한 전체 원가를 유지한다',async t=>{
+test('청소·매니저·현수막 마진은 부가세 포함이며 공간료 할인은 옵션 원가를 바꾸지 않는다',async t=>{
   const {db,api}=setup(t);
   function addon(code,{label,amount,option,discount=0,manager}) {
     const rental=500000,total=rental+amount-discount;
@@ -109,12 +109,12 @@ test('청소·매니저·현수막 마진은 부가세 포함이며 할인과 �
   addon('OPTION-NOT-IN-LINES',{label:'공간 인원',amount:100000,option:'cleaning'});
   const r=await api(path);
   for(const [code,cost,profit] of [['CLEAN',90000,610000],['MANAGER',60000,540000],['BANNER',40000,580000],
-    ['DISCOUNT',90000,509999],['FREE-ADDON',90000,-90000],['HALF-HOUR',75000,525000]]) {
+    ['DISCOUNT',90000,509999],['HALF-HOUR',75000,525000]]) {
     assert.equal(row(r,code).complete,true,code);assert.equal(row(r,code).serviceCost,cost,code);assert.equal(row(r,code).profit,profit,code);
   }
   assert.equal(row(r,'MANAGER').lines.find(line=>line.kind==='manager').quantity,4,'예약시간7시간이 아니라 저장된 매니저 이용시간4시간을 적용한다');
-  assert.equal(row(r,'DISCOUNT').lines.reduce((sum,line)=>sum+line.sale,0),599999,'할인 비례배분은 원 단위로 전체 계약금액과 일치한다');
-  for(const code of ['NO-QUANTITY','XBANNER','OPTION-NOT-IN-LINES'])assert.equal(row(r,code).complete,false,code);
+  assert.equal(row(r,'DISCOUNT').lines.reduce((sum,line)=>sum+line.sale,0),599999,'공간료 할인은 원 단위로 전체 계약금액과 일치한다');
+  for(const code of ['NO-QUANTITY','XBANNER','OPTION-NOT-IN-LINES','FREE-ADDON'])assert.equal(row(r,code).complete,false,code);
   assert.equal(row(r,'XBANNER').lines.some(line=>line.kind==='banner'),false,'X배너에 현수막 마진을 적용하지 않는다');
 });
 

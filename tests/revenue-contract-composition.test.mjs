@@ -67,10 +67,10 @@ test('1원 할인 배분에서도 매출 구성과 원가 분석의 뷔페·기�
   assert.equal(amount(composition,'catering'),1);assert.equal(amount(composition,'food_other'),1);
 });
 
-test('기본 구성 할인은 원 단위로 배분하고 추가 항목은 할인 밖의 저장 판매가를 유지한다',()=>{
+test('견적 전체 할인은 공간료에 반영하며 옵션과 추가 항목은 제값을 유지한다',()=>{
   const q=quote(277,[line('공간 대관료',111),line('청소지원',222)],[line('콜라',44)],{discount:100});
   const composition=bookingContractComposition(booking(277),context({quote_data:q}));
-  exact(composition,277);assert.equal(amount(composition,'rental'),78);assert.equal(amount(composition,'cleaning'),155);assert.equal(amount(composition,'food_other'),44);
+  exact(composition,277);assert.equal(amount(composition,'rental'),11);assert.equal(amount(composition,'cleaning'),222);assert.equal(amount(composition,'food_other'),44);
 });
 
 test('공간·옵션 합의금액이나 개별 금액 미정은 대관료로 확정하지 않고 확인 가능한 추가 항목만 분리한다',()=>{

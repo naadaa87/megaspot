@@ -61,7 +61,7 @@ export async function profitSourcesFor(env,codes) {
       json_object(${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql(idata,kind),`'included_${kind}_amount'`,`json_extract(${idata},'$.included_${kind}_amount')`,`'${kind}_in_quote'`,`json_extract(${idata},'$.${kind}_in_quote')`]).join(',')},'options',json_extract(${idata},'$.options'),
         'estimate',json_extract(${idata},'$.estimate'),'total',json_extract(${idata},'$.total'),
         'option_extras',json_extract(${idata},'$.option_extras'),'option_extras_amount',json_extract(${idata},'$.option_extras_amount')) AS inquiry_data,
-      (SELECT json_object('total',q.total,'event_date',q.event_date,'space',COALESCE(json_extract(${qdata},'$.input.space'),b.space_id),'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),'discountScope',json_extract(${qdata},'$.discountScope'),
+      (SELECT json_object('total',q.total,'event_date',q.event_date,'space',COALESCE(json_extract(${qdata},'$.input.space'),b.space_id),'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),
         'lines',${projectedLines(qdata)},'extras',${projectedExtras(qdata)},'options',json_extract(${qdata},'$.input.opts'),'roomAgreement',json_extract(${qdata},'$.input.roomAgreement'))
        FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS
          (SELECT 1 FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.booking_code<>b.booking_code AND other.status<>'cancelled')))
@@ -130,7 +130,7 @@ export function calculateBookingProfit(booking,context,policy) {
   const manager=quoteMatches&&Object.hasOwn(quote.options||{},'manager')?quote.options.manager:inquirySafe?d.options?.manager:null;
   if(quoteMatches) {
     const core=Array.isArray(quote.lines)?quote.lines:[],discount=money(quote.discount)??0;
-    const sales=discountedQuoteCore(core,discount,quote.discountScope);
+    const sales=discountedQuoteCore(core,discount);
     if(!sales||money(quote.subtotal)!=null&&core.reduce((n,row)=>n+(money(row.amount)??0),0)!==Number(quote.subtotal))reasons.push(issue('discount_allocation_unknown','저장된 기본 구성과 할인 금액의 적용 범위를 확인해야 합니다.'));
     for(const [index,row] of core.entries()) {
       const kind=kindOf(row),sale=sales?.[index]??null;

@@ -28,7 +28,7 @@ function conserves(report) {
   for(const item of report.items)assert.equal(item.components.reduce((n,row)=>n+row.amount,0),item.amount);
 }
 
-test('견적 할인·F&B·청소·현수막을 부분 수납·환불에 비례 배분하고 이용월로 합산한다',async t=>{
+test('견적 할인은 공간료에 적용하고 부분 수납·환불은 항목별 비율로 합산한다',async t=>{
   const {db,api}=setup(t);
   const quote={subtotal:1000,discount:100,total:1300,
     lines:[{label:'공간료',amount:600},{label:'뒷정리·청소 지원',amount:200},{label:'인원',amount:200}],
@@ -42,11 +42,11 @@ test('견적 할인·F&B·청소·현수막을 부분 수납·환불에 비례 �
     ['2026-10',0,0,0],['2026-11',650,65,585],['2026-12',0,0,0]
   ]);
   assert.deepEqual(report.components.filter(row=>row.received).map(row=>[row.id,row.received,row.refunded]),[
-    ['rental',270,27],['people',90,9],['catering',50,5],['reception',50,5],['cocktail',50,5],['cleaning',90,9],['banner',50,5]
+    ['rental',250,25],['people',100,10],['catering',50,5],['reception',50,5],['cocktail',50,5],['cleaning',100,10],['banner',50,5]
   ]);
-  assert.equal(find(report.categories,'rental').net,324);
+  assert.equal(find(report.categories,'rental').net,315);
   assert.equal(find(report.categories,'food').net,135);
-  assert.equal(find(report.categories,'addons').net,126);
+  assert.equal(find(report.categories,'addons').net,135);
   assert.ok(report.items.every(item=>item.allocation_basis==='견적 비례 배분'));
   assert.equal(report.monthly[1].branches[first].net,585);
   conserves(report);

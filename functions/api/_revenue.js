@@ -149,16 +149,16 @@ function quoteWeights(quote) {
   const lines=savedRows(quote.lines),extras=savedRows(quote.extras);
   if(!lines.length&&!extras.length)return [];
   const base=lines.reduce((n,row)=>n+row.amount,0),subtotal=positive(quote.subtotal);
-  if(quote.discountScope==='rental') {
-    const net=discountedQuoteCore(quote.lines||[],positive(quote.discount),quote.discountScope);
-    if(!net||subtotal!==base)return [{id:'unclassified',amount:positive(quote.total)}];
+  const discount=positive(quote.discount);
+  if(discount>0) {
+    const net=discountedQuoteCore(Array.isArray(quote.lines)?quote.lines:[],discount);
+    if(!net||quote.subtotal!=null&&subtotal!==base)return [{id:'unclassified',amount:positive(quote.total)}];
     const scoped=net.map((amount,index)=>({id:componentId(quote.lines[index]),amount}));
     const sum=[...scoped,...extras].reduce((n,row)=>n+row.amount,0);
     return sum===positive(quote.total)?[...scoped,...extras].filter(row=>row.amount>0):[{id:'unclassified',amount:positive(quote.total)}];
   }
   if(subtotal>base)lines.push({id:'unclassified',amount:subtotal-base});
-  const discounted=Math.max(0,Math.max(base,subtotal)-positive(quote.discount));
-  const rows=[...(discounted?allocate(discounted,lines):[]),...extras];
+  const rows=[...lines,...extras];
   const sum=rows.reduce((n,row)=>n+row.amount,0),total=positive(quote.total);
   if(total>sum)rows.push({id:'unclassified',amount:total-sum});
   // Negative extras are discounts; apply their effect to the known composition proportionally.
@@ -304,7 +304,7 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
         'included_cocktail_amount',json_extract(i.data,'$.included_cocktail_amount')) AS inquiry_data,
       COALESCE(${bookingAmountSql()},${inquiryAmountSql()}) AS booking_amount,
       (SELECT json_object('lines',json_extract(q.data,'$.lines'),'extras',json_extract(q.data,'$.extras'),
-        'subtotal',json_extract(q.data,'$.subtotal'),'discount',json_extract(q.data,'$.discount'),'discountScope',json_extract(q.data,'$.discountScope'),
+        'subtotal',json_extract(q.data,'$.subtotal'),'discount',json_extract(q.data,'$.discount'),
         'total',COALESCE(json_extract(q.data,'$.total'),q.total))
         FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND
         (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS(SELECT 1 FROM bookings other
