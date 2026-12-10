@@ -90,6 +90,23 @@ test('KT&G의 136만원 구성에서 6만원을 할인해도 계약 130만원과
   assert.deepEqual(db.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=?').get(ref),before.quote);
 });
 
+test('공간료에 지정한 할인은 예약 구성·원가·수납 분석에서 공간료에만 반영한다',async t=>{
+  const {db,api}=setup(t),code='RENTAL-DISCOUNT';
+  const core=[{label:'공간료 · 낮',amount:70000},{label:'공간료 · 저녁',amount:720000},{label:'인원',amount:250000},
+    {label:'청소지원',amount:200000},{label:'현수막',amount:120000}];
+  const ref=booking(db,code,{core,amount:1300000,options:{cleaning:true,banner:true}});
+  db.prepare("UPDATE quotes SET data=json_set(data,'$.discount',60000,'$.discountScope','rental') WHERE inquiry_ref=?").run(ref);
+  payment(db,code,1300000);
+  const report=await api(path),receipts=await api('revenue?'+query),item=report.items[0];
+  exact(report);
+  for(const [id,expected] of Object.entries({rental:730000,people:250000,cleaning:200000,banner:120000})){
+    assert.equal(item.composition.components.filter(row=>row.id===id).reduce((sum,row)=>sum+row.amount,0),expected);
+    assert.equal(item.lines.filter(row=>row.kind===id).reduce((sum,row)=>sum+row.sale,0),expected);
+    assert.equal(receipts.items[0].components.find(row=>row.id===id).amount,expected);
+  }
+  assert.equal(item.serviceCost,130000);assert.equal(item.profit,1170000);
+});
+
 test('월별 구성은 미수납·부분 수납·원가 미확인 매출까지 전체 예약금액과 정확히 맞는다',async t=>{
   const {db,api}=setup(t);populate(db);
   const r=await api(path),headline=(await api('revenue?'+query)).bookingSummary;

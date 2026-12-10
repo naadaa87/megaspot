@@ -5,7 +5,7 @@ import {FOOD_SPACE} from './_food_booking.js';
 import {savedCleaningEstimateQuote} from './_revenue_estimate.js';
 import {readFoodPricing} from './_food_pricing.js';
 import {calculateFoodCostLines,calculateFoodExtraCostLine} from './_revenue_food_costs.js';
-import {contractComponentId,bookingContractComposition,summarizeContractComposition} from './_revenue_composition.js';
+import {contractComponentId,bookingContractComposition,summarizeContractComposition,discountedQuoteCore} from './_revenue_composition.js';
 import {normalizeContractSource} from './_revenue_contract_sources.js';
 import {revenueParkingSummary} from './_revenue_parking.js';
 import {revenueDrinkCostReferences,revenueFoodExtraRules} from './_revenue_drink_references.js';
@@ -61,7 +61,7 @@ export async function profitSourcesFor(env,codes) {
       json_object(${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql(idata,kind),`'included_${kind}_amount'`,`json_extract(${idata},'$.included_${kind}_amount')`,`'${kind}_in_quote'`,`json_extract(${idata},'$.${kind}_in_quote')`]).join(',')},'options',json_extract(${idata},'$.options'),
         'estimate',json_extract(${idata},'$.estimate'),'total',json_extract(${idata},'$.total'),
         'option_extras',json_extract(${idata},'$.option_extras'),'option_extras_amount',json_extract(${idata},'$.option_extras_amount')) AS inquiry_data,
-      (SELECT json_object('total',q.total,'event_date',q.event_date,'space',COALESCE(json_extract(${qdata},'$.input.space'),b.space_id),'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),
+      (SELECT json_object('total',q.total,'event_date',q.event_date,'space',COALESCE(json_extract(${qdata},'$.input.space'),b.space_id),'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),'discountScope',json_extract(${qdata},'$.discountScope'),
         'lines',${projectedLines(qdata)},'extras',${projectedExtras(qdata)},'options',json_extract(${qdata},'$.input.opts'),'roomAgreement',json_extract(${qdata},'$.input.roomAgreement'))
        FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS
          (SELECT 1 FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.booking_code<>b.booking_code AND other.status<>'cancelled')))
@@ -109,15 +109,6 @@ function otherOptionLine(kind,sale,row,options,policy) {
   }
   return unknownLine(String(row.label||names[kind]||names.other),sale,issue('other_service_cost_unknown','이 옵션의 원가 또는 마진 기준을 확인해야 합니다.'),kind);
 }
-function discountedCore(rows,discount) {
-  if(rows.some(row=>money(row.amount)==null))return null;
-  const sum=rows.reduce((n,row)=>n+Number(row.amount),0);if(discount>sum)return null;if(!sum)return rows.map(()=>0);
-  const target=sum-discount,parts=rows.map((row,index)=>{const raw=BigInt(row.amount)*BigInt(target);return {index,value:Number(raw/BigInt(sum)),remainder:raw%BigInt(sum)};});
-  let rest=target-parts.reduce((n,part)=>n+part.value,0);
-  for(const part of [...parts].sort((a,b)=>a.remainder===b.remainder?a.index-b.index:a.remainder>b.remainder?-1:1)){if(!rest--)break;parts[part.index].value++;}
-  return parts.map(part=>part.value);
-}
-
 export function calculateBookingProfit(booking,context,policy) {
   const foodOnly=booking.space_id===FOOD_SPACE;
   const amount=booking.settlement.amount,d=context?.inquiry_data||{},direct=context?.catering_data;
@@ -139,7 +130,7 @@ export function calculateBookingProfit(booking,context,policy) {
   const manager=quoteMatches&&Object.hasOwn(quote.options||{},'manager')?quote.options.manager:inquirySafe?d.options?.manager:null;
   if(quoteMatches) {
     const core=Array.isArray(quote.lines)?quote.lines:[],discount=money(quote.discount)??0;
-    const sales=discountedCore(core,discount);
+    const sales=discountedQuoteCore(core,discount,quote.discountScope);
     if(!sales||money(quote.subtotal)!=null&&core.reduce((n,row)=>n+(money(row.amount)??0),0)!==Number(quote.subtotal))reasons.push(issue('discount_allocation_unknown','저장된 기본 구성과 할인 금액의 적용 범위를 확인해야 합니다.'));
     for(const [index,row] of core.entries()) {
       const kind=kindOf(row),sale=sales?.[index]??null;

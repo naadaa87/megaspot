@@ -47,6 +47,16 @@ function allocate(target,weights) {
   }
   return rows.map(row=>row.value);
 }
+// A stored rental scope allocates discounts only across room charges.
+export function discountedQuoteCore(rows,discount,scope) {
+  if(rows.some(row=>money(row.amount)==null))return null;
+  const prices=rows.map(row=>Number(row.amount));
+  const weights=scope==='rental'?prices.map((price,index)=>contractComponentId(rows[index])==='rental'?price:0):prices;
+  const eligible=weights.reduce((sum,price)=>sum+price,0);
+  if(discount>eligible)return null;
+  const allocated=allocate(eligible-discount,weights);
+  return prices.map((price,index)=>price-weights[index]+allocated[index]);
+}
 function scopedInquiry(booking,context) {
   return context?.inquiry_date===booking.event_date&&context?.inquiry_space===booking.space_id&&context?.event_sibling_count===1;
 }
@@ -120,9 +130,9 @@ export function bookingContractComposition(booking,context,profitItem={}) {
       !(Number(row.amount)===0&&/협의 금액에 포함/.test(String(row.desc||'')))));
     const validCore=core.every(row=>money(row.amount)!=null)&&coreSum-discount===coreNet&&discount<=coreSum&&
       (quote.subtotal==null||money(quote.subtotal)===coreSum)&&!unknownIncludedOption;
-    if(validCore){
-      const values=allocate(coreNet,core.map(row=>Number(row.amount)));
-      if(values)for(const [index,row] of core.entries())parts.push(...componentsFor(row,values[index],context,booking,'저장 견적 구성 · 할인 반영'));
+    const values=validCore?discountedQuoteCore(core,discount,quote.discountScope):null;
+    if(values){
+      for(const [index,row] of core.entries())parts.push(...componentsFor(row,values[index],context,booking,quote.discountScope==='rental'?'저장 견적 구성 · 공간료에만 할인 적용':'저장 견적 구성 · 할인 반영'));
     }else if(coreNet>0){
       parts.push({id:'unclassified',category:'unclassified',label:definitions.unclassified[0],amount:coreNet,basis:'공간·옵션 합의 금액의 세부 구성 확인 필요'});
       issues.push(issue('contract_core_unknown','공간·옵션 금액의 세부 구성 또는 할인을 확인해야 합니다.'));

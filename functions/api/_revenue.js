@@ -1,3 +1,4 @@
+import {discountedQuoteCore} from './_revenue_composition.js';
 import {PRODUCTS} from './_catalog.js';
 import {DEFAULT_SPACE,err,isDate,json,kstToday} from './_lib.js';
 import S from '../../assets/js/settlement.js';
@@ -148,6 +149,13 @@ function quoteWeights(quote) {
   const lines=savedRows(quote.lines),extras=savedRows(quote.extras);
   if(!lines.length&&!extras.length)return [];
   const base=lines.reduce((n,row)=>n+row.amount,0),subtotal=positive(quote.subtotal);
+  if(quote.discountScope==='rental') {
+    const net=discountedQuoteCore(quote.lines||[],positive(quote.discount),quote.discountScope);
+    if(!net||subtotal!==base)return [{id:'unclassified',amount:positive(quote.total)}];
+    const scoped=net.map((amount,index)=>({id:componentId(quote.lines[index]),amount}));
+    const sum=[...scoped,...extras].reduce((n,row)=>n+row.amount,0);
+    return sum===positive(quote.total)?[...scoped,...extras].filter(row=>row.amount>0):[{id:'unclassified',amount:positive(quote.total)}];
+  }
   if(subtotal>base)lines.push({id:'unclassified',amount:subtotal-base});
   const discounted=Math.max(0,Math.max(base,subtotal)-positive(quote.discount));
   const rows=[...(discounted?allocate(discounted,lines):[]),...extras];
@@ -296,7 +304,7 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
         'included_cocktail_amount',json_extract(i.data,'$.included_cocktail_amount')) AS inquiry_data,
       COALESCE(${bookingAmountSql()},${inquiryAmountSql()}) AS booking_amount,
       (SELECT json_object('lines',json_extract(q.data,'$.lines'),'extras',json_extract(q.data,'$.extras'),
-        'subtotal',json_extract(q.data,'$.subtotal'),'discount',json_extract(q.data,'$.discount'),
+        'subtotal',json_extract(q.data,'$.subtotal'),'discount',json_extract(q.data,'$.discount'),'discountScope',json_extract(q.data,'$.discountScope'),
         'total',COALESCE(json_extract(q.data,'$.total'),q.total))
         FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND
         (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS(SELECT 1 FROM bookings other
