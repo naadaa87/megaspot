@@ -25,7 +25,7 @@ function recordedCost(row) {
   if(allocated&&['daily','24h'].includes(row.ticket))
     return {cost:20000,basis:'등록 주차권의 승인 원가 · 당일권/24시간권 20,000원',reasons:[]};
   const hours=money(row.hours),free=money(row.free_hours),paid=money(row.paid_hours);
-  if(allocated&&['1h','2h','3h'].includes(row.ticket)&&hours===Number(row.ticket[0])&&[0,1].includes(free)&&paid===hours-free)
+  if(allocated&&/^[1-6]h$/.test(row.ticket)&&hours===Number(row.ticket[0])&&[0,1].includes(free)&&paid===hours-free)
     return {cost:paid*3000,basis:'저장된 무료·유료 시간 배정 · 유료 1시간당 3,000원',reasons:[]};
   return {cost:null,basis:'주차 원가 확인 필요',reasons:[issue('parking_registration_unknown','실제 등록 원가 또는 무료 1시간 사용 배정을 확인해야 합니다.')]};
 }

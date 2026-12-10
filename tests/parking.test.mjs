@@ -28,8 +28,8 @@ test('입차 알림은 시간 제한 없이 이용일·결제 확인 후에만 �
  t.mock.method(Date,'now',()=>Date.parse('2026-11-03T19:00:00+09:00'));assert.equal((await f.call('orders/'+p.oid+'/arrive','POST',{},p.key)).status,200);
  t.mock.method(Date,'now',()=>Date.parse('2026-11-03T23:50:00+09:00'));assert.equal((await f.call('orders/'+p.oid+'/arrive','POST',{},p.key)).status,200);
 });
-test('1·2·3시간권 각각 무료1+유료0·1·2 배정',async t=>{
- const f=fixture(t);let i=1;for(const ticket of ['1h','2h','3h']){const p=await f.buy({ticket,plate:'123가'+String(4500+i),plate_confirm:'123가'+String(4500+i)});await f.feedback(p);const r=await f.claim(p,{entry_id:'ENTRY-'+i,plate_confirm:'123가'+String(4500+i)});assert.equal(r.status,200,await r.text());const row=f.db.prepare('SELECT * FROM parking_orders WHERE oid=?').get(p.oid);assert.equal(row.free_hours,1);assert.equal(row.paid_hours,i-1);i++;}
+test('1~6시간권은 시간당 4,000원으로 결제하고 무료 1시간을 먼저 배정한다',async t=>{
+ const f=fixture(t);let i=1;for(const ticket of ['1h','2h','3h','4h','5h','6h']){const p=await f.buy({ticket,plate:'123가'+String(4500+i),plate_confirm:'123가'+String(4500+i)});assert.equal(f.sent().get('price'),String(i*4000));await f.feedback(p);const r=await f.claim(p,{entry_id:'ENTRY-'+i,plate_confirm:'123가'+String(4500+i)});assert.equal(r.status,200,await r.text());const row=f.db.prepare('SELECT * FROM parking_orders WHERE oid=?').get(p.oid);assert.equal(row.free_hours,1);assert.equal(row.paid_hours,i-1);i++;}
 });
 test('같은 입차ID 추가 구매는 무료1시간을 재사용하지 않고 동시 처리도 잠근다',async t=>{
  const f=fixture(t),a=await f.buy({ticket:'1h'});await f.feedback(a);

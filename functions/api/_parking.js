@@ -4,6 +4,9 @@ export const TICKETS = {
  '1h': {label:'1시간권', hours:1, price:4000},
  '2h': {label:'2시간권', hours:2, price:8000},
  '3h': {label:'3시간권', hours:3, price:12000},
+ '4h': {label:'4시간권', hours:4, price:16000},
+ '5h': {label:'5시간권', hours:5, price:20000},
+ '6h': {label:'6시간권', hours:6, price:24000},
  daily: {label:'당일권', hours:null, price:30000,subtitle:'이용일 23:59까지'},
  '24h': {label:'24시간권',hours:null,price:40000,subtitle:'입차 시각부터 24시간'}
 };

@@ -11,7 +11,7 @@ function fixture({ticket='2h',usedFree=false,entries=true}={}){
  const client={credentials:{username:'operator'},login:async()=>{},entries:async()=>entries?[entry]:[],detail:async()=>structuredClone(d),register:async(e,code,oid)=>{mutations.push(code);if(failRegister)throw Error('응답 결과 불명');const v=DISCOUNTS[code];d.balance-=v.price+(badBalance?100:0);d.discounts.push({id:'NEW'+mutations.length,code,name:v.name,minutes:v.minutes,price:v.price,charged:v.price,entryId:e.id,memo:oid,account:'operator'});if(stop)q.refund_pending=true;}};
  return {p,entry,d,store,memory,q,calls,mutations,site,client,run:()=>runCycle({site,client,store}),fail:()=>failRegister=true,badBalance:()=>badBalance=true,refundAfterFree:()=>stop=true};
 }
-for(const [ticket,codes,cost] of [['1h',['1'],0],['2h',['1','6'],3000],['3h',['1','7'],6000],['daily',['1','10'],20000]])test(ticket+'는 무료1시간을 먼저 쓰고 필요한 유료분만 정확히 등록한다',async()=>{const f=fixture({ticket});const r=await f.run();assert.deepEqual(f.mutations,codes);assert.equal(r.processed,1);assert.equal(f.q.status,'applied');assert.equal(f.calls.find(c=>c.action==='complete').input.data.cost,cost);assert.equal(f.memory.operations[f.p.oid].phase,'completed');});
+for(const [ticket,codes,cost] of [['1h',['1'],0],['2h',['1','6'],3000],['3h',['1','7'],6000],['4h',['1','8'],9000],['5h',['1','8','6'],12000],['6h',['1','8','7'],15000],['daily',['1','10'],20000]])test(ticket+'는 무료1시간을 먼저 쓰고 필요한 유료분만 정확히 등록한다',async()=>{const f=fixture({ticket});const r=await f.run();assert.deepEqual(f.mutations,codes);assert.equal(r.processed,1);assert.equal(f.q.status,'applied');assert.equal(f.calls.find(c=>c.action==='complete').input.data.cost,cost);assert.equal(f.memory.operations[f.p.oid].phase,'completed');});
 test('기존 무료 사용이 명확하면 중복 무료 없이 추가 구매 시간만 등록한다',async()=>{const f=fixture({ticket:'2h',usedFree:true});await f.run();assert.deepEqual(f.mutations,['7']);assert.equal(f.calls.find(c=>c.action==='claim').input.data.free_used,true);});
 test('입차 전은 대기하고 입차 건이 중복되거나 차량·날짜가 다르면 등록하지 않는다',async()=>{const empty=fixture({entries:false});assert.equal((await empty.run()).waiting,1);assert.deepEqual(empty.mutations,[]);for(const change of [f=>f.client.entries=async()=>[f.entry,f.entry],f=>f.d.entry.plate='123나1111',f=>f.d.entry.entryAt='2026-11-03T13:00:00']){const f=fixture();change(f);assert.equal((await f.run()).issues.length,1);assert.deepEqual(f.mutations,[]);}});
 test('가격·원가 한도·잔액·무료 이력 불명·이미 같은 주문의 이력이 있으면 선등록하지 않는다',async()=>{for(const change of [f=>f.d.types.find(t=>t.id==='6').price=4000,f=>f.d.balance=0,f=>f.d.discounts.push({id:'X',code:'other',price:0}),f=>f.d.discounts.push({id:'X',code:'6',price:3000,memo:f.p.oid})]){const f=fixture();change(f);assert.equal((await f.run()).issues.length,1);assert.deepEqual(f.mutations,[]);}});
@@ -37,4 +37,23 @@ test('initial wake and subsequent scheduled entry keep first-check time while co
  await runCycle({site:f.site,client:f.client,store:f.store,now,trigger:'wake'});assert.equal(f.memory['registration-timing'][f.p.oid].first_trigger,'wake');assert.equal(f.memory['registration-timing'][f.p.oid].first_checked_at,'2026-11-04T04:00:01.000Z');assert.deepEqual(f.mutations,[]);
  clock+=60000;f.client.entries=async()=>[f.entry];await runCycle({site:f.site,client:f.client,store:f.store,now,trigger:'scheduled'});
  const proof=f.memory.operations[f.p.oid].verification;assert.equal(proof.first_trigger,'wake');assert.equal(proof.first_checked_at,'2026-11-04T04:00:01.000Z');assert.equal(proof.completed_at,'2026-11-04T04:01:01.000Z');assert.equal(proof.entry_at,f.entry.entryAt);assert.equal(proof.free_first_verified,true);assert.deepEqual(f.mutations,['1','6']);
+});
+
+test('6시간권의 기존 무료 사용 건은 유료 3+2+1시간을 한 번씩 등록한다',async()=>{
+ const f=fixture({ticket:'6h',usedFree:true});
+ assert.equal((await f.run()).processed,1);
+ assert.deepEqual(f.mutations,['8','7','6']);
+ assert.equal(f.calls.find(c=>c.action==='complete').input.data.cost,18000);
+});
+test('복합 시간권의 두 번째 유료 할인 결과가 불명확하면 완료 처리하거나 재등록하지 않는다',async()=>{
+ const f=fixture({ticket:'6h'}),register=f.client.register;
+ f.client.register=async(e,code,oid)=>{
+  await register(e,code,oid);
+  if(code==='7')throw Error('응답 결과 불명');
+ };
+ await f.run();
+ await f.run();
+ assert.deepEqual(f.mutations,['1','8','7']);
+ assert.equal(f.q.status,'issue');
+ assert.ok(!f.calls.some(c=>c.action==='complete'));
 });

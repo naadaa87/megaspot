@@ -190,4 +190,4 @@
 #pk-daily-notice{white-space:pre-line}
 .pk-validity{font-size:13px;line-height:1.7;color:var(--graphite);margin:0}
 .pk-validity b{margin-right:6px}
-@media(min-width:600px){.page-parking-purchase .pk-ticket-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.page-parking-purchase .pk-ticket[data-ticket="24h"]{grid-column:auto}}
+@media(min-width:600px){.page-parking-purchase .pk-ticket-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.page-parking-purchase .pk-ticket[data-ticket="24h"]{grid-column:auto}}

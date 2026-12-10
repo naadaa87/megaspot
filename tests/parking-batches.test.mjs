@@ -42,3 +42,31 @@ test('다음 여러 차량 주문 검증은 서명된 읽기 전용 조회로 �
  f.db.prepare("INSERT INTO payapp_refunds VALUES('confirmed-partial',?,1000,datetime('now'))").run(p.oid);assert.equal((await signed(f,'audit-batch',{since})).body.batch,null);const pinned=await signed(f,'audit-batch',{since,oid:p.oid});assert.equal(pinned.body.batch.oid,p.oid);assert.equal(pinned.body.batch.refunded_amount,1000);assert.equal((await signed(f,'audit-batch',{since,oid:"bad'input"})).status,400);
  const body=JSON.stringify({time:Date.now(),action:'audit-batch',since});const {onRequest}=await import('../functions/api/parking/[[path]].js');assert.equal((await onRequest({env:f.env,params:{path:['automation','server']},request:new Request('https://megaspot.test/api/parking/automation/server',{method:'POST',body})})).status,403);
 });
+
+test('4~6시간권을 한 결제로 구매하면 차량별 금액과 유료 시간으로 정확히 처리한다',async t=>{
+ const f=fixture(t);
+ const vehicles=['4h','5h','6h'].map((ticket,i)=>{
+  const plate='123가'+(4580+i);
+  return {plate,plate_confirm:plate,ticket};
+ });
+ const config=await(await f.call('config')).json();
+ assert.deepEqual(vehicles.map(v=>config.tickets[v.ticket].price),[16000,20000,24000]);
+ const p=await buy(f,{vehicles});
+ assert.equal(p.total,60000);
+ assert.equal(f.sent().get('price'),'60000');
+ await f.feedback(p);
+ const feed=(await signed(f,'orders')).body.items;
+ assert.equal(feed.length,3);
+ for(const item of feed){
+  const data={entry_id:'LONG-'+item.ticket,entry_at:'2026-11-03T13:00',plate_confirm:item.plate,confirm_entry:true,confirm_no_free:true};
+  assert.equal((await signed(f,'claim',{oid:item.oid,data})).status,200);
+  const claimed=(await signed(f,'order',{oid:item.oid})).body.order;
+  assert.equal(claimed.free_hours,1);
+  assert.equal(claimed.paid_hours,item.hours-1);
+  const complete={confirm_free_applied:true,confirm_paid_applied:true,cost:claimed.paid_hours*3000};
+  assert.equal((await signed(f,'complete',{oid:item.oid,data:complete})).status,200);
+ }
+ const receipt=await(await f.call('batches/'+p.oid,'GET',undefined,p.key)).json();
+ assert.deepEqual(receipt.items.map(item=>item.ticket_label).sort(),['4시간권','5시간권','6시간권']);
+ assert.ok(receipt.items.every(item=>item.status==='applied'));
+});
