@@ -36,6 +36,7 @@ function identify(row,extra=false) {
   return extra?'other':'unclassified';
 }
 export const contractComponentId=row=>identify(row,true);
+export const isBuffetAddonKey=key=>key==='beer'||key==='bbq'||String(key||'').startsWith('bbqExtra.');
 function allocate(target,weights) {
   const sum=weights.reduce((n,value)=>n+value,0);
   if(!sum)return target===0?weights.map(()=>0):null;
@@ -71,7 +72,9 @@ function componentsFor(row,amount,context,booking,basis,extra=false) {
   const parts=groups.map(line=>{
     if(line.key==='buffet-base')return {...base,amount:0};
     if(line.key==='ice')return {...base,label:'출장뷔페 · 식용 얼음(마진 0)',amount:0};
-    if(['soju','beer','bbq'].includes(line.key)||String(line.key||'').startsWith('bbqExtra.'))
+    if(isBuffetAddonKey(line.key))
+      return {...base,label:String(line.label||label),amount:0,basis:basis+' · 저장 식음료 구성 비례 배분'};
+    if(line.key==='soju')
       return {id:'food_other',category:'food',label:String(line.label||definitions.food_other[0]),amount:0,basis:basis+' · 저장 식음료 구성 비례 배분'};
     return null;
   });

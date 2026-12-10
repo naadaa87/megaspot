@@ -38,7 +38,7 @@ test('저장된 세부 행이 없는 기존 뷔페·케이터링·칵테일 마�
 
 test('저장된 뷔페와 기타 식음료를 나누고 얼음 원가 미정이어도 뷔페·소주·맥주 원가는 계산한다',()=>{
   const snapshot=itemized(),rows=calculateFoodCostLines('catering',snapshot.total,snapshot,policy);
-  assert.deepEqual(rows.map(row=>row.kind),['catering','food_other','food_other','food_other']);
+  assert.deepEqual(rows.map(row=>row.kind),['catering','food_other','catering','food_other']);
   assert.deepEqual(rows.map(row=>row.sale),[2310000,26400,132000,34375]);
   assert.deepEqual(rows.map(row=>row.cost),[1650000,13200,132000,null]);
   assert.equal(rows.reduce((sum,row)=>sum+row.sale,0),snapshot.total);
@@ -99,6 +99,7 @@ test('바베큐 공급가는 가격표의 원가를 사용하고 추가품 미�
     {key:'bbq',label:'바베큐 40kg',amount:840000},{key:'bbqExtra.sausage',label:'소세지',qty:'2봉',unitPrice:20000,amount:40000}];
   const supply=2980000,snapshot={...buffet,bbq:'kg40',bbq_extras:{sausage:2},lines,supply,vat:298000,total:3278000};
   const rows=calculateFoodCostLines('catering',snapshot.total,snapshot,policy);
+  assert.deepEqual(rows.map(row=>row.kind),['catering','catering','catering']);
   assert.equal(rows[0].cost,1650000);assert.equal(rows[1].cost,704000);assert.equal(rows[2].cost,null);
   assert.equal(rows[2].quantity,2);assert.equal(rows.reduce((sum,row)=>sum+row.sale,0),snapshot.total);
 });

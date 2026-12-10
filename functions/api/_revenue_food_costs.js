@@ -1,5 +1,7 @@
 // Contract sales come from saved snapshots. Current supplier prices may estimate
 // costs, but are never used to rebuild a historical selling price.
+import {isBuffetAddonKey} from './_revenue_composition.js';
+
 const labels={catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일'};
 const valueCourses=new Set(['cf-value-10000','cf-value-15000','cf-value-20000']);
 const money=value=>!['number','string'].includes(typeof value)||(typeof value==='string'&&!value.trim())||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);
@@ -141,7 +143,8 @@ function itemizedCatering(sale,snapshot,policy,tax) {
   const costs=[];
   const output=parts.map((part,index)=>{
     const buffetIce=part.key==='ice'&&icePassThrough(snapshot,policy);
-    const out=line(part.base||buffetIce?'catering':'food_other',part.base?labels.catering:buffetIce?'출장뷔페 식용 얼음 · '+String(part.label||'얼음'):String(part.label||'기타 식음료'),sales[index]);
+    const kind=part.base||buffetIce||isBuffetAddonKey(part.key)?'catering':'food_other';
+    const out=line(kind,part.base?labels.catering:buffetIce?'출장뷔페 식용 얼음 · '+String(part.label||'얼음'):String(part.label||'기타 식음료'),sales[index]);
     out.basis='저장된 식음료 세부 금액 비례 배분 · 부가세 포함';
     if(sale==null)out.reasons.push(issue('service_sale_unknown','계약에 포함된 서비스 판매금액을 확인해야 합니다.'));
     if(part.base) {

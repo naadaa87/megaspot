@@ -27,13 +27,16 @@ test('계약금액 7,500만 원은 원가 미확인 여부와 무관하게 대�
   assert.deepEqual(Object.fromEntries(summary.categories.map(row=>[row.id,row.amount])),{rental:30000000,food:36000000,parking:1000000,addons:8000000,unclassified:0});
 });
 
-test('저장된 뷔페 공급가에서 소주는 기타 식음료로 분리하고 마진 없는 얼음은 뷔페 내역에 포함한다',()=>{
-  const catering={supply:1150000,vat:115000,total:1265000,lines:[
+test('소주는 기타 식음료로 분리하고 생맥주·바비큐·얼음은 출장뷔페 품목에 포함한다',()=>{
+  const catering={supply:2470000,vat:247000,total:2717000,lines:[
     {key:'course',label:'뷔페 코스',amount:1000000},{key:'delivery',label:'출장·세팅비',amount:100000},
+    {key:'beer',label:'생맥주',amount:120000},{key:'bbq',label:'바비큐',amount:1200000},
     {key:'soju',label:'소주',amount:20000},{key:'ice',label:'식용 얼음·바스켓',amount:30000}]};
-  const q=quote(1265000,[],[line('출장뷔페',1265000,{kind:'catering',catering})]);
-  const composition=bookingContractComposition(booking(1265000),context({quote_data:q}),{complete:false});
-  exact(composition,1265000);assert.equal(amount(composition,'catering'),1243000);assert.equal(amount(composition,'food_other'),22000);
+  const q=quote(2717000,[],[line('출장뷔페',2717000,{kind:'catering',catering})]);
+  const composition=bookingContractComposition(booking(2717000),context({quote_data:q}),{complete:false});
+  exact(composition,2717000);assert.equal(amount(composition,'catering'),2695000);assert.equal(amount(composition,'food_other'),22000);
+  assert.equal(composition.components.find(row=>row.label==='생맥주').amount,132000);
+  assert.equal(composition.components.find(row=>row.label==='바비큐').amount,1320000);
   assert.equal(composition.components.find(row=>row.label==='출장뷔페 · 식용 얼음(마진 0)').amount,33000);
   const summary=summarizeContractComposition([{composition}]),other=summary.components.find(row=>row.id==='food_other');
   assert.deepEqual(other.details.map(row=>[row.label,row.amount]),[['소주',22000]]);
