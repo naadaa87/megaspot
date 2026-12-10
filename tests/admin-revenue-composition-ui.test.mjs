@@ -10,8 +10,8 @@ function report(overrides={}) {
   return {scope,policy:{vatLabel:'부가세 포함 기준',rules:[{kind:'banner',label:'현수막',description:'저장된 판매금액에서 80,000원 마진 (부가세 포함)'},{kind:'parking',label:'주차',description:'원가 확인 필요',confirmed:false}],
     costQuestions:['소주 병당 원가 확인 필요'],cocktailTable:[{cups:100,sale_price:1200000,vendor_supply:800000,bartender_fee:200000}]},
     composition:{total:1000000,classifiedAmount:900000,unclassifiedAmount:100000,bookingCount:2,unpricedBookingCount:0,
-      categories:[{id:'rental',amount:300000,bookingCount:2},{id:'food',amount:500000,bookingCount:1},{id:'parking',amount:0,bookingCount:0},{id:'addons',amount:100000,bookingCount:1},{id:'unclassified',amount:100000,bookingCount:1}],
-      components:[{id:'rental',category:'rental',label:'공간대관',amount:300000,bookingCount:2},{id:'catering',category:'food',label:'출장뷔페',amount:400000,bookingCount:1},{id:'food_other',category:'food',label:'기타 식음료',amount:100000,bookingCount:1,details:[{label:'소주',amount:60000},{label:'<음료 & 다과>',amount:40000}]},{id:'cleaning',category:'addons',label:'청소지원',amount:100000,bookingCount:1},{id:'unclassified',category:'unclassified',label:'구성 확인 필요',amount:100000,bookingCount:1}]},
+      categories:[{id:'rental',amount:300000,bookingCount:2},{id:'food',amount:500000,bookingCount:1},{id:'parking',amount:0,bookingCount:0},{id:'addons',amount:0,bookingCount:0},{id:'cleaning',amount:100000,bookingCount:1},{id:'unclassified',amount:100000,bookingCount:1}],
+      components:[{id:'rental',category:'rental',label:'공간대관',amount:300000,bookingCount:2},{id:'catering',category:'food',label:'출장뷔페',amount:400000,bookingCount:1},{id:'food_other',category:'food',label:'기타 식음료',amount:100000,bookingCount:1,details:[{label:'소주',amount:60000},{label:'<음료 & 다과>',amount:40000}]},{id:'cleaning',category:'cleaning',label:'청소지원',amount:100000,bookingCount:1},{id:'unclassified',category:'unclassified',label:'구성 확인 필요',amount:100000,bookingCount:1}]},
     items:[{booking_code:'BK-ONE',customer_name:'<고객 & 단체>',date:'2026-12-20',space_id:'megaspot-gundae',contractAmount:600000,serviceCost:null,profit:null,
       composition:{components:[{id:'rental',category:'rental',label:'공간대관',amount:100000,basis:'저장 계약'},{id:'catering',category:'food',label:'출장뷔페',amount:400000,basis:'저장 견적'},{id:'food_other',category:'food',label:'소주',amount:100000,basis:'<저장 구성>'}],issues:[]}}],detailCount:1,page:1,pageSize:50,...overrides};
 }
@@ -43,6 +43,8 @@ test('예약금액 구성은 원가 미정 매출도 포함하고 전체 합계�
   assert.match(f.panel.innerHTML,/소주/);assert.match(f.panel.innerHTML,/&lt;음료 &amp; 다과&gt;/);
   assert.match(f.panel.innerHTML,/구성을 확인하지 못한 100,000원도 합계에 포함/);
   assert.match(f.panel.innerHTML,/별도 판매 주차권 등 예약 외 수납은 아래 수납 분석/);
+  assert.match(f.panel.innerHTML,/data-rcomp-category="cleaning"[^>]*><span>청소지원<\/span><strong>100,000원/);
+  assert.match(f.panel.innerHTML,/data-rcomp-category="addons"[^>]*><span>기타 옵션<\/span><strong>0원/);
   for(const id of ['cocktail','table_setup','banner','manager'])assert.match(f.panel.innerHTML,new RegExp('data-rcomp-component="'+id+'"'));
 });
 

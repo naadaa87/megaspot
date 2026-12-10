@@ -85,7 +85,9 @@ test('KT&G의 136만원 구성에서 6만원을 할인해도 계약 130만원과
   assert.equal(banner.cost,40000);assert.equal(banner.profit,80000);
   assert.equal(report.composition.unclassifiedAmount,0);
   assert.equal(report.composition.categories.find(row=>row.id==='rental').amount,980000);
-  assert.equal(report.composition.categories.find(row=>row.id==='addons').amount,320000);
+  assert.equal(report.composition.categories.find(row=>row.id==='cleaning').amount,200000);
+  assert.equal(report.composition.categories.find(row=>row.id==='banner').amount,120000);
+  assert.equal(report.composition.categories.find(row=>row.id==='addons').amount,0);
   assert.deepEqual(db.prepare('SELECT amount,date FROM bookings WHERE booking_code=?').get(code),before.booking);
   assert.deepEqual(db.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=?').get(ref),before.quote);
 });
@@ -126,8 +128,15 @@ test('월별 구성은 미수납·부분 수납·원가 미확인 매출까지 �
 
 test('구성 상세 조건은 예약 목록만 좁히고 월별 합계·수납 필터와 독립적이다',async t=>{
   const {db,api}=setup(t);populate(db);
+  booking(db,'NAMED-OPTIONS',{extras:[
+    {label:'청소지원',amount:200000},{label:'현수막',amount:120000},
+    {label:'테이블 세팅',amount:40000},{label:'현장 매니저',amount:100000}
+  ]});
   const baseline=await api(path);
-  for(const [filter,codes]of [['detail_category=food',['PART-FOOD']],['detail_component=catering',['PART-FOOD']],['detail_component=other',['UNKNOWN-COST']],['detail_category=parking',[]]]) {
+  const filters=[['detail_category=food',['PART-FOOD']],['detail_component=catering',['PART-FOOD']],['detail_component=other',['UNKNOWN-COST']],
+    ['detail_category=addons',['UNKNOWN-COST']],['detail_category=parking',[]],
+    ...['cleaning','banner','table_setup','manager'].map(id=>['detail_category='+id,['NAMED-OPTIONS']])];
+  for(const [filter,codes]of filters) {
     const r=await api(path+'&'+filter);exact(r);
     assert.deepEqual(r.items.map(row=>row.booking_code),codes,filter);
     assert.equal(r.detailCount,codes.length);assert.deepEqual(r.summary,baseline.summary);assert.deepEqual(r.composition,baseline.composition);

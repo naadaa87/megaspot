@@ -1,11 +1,11 @@
 // Contract composition shares the booking cohort with the headline. Receipt
 // allocations and whether a service cost is known never change these sales.
-const categories={rental:'대관비',food:'식음료',parking:'주차',addons:'기타 옵션',unclassified:'구성 확인 필요'};
+const categories={rental:'대관비',food:'식음료',parking:'주차',cleaning:'청소지원',banner:'현수막',table_setup:'테이블 세팅',manager:'현장 스태프·매니저',addons:'기타 옵션',unclassified:'구성 확인 필요'};
 const definitions={
   rental:['공간 대관비','rental'],people:['인원 추가·가산','rental'],
   catering:['출장뷔페','food'],reception:['케이터링','food'],cocktail:['칵테일','food'],food_other:['기타 식음료','food'],
-  parking:['주차','parking'],cleaning:['청소지원','addons'],manager:['현장 스태프·매니저','addons'],
-  table_setup:['테이블 세팅','addons'],banner:['현수막','addons'],xbanner:['X배너','addons'],
+  parking:['주차','parking'],cleaning:['청소지원','cleaning'],manager:['현장 스태프·매니저','manager'],
+  table_setup:['테이블 세팅','table_setup'],banner:['현수막','banner'],xbanner:['X배너','addons'],
   disposable:['일회용 세트','addons'],other:['기타 옵션','addons'],unclassified:['구성 확인 필요','unclassified']
 };
 const money=value=>!['number','string'].includes(typeof value)||(typeof value==='string'&&!value.trim())||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);

@@ -14,7 +14,7 @@
 #view-revenue .rcomp-match { color:#16705a; font-size:12px; margin:12px 0 16px; }
 #view-revenue .rcomp-match.is-warning,#view-revenue .rcomp-warning { color:#875b20; }
 #view-revenue .rcomp-warning { margin:14px 0 0; padding:12px 14px; border:1px solid #ead9b9; border-radius:var(--radius,8px); background:#fffaf0; font-size:12px; line-height:1.8; }
-#view-revenue .rcomp-categories { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+#view-revenue .rcomp-categories { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
 #view-revenue .rcomp-category { display:grid; gap:10px; min-width:0; width:100%; padding:16px; border:1px solid #dfe3eb; border-radius:var(--radius,8px); background:#fff; text-align:left; color:var(--ink,#1c2430); font:inherit; cursor:pointer; }
 #view-revenue .rcomp-category:hover { border-color:#98b0ed; background:#f8faff; }
 #view-revenue .rcomp-category > span { font-size:13px; color:#475467; font-weight:650; }

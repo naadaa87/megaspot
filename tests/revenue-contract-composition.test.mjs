@@ -24,7 +24,7 @@ test('계약금액 7,500만 원은 원가 미확인 여부와 무관하게 대�
   const summary=summarizeContractComposition([{composition}]);
   assert.equal(summary.total,75000000);assert.equal(summary.categories.reduce((n,row)=>n+row.amount,0),75000000);
   assert.equal(summary.components.reduce((n,row)=>n+row.amount,0),75000000);
-  assert.deepEqual(Object.fromEntries(summary.categories.map(row=>[row.id,row.amount])),{rental:30000000,food:36000000,parking:1000000,addons:8000000,unclassified:0});
+  assert.deepEqual(Object.fromEntries(summary.categories.map(row=>[row.id,row.amount])),{rental:30000000,food:36000000,parking:1000000,cleaning:0,banner:1000000,table_setup:2000000,manager:3000000,addons:2000000,unclassified:0});
 });
 
 test('소주는 기타 식음료로 분리하고 생맥주·바비큐·얼음은 출장뷔페 품목에 포함한다',()=>{
