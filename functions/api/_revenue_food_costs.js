@@ -101,11 +101,19 @@ function extraCost(row,snapshot,policy,referenceVatBasis='excluded',referenceGro
     if(!included&&money(rule.unitCost)==null&&referenceVatBasis==='included'&&gross(referenceEx)!==row.amount)return {quantity,reason:issue('food_extra_tax_unknown','저장된 추가 식음료 판매가의 부가세 기준을 확인해야 합니다.')};
     const reference=included?(money(referenceGrossAmount)??(referenceVatBasis==='included'?row.amount:gross(row.amount))):referenceEx;
     let cost=null;
-    if(money(rule.unitCost)!=null)cost=Number(rule.unitCost)*quantity;
+    if(rule.packPrice!=null||rule.packQuantity!=null) {
+      const price=money(rule.packPrice),count=money(rule.packQuantity);
+      if(price==null||!count)return {quantity,reason:issue('food_extra_pack_unknown','음료 묶음 가격과 포함 수량을 확인해야 합니다.')};
+      // Round once after multiplying by the reservation quantity, not once per
+      // can. This retains the published pack ratio for arbitrary quantities.
+      const numerator=BigInt(price)*BigInt(quantity),denominator=BigInt(count);
+      cost=Number((numerator*2n+denominator)/(denominator*2n));
+    }
+    else if(money(rule.unitCost)!=null)cost=Number(rule.unitCost)*quantity;
     else if(money(rule.unitMargin)!=null)cost=reference-Number(rule.unitMargin)*quantity;
     else if(Number.isFinite(rule.marginRate)&&rule.marginRate>=0&&rule.marginRate<=1)cost=reference-Math.round(reference*rule.marginRate);
     if(!Number.isSafeInteger(cost)||cost<0)return {quantity,reason:issue('model_cost_invalid','저장 판매금액과 추가 식음료 원가·마진 기준을 확인해야 합니다.')};
-    return included?{quantity,costGross:cost,basis:'확인된 추가 식음료 원가·마진 기준 · 부가세 포함'}:{quantity,costEx:cost,basis:'확인된 추가 식음료 원가·마진 기준 · 부가세 별도 원가에 부가세 반영'};
+    return included?{quantity,costGross:cost,basis:rule.basis||'확인된 추가 식음료 원가·마진 기준 · 부가세 포함'}:{quantity,costEx:cost,basis:rule.basis||'확인된 추가 식음료 원가·마진 기준 · 부가세 별도 원가에 부가세 반영'};
   }
   const configured=policy?.foodPricing?.catering?.rows?.find(item=>item.id===id),vendor=money(configured?.vendor_supply);
   if(vendor==null)return {quantity,reason:issue('food_extra_cost_unknown','이 추가 식음료의 원가 또는 마진 기준을 확인해야 합니다.')};

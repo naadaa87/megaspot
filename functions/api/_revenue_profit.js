@@ -8,6 +8,7 @@ import {calculateFoodCostLines,calculateFoodExtraCostLine} from './_revenue_food
 import {contractComponentId,bookingContractComposition,summarizeContractComposition} from './_revenue_composition.js';
 import {normalizeContractSource} from './_revenue_contract_sources.js';
 import {revenueParkingSummary} from './_revenue_parking.js';
+import {revenueDrinkCostReferences,revenueFoodExtraRules} from './_revenue_drink_references.js';
 
 const names={rental:'공간 대관',people:'인원 추가·가산',catering:'출장뷔페',reception:'케이터링',cocktail:'칵테일',food_other:'기타 식음료',parking:'주차',cleaning:'청소지원',manager:'현장 스태프·매니저',table_setup:'테이블 세팅',banner:'현수막',xbanner:'X배너',disposable:'일회용 세트',other:'기타 옵션',unclassified:'구성 확인 필요'};
 const foodKinds=['catering','reception','cocktail'];
@@ -18,7 +19,7 @@ const issue=(code,message)=>({code,message});
 const selected=value=>value===true||value===1||(value&&typeof value==='object'&&value.on!==false&&value.on!==0);
 
 export function profitPolicy(config) {
-  return {version:'20261210-margin-v2',label:'확인된 원가·마진 기준',vatBasis:'included',vatLabel:'부가세 포함 기준',
+  return {version:'20261210-margin-v3',label:'확인된 원가·마진 기준',vatBasis:'included',vatLabel:'부가세 포함 기준',
     bartenderTreatment:'retained',bartenderLabel:'바텐더 출장·제조비도 이익에 포함',
     scopeNote:'확정·이용 완료 예약금액에서 서비스 예상원가를 차감합니다. 임대료·고정 인건비·결제수수료 등은 포함하지 않으며 실제 과거 매입원가가 아닙니다.',
     rules:[{kind:'rental',label:names.rental,description:'대관·인원 원가 0원'},
@@ -28,9 +29,11 @@ export function profitPolicy(config) {
       {kind:'manager',label:names.manager,description:'저장된 인원 × 시간당 10,000원 마진 (부가세 포함)'},
       {kind:'banner',label:names.banner,description:'저장된 현수막 1건당 80,000원 마진 (부가세 포함)'},
       {kind:'table_setup',label:names.table_setup,description:'마진 100% · 예상 원가 0원'},
+      {kind:'tablecloth',label:'테이블보',description:'마진 100% · 예상 원가 0원'},
       {kind:'ice',label:'식용 얼음',description:'출장뷔페 매출에 포함 · 판매금액과 원가 동일 · 마진 0원'},
       {kind:'parking',label:'별도 주차권',description:'실제 등록 원가 우선 · 시간권은 무료 등록을 뺀 유료 시간당 3,000원 · 당일권·24시간권 등록 원가 20,000원'},
       {kind:'cocktail',label:names.cocktail,description:'현재 패키지 공급가를 예상원가로 적용하며 바텐더 출장·제조비 원가 0원'}],
+    foodCostReferences:revenueDrinkCostReferences(),
     cocktailRevision:config?.revision||0,cocktailTable:cocktailPricing(config).map(({cups,sale_price,vendor_supply,bartender_fee,margin})=>({cups,sale_price,vendor_supply,bartender_fee,margin}))};
 }
 
@@ -97,6 +100,7 @@ function extraFoodRow(row) {
 }
 function otherOptionLine(kind,sale,row,options,policy) {
   if(kind==='table_setup')return {kind,label:names.table_setup,sale,cost:0,profit:sale,basis:'테이블 세팅 마진 100% · 부가세 포함',quantity:money(options?.table_setup?.count),reasons:sale==null?[issue('addon_sale_unknown','테이블 세팅의 저장 판매금액을 확인해야 합니다.')]:[]};
+  if(kind==='other'&&/테이블보/.test(String(row.label||'')))return {kind,label:String(row.label),sale,cost:0,profit:sale,basis:'테이블보 마진 100% · 부가세 포함',quantity:money(row.qty),reasons:sale==null?[issue('addon_sale_unknown','테이블보의 저장 판매금액을 확인해야 합니다.')]:[]};
   if(kind==='parking') {
     const label=String(row.label||'');
     const count=money(row.qty)??money(label.match(/(?:차량\s*)?(\d+)\s*대/)?.[1]);
@@ -208,7 +212,7 @@ export async function revenueProfitAdmin({env,url,method,operationalBookingSql='
   const cohort=await revenueBookingCohort({env,...scope,operationalBookingSql},true),sources=await profitSourcesFor(env,cohort.map(row=>row.booking_code));
   const publicPolicy=profitPolicy(await readCocktailPricing(env));
   const policy={...publicPolicy,foodPricing:{catering:await readFoodPricing(env,'catering'),reception:await readFoodPricing(env,'reception')},
-    foodExtraRules:{ice:{unitMargin:0}}};
+    foodExtraRules:revenueFoodExtraRules()};
   const items=cohort.map(row=>{
     const source=normalizeContractSource(row,sources[row.booking_code]);
     const item=calculateBookingProfit(row,source,policy);item.composition=bookingContractComposition(row,source,item);return item;

@@ -88,6 +88,17 @@
 .rcomp-policy-questions h3 { margin:0 0 10px; font-size:13px; }
 .rcomp-policy-questions ul { margin:0; padding-left:18px; font-size:12px; line-height:1.8; }
 .rcomp-cocktail-table td { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.rcomp-reference-intro { line-height:1.8; }
+.rcomp-reference-wrap { max-width:100%; overflow-x:auto; }
+.rcomp-food-cost-table { min-width:900px; }
+.rcomp-food-cost-table tbody th { min-width:65px; }
+.rcomp-food-cost-table td:nth-child(2) { min-width:130px; }
+.rcomp-reference-product { display:block; font-size:12px; line-height:1.7; }
+.rcomp-reference-unit,.rcomp-reference-note { display:block; margin-top:6px; color:#667085; font-size:11px; line-height:1.7; }
+.rcomp-reference-value { font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.rcomp-reference-value.is-negative { color:#b42318; }
+.rcomp-reference-source { min-width:160px; max-width:280px; font-size:11px; line-height:1.7; overflow-wrap:anywhere; }
+.rcomp-reference-source a { color:#2454d8; text-decoration:underline; text-underline-offset:2px; }
 @media(max-width:1199px) {
  #view-revenue .rcomp-categories { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
@@ -139,6 +150,13 @@
  .rcomp-cocktail-table td:nth-child(2)::before { content:'패키지 판매가'; color:#667085; }
  .rcomp-cocktail-table td:nth-child(3)::before { content:'업체 공급가'; color:#667085; }
  .rcomp-cocktail-table td:nth-child(4)::before { content:'출장·제조 청구액'; color:#667085; }
+ .rcomp-food-cost-table { min-width:0; }
+ .rcomp-food-cost-table tr { grid-template-columns:minmax(0,1fr); gap:12px; }
+ .rcomp-food-cost-table tbody th { font-size:14px; }
+ .rcomp-food-cost-table td:nth-child(n) { display:grid; grid-template-columns:minmax(80px,.8fr) minmax(0,1.4fr); align-items:baseline; gap:12px; grid-column:auto; grid-row:auto; min-width:0; font-size:12px; }
+ .rcomp-food-cost-table td::before { content:attr(data-label); color:#667085; font-size:11px; font-weight:500; }
+ .rcomp-food-cost-table .rcomp-reference-value { text-align:right; font-size:13px; }
+ .rcomp-reference-source { min-width:0; max-width:none; }
 }
 @media(max-width:359px) {
  #view-revenue .rcomp-categories { grid-template-columns:minmax(0,1fr); }

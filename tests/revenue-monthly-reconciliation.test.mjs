@@ -63,6 +63,33 @@ test('식음료 수량은 라벨의 1병 표기보다 저장된 전체 수량을
   assert.equal(bookingItem.profit,900000);
 });
 
+test('KT&G의 136만원 구성에서 6만원을 할인해도 계약 130만원과 청소·현수막 전체 원가 13만원을 유지한다',async t=>{
+  const {db,api}=setup(t),code='MS-2610-55AC',date='2026-12-09';
+  const core=[{label:'공간 대관료',amount:790000},{label:'인원 추가',amount:250000},
+    {label:'청소지원',amount:200000},{label:'현수막',amount:120000}];
+  const ref=booking(db,code,{core,amount:1300000,date,options:{cleaning:true,banner:true}});
+  const saved=db.prepare('SELECT data FROM quotes WHERE inquiry_ref=?').get(ref),snapshot=JSON.parse(saved.data);
+  snapshot.discount=60000;snapshot.discountWhy='확정 계약 할인';
+  db.prepare('UPDATE quotes SET data=? WHERE inquiry_ref=?').run(JSON.stringify(snapshot),ref);
+  const before={booking:db.prepare('SELECT amount,date FROM bookings WHERE booking_code=?').get(code),
+    quote:db.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=?').get(ref)};
+  const report=await api(path),item=report.items.find(row=>row.booking_code===code),headline=(await api('revenue?'+query)).bookingSummary;
+  exact(report);assert.equal(headline.booked,1300000);assert.equal(item.date,date);assert.equal(item.contractAmount,1300000);
+  assert.equal(item.complete,true);assert.equal(item.serviceCost,130000);assert.equal(item.profit,1170000);
+  assert.equal(report.summary.totalCost,130000);assert.equal(report.summary.totalProfit,1170000);assert.equal(report.summary.unknownBookingCount,0);
+  const expected={rental:755147,people:238971,cleaning:191176,banner:114706};
+  assert.deepEqual(Object.fromEntries(item.composition.components.map(row=>[row.id,row.amount])),expected);
+  for(const [kind,sale]of Object.entries(expected))assert.equal(item.lines.find(row=>row.kind===kind).sale,sale,kind);
+  const cleaning=item.lines.find(row=>row.kind==='cleaning'),banner=item.lines.find(row=>row.kind==='banner');
+  assert.equal(cleaning.cost,90000);assert.equal(cleaning.profit,101176);
+  assert.equal(banner.cost,40000);assert.equal(banner.profit,74706);
+  assert.equal(report.composition.unclassifiedAmount,0);
+  assert.equal(report.composition.categories.find(row=>row.id==='rental').amount,994118);
+  assert.equal(report.composition.categories.find(row=>row.id==='addons').amount,305882);
+  assert.deepEqual(db.prepare('SELECT amount,date FROM bookings WHERE booking_code=?').get(code),before.booking);
+  assert.deepEqual(db.prepare('SELECT total,data FROM quotes WHERE inquiry_ref=?').get(ref),before.quote);
+});
+
 test('월별 구성은 미수납·부분 수납·원가 미확인 매출까지 전체 예약금액과 정확히 맞는다',async t=>{
   const {db,api}=setup(t);populate(db);
   const r=await api(path),headline=(await api('revenue?'+query)).bookingSummary;

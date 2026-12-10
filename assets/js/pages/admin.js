@@ -1196,7 +1196,33 @@
   /* =================== 견적 계산 =================== */
   var quoteSettlement=null,Q, savedQuoteSnapshot=null, savedQuoteCreatedAt='', quoteDirty=false, quoteHistorical=false, quoteSaving=false;
   var quoteSource=null, quoteRevision=null, quoteEditLoading=false;
-  function invalidateQuote(reprice,roomChanged){ Q.quoteNo=''; if(activeQuoteRevision()){quoteRevision.itemizedOnly=false;quoteRevision.hasEdits=true;} if(reprice!==false){savedQuoteSnapshot=null;if(roomChanged)delete Q.roomAgreement;} savedQuoteCreatedAt=''; quoteDirty=true; }
+  function invalidateQuote(reprice,roomChanged){ Q.quoteNo=''; if(activeQuoteRevision()){quoteRevision.itemizedOnly=false;quoteRevision.hasEdits=true;} if(reprice!==false&&!quoteAmountSnapshot()){savedQuoteSnapshot=null;if(roomChanged)delete Q.roomAgreement;} savedQuoteCreatedAt=''; quoteDirty=true; }
+  function quoteAmountSnapshot(){var revision=activeQuoteRevision();return revision?.preserveAmounts?revision.amountSnapshot:null;}
+  function canPreserveQuoteAmounts(snapshot){
+    if(!snapshot?.input||snapshot.input.foodOnly||!snapshot.lines?.length||!Number.isSafeInteger(snapshot.subtotal)||snapshot.subtotal<0)return false;
+    var lines=snapshot.lines,extras=snapshot.extras||[],discount=snapshot.discount||0;
+    return Array.isArray(lines)&&Array.isArray(extras)&&lines.every(function(row){return row&&(row.amount===null||Number.isSafeInteger(row.amount)&&row.amount>=0);})
+      &&lines.reduce(function(sum,row){return sum+(row.amount||0);},0)===snapshot.subtotal
+      &&extras.every(function(row){return row&&Number.isSafeInteger(row.amount);})
+      &&Number.isSafeInteger(discount)&&discount>=0&&discount<=snapshot.subtotal
+      &&snapshot.subtotal-discount+extras.reduce(function(sum,row){return sum+row.amount;},0)===snapshot.total;
+  }
+  function setQuotePreserveAmounts(on){
+    var revision=activeQuoteRevision(),snapshot=quoteSource?.draft===Q?quoteSource.quote.data:null;
+    if(!revision||Q.foodOnly||revision.itemizedOnly||!canPreserveQuoteAmounts(snapshot))return false;
+    if(!!revision.preserveAmounts===!!on)return true;
+    revision.preserveAmounts=!!on;
+    if(on){
+      revision.amountSnapshot=JSON.parse(JSON.stringify(snapshot));
+      var input=revision.amountSnapshot.input;
+      ['space','people','regular','packageId','opts','roomAgreement'].forEach(function(key){
+        if(input[key]!==undefined)Q[key]=JSON.parse(JSON.stringify(input[key]));else if(key==='roomAgreement')delete Q[key];
+      });
+      Q.extras=JSON.parse(JSON.stringify(revision.amountSnapshot.extras||[]));
+      savedQuoteSnapshot=revision.amountSnapshot;
+    }else{savedQuoteSnapshot=null;delete revision.amountSnapshot;delete Q.roomAgreement;}
+    invalidateQuote(false);fillForm();calc();return true;
+  }
   function blankQ(foodOnly){ useSpace(DEFAULT_SPACE); return { foodOnly:!!foodOnly, location:'', space:DEFAULT_SPACE, ref:'', customer:'', phone:'', email:'', date:foodOnly?'':todayIso(), start:13, end:17, packageId:'', people:foodOnly?null:D.people.base, purpose:'', regular:false,
     opts:{ manager:{on:false,count:1,hours:4}, cleaning:false, disposable:false, banner:false, xbanner:false },
     discType:'none', discVal:0, discWhy:'', extras:[], reception_revision:0, receptionExcluded:false, deposit:foodOnly?0:(D?D.deposit.amount:150000), valid:1, note:'', quoteNo:'' }; }
@@ -1279,7 +1305,8 @@
     else if(u)u.addEventListener('click', function(){ Q.ref=''; renderLink(); });
   }
   function readForm(){
-    var qs=$('#q-space'), spaceChanged=!!(qs&&qs.value&&qs.value!==Q.space);
+    var preserve=typeof quoteRevision!=='undefined'&&quoteRevision?.draft===Q&&quoteRevision.preserveAmounts;
+    var qs=$('#q-space'), spaceChanged=!!(!preserve&&qs&&qs.value&&qs.value!==Q.space);
     if(spaceChanged){Q.space=spaceOk(qs.value);Q.quoteNo='';}useSpace(Q.space);
     Q.customer=$('#q-customer').value.trim(); Q.phone=$('#q-phone').value.trim(); Q.email=$('#q-email').value.trim();
     if(Q.foodOnly){
@@ -1297,14 +1324,17 @@
     Q.date=$('#q-date').value||todayIso(); Q.start=+$('#q-start').value; Q.end=+$('#q-end').value;
     if(Q.end<=Q.start){ Q.end=Math.min(Q.start+1, ADMIN_HOURS.to); }
     if(Q.packageId) Q.packageId=checkedFullDay(Q.packageId,Q.date,Q.start,Q.end);
+    if(!preserve){
     var headcount=$('#q-people');
-    Q.people=E.headcount(headcount.value,headcount.value===''&&!headcount.validity?.badInput?D.people.base:null); Q.purpose=$('#q-purpose').value; Q.regular=$('#q-regular').checked;
+    Q.people=E.headcount(headcount.value,headcount.value===''&&!headcount.validity?.badInput?D.people.base:null); Q.regular=$('#q-regular').checked;
     $$('#q-opts [data-opt]').forEach(function(cb){ if(cb.dataset.opt==='manager') Q.opts.manager.on=cb.checked;
       else if(cb.dataset.opt==='table_setup')Q.opts.table_setup=cb.checked?{count:E.headcount($('#q-opts [data-table-count]').value)}:false;
       else Q.opts[cb.dataset.opt]=cb.checked; });
     var mc=$('#q-opts [data-mgr=count]'), mh=$('#q-opts [data-mgr=hours]'); if(mc) Q.opts.manager.count=Math.max(1,parseInt(mc.value,10)||1); if(mh) Q.opts.manager.hours=Math.max(1,parseInt(mh.value,10)||1);
+    }
+    Q.purpose=$('#q-purpose').value;
     Q.discType=$('#q-disc-type').value; Q.discVal=Math.max(0, Number($('#q-disc-val').value)||0); Q.discWhy=$('#q-disc-why').value.trim();
-    $$('#q-extras [data-ex]').forEach(function(el){ var x=Q.extras[+el.dataset.i]; if(!x) return; if(el.dataset.ex==='label') x.label=el.value; else x.amount=Math.round(Number(el.value)||0); });
+    if(!preserve)$$('#q-extras [data-ex]').forEach(function(el){ var x=Q.extras[+el.dataset.i]; if(!x) return; if(el.dataset.ex==='label') x.label=el.value; else x.amount=Math.round(Number(el.value)||0); });
     Q.deposit=Math.max(0, Number($('#q-deposit').value)||0); Q.valid=+$('#q-valid').value||1; Q.note=$('#q-note').value.trim();
     if(spaceChanged)renderQuoteRates();
   }
@@ -1319,10 +1349,15 @@
     if(Q.opts.table_setup)opts.table_setup=Q.opts.table_setup;
     var q=E.quote({ adminHours:true, date:Q.date, start:Q.start, end:Q.end, packageId:Q.packageId, people:Q.people, purpose:Q.purpose, regular:Q.regular, options:opts }); if(!q) return null;
     if(savedQuoteSnapshot){
-      var snapshot=savedQuoteSnapshot;
+      var preserved=quoteAmountSnapshot(),snapshot=preserved||savedQuoteSnapshot;
       var savedLines=snapshot.lines||[];
-      q.range=snapshot.range||q.range; q.colLabel=snapshot.colLabel||q.colLabel;
+      if(!preserved){q.range=snapshot.range||q.range;q.colLabel=snapshot.colLabel||q.colLabel;}
       q.version=snapshot.version||''; q.notes=[]; q.warnings=[];
+      if(preserved){
+        var savedSub=snapshot.subtotal,savedDisc=Q.discType==='pct'?Math.round(savedSub*Math.min(Q.discVal,100)/100):Q.discType==='won'?Math.min(Math.round(Q.discVal),savedSub):0;
+        var savedExtras=snapshot.extras||[];
+        return {q:q,lines:savedLines,sub:savedSub,disc:savedDisc,discLabel:Q.discType==='pct'?Q.discVal+'% 할인':'할인',extras:savedExtras,total:Math.max(0,savedSub-savedDisc+savedExtras.reduce(function(sum,row){return sum+row.amount;},0)),deposit:Q.deposit,validUntil:E.addDays(todayIso(),Q.valid),refund:refundSchedule(Q.date)};
+      }
       return {q:q,lines:savedLines,sub:snapshot.subtotal??snapshot.total,disc:snapshot.discount||0,discLabel:snapshot.discountLabel||'할인',extras:snapshot.extras||[],total:snapshot.total,deposit:snapshot.deposit??Q.deposit,validUntil:snapshot.validUntil,refund:snapshot.refund||refundSchedule(Q.date)};
     }
     var lines=[];
@@ -1369,7 +1404,7 @@
   }
   function canItemizeSavedAgreement(){
     var revision=activeQuoteRevision();
-    return !!(R&&revision&&!revision.hasEdits&&Q.roomAgreement&&savedQuoteSnapshot&&legacyAgreementLines(R.lines,R.q,Q.roomAgreement.base));
+    return !!(R&&revision&&!revision.preserveAmounts&&!revision.hasEdits&&Q.roomAgreement&&savedQuoteSnapshot&&legacyAgreementLines(R.lines,R.q,Q.roomAgreement.base));
   }
   function itemizeSavedAgreement(){
     if(!canItemizeSavedAgreement())return;
@@ -1427,6 +1462,7 @@
   }
   function quoteVatNote(){ return Q.foodOnly?'부가세 10% 포함': R && R.extras.some(function(x){ return (x.kind==='reception'&&!(x.reception&&x.reception.vat_excluded))||(x.kind==='cocktail'&&!(x.cocktail&&x.cocktail.vat_excluded)); })?'공간·뷔페 부가세 포함 · 미확정 식음료 부가세 확인 필요':R&&R.extras.some(function(x){return x.kind==='cocktail';})?'부가세 포함 (칵테일 판매가 + 부가세 10% 반영)':D.vatNote; }
   function removeQuoteExtra(index){
+    if(quoteAmountSnapshot())return;
     var item=Q.extras[index];if(!item)return;
     var kind=item.kind||window.MEGASPOT_FOOD_SERVICES.types.find(function(k){return window.MEGASPOT_FOOD_SERVICES.isRow(k,item);});
     var preserveSnapshot=!!(!Q.foodOnly&&!Q.ref&&savedQuoteSnapshot&&kind==='reception');
@@ -1467,7 +1503,7 @@
       contractButton.dataset.sourceRef=Q.quoteNo||'';
     }
     $('#q-food-to-booking').textContent=Q.foodInquiryRef?'기존 문의에 견적 적용':'기존 문의 선택·새 예약 등록';
-    $('#q-reception').disabled=quoteHistorical;
+    $('#q-reception').disabled=quoteHistorical||!!quoteAmountSnapshot();
     $('#q-reception').textContent=Q.receptionExcluded&&Q.reception_removed?'케이터링 다시 추가 →':'테이블 케이터링 추가 →';
     if(!R){$('#q-result').innerHTML='<p class="small muted">견적을 계산할 수 있도록 대관 인원과 이용 시간을 확인해 주세요.</p>';return;}
     if(Q.foodOnly){renderFoodQuoteResult();return;}
@@ -1486,7 +1522,7 @@
       +(canItemizeSavedAgreement()?'<button type="button" class="btn btn-light btn-sm mt-2" id="q-itemize-agreement">협의 금액을 항목별로 나누기</button><p class="tiny muted mt-2">현재 옵션 요금표 기준으로 나눕니다. 전체 견적 금액은 그대로입니다.</p>':'')
       +(warn?'<ul class="q-notes">'+warn+'</ul>':'')
       +'<div class="q-refund"><b>취소 시 환불</b>'+(R.refund.length?R.refund.map(function(x){ return '<span>'+esc(x.k)+' <b>'+Math.round(x.rate*100)+'%</b></span>'; }).join(''):'<span>이용일이 지났습니다</span>')+'</div>'
-      +'<p class="tiny muted mt-2">견적 유효기간 '+esc(R.validUntil?E.kdateY(R.validUntil):'저장 당시 기록 없음')+(R.validUntil?'까지':'')+(Q.quoteNo?' · 저장된 견적번호 <b>'+esc(Q.quoteNo)+'</b>':' · 아직 저장하지 않음')+(savedQuoteSnapshot?(quoteDirty?' · 저장된 대관료·할인을 기준으로 변경 항목을 반영했습니다.':' · 저장 당시 금액·유효기간입니다. 대관 조건을 수정하면 현재 요금표로 다시 계산합니다.'):'')+'</p>';
+      +'<p class="tiny muted mt-2">견적 유효기간 '+esc(R.validUntil?E.kdateY(R.validUntil):'저장 당시 기록 없음')+(R.validUntil?'까지':'')+(Q.quoteNo?' · 저장된 견적번호 <b>'+esc(Q.quoteNo)+'</b>':' · 아직 저장하지 않음')+(quoteAmountSnapshot()?' · 항목 금액·산출 내역은 저장 당시 기준이며, 현재 입력한 일정과 할인을 반영했습니다.':savedQuoteSnapshot?(quoteDirty?' · 저장된 대관료·할인을 기준으로 변경 항목을 반영했습니다.':' · 저장 당시 금액·유효기간입니다. 대관 조건을 수정하면 현재 요금표로 다시 계산합니다.'):'')+'</p>';
   }
   function renderFoodQuoteResult(){
     $('#q-food-end-next').hidden=!foodQuoteEndsNextDay(Q);
@@ -1524,6 +1560,7 @@
   $('#q-form').addEventListener('submit',function(e){e.preventDefault();});
   function onQuoteInput(e){
     var id=e.target.id;
+    if(id==='q-preserve-amounts'){setQuotePreserveAmounts(e.target.checked);return;}
     if(Q.foodOnly){invalidateQuote(id==='q-valid');calc();return;}
     if(id==='q-start'){
       readForm();
@@ -1537,9 +1574,10 @@
   $('#q-form').addEventListener('input',onQuoteInput);
   $('#q-form').addEventListener('change',onQuoteInput);
   $('#q-edit-saved').addEventListener('click',function(){if(quoteSource?.draft===Q)return editSavedQuote(quoteSource.quote,quoteSource.ref);});
-  $('#q-pkgs').addEventListener('click', function(e){ var b=e.target.closest('[data-pkg]'); if(!b||b.disabled||Q.foodOnly) return; readForm(); var p=E.findPkg(b.dataset.pkg); Q.packageId=''; Q.start=p.start; Q.end=p.end; $('#q-start').innerHTML=hourOpts(ADMIN_HOURS.from, ADMIN_HOURS.to-1, Q.start); $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Q.end); invalidateQuote(true,true); calc(); });
-  $('#q-extra-add').addEventListener('click', function(){ readForm(); Q.extras.push({label:'',amount:0}); invalidateQuote(); renderExtras(); var l=$$('#q-extras [data-ex=label]'); if(l.length) l[l.length-1].focus(); });
+  $('#q-pkgs').addEventListener('click', function(e){ var b=e.target.closest('[data-pkg]'); if(!b||b.disabled||Q.foodOnly||quoteAmountSnapshot()) return; readForm(); var p=E.findPkg(b.dataset.pkg); Q.packageId=''; Q.start=p.start; Q.end=p.end; $('#q-start').innerHTML=hourOpts(ADMIN_HOURS.from, ADMIN_HOURS.to-1, Q.start); $('#q-end').innerHTML=hourOpts(Q.start+1, ADMIN_HOURS.to, Q.end); invalidateQuote(true,true); calc(); });
+  $('#q-extra-add').addEventListener('click', function(){ if(quoteAmountSnapshot())return;readForm(); Q.extras.push({label:'',amount:0}); invalidateQuote(); renderExtras(); var l=$$('#q-extras [data-ex=label]'); if(l.length) l[l.length-1].focus(); });
   $('#q-extras').addEventListener('click',function(e){
+    if(quoteAmountSnapshot())return;
     var remove=e.target.closest('[data-ex-del]');
     if(remove){readForm();removeQuoteExtra(+remove.dataset.exDel);renderExtras();calc();return;}
     var button=e.target.closest('[data-ex-meal]');
@@ -1590,6 +1628,7 @@
     window.MEGASPOT_ADMIN.openCocktailQuote(Q,foodQuoteSelection('cocktail'));
   });
   $('#q-reception').addEventListener('click',function(){
+    if(quoteAmountSnapshot())return;
     readForm();
     var quoteDraft=activeQuoteRevision()?Q:null;
     window.MEGASPOT_ADMIN.openReception(quoteDraft?'':Q.ref,{
@@ -1699,11 +1738,21 @@
     $('#q-saved-actions').hidden=!revision&&!source;
     $('#q-edit-saved').hidden=!!revision||!source;
     $('#q-edit-saved').disabled=quoteEditLoading||quoteSaving;
+    var preserve=!!quoteAmountSnapshot(),preserveControl=$('#q-preserve-amounts');
+    $('#q-preserve-amounts-wrap').hidden=!revision||Q.foodOnly||!!revision.itemizedOnly||!canPreserveQuoteAmounts(source?.quote.data);
+    preserveControl.checked=preserve;preserveControl.disabled=quoteSaving||quoteHistorical;
+    var form=$('#q-form');
+    if(form.querySelectorAll)form.querySelectorAll('#q-space,#q-people,#q-regular,#q-pkgs button,#q-opts input,#q-extras input,#q-extras button,#q-extra-add').forEach(function(el){el.disabled=quoteHistorical||preserve;});
+    if(preserve){
+      $('#q-space-hint').textContent=(quoteAmountSnapshot().version||'저장 당시 요금표')+' · 저장한 항목 금액을 유지합니다.';
+      $('#q-pkgs').innerHTML='';
+      $('#q-opts').innerHTML='<p class="small muted">옵션 구성과 금액은 저장 견적과 같습니다. 견적 결과의 항목별 금액을 확인해 주세요.</p>';
+    }
     $('#q-edit-info').textContent=revision
       ? revision.source+'을(를) 바탕으로 수정 중입니다. 견적 저장을 누르면 새 번호로 저장됩니다.'
         +(revision.itemizedOnly?' 항목별 금액 표시만 바뀝니다.':(revision.ref?' 이 화면의 일정·인원·금액이 연결 문의에 반영됩니다.':'')
           +(revision.outdated?' 현재 문의와 다른 조건이 있을 수 있습니다.':'')
-          +(!Q.foodOnly?' 인원·시간·옵션 등을 바꾸면 현재 요금표를 기준으로 다시 계산합니다.':''))
+          +(!Q.foodOnly?(preserve?' 저장한 항목 금액을 유지하며 일정·할인만 조정합니다.':' 인원·시간·옵션 등을 바꾸면 현재 요금표를 기준으로 다시 계산합니다.'):''))
       : source?'저장한 견적 '+source.quote.quote_no:'';
   }
   function editSavedQuote(quote,ref){
@@ -1796,7 +1845,10 @@
         if(unchanged){
           Q.quoteNo=r.quote_no;quoteDirty=false;
           if(Q.foodOnly)savedQuoteSnapshot={validUntil:sent.data.validUntil};
+          else if(quoteAmountSnapshot())savedQuoteSnapshot=JSON.parse(JSON.stringify(sent.data));
+          var keptAmounts=!!quoteAmountSnapshot();
           if(activeQuoteRevision()){quoteRevision=null;quoteSource=null;renderLink();}
+          if(keptAmounts)fillForm();
         }else if(Q===draft)quoteDirty=true;
         if(Q.ref&&Q.ref===sent.inquiry_ref&&r.reception_revision!=null){
           Q.reception_revision=r.reception_revision;
@@ -2328,6 +2380,7 @@
   }
   function ctToQuote(){
     if(quoteSaving)return;
+    if(activeQuoteRevision()?.preserveAmounts&&(CT.standaloneQuote===Q||CT.ref&&CT.ref===Q.ref)){M.toast('저장 항목 금액 유지를 해제한 뒤 식음료 구성을 변경해 주세요.');return;}
     if(CT.status==='cancelled'){M.toast('취소된 출장뷔페는 견적에 추가할 수 없습니다. 상태를 복원해 주세요.');return;}
     if(!CR||CR.empty){ M.toast('코스나 추가 옵션을 먼저 골라 주세요.'); return; }
     if(CR.requiresConsultation){ M.toast(CR.warn[0]); return; }
@@ -3708,6 +3761,7 @@
 
   /* =================== 플랫폼 화면 연결 (admin-platform.js) =================== */
   function receptionToQuote(target, config, quote){
+    if(quoteAmountSnapshot()&&(target.quoteDraft===Q||target.ref&&target.ref===Q.ref)){M.toast('저장 항목 금액 유지를 해제한 뒤 식음료 구성을 변경해 주세요.');return Promise.resolve(false);}
     if(Q.foodOnly&&!target.ref&&!target.foodQuote){M.toast('식음료 견적 화면에서 케이터링을 열어 주세요.');return Promise.resolve(false);}
     if(target.ref && Q.ref!==target.ref){ return A('/inquiries/'+encodeURIComponent(target.ref)).then(function(r){ if(!quoteFromInquiry(r.item,(r.quotes||[])[0])) return false; return receptionToQuote(target,config,quote); }); }
     if(target.quoteDraft&&target.quoteDraft!==Q){
@@ -3739,6 +3793,7 @@
   }
   function foodToQuote(ref,kind,value,revision){
     if(Q.ref!==ref)return A('/inquiries/'+encodeURIComponent(ref)).then(function(r){if(!quoteFromInquiry(r.item,(r.quotes||[])[0]))return false;return foodToQuote(ref,kind,value,revision);});
+    if(quoteAmountSnapshot()){M.toast('저장 항목 금액 유지를 해제한 뒤 식음료 구성을 변경해 주세요.');return Promise.resolve(false);}
     setQuoteHistorical(false);Q.reception_revision=revision;Q[kind+'Excluded']=false;Q[kind+'Requested']=true;Q.extras=Q.extras.filter(function(x){return !window.MEGASPOT_FOOD_SERVICES.isRow(kind,x);});Q.extras.push(window.MEGASPOT_FOOD_SERVICES.extra(kind,value));invalidateQuote();fillForm();go('quote');return Promise.resolve(true);
   }
   window.MEGASPOT_ADMIN={ A:A, esc:esc, guard:guard, fail:fail, note:note, ago:ago, kd:kd, emptyMsg:emptyMsg, setCount:setCount, spaceName:spaceName,

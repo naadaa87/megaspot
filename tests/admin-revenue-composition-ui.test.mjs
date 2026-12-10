@@ -28,7 +28,7 @@ function ui(api=async()=>report()) {
   const panel=node('revenue-composition-panel'),view=node('view-revenue'),opener=node('opener');
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const X={A:api,esc,guard:()=>false};let created=0;
-  vm.runInNewContext(source,{window:{MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>dialogs.find(d=>d.id===id)||node(id),createElement(tag){assert.equal(tag,'dialog');return node('dialog-'+(++created));}},URLSearchParams});
+  vm.runInNewContext(source,{window:{MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>dialogs.find(d=>d.id===id)||node(id),createElement(tag){assert.equal(tag,'dialog');return node('dialog-'+(++created));}},URLSearchParams,URL});
   const action=(key,value='')=>panel.listeners.click({target:{closest:()=>({dataset:{rcompCategory:key==='category'?value:'',rcompComponent:key==='component'?value:''},hasAttribute:name=>name==='data-rcomp-'+key,isConnected:true,focus(){opener.focused=true;}})}});
   return {node,panel,opener,detail:dialogs[0],policy:dialogs[1],render:(r,s=scope)=>X.renderRevenueComposition(r,s),reset:message=>X.resetRevenueComposition(message),open:options=>X.openRevenueCompositionDetails(options),action};
 }
@@ -73,6 +73,33 @@ test('원가·마진 모달은 서버 기준표의 현수막 8만원·미확인 
   assert.match(body,/업체 공급가/);assert.match(body,/800,000원/);assert.match(body,/아래 표는 부가세 별도/);
   let prevented=false;f.policy.listeners.cancel({preventDefault(){prevented=true;}});
   assert.equal(prevented,true);assert.equal(f.policy.open,false);assert.equal(f.opener.focused,true);
+});
+
+test('음료 원가표는 적용 제품·공개 출처·확인일과 묶음 단가의 반올림 기준을 표시한다',()=>{
+  const f=ui(),r=report();
+  r.policy.foodCostReferences=[
+    {key:'soju',label:'소주',product:'참이슬 후레쉬 360ml',unitLabel:'1병',referenceSale:4000,unitCost:1450,sourceLabel:'한국소비자원 · GS25',sourceUrl:'https://example.test/prices?item=soju&date=20261120',observedAt:'2026-11-20',estimateNote:'공개된 판매가격 기준 예상 원가'},
+    {key:'cola',label:'콜라',product:'코카콜라 업소용 355ml × 24캔',unitLabel:'355ml 1캔',referenceSale:3000,unitCost:966,packPrice:23180,packQuantity:24,sourceLabel:'GS SHOP',sourceUrl:'https://example.test/cola',observedAt:'2026-12-10',estimateNote:'실제 매입 영수증 확인 전 예상치'}
+  ];
+  f.render(r);f.action('policy');const body=f.node('revenue-cost-policy-body').innerHTML;
+  assert.match(body,/음료 예상 원가·마진/);assert.match(body,/참이슬 후레쉬 360ml/);assert.match(body,/2,550원/);
+  assert.match(body,/href="https:\/\/example\.test\/prices\?item=soju&amp;date=20261120"/);
+  assert.match(body,/rel="noopener noreferrer"/);assert.match(body,/가격 확인 2026-11-20/);
+  assert.match(body,/약 966원/);assert.match(body,/약 2,034원/);
+  assert.match(body,/묶음 23,180원 ÷ 24개로 계산/);assert.match(body,/실제 매입 영수증 확인 전 예상치/);
+});
+
+test('음료 원가 근거는 HTTPS만 연결하고 누락 금액은 0원이나 마진으로 확정하지 않는다',()=>{
+  const f=ui(),r=report();
+  r.policy.foodCostReferences=[
+    {key:'unsafe',label:'<기타 음료>',product:'<제품 & 규격>',referenceSale:null,unitCost:null,sourceLabel:'<출처>',sourceUrl:'javascript:alert(1)',estimateNote:'<예상치>'},
+    {key:'http',label:'확인 중',sourceLabel:'미확인 출처',sourceUrl:'http://example.test/prices'}
+  ];
+  f.render(r);f.action('policy');const body=f.node('revenue-cost-policy-body').innerHTML;
+  assert.match(body,/&lt;기타 음료&gt;/);assert.match(body,/&lt;제품 &amp; 규격&gt;/);assert.match(body,/&lt;예상치&gt;/);
+  assert.doesNotMatch(body,/href="(?:javascript:|http:)/);assert.doesNotMatch(body,/NaN원|undefined원/);
+  assert.match(body,/data-label="예상 원가"><strong class="rcomp-reference-value">확인 필요/);
+  assert.match(body,/data-label="예상 마진"><strong class="rcomp-reference-value">확인 필요/);
 });
 
 test('별도 주차권 매출은 예약 구성 합계를 바꾸지 않고 미확인 원가를 구분한다',()=>{

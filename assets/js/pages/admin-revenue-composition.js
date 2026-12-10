@@ -76,13 +76,35 @@
     if(!detail.open){detailOpener=options.opener||document.activeElement;detail.showModal();}
     detail.scrollTop=0;loadDetails();return true;
   };
+  function referenceNumber(value) {
+    return ['number','string'].includes(typeof value)&&String(value).trim()!==''&&Number.isFinite(Number(value))?Number(value):null;
+  }
+  function referenceSource(row) {
+    const label=esc(row.sourceLabel||'가격 출처');
+    try {
+      const url=new URL(row.sourceUrl);
+      if(url.protocol==='https:'&&!url.username&&!url.password)return '<a href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer">'+label+' ↗</a>';
+    }catch(error){}
+    return '<span>'+label+'</span>';
+  }
+  function foodCostReferencesMarkup(references) {
+    const rows=Array.isArray(references)?references.filter(row=>row&&typeof row==='object'&&!Array.isArray(row)):[];
+    if(!rows.length)return '';
+    return '<h3 class="rcomp-policy-subtitle">음료 예상 원가·마진</h3><p class="small muted rcomp-reference-intro">아래 금액은 공개된 상품 가격을 기준으로 적용한 예상치이며 부가세를 포함합니다. 판매단가는 현재 확인한 예약의 비교 기준이며, 실제 이익은 각 예약에 저장된 판매금액으로 계산합니다. 적용 제품·규격과 가격 확인일을 함께 확인해주세요.</p><div class="rcomp-policy-table-wrap rcomp-reference-wrap"><table class="rcomp-policy-table rcomp-food-cost-table"><caption>음료 1병·1캔 기준 · 현재 견적 판매단가와 예상 원가 비교</caption><thead><tr><th scope="col">품목</th><th scope="col">적용 제품</th><th scope="col">예상 원가</th><th scope="col">현재 견적 판매단가</th><th scope="col">예상 마진</th><th scope="col">근거</th></tr></thead><tbody>'+rows.map(row=>{
+      const cost=referenceNumber(row.unitCost),sale=referenceNumber(row.referenceSale),packPrice=referenceNumber(row.packPrice),packQuantity=referenceNumber(row.packQuantity);
+      const pack=packPrice!=null&&packPrice>=0&&packQuantity!=null&&packQuantity>1,margin=cost!=null&&sale!=null?sale-cost:null;
+      const approximate=value=>value==null?'확인 필요':(pack?'약 ':'')+won(value);
+      const packNote=pack?'<small class="rcomp-reference-note">묶음 '+won(packPrice)+' ÷ '+packQuantity+'개로 계산합니다. 표시 단가는 원 단위 반올림입니다.</small>':'';
+      return '<tr><th scope="row">'+esc(row.label||row.key||'음료')+'</th><td data-label="적용 제품"><div><strong class="rcomp-reference-product">'+esc(row.product||'제품 확인 필요')+'</strong>'+(row.unitLabel?'<small class="rcomp-reference-unit">'+esc(row.unitLabel)+'</small>':'')+'</div></td><td data-label="예상 원가"><strong class="rcomp-reference-value">'+approximate(cost)+'</strong></td><td data-label="현재 견적 판매단가"><span class="rcomp-reference-value">'+amount(sale)+'</span></td><td data-label="예상 마진"><strong class="rcomp-reference-value'+(margin!=null&&margin<0?' is-negative':'')+'">'+approximate(margin)+'</strong></td><td data-label="근거"><div class="rcomp-reference-source">'+referenceSource(row)+(row.observedAt?'<small class="rcomp-reference-note">가격 확인 '+esc(row.observedAt)+'</small>':'')+(row.estimateNote?'<small class="rcomp-reference-note">'+esc(row.estimateNote)+'</small>':'')+packNote+'</div></td></tr>';
+    }).join('')+'</tbody></table></div>';
+  }
   function openPolicy(opener) {
     if(!state)return;
     const p=state.report.policy||{},rules=p.rules||[];
     $('revenue-cost-policy-body').innerHTML='<p class="rcomp-policy-lead">'+esc(p.vatLabel||'부가세 포함 금액 기준')+'</p><p class="small muted">'+esc(p.scopeNote||'예약 매출에서 서비스 예상 원가를 차감합니다. 임대료·관리비·결제수수료 등 별도 운영비는 포함하지 않습니다.')+'</p><div class="rcomp-policy-table-wrap"><table class="rcomp-policy-table"><caption>서비스별 원가와 남는 마진의 적용 기준</caption><thead><tr><th scope="col">서비스</th><th scope="col">계산 기준</th><th scope="col">상태</th></tr></thead><tbody>'+rules.map(rule=>{
       const pending=rule.confirmed===false||rule.status==='pending'||/확인 필요|미정/.test(rule.description||'');
       return '<tr><th scope="row">'+esc(rule.label||components[rule.kind]?.[0]||rule.kind||'서비스')+'</th><td>'+esc(rule.description||'기준 확인 필요')+'</td><td><span class="rcomp-policy-state'+(pending?' is-pending':'')+'">'+(pending?'확인 필요':'적용 중')+'</span></td></tr>';
-    }).join('')+'</tbody></table></div>'+((p.costQuestions||[]).length?'<div class="rcomp-policy-questions"><h3>확인이 필요한 원가</h3><ul>'+p.costQuestions.map(question=>'<li>'+esc(typeof question==='string'?question:question.message||question.description||question.label||'원가 확인 필요')+'</li>').join('')+'</ul></div>':'')+'<p class="rcomp-detail-note">1인당·1시간당 등 적용 단위와 부가세 포함·별도 표시를 함께 확인해주세요. 원가가 미정인 항목도 매출에는 포함하며, 미확인 원가를 0원으로 계산하지 않습니다.</p>'
+    }).join('')+'</tbody></table></div>'+foodCostReferencesMarkup(p.foodCostReferences)+((p.costQuestions||[]).length?'<div class="rcomp-policy-questions"><h3>확인이 필요한 원가</h3><ul>'+p.costQuestions.map(question=>'<li>'+esc(typeof question==='string'?question:question.message||question.description||question.label||'원가 확인 필요')+'</li>').join('')+'</ul></div>':'')+'<p class="rcomp-detail-note">1인당·1시간당 등 적용 단위와 부가세 포함·별도 표시를 함께 확인해주세요. 원가가 미정인 항목도 매출에는 포함하며, 미확인 원가를 0원으로 계산하지 않습니다.</p>'
       +((p.cocktailTable||[]).length?'<h3 class="rcomp-policy-subtitle">칵테일 패키지 기준 · 아래 표는 부가세 별도</h3><div class="rcomp-policy-table-wrap"><table class="rcomp-policy-table rcomp-cocktail-table"><thead><tr><th scope="col">잔 수</th><th scope="col">패키지 판매가</th><th scope="col">업체 공급가</th><th scope="col">출장·제조 청구액</th></tr></thead><tbody>'+p.cocktailTable.map(row=>'<tr><th scope="row">'+esc(row.cups)+'잔</th><td>'+amount(row.sale_price)+'</td><td>'+amount(row.vendor_supply)+'</td><td>'+amount(row.bartender_fee)+'</td></tr>').join('')+'</tbody></table></div>':'');
     if(!policy.open){policyOpener=opener||document.activeElement;policy.showModal();}policy.scrollTop=0;
   }
