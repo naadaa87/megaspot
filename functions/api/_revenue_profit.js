@@ -3,18 +3,22 @@ import {revenueBookingCohort,revenueBookingScope} from './_revenue_bookings.js';
 import {readCocktailPricing,cocktailPricing} from './_cocktail_pricing.js';
 import {FOOD_SPACE} from './_food_booking.js';
 import {savedCleaningEstimateQuote} from './_revenue_estimate.js';
-import F from '../../assets/js/food-services.js';
+import {readFoodPricing} from './_food_pricing.js';
+import {calculateFoodCostLines,calculateFoodExtraCostLine} from './_revenue_food_costs.js';
+import {contractComponentId,bookingContractComposition,summarizeContractComposition} from './_revenue_composition.js';
+import {normalizeContractSource} from './_revenue_contract_sources.js';
+import {revenueParkingSummary} from './_revenue_parking.js';
 
-const names={rental:'공간 대관·인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',cleaning:'청소 지원',manager:'현장 매니저',banner:'현수막',other:'기타·확인 필요'};
+const names={rental:'공간 대관',people:'인원 추가·가산',catering:'출장뷔페',reception:'케이터링',cocktail:'칵테일',food_other:'기타 식음료',parking:'주차',cleaning:'청소지원',manager:'현장 스태프·매니저',table_setup:'테이블 세팅',banner:'현수막',xbanner:'X배너',disposable:'일회용 세트',other:'기타 옵션',unclassified:'구성 확인 필요'};
 const foodKinds=['catering','reception','cocktail'];
 const valueCourses=new Set(['cf-value-10000','cf-value-15000','cf-value-20000']);
-const money=value=>value==null||value===''||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);
+const money=value=>!['number','string'].includes(typeof value)||value===''||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);
 const parse=value=>{if(value&&typeof value==='object')return value;try{return JSON.parse(value||'null');}catch{return null;}};
 const issue=(code,message)=>({code,message});
 const selected=value=>value===true||value===1||(value&&typeof value==='object'&&value.on!==false&&value.on!==0);
 
 export function profitPolicy(config) {
-  return {version:'20261118-margin-v1',label:'현재 운영 마진 기준 예상이익',vatBasis:'included',vatLabel:'부가세 포함 기준',
+  return {version:'20261210-margin-v2',label:'확인된 원가·마진 기준',vatBasis:'included',vatLabel:'부가세 포함 기준',
     bartenderTreatment:'retained',bartenderLabel:'바텐더 출장·제조비도 이익에 포함',
     scopeNote:'확정·이용 완료 예약금액에서 서비스 예상원가를 차감합니다. 임대료·고정 인건비·결제수수료 등은 포함하지 않으며 실제 과거 매입원가가 아닙니다.',
     rules:[{kind:'rental',label:names.rental,description:'대관·인원 원가 0원'},
@@ -22,19 +26,24 @@ export function profitPolicy(config) {
       {kind:'reception',label:names.reception,description:'일반 코스 1인당 5,000원 마진, 실속 A·B·C 음식 판매가의 30% 마진. 배송·세팅비 마진 0원 (부가세 별도)'},
       {kind:'cleaning',label:names.cleaning,description:'저장된 판매금액에서 110,000원 마진 (부가세 포함)'},
       {kind:'manager',label:names.manager,description:'저장된 인원 × 시간당 10,000원 마진 (부가세 포함)'},
-      {kind:'banner',label:names.banner,description:'저장된 현수막 1건당 40,000원 마진 (부가세 포함)'},
+      {kind:'banner',label:names.banner,description:'저장된 현수막 1건당 80,000원 마진 (부가세 포함)'},
+      {kind:'table_setup',label:names.table_setup,description:'마진 100% · 예상 원가 0원'},
+      {kind:'ice',label:'식용 얼음',description:'출장뷔페 매출에 포함 · 판매금액과 원가 동일 · 마진 0원'},
+      {kind:'parking',label:'별도 주차권',description:'실제 등록 원가 우선 · 시간권은 무료 등록을 뺀 유료 시간당 3,000원 · 당일권·24시간권 등록 원가 20,000원'},
       {kind:'cocktail',label:names.cocktail,description:'현재 패키지 공급가를 예상원가로 적용하며 바텐더 출장·제조비 원가 0원'}],
     cocktailRevision:config?.revision||0,cocktailTable:cocktailPricing(config).map(({cups,sale_price,vendor_supply,bartender_fee,margin})=>({cups,sale_price,vendor_supply,bartender_fee,margin}))};
 }
 
 const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','bbq_extras','beer','soju','ice'];
 const safeSql=expr=>`CASE WHEN json_valid(${expr}) THEN ${expr} ELSE '{}' END`;
-const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')})`;
+const foodLinesSql=expr=>`(SELECT json_group_array(json_object(${['key','label','amount','qty','unitPrice'].flatMap(key=>[`'${key}'`,`json_extract(${safeSql('part.value')},'$.${key}')`]).join(',')})) FROM json_each(${expr},'$.lines') part)`;
+const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')},'lines',CASE WHEN json_type(${expr},'$.lines')='array' THEN ${foodLinesSql(expr)} END)`;
 const serviceSql=(expr,kind)=>`CASE WHEN json_type(${expr},'$.${kind}')='object' THEN ${fieldsSql(`json_extract(${expr},'$.${kind}')`,serviceFields)} END`;
-const projectedLines=expr=>`(SELECT json_group_array(json_object('label',json_extract(line.value,'$.label'),'amount',json_extract(line.value,'$.amount')))
+const projectedLines=expr=>`(SELECT json_group_array(json_object('label',json_extract(line.value,'$.label'),'amount',json_extract(line.value,'$.amount'),
+  'kind',json_extract(line.value,'$.kind'),'desc',json_extract(line.value,'$.desc'),'qty',json_extract(line.value,'$.qty'),'unitPrice',json_extract(line.value,'$.unitPrice')))
   FROM json_each(${expr},'$.lines') line)`;
 const projectedExtras=expr=>`(SELECT json_group_array(json_object('label',json_extract(extra.value,'$.label'),'kind',json_extract(extra.value,'$.kind'),
-  'amount',json_extract(extra.value,'$.amount'),${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql('extra.value',kind)]).join(',')})) FROM json_each(${expr},'$.extras') extra)`;
+  'amount',json_extract(extra.value,'$.amount'),'desc',json_extract(extra.value,'$.desc'),'qty',json_extract(extra.value,'$.qty'),'unitPrice',json_extract(extra.value,'$.unitPrice'),${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql('extra.value',kind)]).join(',')})) FROM json_each(${expr},'$.extras') extra)`;
 
 // One projected context query per 90 reservations. No current selling price is used
 // to reconstruct saved sales. Only the generated pricing estimate is projected;
@@ -47,9 +56,10 @@ export async function profitSourcesFor(env,codes) {
       (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled') AS sibling_count,
       (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled' AND other.date=b.date AND other.space_id=b.space_id) AS event_sibling_count,
       json_object(${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql(idata,kind),`'included_${kind}_amount'`,`json_extract(${idata},'$.included_${kind}_amount')`,`'${kind}_in_quote'`,`json_extract(${idata},'$.${kind}_in_quote')`]).join(',')},'options',json_extract(${idata},'$.options'),
-        'estimate',json_extract(${idata},'$.estimate'),'total',json_extract(${idata},'$.total')) AS inquiry_data,
-      (SELECT json_object('total',q.total,'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),
-        'lines',${projectedLines(qdata)},'extras',${projectedExtras(qdata)},'options',json_extract(${qdata},'$.input.opts'))
+        'estimate',json_extract(${idata},'$.estimate'),'total',json_extract(${idata},'$.total'),
+        'option_extras',json_extract(${idata},'$.option_extras'),'option_extras_amount',json_extract(${idata},'$.option_extras_amount')) AS inquiry_data,
+      (SELECT json_object('total',q.total,'event_date',q.event_date,'space',COALESCE(json_extract(${qdata},'$.input.space'),b.space_id),'subtotal',json_extract(${qdata},'$.subtotal'),'discount',json_extract(${qdata},'$.discount'),
+        'lines',${projectedLines(qdata)},'extras',${projectedExtras(qdata)},'options',json_extract(${qdata},'$.input.opts'),'roomAgreement',json_extract(${qdata},'$.input.roomAgreement'))
        FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS
          (SELECT 1 FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.booking_code<>b.booking_code AND other.status<>'cancelled')))
        AND COALESCE(json_extract(${qdata},'$.input.space'),b.space_id)=b.space_id ORDER BY q.id DESC LIMIT 1) AS quote_data,
@@ -63,61 +73,12 @@ export async function profitSourcesFor(env,codes) {
   return out;
 }
 
-function kindOf(line) {
-  if(foodKinds.includes(line.kind))return line.kind;
-  const label=String(line.label||'');
-  if(/뷔페/.test(label))return 'catering';if(/칵테일/.test(label))return 'cocktail';if(/케이터링|리셉션|실속 [ABC]/.test(label))return 'reception';
-  if(/X\s*배너|엑스배너/i.test(label))return 'other';
-  if(/청소|뒷정리/.test(label))return 'cleaning';if(/매니저/.test(label))return 'manager';if(/현수막|배너/.test(label))return 'banner';
-  if(/바베큐|생맥주|소주|주류|다과|도시락|샌드위치|핑거푸드|식음료/.test(label))return 'other';
-  if(/주차|일회용|1회용|소모품/.test(label))return 'other';
-  return /공간|대관|인원|인당|이용권|시간 요금|패키지/.test(label)?'rental':'other';
-}
-function taxSale(kind,snapshot) {
-  const total=money(snapshot?.total),vat=money(snapshot?.vat);
-  let supply=money(kind==='cocktail'?snapshot?.subtotal:snapshot?.supply);
-  if(kind==='cocktail'&&supply==null&&money(snapshot?.price)!=null&&money(snapshot?.bartender_fee)!=null)supply=Number(snapshot.price)+Number(snapshot.bartender_fee);
-  if(!snapshot||total==null||supply==null||vat==null||supply+vat!==total||vat!==Math.round(supply/10)||
-    (kind!=='catering'&&snapshot.vat_excluded!==true&&snapshot.vat_excluded!==1))return null;
-  return {total,supply,vat};
-}
-function serviceLine(kind,sale,snapshot,policy) {
-  const line={kind,label:names[kind],sale,cost:null,profit:null,basis:'현재 운영 마진 모형 · 부가세 포함',quantity:null,reasons:[]};
-  if(!snapshot||snapshot.removed||snapshot.status==='cancelled')line.reasons.push(issue('service_snapshot_missing','이 계약에 포함된 유효한 저장 서비스 구성이 필요합니다.'));
-  const tax=taxSale(kind,snapshot);if(!tax)line.reasons.push(issue('service_tax_unknown','저장된 서비스 판매가·공급가액·부가세 기준을 확인해야 합니다.'));
-  let costEx=null;
-  if(kind==='catering') {
-    line.quantity=money(snapshot?.bill_people);
-    const fee=money(snapshot?.fee);
-    if(!line.quantity)line.reasons.push(issue('billed_people_unknown','출장뷔페의 저장된 계산 인원을 확인해야 합니다.'));
-    if(fee==null||tax&&fee>tax.supply)line.reasons.push(issue('buffet_setup_unknown','저장된 출장·세팅비를 확인해야 합니다.'));
-    if(snapshot?.bbq||Number(snapshot?.beer)>0||Number(snapshot?.soju)>0)line.reasons.push(issue('buffet_options_cost_unknown','바베큐·주류의 별도 원가 기준을 확인해야 합니다.'));
-    if(snapshot?.ice)line.reasons.push(issue('buffet_ice_cost_unknown','식용 얼음과 바스켓의 별도 원가 기준을 확인해야 합니다.'));
-    if(Object.keys(F.bbqExtras(snapshot)).length)line.reasons.push(issue('buffet_bbq_extras_cost_unknown','바베큐 추가 신청 품목의 별도 원가 기준을 확인해야 합니다.'));
-    if(tax&&line.quantity&&fee!=null)costEx=tax.supply-line.quantity*10000-Math.min(fee,100000);
-  }else if(kind==='reception') {
-    line.quantity=money(snapshot?.people);
-    const food=money(snapshot?.food),fee=money(snapshot?.fee);
-    if(!line.quantity)line.reasons.push(issue('service_people_unknown','케이터링의 저장된 식사 인원을 확인해야 합니다.'));
-    if(tax&&(food==null||fee==null||food+fee!==tax.supply))line.reasons.push(issue('reception_composition_unknown','음식과 배송·세팅비의 저장 금액을 확인해야 합니다.'));
-    if(tax&&line.quantity&&food!=null&&fee!=null)costEx=tax.supply-(valueCourses.has(snapshot.course)?Math.round(food*0.3):line.quantity*5000);
-  }else {
-    line.quantity=money(snapshot?.cups);const pkg=policy.cocktailTable.find(row=>row.cups===line.quantity);
-    if(!pkg)line.reasons.push(issue('cocktail_package_unknown','현재 공급가가 있는 저장 칵테일 패키지를 확인해야 합니다.'));
-    if(money(snapshot?.bartender_fee)==null)line.reasons.push(issue('bartender_fee_unknown','저장된 바텐더 출장·제조비를 확인해야 합니다.'));
-    if(pkg)costEx=pkg.vendor_supply;
-    line.basis='현재 칵테일 공급가 · 바텐더 원가 0원 · 부가세 포함';
-  }
-  if(costEx!=null&&(!Number.isSafeInteger(costEx)||costEx<0))line.reasons.push(issue('model_cost_invalid','저장 판매가와 현재 마진 기준이 맞지 않아 예상원가를 확정할 수 없습니다.'));
-  if(sale==null)line.reasons.push(issue('service_sale_unknown','계약에 포함된 서비스 판매금액을 확인해야 합니다.'));
-  if(!line.reasons.length&&costEx!=null){line.cost=costEx+Math.round(costEx/10);line.profit=sale-line.cost;}
-  return line;
-}
+const kindOf=contractComponentId;
 const unknownLine=(label,sale,reason,kind='other')=>({kind,label,sale,cost:null,profit:null,basis:'확인 필요',quantity:null,reasons:[reason]});
-const rentalLine=sale=>({kind:'rental',label:names.rental,sale,cost:0,profit:sale,basis:'대관·인원 원가 0원',quantity:null,reasons:sale==null?[issue('rental_sale_unknown','서비스 포함 범위 확인 후 대관 금액을 계산합니다.')]:[]});
+const rentalLine=(sale,row={})=>({kind:kindOf(row)==='people'?'people':'rental',label:kindOf(row)==='people'?names.people:names.rental,sale,cost:0,profit:sale,basis:'대관·인원 원가 0원',quantity:null,reasons:sale==null?[issue('rental_sale_unknown','서비스 포함 범위 확인 후 대관 금액을 계산합니다.')]:[]});
 function addonLine(kind,sale,reference,manager) {
   const line={kind,label:names[kind],sale,cost:null,profit:null,basis:'저장 판매가의 전체 원가 유지 · 마진 부가세 포함',quantity:1,reasons:[]};
-  let margin=kind==='cleaning'?110000:40000;
+  let margin=kind==='cleaning'?110000:80000;
   if(kind==='manager') {
     const count=money(manager?.count),hours=manager?.hours==null||manager.hours===''?null:Number(manager.hours);
     if(!count||!Number.isFinite(hours)||hours<=0||!Number.isSafeInteger(hours*10000)||!selected(manager)){line.quantity=null;line.reasons.push(issue('manager_quantity_unknown','매니저의 저장된 인원과 이용시간을 확인해야 합니다.'));}
@@ -127,6 +88,22 @@ function addonLine(kind,sale,reference,manager) {
   else if(reference<margin)line.reasons.push(issue('model_cost_invalid','저장 판매금액이 마진 기준보다 작아 예상원가를 확인해야 합니다.'));
   if(!line.reasons.length){line.cost=reference-margin;line.profit=sale-line.cost;}
   return line;
+}
+function extraFoodRow(row) {
+  const label=String(row.label||''),storedQuantity=row.qty!=null&&row.qty!==''?row.qty:null;
+  const quantity=storedQuantity??label.match(/[×x]\s*(\d+)\s*(?:병|개|통|봉|세트)/i)?.[1]??label.match(/(\d+)\s*(?:병|개|통|봉|세트)/)?.[1];
+  const key=row.key||(/소주/.test(label)?'soju':/병맥주/.test(label)?'bottled_beer':/생맥주/.test(label)?'beer':/콜라|cola/i.test(label)?'cola':/사이다|sprite/i.test(label)?'sprite':/얼음/.test(label)?'ice':'other_food');
+  return {...row,key,qty:typeof quantity==='string'&&/^\d+$/.test(quantity)?Number(quantity):quantity};
+}
+function otherOptionLine(kind,sale,row,options,policy) {
+  if(kind==='table_setup')return {kind,label:names.table_setup,sale,cost:0,profit:sale,basis:'테이블 세팅 마진 100% · 부가세 포함',quantity:money(options?.table_setup?.count),reasons:sale==null?[issue('addon_sale_unknown','테이블 세팅의 저장 판매금액을 확인해야 합니다.')]:[]};
+  if(kind==='parking') {
+    const label=String(row.label||'');
+    const count=money(row.qty)??money(label.match(/(?:차량\s*)?(\d+)\s*대/)?.[1]);
+    if(/당일권|24\s*시간|24h/i.test(label)&&count>0){const cost=count*20000;return {kind,label:names.parking,sale,cost,profit:sale==null?null:sale-cost,basis:'저장 주차권 수량 × 등록 원가 20,000원 · 부가세 포함',quantity:count,reasons:sale==null?[issue('parking_sale_unknown','예약에 포함된 주차권 판매금액을 확인해야 합니다.')]:[]};}
+    return unknownLine(label||names.parking,sale,issue('parking_cost_unknown','주차권 종류·수량·무료 등록 적용 내역을 확인해야 합니다.'),'parking');
+  }
+  return unknownLine(String(row.label||names[kind]||names.other),sale,issue('other_service_cost_unknown','이 옵션의 원가 또는 마진 기준을 확인해야 합니다.'),kind);
 }
 function discountedCore(rows,discount) {
   if(rows.some(row=>money(row.amount)==null))return null;
@@ -162,19 +139,21 @@ export function calculateBookingProfit(booking,context,policy) {
     if(!sales||money(quote.subtotal)!=null&&core.reduce((n,row)=>n+(money(row.amount)??0),0)!==Number(quote.subtotal))reasons.push(issue('discount_allocation_unknown','저장된 기본 구성과 할인 금액의 적용 범위를 확인해야 합니다.'));
     for(const [index,row] of core.entries()) {
       const kind=kindOf(row),sale=sales?.[index]??null;
-      if(kind==='rental')lines.push(rentalLine(sale));
+      if(kind==='rental'||kind==='people')lines.push(rentalLine(sale,row));
       else if(['cleaning','manager','banner'].includes(kind))lines.push(addonLine(kind,sale,money(row.amount),manager));
-      else lines.push(unknownLine(String(row.label||names.other),sale,issue('other_service_cost_unknown','이 서비스의 원가 기준을 확인해야 합니다.')));
+      else if(kind==='food_other')lines.push(calculateFoodExtraCostLine(sale,extraFoodRow(row),policy));
+      else lines.push(otherOptionLine(kind,sale,row,quote.options||{},policy));
     }
     for(const extra of extras) {
       const kind=kindOf(extra),sale=money(extra.amount);
       if(foodKinds.includes(kind)) {
         const snapshot=extra[kind]||(money(snapshots[kind]?.total)===sale?snapshots[kind]:null);
-        lines.push(serviceLine(kind,sale,snapshot,policy));
+        lines.push(...calculateFoodCostLines(kind,sale,snapshot,policy));
       }
-      else if(kind==='rental')lines.push(rentalLine(sale));
+      else if(kind==='rental'||kind==='people')lines.push(rentalLine(sale,extra));
       else if(['cleaning','manager','banner'].includes(kind))lines.push(addonLine(kind,sale,money(extra.amount),manager));
-      else lines.push(unknownLine(String(extra.label||names.other),sale,issue('other_service_cost_unknown','이 추가 항목의 서비스 원가 기준을 확인해야 합니다.')));
+      else if(kind==='food_other')lines.push(calculateFoodExtraCostLine(sale,extraFoodRow(extra),policy));
+      else lines.push(otherOptionLine(kind,sale,extra,quote.options||{},policy));
     }
     for(const kind of foodKinds) {
       const included=kind==='catering'&&direct?money(direct.data?.included_amount):money(d['included_'+kind+'_amount']);
@@ -193,7 +172,7 @@ export function calculateBookingProfit(booking,context,policy) {
     for(const kind of foodKinds) {
       const snapshot=snapshots[kind],includedAmount=kind==='catering'&&direct?money(direct.data?.included_amount):money(d['included_'+kind+'_amount']);
       const flag=kind==='catering'&&direct?direct.data?.include_in_booking:d[kind+'_in_quote'];
-      if(includedAmount>0||(includedAmount===0&&(flag===true||flag===1))){included+=includedAmount;lines.push(serviceLine(kind,includedAmount,snapshot,policy));}
+      if(includedAmount>0||(includedAmount===0&&(flag===true||flag===1))){included+=includedAmount;lines.push(...calculateFoodCostLines(kind,includedAmount,snapshot,policy));}
       else if((snapshot||d[kind])&&flag!==false&&flag!==0&&includedAmount!==0){ambiguous=true;lines.push(unknownLine(names[kind],null,issue('service_inclusion_unknown','저장된 식음료가 이 예약금액에 포함되는지 확인해야 합니다.'),kind));}
     }
     for(const [key,value] of Object.entries(d.options||{}))if(selected(value))lines.push(unknownLine(key,0,issue('included_option_cost_unknown','선택 옵션의 서비스 원가를 확인해야 합니다.')));
@@ -227,10 +206,25 @@ export async function revenueProfitAdmin({env,url,method,operationalBookingSql='
   const page=Number(url.searchParams.get('page')??1),pageSize=50;
   if(!Number.isSafeInteger(page)||page<1||page>100000)return err('조회 조건을 확인해 주세요.');
   const cohort=await revenueBookingCohort({env,...scope,operationalBookingSql},true),sources=await profitSourcesFor(env,cohort.map(row=>row.booking_code));
-  const policy=profitPolicy(await readCocktailPricing(env)),items=cohort.map(row=>calculateBookingProfit(row,sources[row.booking_code],policy));
-  const summary=totals(),monthly=new Map(),services=Object.fromEntries(Object.entries(names).map(([kind,label])=>[kind,{kind,label,knownSale:0,knownCost:0,knownProfit:0,unknownCount:0}]));
+  const publicPolicy=profitPolicy(await readCocktailPricing(env));
+  const policy={...publicPolicy,foodPricing:{catering:await readFoodPricing(env,'catering'),reception:await readFoodPricing(env,'reception')},
+    foodExtraRules:{ice:{unitMargin:0}}};
+  const items=cohort.map(row=>{
+    const source=normalizeContractSource(row,sources[row.booking_code]);
+    const item=calculateBookingProfit(row,source,policy);item.composition=bookingContractComposition(row,source,item);return item;
+  });
+  const composition=summarizeContractComposition(items),parking=await revenueParkingSummary(env,scope);
+  const detailCategory=url.searchParams.get('detail_category')||'',detailComponent=url.searchParams.get('detail_component')||'';
+  if(detailCategory&&!composition.categories.some(row=>row.id===detailCategory)||detailComponent&&!composition.components.some(row=>row.id===detailComponent))return err('매출 구성 항목을 확인해 주세요.');
+  const detailItems=detailCategory||detailComponent?items.filter(item=>item.composition.components.some(part=>part.amount!==0&&(!detailCategory||part.category===detailCategory)&&(!detailComponent||part.id===detailComponent))):items;
+  const summary=totals(),monthly=new Map(),services=Object.fromEntries(Object.entries(names).map(([kind,label])=>[kind,{kind,label,saleAmount:0,saleUnknownCount:0,knownSale:0,knownCost:0,knownProfit:0,unknownCount:0}]));
   const cursor=new Date(scope.from.slice(0,7)+'-01T00:00:00Z');while(cursor.toISOString().slice(0,7)<=scope.to.slice(0,7)){const month=cursor.toISOString().slice(0,7);monthly.set(month,{month,...totals()});cursor.setUTCMonth(cursor.getUTCMonth()+1);}
-  for(const item of items){add(summary,item);add(monthly.get(item.date.slice(0,7)),item);for(const line of item.lines){const service=services[line.kind];if(line.profit==null)service.unknownCount++;else{service.knownSale+=line.sale;service.knownCost+=line.cost;service.knownProfit+=line.profit;}}}
-  return json({ok:true,scope:{...scope,statuses:['confirmed','completed'],filters:'period-space',basis:'confirmed-contract'},policy,summary:finish(summary),
-    monthly:[...monthly.values()].map(finish),services:Object.values(services),items:items.slice((page-1)*pageSize,page*pageSize),detailCount:items.length,page,pageSize},200,{'cache-control':'no-store'});
+  for(const item of items){add(summary,item);add(monthly.get(item.date.slice(0,7)),item);for(const line of item.lines){
+    const service=services[line.kind]||services.other;
+    if(line.sale==null)service.saleUnknownCount++;else service.saleAmount+=line.sale;
+    if(line.profit==null)service.unknownCount++;else{service.knownSale+=line.sale;service.knownCost+=line.cost;service.knownProfit+=line.profit;}
+  }}
+  publicPolicy.costQuestions=[...new Set(items.flatMap(item=>item.lines.filter(line=>line.cost==null).map(line=>line.label+' · '+line.reasons.map(reason=>reason.message).join(' '))))];
+  return json({ok:true,scope:{...scope,statuses:['confirmed','completed'],filters:'period-space',basis:'confirmed-contract'},policy:publicPolicy,summary:finish(summary),composition,parking,
+    monthly:[...monthly.values()].map(finish),services:Object.values(services),items:detailItems.slice((page-1)*pageSize,page*pageSize),detailCount:detailItems.length,page,pageSize},200,{'cache-control':'no-store'});
 }

@@ -59,6 +59,7 @@
 <link rel="stylesheet" href="/assets/css/admin-revenue.css?v=20261118month3">
 <link rel="stylesheet" href="/assets/css/admin-revenue-services.css?v=20261118bookingdetails1">
 <link rel="stylesheet" href="/assets/css/admin-revenue-profit.css?v=20261118profit1">
+<link rel="stylesheet" href="/assets/css/admin-revenue-composition.css?v=20261210composition1">
 <link rel="stylesheet" href="/assets/css/admin-reservation-search.css?v=6124f3fbd3a3">
 <link rel="stylesheet" href="/assets/css/admin-reception.css?v=20261105cfbudget1">
 <link rel="stylesheet" href="/assets/css/admin-hostplat.css?v=210a5b1a82a8">
@@ -459,16 +460,17 @@
       <p class="small muted" id="revenue-status" role="status"></p>
       <div id="revenue-report" hidden>
         <section class="revenue-booking-summary" id="revenue-booking-summary" hidden aria-labelledby="revenue-booking-heading"><div class="revenue-section-head"><div><h2 id="revenue-booking-heading">예약금액·수납·잔금</h2><p class="tiny muted" id="revenue-booking-scope"></p></div></div><div class="revenue-booking-kpis" id="revenue-booking-cards"></div><p class="tiny muted" id="revenue-booking-status" role="status"></p></section>
+        <div class="revenue-composition-panel" id="revenue-composition-panel" hidden></div>
         <div class="revenue-profit-panel" id="revenue-profit-panel"></div>
         <section class="adm-card revenue-trend-card"><div class="revenue-section-head"><div><h2>월별 매출 추이</h2><p class="tiny muted">이용월·현재 지점 기준 · 상단 요약과 같은 확정·이용 완료 예약</p></div><label class="revenue-year-label" for="revenue-trend-year">연도<input class="input" type="number" id="revenue-trend-year" min="2000" max="2100" step="1"></label></div><div class="revenue-trend-view-options" role="group" aria-label="월별 그래프 보기 방식"><button type="button" id="revenue-mode-single" data-revenue-chart-mode="single" aria-pressed="true">하나의 그래프</button><button type="button" id="revenue-mode-grid" data-revenue-chart-mode="grid" aria-pressed="false">월별 칸</button></div><div class="revenue-trend-legend" aria-label="막대 구분"><span><i style="background:#2454d8" aria-hidden="true"></i>전체 예약금액</span><span><i style="background:#16705a" aria-hidden="true"></i>수납 완료 금액</span><span><i style="background:#bd8431" aria-hidden="true"></i>앞으로 받을 잔금</span></div><p class="tiny muted">수납 완료 금액은 환불을 차감한 금액입니다.</p><p class="tiny muted" id="revenue-trend-status" role="status"></p><div id="revenue-trend" class="revenue-chart" aria-label="월별 예약금액·수납·잔금 비교 그래프"></div></section>
         <section class="revenue-analysis-heading"><div><h2>수납 내역 분석</h2><p class="tiny muted">조회 기준·구분·수단·채널은 아래 수납 분석에 적용됩니다. 주차권·미확정 문의 수납 등 예약 외 거래도 포함합니다.</p></div><div class="revenue-analysis-filters"><label for="revenue-basis">집계 기준<select class="select" id="revenue-basis" name="basis" form="revenue-form"><option value="event">이용일</option><option value="processed">실제 처리일</option></select></label><label for="revenue-method">결제 수단<select class="select" id="revenue-method" name="method" form="revenue-form"><option value="">전체 수단</option><option>계좌이체</option><option>현금</option><option>현장 카드</option><option>페이앱</option><option>기타</option></select></label><label for="revenue-category">매출 구분<select class="select" id="revenue-category" name="category" form="revenue-form"><option value="">전체 매출</option><option value="rental">공간대관</option><option value="food">식음료</option><option value="parking">주차</option><option value="addons">부가서비스</option><option value="unclassified">구성 미분류</option></select></label><label for="revenue-channel">결제 채널<select class="select" id="revenue-channel" name="channel" form="revenue-form"><option value="">전체 채널</option><option value="spacecloud">온라인 (스페이스클라우드)</option><option value="payapp">온라인 (페이앱)</option><option value="toss_terminal">현장 (토스 터미널)</option><option value="bank_corporate">법인계좌</option><option value="bank_personal">개인계좌</option><option value="unknown">미분류</option></select></label><button type="submit" class="btn btn-light btn-sm" form="revenue-form">적용</button><button type="button" class="btn btn-light btn-sm" id="revenue-clear-component" hidden>세부항목 필터 해제</button></div></section>
         <div class="revenue-totals" id="revenue-totals" aria-label="기간 합계"></div>
         <div class="revenue-analysis-grid mt-3">
-          <div class="revenue-analysis-main"><section class="adm-card"><h2>서비스별 매출</h2><p class="tiny muted">서비스를 선택하면 해당 수납·환불 내역을 모달로 보여줍니다.</p><div id="revenue-categories" class="revenue-category-grid"></div></section>
+          <div class="revenue-analysis-main"><section class="adm-card"><h2>수납 기준 서비스별 매출</h2><p class="tiny muted">실제 수납·환불 금액을 항목별로 나눕니다. 서비스를 선택하면 해당 내역을 모달로 보여줍니다.</p><div id="revenue-categories" class="revenue-category-grid"></div></section>
           </div>
           <section class="adm-card"><h2>결제 채널별 비중</h2><p class="tiny muted">수납액 기준 · 환불액은 아래에 별도 표시</p><div id="revenue-channel-shares"></div></section>
         </div>
-        <section class="adm-card mt-3"><div class="revenue-section-head"><h2>매출 세부 구성</h2><button type="button" class="btn btn-light btn-sm" id="revenue-show-all" title="선택한 기간·지점의 전체 매출 보기">전체보기</button></div><p class="tiny muted">실제 수납·환불액을 항목별로 나눈 수납 기준 배분액입니다. 일부만 수납하면 청소지원·매니저 등의 금액도 저장된 견적 비율로 나뉩니다.</p><div class="revenue-table-wrap" id="revenue-components"></div><p class="tiny muted mt-2">묶음 수납은 저장된 주문·견적 비율로 배분합니다. 구성 근거가 없으면 ‘구성 미분류’로 남으며, 거래 내역의 ‘분류’에서 직접 지정할 수 있습니다.</p></section>
+        <section class="adm-card mt-3"><div class="revenue-section-head"><h2>수납 기준 매출 세부 구성</h2><button type="button" class="btn btn-light btn-sm" id="revenue-show-all" title="선택한 기간·지점의 전체 매출 보기">전체보기</button></div><p class="tiny muted">실제 수납·환불액을 항목별로 나눈 수납 기준 배분액입니다. 일부만 수납하면 청소지원·매니저 등의 금액도 저장된 견적 비율로 나뉩니다.</p><div class="revenue-table-wrap" id="revenue-components"></div><p class="tiny muted mt-2">묶음 수납은 저장된 주문·견적 비율로 배분합니다. 구성 근거가 없으면 ‘구성 미분류’로 남으며, 거래 내역의 ‘분류’에서 직접 지정할 수 있습니다.</p></section>
         <section class="adm-card mt-3" id="revenue-upcoming"><h2>입금 확인 전 예정 예약</h2><p class="tiny muted">조회 기간과 지점에 해당하는 예정 예약입니다. 수납을 기록하면 해당 이용월 매출에 반영됩니다.</p><div id="revenue-upcoming-items"></div></section>
         <section class="adm-card mt-3"><h2>날짜별 매출</h2><p class="tiny muted">날짜를 선택하면 아래 거래 내역에서 해당 날짜만 볼 수 있습니다. 지점별 열은 순매출입니다.</p><div class="revenue-table-wrap" id="revenue-daily"></div></section>
         <section class="adm-card mt-3" id="revenue-detail"><div class="revenue-detail-head"><h2>거래 내역</h2><button class="btn btn-light btn-sm" type="button" id="revenue-clear-day" hidden>날짜 필터 해제</button></div><p class="tiny muted" id="revenue-detail-label" aria-live="polite"></p><div class="revenue-table-wrap" id="revenue-items"></div><div class="revenue-pagination" id="revenue-pagination" hidden><button type="button" class="btn btn-light btn-sm" id="revenue-prev">이전</button><span id="revenue-page" class="small"></span><button type="button" class="btn btn-light btn-sm" id="revenue-next">다음</button></div></section>
@@ -852,9 +854,10 @@
 <script src="/assets/js/pages/admin-cancellation.js?v=24e1aca55ac5"></script>
 <script src="/assets/js/pages/admin-booking-notifications.js?v=20e290bf4fd8"></script>
 <script src="/assets/js/pages/admin-transaction-notifications.js?v=31c3ed5f46f0"></script>
-<script src="/assets/js/pages/admin-revenue.js?v=8fe019ef4e10"></script>
-<script src="/assets/js/pages/admin-revenue-services.js?v=67d5e9a4eaef"></script>
-<script src="/assets/js/pages/admin-revenue-profit.js?v=76a8190bb7f4"></script>
+<script src="/assets/js/pages/admin-revenue.js?v=20261210composition1"></script>
+<script src="/assets/js/pages/admin-revenue-services.js?v=20261210composition1"></script>
+<script src="/assets/js/pages/admin-revenue-composition.js?v=20261210composition1"></script>
+<script src="/assets/js/pages/admin-revenue-profit.js?v=20261210composition1"></script>
 <script src="/assets/js/pages/admin-hostplat.js?v=98497cce49be"></script>
 <script src="/assets/js/pages/admin-kpi.js?v=79450659ef4c"></script>
 <script src="/assets/js/pages/admin-members.js?v=20261114mbr1"></script>

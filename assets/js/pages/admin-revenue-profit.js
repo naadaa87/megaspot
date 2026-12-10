@@ -33,6 +33,7 @@
     $('policy').innerHTML='<p class="revenue-profit-policy-lead">'+esc(policy.label||'현재 운영 마진 기준 예상이익')+'</p><p class="small">'+esc(vatLabel)+' · '+esc(bartenderLabel)+'</p>'+(policy.scopeNote?'<p class="tiny muted">'+esc(policy.scopeNote)+'</p>':'')+'<ul class="revenue-profit-rules">'+rows+'</ul>'+(cocktails?'<h3>적용한 칵테일 가격표</h3><p class="tiny muted">아래 공급가·판매가는 부가세 별도 금액입니다. 예상 이익에는 위 부가세·출장비 기준을 적용합니다.</p><div class="revenue-profit-cocktails">'+cocktails+'</div>':'');
   }
   function render(r) {
+    if(X.renderRevenueComposition)X.renderRevenueComposition(r,scope);
     const s=r.summary,bookingCount=Number(s.bookingCount)||0,complete=Number(s.completeBookingCount)||0,unknown=Number(s.unknownBookingCount)||0;
     const allUnpriced=bookingCount>0&&s.amountUnknownCount===bookingCount;
     const knownNote=label=>complete?'계산 완료 '+complete+'건의 '+label:'계산이 완료된 예약이 없습니다.';
@@ -44,7 +45,7 @@
     $('metrics').innerHTML=metrics.map(([label,value,note,numeric])=>'<article><h3>'+label+'</h3><strong class="'+negative(numeric).trim()+'">'+value+'</strong><span>'+note+'</span></article>').join('');
     const coverage=Math.max(0,Math.min(1,Number(s.coverage)||0));
     $('coverage').innerHTML=bookingCount?'<div class="revenue-profit-coverage"><span>계산 완료 '+complete+' / '+bookingCount+'건 · '+(coverage*100).toLocaleString('ko-KR',{maximumFractionDigits:1})+'%</span><div class="revenue-profit-coverage-track" aria-hidden="true"><i style="width:'+(coverage*100)+'%"></i></div>'+(unknown?'<p class="revenue-profit-warning">원가·구성 확인이 필요한 예약 '+unknown+'건이 있어 전체 예상 원가·순이익은 계산을 보류합니다. 확인된 예약의 금액은 각 카드 아래에 별도 표시합니다.</p>':'')+'</div>':'<p class="small muted">조회 기간·지점에 해당하는 확정·이용 완료 예약이 없습니다.</p>';
-    $('services').innerHTML=(r.services||[]).length?'<ul class="revenue-profit-service-list">'+r.services.map(row=>'<li class="revenue-profit-service-row" data-profit-service="'+esc(row.kind)+'"><div><strong>'+esc(row.label||serviceLabels[row.kind]||row.kind)+'</strong>'+(row.unknownCount?'<small class="revenue-profit-warning">미확인 항목 '+Number(row.unknownCount)+'건</small>':'')+'</div><dl>'+valueCell('확인 매출',row.knownSale)+valueCell('확인 원가',row.knownCost)+valueCell('확인 이익',row.knownProfit)+'</dl></li>').join('')+'</ul>':'<p class="small muted">서비스 내역이 없습니다.</p>';
+    $('services').innerHTML=(r.services||[]).length?'<ul class="revenue-profit-service-list">'+r.services.map(row=>'<li class="revenue-profit-service-row" data-profit-service="'+esc(row.kind)+'"><div><strong>'+esc(row.label||serviceLabels[row.kind]||row.kind)+'</strong>'+(row.unknownCount?'<small class="revenue-profit-warning">원가 미확인 '+Number(row.unknownCount)+'건</small>':'')+'</div><dl>'+valueCell('판매금액',row.saleAmount??row.knownSale)+valueCell('확인 원가',row.knownCost)+valueCell('확인 이익',row.knownProfit)+'</dl></li>').join('')+'</ul>':'<p class="small muted">서비스 내역이 없습니다.</p>';
     $('list').innerHTML=(r.items||[]).length?'<ul class="revenue-profit-bookings">'+r.items.map(row=>'<li data-profit-booking="'+esc(row.booking_code)+'"><details class="revenue-profit-booking"><summary><span class="revenue-profit-booking-identity"><strong>'+esc(row.customer_name||'예약자 미지정')+'</strong><small>'+esc(row.date)+' · '+esc(branches[row.space_id]||branches.unassigned)+' · '+esc(row.booking_code)+'</small><span'+(!row.complete?' class="revenue-profit-warning"':'')+'>'+(row.complete?'계산 완료':'원가·구성 확인 필요')+' · 항목별 기준 보기</span></span><span class="revenue-profit-booking-money"><span><small>예약금액</small><b>'+amount(row.contractAmount)+'</b></span><span><small>예상 원가</small><b class="'+negative(row.serviceCost).trim()+'">'+amount(row.serviceCost)+'</b></span><span><small>예상 순이익</small><b class="'+negative(row.profit).trim()+'">'+amount(row.profit)+'</b></span></span></summary>'+reasonMarkup(row.reasons)+'<ul class="revenue-profit-lines">'+(row.lines||[]).map(line=>'<li><div><strong>'+esc(line.label||serviceLabels[line.kind]||line.kind||'서비스')+'</strong><p>'+esc(line.basis||'기준 확인 필요')+(line.quantity!=null?' · 수량 '+esc(line.quantity):'')+'</p></div><dl>'+valueCell('분석 매출',line.sale)+valueCell('예상 원가',line.cost)+valueCell('예상 이익',line.profit)+'</dl>'+reasonMarkup(line.reasons)+'</li>').join('')+'</ul></details></li>').join('')+'</ul>':'<p class="small muted revenue-profit-empty">해당 기간·지점에 포함된 예약이 없습니다.</p>';
     const count=Number(r.detailCount)||0,pages=Math.max(1,Math.ceil(count/r.pageSize));
     $('pagination').hidden=pages<=1;$('prev').disabled=r.page<=1;$('next').disabled=r.page>=pages;$('page').textContent=r.page+' / '+pages;
@@ -55,6 +56,7 @@
     const request=++sequence,q=new URLSearchParams(scope);q.set('page',page);state='loading';
     panel.setAttribute('aria-busy','true');$('status').textContent='서비스 원가와 예상 이익을 확인하고 있습니다.';$('retry').hidden=true;$('pagination').hidden=true;
     for(const id of ['metrics','coverage','services','list','policy'])$(id).innerHTML='';
+    if(X.resetRevenueComposition)X.resetRevenueComposition('예약금액 기준 매출 구성을 불러오는 중입니다.');
     try {
       const r=await X.A('/revenue/profit?'+q);
       if(request!==sequence)return null;
@@ -62,7 +64,7 @@
       if(page>last){page=last;return load();}
       render(r);state='ready';loadedAt=Date.now();return r;
     } catch(e) {
-      if(request===sequence){state='error';if(!X.guard(e)){$('status').textContent=e.message||'서비스 원가·예상 이익을 불러오지 못했습니다.';$('retry').hidden=false;}}
+      if(request===sequence){state='error';if(X.resetRevenueComposition)X.resetRevenueComposition('매출 구성을 불러오지 못했습니다. 원가·이익 영역에서 다시 불러와 주세요.');if(!X.guard(e)){$('status').textContent=e.message||'서비스 원가·예상 이익을 불러오지 못했습니다.';$('retry').hidden=false;}}
       return null;
     } finally {if(request===sequence)panel.removeAttribute('aria-busy');}
   }

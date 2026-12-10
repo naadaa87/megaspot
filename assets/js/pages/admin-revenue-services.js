@@ -3,7 +3,7 @@
   const X=window.MEGASPOT_ADMIN,view=document.getElementById('view-revenue');
   if(!X||!view)return;
   const categories={rental:'공간대관',food:'식음료',parking:'주차',addons:'부가서비스',unclassified:'구성 미분류'};
-  const components={rental:'공간대관',people:'추가 인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',parking:'주차',cleaning:'청소지원',banner:'현수막',xbanner:'X배너',disposable:'1회용 세트',manager:'현장 매니저',other:'기타',unclassified:'구성 미분류'};
+  const components={rental:'공간대관',people:'추가 인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',food_other:'기타 식음료',table_setup:'테이블 세팅',parking:'주차',cleaning:'청소지원',banner:'현수막',xbanner:'X배너',disposable:'1회용 세트',manager:'현장 매니저',other:'기타',unclassified:'구성 미분류'};
   const componentCategories={rental:'rental',people:'rental',catering:'food',reception:'food',cocktail:'food',parking:'parking',cleaning:'addons',banner:'addons',xbanner:'addons',disposable:'addons',manager:'addons',other:'unclassified',unclassified:'unclassified'};
   const branches={'megaspot-gundae':'건대 1호점','megaspot-gundae-2':'건대 2호점','food-only':'식음료 단독',unassigned:'공통·지점 미지정'};
   const channels={spacecloud:'온라인 (스페이스클라우드)',payapp:'온라인 (페이앱)',toss_terminal:'현장 (토스 터미널)',bank_corporate:'법인계좌',bank_personal:'개인계좌',unknown:'미분류'};

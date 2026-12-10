@@ -2,7 +2,7 @@ import {err,json,now,readJson} from './_lib.js';
 import {revenueMovement} from './_revenue.js';
 
 const channels = new Set(['unknown','spacecloud','payapp','toss_terminal','bank_corporate','bank_personal']);
-const itemIds = new Set(['rental','people','catering','reception','cocktail','parking','cleaning','banner','xbanner','disposable','manager','other','unclassified']);
+const itemIds = new Set(['rental','people','catering','reception','cocktail','food_other','parking','cleaning','banner','xbanner','disposable','manager','table_setup','other','unclassified']);
 function metadata(row,id) {
   return row ? {...row,components:row.components ? JSON.parse(row.components) : null} :
     {movement_id:id,channel:'unknown',account:'',components:null,version:0,updated_at:null};

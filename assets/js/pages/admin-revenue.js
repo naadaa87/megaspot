@@ -7,7 +7,7 @@
   const labels = {'megaspot-gundae':'건대 1호점','megaspot-gundae-2':'건대 2호점','food-only':'식음료 단독',unassigned:'공통·지점 미지정'};
   const columns = Object.keys(labels);
   const categoryLabels = {rental:'공간대관',food:'식음료',parking:'주차',addons:'부가서비스',unclassified:'구성 미분류'};
-  const componentLabels = {rental:'공간대관',people:'추가 인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',parking:'주차',cleaning:'청소지원',banner:'현수막',xbanner:'X배너',disposable:'1회용 세트',manager:'현장 매니저',other:'기타',unclassified:'구성 미분류'};
+  const componentLabels = {rental:'공간대관',people:'추가 인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',food_other:'기타 식음료',table_setup:'테이블 세팅',parking:'주차',cleaning:'청소지원',banner:'현수막',xbanner:'X배너',disposable:'1회용 세트',manager:'현장 매니저',other:'기타',unclassified:'구성 미분류'};
   const channelLabels = {spacecloud:'온라인 (스페이스클라우드)',payapp:'온라인 (페이앱)',toss_terminal:'현장 (토스 터미널)',bank_corporate:'법인계좌',bank_personal:'개인계좌',unknown:'미분류'};
   const colors = {spacecloud:'#447d6c',payapp:'#2454d8',toss_terminal:'#8a62cb',bank_corporate:'#d48a2d',bank_personal:'#c65b85',unknown:'#8c929b'};
   const won = n => Number(n||0).toLocaleString('ko-KR')+'원', esc = X.esc;

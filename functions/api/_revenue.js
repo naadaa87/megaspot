@@ -17,6 +17,7 @@ const categories = {rental:'대관',food:'F&B',parking:'주차',addons:'부가�
 const components = {
   rental:['공간 대관료','rental'],people:['추가 인원·인원 가산','rental'],
   catering:['출장뷔페','food'],reception:['테이블·박스 케이터링','food'],cocktail:['출장 칵테일','food'],
+  food_other:['기타 식음료','food'],table_setup:['테이블 세팅','addons'],
   parking:['주차권','parking'],cleaning:['청소·뒷정리','addons'],manager:['현장 매니저','addons'],
   disposable:['일회용 세트','addons'],banner:['현수막','addons'],xbanner:['X배너','addons'],
   other:['기타 항목','unclassified'],unclassified:['구성 미분류','unclassified']
@@ -133,6 +134,8 @@ function componentId(row) {
   if(/뷔페/.test(label))return 'catering';
   if(/케이터링|리셉션/.test(label))return 'reception';
   if(/칵테일/.test(label))return 'cocktail';
+  if(/얼음|소주|생맥주|병맥주|음료|콜라|사이다/.test(label))return 'food_other';
+  if(/테이블.*(?:세팅|셋팅)/.test(label))return 'table_setup';
   if(/주차/.test(label))return 'parking';
   if(/인원|인당/.test(label))return 'people';
   if(/공간|대관|이용권|패키지|시간 요금/.test(label))return 'rental';

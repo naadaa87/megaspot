@@ -108,7 +108,7 @@ test('청소·매니저·현수막 마진은 부가세 포함이며 할인과 �
   addon('HALF-HOUR',{label:'현장 매니저',amount:100000,option:'manager',manager:{on:true,count:1,hours:2.5}});
   addon('OPTION-NOT-IN-LINES',{label:'공간 인원',amount:100000,option:'cleaning'});
   const r=await api(path);
-  for(const [code,cost,profit] of [['CLEAN',90000,610000],['MANAGER',60000,540000],['BANNER',80000,540000],
+  for(const [code,cost,profit] of [['CLEAN',90000,610000],['MANAGER',60000,540000],['BANNER',40000,580000],
     ['DISCOUNT',90000,509999],['FREE-ADDON',90000,-90000],['HALF-HOUR',75000,525000]]) {
     assert.equal(row(r,code).complete,true,code);assert.equal(row(r,code).serviceCost,cost,code);assert.equal(row(r,code).profit,profit,code);
   }
@@ -177,7 +177,7 @@ test('90건 배치를 넘는 구성 조회와 50건 페이지도 전체 합계�
   for(let index=0;index<103;index++)booking(db,'BOOK-'+String(index).padStart(3,'0'),{rental:1000});
   const prepare=env.DB.prepare.bind(env.DB);let queries=0;env.DB.prepare=sql=>{queries++;assert.match(sql.trim(),/^(SELECT|WITH)\b/i);return prepare(sql);};
   const before=db.prepare('SELECT total_changes() AS n').get().n;
-  const pages=[];for(let page=1;page<=3;page++){queries=0;pages.push(await api(path+'&page='+page));assert.equal(queries,6,'예약 집합1·정산2·구성2·가격설정1로 개별 예약마다 조회를 반복하지 않는다');}
+  const pages=[];for(let page=1;page<=3;page++){queries=0;pages.push(await api(path+'&page='+page));assert.equal(queries,10,'구성 2개 배치·공급원가 설정·별도 주차까지 예약마다 조회를 반복하지 않는 고정 횟수로 집계한다');}
   assert.deepEqual(pages.map(r=>r.items.length),[50,50,3]);assert.ok(pages.every(r=>r.summary.totalProfit===103000));
   assert.equal(new Set(pages.flatMap(r=>r.items.map(item=>item.booking_code))).size,103);
   assert.equal((await handle(new Request('https://local.test/api/admin/'+path))).status,401);
