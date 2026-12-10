@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {bookingContractComposition,summarizeContractComposition,contractComponentId} from '../functions/api/_revenue_composition.js';
 import {calculateFoodCostLines} from '../functions/api/_revenue_food_costs.js';
+import {calculateBookingProfit} from '../functions/api/_revenue_profit.js';
 
 const day='2026-12-20',space='megaspot-gundae';
 const booking=amount=>({booking_code:'BK-COMPOSITION',event_date:day,space_id:space,settlement:{amount}});
@@ -116,6 +117,43 @@ test('다른 날짜·지점의 문의 식음료를 현재 예약에 옮겨 분�
   const profit={lines:[{kind:'catering',sale:700000}],reasons:[{code:'service_snapshot_missing'}]};
   const composition=bookingContractComposition(booking(700000),context({inquiry_date:'2026-12-21'}),profit);
   exact(composition,700000);assert.equal(amount(composition,'catering'),0);assert.equal(composition.unclassifiedAmount,700000);
+});
+
+test('미분리 옵션의 0원 확인 알림은 실제 기타 옵션 예약 건수를 늘리지 않는다',()=>{
+  const reminder={code:'included_option_cost_unknown',message:'선택 옵션 원가 확인 필요'};
+  const profit={complete:false,reasons:[reminder],lines:[{kind:'rental',sale:700000},
+    {kind:'other',label:'cleaning',sale:0,reasons:[reminder]},
+    {kind:'other',label:'banner',sale:0,reasons:[reminder]}]};
+  const before=JSON.stringify(profit),pending=bookingContractComposition(booking(700000),context({}),profit);
+  const tablecloth=bookingContractComposition(booking(208000),context({quote_data:quote(208000,[],[line('테이블보 대여',208000)])}));
+  exact(pending,700000);assert.equal(pending.unclassifiedAmount,700000);assert.equal(pending.components.some(row=>row.id==='other'),false);
+  const summary=summarizeContractComposition([{composition:pending},{composition:tablecloth}]),other=summary.components.find(row=>row.id==='other');
+  assert.equal(other.amount,208000);assert.equal(other.bookingCount,1);assert.deepEqual(other.details,[{label:'테이블보 대여',amount:208000,bookingCount:1}]);
+  assert.equal(summary.categories.find(row=>row.id==='addons').bookingCount,1);assert.equal(JSON.stringify(profit),before);
+});
+
+test('실제 문서에 저장된 무료 서비스는 0원 확인 알림과 구별해 유지한다',()=>{
+  const actual={kind:'other',label:'무료 장비 대여',sale:0,cost:0,profit:0,reasons:[]};
+  const fallback=bookingContractComposition(booking(500000),context({}),{lines:[{kind:'rental',sale:500000},actual],reasons:[]});
+  exact(fallback,500000);assert.ok(fallback.components.some(row=>row.id==='other'&&row.label==='무료 장비 대여'&&row.amount===0));
+  const documented=bookingContractComposition(booking(500000),context({quote_data:quote(500000,[line('공간료',500000)],[line('무료 장비 대여',0)])}));
+  exact(documented,500000);assert.ok(documented.components.some(row=>row.id==='other'&&row.label==='무료 장비 대여'&&row.amount===0));
+  assert.equal(summarizeContractComposition([{composition:documented}]).components.find(row=>row.id==='other').bookingCount,1);
+});
+
+test('견적 유무와 관계없이 미분리 옵션의 원가 질문은 한국어 서비스명을 표시한다',()=>{
+  const options={cleaning:true,banner:true},b=booking(700000);
+  for(const source of [
+    context({quote_data:quote(700000,[line('공간 대관료',700000)],[],{options})}),
+    context({inquiry_data:{options}})
+  ]){
+    const profit=calculateBookingProfit(b,source,{}),reminders=profit.lines.filter(row=>row.reasons.some(reason=>reason.code==='included_option_cost_unknown'));
+    assert.deepEqual(reminders.map(row=>row.label),['청소지원','현수막']);
+    assert.ok(reminders.every(row=>row.sale===0&&row.cost==null));
+    assert.equal(profit.contractAmount,700000);assert.equal(profit.serviceCost,null);assert.equal(profit.profit,null);
+    const composition=bookingContractComposition(b,source,profit);exact(composition,700000);
+    assert.equal(summarizeContractComposition([{composition}]).components.find(row=>row.id==='other').bookingCount,0);
+  }
 });
 
 test('무료·금액 미정과 예약 외 주차 수납을 구분하고 입력 원본은 변경하지 않는다',()=>{

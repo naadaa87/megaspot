@@ -132,6 +132,9 @@ export function bookingContractComposition(booking,context,profitItem={}) {
   const saved=Array.isArray(profitItem.lines)?profitItem.lines:[];
   for(const line of saved){
     const sale=money(line.sale);if(sale==null)continue;
+    // The profit model adds zero-value option reminders when no sale was split
+    // out. They are not documented free services or additional bookings.
+    if(sale===0&&(line.reasons||[]).some(reason=>reason.code==='included_option_cost_unknown'))continue;
     const id=identify(line,true);
     if(foodKinds.includes(id)&&!scopedInquiry(booking,context)&&!(id==='catering'&&context?.catering_data))continue;
     if(id==='rental'&&(ambiguous||unknownOptions))continue;

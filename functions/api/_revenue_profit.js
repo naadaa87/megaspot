@@ -166,7 +166,7 @@ export function calculateBookingProfit(booking,context,policy) {
     const total=lines.reduce((n,line)=>n+(line.sale??0),0);
     if(lines.some(line=>line.sale==null)||total!==amount)reasons.push(issue('contract_composition_unknown','저장 견적 구성과 확정 예약금액이 일치하지 않습니다.'));
     for(const [key,value] of Object.entries(quote.options||{}))if(selected(value)&&![...core,...extras].some(row=>kindOf(row)===key||key==='xbanner'&&/X\s*배너|엑스배너/i.test(String(row.label))))
-      lines.push(unknownLine(key,0,issue('included_option_cost_unknown','대관 금액에 포함된 선택 옵션의 원가를 확인해야 합니다.')));
+      lines.push(unknownLine(names[key]||key,0,issue('included_option_cost_unknown','대관 금액에 포함된 선택 옵션의 원가를 확인해야 합니다.')));
   }else {
     let included=0,ambiguous=false;
     for(const kind of foodKinds) {
@@ -175,7 +175,7 @@ export function calculateBookingProfit(booking,context,policy) {
       if(includedAmount>0||(includedAmount===0&&(flag===true||flag===1))){included+=includedAmount;lines.push(...calculateFoodCostLines(kind,includedAmount,snapshot,policy));}
       else if((snapshot||d[kind])&&flag!==false&&flag!==0&&includedAmount!==0){ambiguous=true;lines.push(unknownLine(names[kind],null,issue('service_inclusion_unknown','저장된 식음료가 이 예약금액에 포함되는지 확인해야 합니다.'),kind));}
     }
-    for(const [key,value] of Object.entries(d.options||{}))if(selected(value))lines.push(unknownLine(key,0,issue('included_option_cost_unknown','선택 옵션의 서비스 원가를 확인해야 합니다.')));
+    for(const [key,value] of Object.entries(d.options||{}))if(selected(value))lines.push(unknownLine(names[key]||key,0,issue('included_option_cost_unknown','선택 옵션의 서비스 원가를 확인해야 합니다.')));
     const previousServices=quote&&[...(quote.lines||[]),...(quote.extras||[])].some(line=>kindOf(line)!=='rental');
     const previousOptions=quote&&Object.values(quote.options||{}).some(selected);
     if(quote&&(previousServices||previousOptions||(included===0&&foodKinds.some(kind=>snapshots[kind]||d[kind])))) {
