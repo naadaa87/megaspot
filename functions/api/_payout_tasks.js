@@ -83,6 +83,7 @@ const supplierTerms = [...sourceTerms.filter(key => !saleTerms.has(key)), 'tier_
 function sourceToken(source, details, terms = sourceTerms) {
   const values = terms.map(key => details[key]);
   if (source.kind === 'catering') {
+    if (details.canned_beer) values.push({canned_beer:details.canned_beer});
     if (details.ice) values.push(details.ice);
     const extras = F.bbqExtras(details);
     if (Object.keys(extras).length) values.push(extras);

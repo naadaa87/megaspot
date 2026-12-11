@@ -28,8 +28,8 @@ function buffetSupply(saved, prices) {
   if ((saved.course && !course) || (saved.bbq && !CATERING.bbq.rows.some(row => row.id === saved.bbq))
       || (saved.ice && !CATERING.ice.rows.some(row => row.id === saved.ice))
       || !money(saved.fee)) return null;
-  const quantity = [saved.beer ?? 0, saved.soju ?? 0];
-  if (!quantity.every(money) || quantity[0] > 20 || quantity[1] > 999) return null;
+  const {beer=0,soju=0,canned_beer: cannedBeer=0} = saved;
+  if (![beer??0,soju??0,cannedBeer??0].every(money) || beer>20 || soju>999 || cannedBeer>999) return null;
   const people = saved.people ?? saved.bill_people;
   if (course && (!positive(people) || people > 999 || (course.max && people > course.max))) return null;
   const quote = cateringQuote({ ...saved, people }, saved.fee);
@@ -47,6 +47,7 @@ function buffetSupply(saved, prices) {
     } else if (key === 'bbq') key = 'bbq.' + quote.bbq;
     else if (key === 'ice') key = 'ice.' + quote.ice;
     else if (key === 'beer' || key === 'soju') count = quote[key];
+    else if (key === 'canned_beer') { key = 'cannedBeer'; count = quote.canned_beer; }
     else if (key.startsWith('bbqExtra.')) {
       count = quote.bbq_extras?.[key.slice('bbqExtra.'.length)];
       if (!positive(count)) return null;

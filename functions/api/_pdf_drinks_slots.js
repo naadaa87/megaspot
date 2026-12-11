@@ -1,0 +1,1 @@
+export default [{"marker":"MSFOOD_0","key":"soju","right":178.26953125,"y":653.8897637795277,"size":12,"position":2557,"start":2591},{"marker":"MSFOOD_1","key":"cannedBeer","right":462.74609375,"y":653.8897637795277,"size":12,"position":2893,"start":2927}];

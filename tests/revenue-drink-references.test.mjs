@@ -6,12 +6,26 @@ import {calculateBookingProfit,profitPolicy} from '../functions/api/_revenue_pro
 
 test('제품·규격·가격 조사일과 GS 매장/온라인 가격의 차이를 공개하고 참조 객체를 격리한다',()=>{
   const references=revenueDrinkCostReferences();
-  assert.deepEqual(references.map(row=>row.key),['soju','bottled_beer','cola','sprite']);
+  assert.deepEqual(references.map(row=>row.key),['soju','canned_beer','cola','sprite']);
   assert.equal(references[0].unitCost,1450);assert.equal(references[0].observedAt,'2026-11-20');
-  assert.match(references[1].product,/병/);assert.match(references[1].estimateNote,/행사 시점 불명/);
+  assert.equal(references[0].referenceSale,3300);
+  assert.equal(references[1].product,'캔맥주 355ml');assert.equal(references[1].unitCost,null);
+  assert.equal(references[1].referenceSale,4400);
   assert.ok(references.slice(2).every(row=>row.estimateNote.includes('GS더프레시 매장가가 아닌 온라인')));
   references[0].unitCost=0;assert.equal(revenueDrinkCostReferences()[0].unitCost,1450);
   assert.deepEqual(profitPolicy().foodCostReferences,revenueDrinkCostReferences());
+});
+
+test('캔맥주 신규 매출에 병맥주 원가를 적용하지 않고 등록한 캔 공급가를 반영한다',()=>{
+  const rows=[{id:'cannedBeer',sale_price:4000,vendor_supply:1500}];
+  const saved={status:'confirmed',fee:0,canned_beer:6,supply:24000,vat:2400,total:26400,
+    lines:[{key:'canned_beer',label:'캔맥주 355ml',qty:'6캔',unitPrice:4000,amount:24000}]};
+  const foodExtraRules=revenueFoodExtraRules();
+  const unpriced=calculateFoodCostLines('catering',26400,saved,{foodExtraRules})[0];
+  assert.equal(unpriced.cost,null);assert.equal(unpriced.reasons[0].code,'food_extra_cost_unknown');
+  const priced=calculateFoodCostLines('catering',26400,saved,{foodExtraRules,foodPricing:{catering:{rows}}})[0];
+  assert.deepEqual([priced.quantity,priced.sale,priced.cost,priced.profit],[6,26400,9900,16500]);
+  assert.equal(revenueDrinkCostReferences({rows})[1].unitCost,1650);
 });
 
 test('소주 500원 고정 마진 대신 조사 원가를 적용하고 과거 판매가와 할인은 보존한다',()=>{

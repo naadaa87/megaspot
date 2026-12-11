@@ -3,7 +3,7 @@
    · 코스 금액이나 메뉴가 바뀌면 이 파일만 고치고 다시 빌드하면 출장뷔페 페이지·계산기·관리자 화면에 함께 반영됩니다.
      (node tools/export_data.mjs → python3 tools/gen_catering_page.py → python3 tools/build_site.py) */
 window.MEGASPOT_CATERING = {
-  version: '2026-11-16',
+  version: '2026-12-11',
   vat: 0.1,
   vatNote: '표시 금액은 부가세 별도입니다. 결제할 때 10%가 더해집니다.',
   delivery: { fee: 100000, label: '출장·세팅비', note: '메가스팟 건대까지의 출장·세팅·수거 비용 (주문 1건당)' },
@@ -466,7 +466,8 @@ window.MEGASPOT_CATERING = {
   // 생맥주: 1통 20,000cc (500cc 기준 약 40잔)
   beer: { name: '생맥주', unit: '1통 20,000cc', kegCc: 20000, cupCc: 500, cups: 40, price: 120000,
     note: '냉동차로 옮겨 4~6℃를 유지합니다. 설치·서빙, 500cc 잔(인원수만큼), 냉각기, CO₂가 함께 나오고 설치비는 받지 않습니다.' },
-  soju: { name: '소주', unit: '1병', price: 2000 },
+  soju: { name: '소주', unit: '1병', price: 3000 },
+  cannedBeer: { name: '캔맥주 355ml', unit: '1캔', price: 4000 },
   ice: { rows: [
     { id: 'kg5', kg: 5, name: '식용 얼음 5kg + 바스켓', price: 31250 },
     { id: 'kg10', kg: 10, name: '식용 얼음 10kg + 바스켓', price: 50000 },

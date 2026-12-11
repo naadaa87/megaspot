@@ -109,16 +109,16 @@ for(const entry of ['catering','reservation'])test(`출장뷔페 확정 경로 $
  const detail=await f.api('inquiries/MS-TEST'),booking=(await f.api('reservations')).items[0],payment=await f.api(paymentPath);
  assert.equal(detail.quotes.length,2);
  assert.deepEqual(detail.quotes[1],original);
- assert.deepEqual(detail.quotes[0].data.extras.map(row=>[row.kind,row.amount]),[['catering',2926000]]);
+ assert.deepEqual(detail.quotes[0].data.extras.map(row=>[row.kind,row.amount]),[['catering',2948000]]);
  assert.equal(detail.quotes[0].data.lines[0].amount,1380000);
- for(const total of [detail.item.effective_amount,detail.quotes[0].total,booking.amount])assert.equal(total,4306000);
- assert.equal(payment.entries.length,1);assert.equal(payment.settlement.net,300000);assert.equal(payment.settlement.balance,4006000);
+ for(const total of [detail.item.effective_amount,detail.quotes[0].total,booking.amount])assert.equal(total,4328000);
+ assert.equal(payment.entries.length,1);assert.equal(payment.settlement.net,300000);assert.equal(payment.settlement.balance,4028000);
  const admin=await f.api('bookings/BK-TEST/confirm-doc');
- assert.equal(admin.needs_reissue,false);assert.equal(admin.doc.amount,4306000);assert.equal(admin.doc.food_services[0].included,true);
+ assert.equal(admin.needs_reissue,false);assert.equal(admin.doc.amount,4328000);assert.equal(admin.doc.food_services[0].included,true);
  const publicResponse=await publicConfirmation({env:f.env,request:new Request('https://local.test/api/confirm?c=BK-TEST&k='+link)});
  const published=(await publicResponse.json()).doc;
- assert.equal(publicResponse.status,200);assert.equal(published.amount,4306000);assert.equal(published.note,'기존 안내');
- assert.equal(published.food_services[0].amount,2926000);assert.equal(published.food_services[0].included,true);
+ assert.equal(publicResponse.status,200);assert.equal(published.amount,4328000);assert.equal(published.note,'기존 안내');
+ assert.equal(published.food_services[0].amount,2948000);assert.equal(published.food_services[0].included,true);
 });
 
 test('기존 견적에 포함 금액 필드 없이 저장한 출장뷔페를 확정해도 중복 합산하지 않는다',async t=>{

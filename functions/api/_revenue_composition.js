@@ -85,7 +85,7 @@ function componentsFor(row,amount,context,booking,basis,extra=false) {
     if(line.key==='ice')return {...base,label:'출장뷔페 · 식용 얼음(마진 0)',amount:0};
     if(isBuffetAddonKey(line.key))
       return {...base,label:String(line.label||label),amount:0,basis:basis+' · 저장 식음료 구성 비례 배분'};
-    if(line.key==='soju')
+    if(line.key==='soju'||line.key==='canned_beer')
       return {id:'food_other',category:'food',label:String(line.label||definitions.food_other[0]),amount:0,basis:basis+' · 저장 식음료 구성 비례 배분'};
     return null;
   });

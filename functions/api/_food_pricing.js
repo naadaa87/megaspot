@@ -6,7 +6,9 @@ import {RECEPTION_COURSE_SUPPLY,RECEPTION_FEE_SUPPLY,receptionMenuSupply} from '
 export const SERVICES=['catering','reception'];
 const RECEPTION_VALUE_A_ID='cf-value-10000';
 const PREVIOUS_RECEPTION_PRICE_POLICY='cafefriends-confirmed-20261105';
+const CATERING_DRINK_PRICE_POLICY='buffet-drinks-20261211';
 const storedRevision=Symbol('storedRevision');
+const pricePolicy=service=>service==='reception'?RECEPTION.activeCatalog.pricePolicy:CATERING_DRINK_PRICE_POLICY;
 // The 2026-11-04 buffet increase changes sale prices only; preserve legacy supplier costs.
 function currentReceptionRows(){
  const c=RECEPTION.activeCatalog;if(!c)return [];
@@ -38,7 +40,11 @@ export function definitions(service,markup=5000){
    return [{id:'course.'+c.id,name:c.name,unit:'1인',sale_price:c.price,vendor_supply:Math.max(0,c.price-markup-5000)}];
   });
   return [...courses,...CATERING.bbq.rows.map(b=>({id:'bbq.'+b.id,name:'바베큐 '+b.size,unit:'1건',sale_price:b.price,vendor_supply:Math.max(0,b.price-markup*b.pmax)})),
-    ...CATERING.bbq.extras.map(row=>({id:'bbqExtra.'+row.id,name:row.name,unit:'1'+row.unit,sale_price:row.price,vendor_supply:null})),{id:'beer',name:'생맥주',unit:'1통',sale_price:CATERING.beer.price,vendor_supply:CATERING.beer.price},{id:'soju',name:'소주',unit:'1병',sale_price:CATERING.soju.price,vendor_supply:null},...CATERING.ice.rows.map(row=>({id:'ice.'+row.id,name:row.name,unit:'1세트',sale_price:row.price,vendor_supply:null})),{id:'delivery',name:'출장·세팅비',unit:'1건',sale_price:CATERING.delivery.fee,vendor_supply:CATERING.delivery.fee}];
+    ...CATERING.bbq.extras.map(row=>({id:'bbqExtra.'+row.id,name:row.name,unit:'1'+row.unit,sale_price:row.price,vendor_supply:null})),
+    {id:'beer',name:'생맥주',unit:'1통',sale_price:CATERING.beer.price,vendor_supply:CATERING.beer.price},
+    ...['soju','cannedBeer'].map(id=>({id,name:CATERING[id].name,unit:CATERING[id].unit,sale_price:CATERING[id].price,vendor_supply:null})),
+    ...CATERING.ice.rows.map(row=>({id:'ice.'+row.id,name:row.name,unit:'1세트',sale_price:row.price,vendor_supply:null})),
+    {id:'delivery',name:'출장·세팅비',unit:'1건',sale_price:CATERING.delivery.fee,vendor_supply:CATERING.delivery.fee}];
  }
  if(service==='reception')return [...RECEPTION.courses.map(c=>({id:'course.'+c.id,name:c.name,unit:'1인',sale_price:c.price,vendor_supply:RECEPTION_COURSE_SUPPLY[c.id]??null})),...Object.entries(RECEPTION.feesByFormat).flatMap(([f,bands])=>bands.map(b=>({id:'fee.'+f+'.'+b.upto,name:RECEPTION.formats[f]+' · '+b.label,unit:'1건',sale_price:b.price,vendor_supply:RECEPTION_FEE_SUPPLY[f]?.[b.upto]??null}))),...ITEMS.map(i=>({id:i.id,name:i.name,unit:i.unit,sale_price:i.price,vendor_supply:receptionMenuSupply(i)})),...currentReceptionRows()];
  throw Error('서비스를 확인해 주세요.');
@@ -67,13 +73,16 @@ export async function readFoodPricing(env,service){
   const c=JSON.parse(row.value);
   if(!Number.isSafeInteger(c.revision)||c.revision<1)throw Error('가격표 버전을 확인해 주세요.');
   let rows=c.rows;
+  let changedPricePolicy=service==='reception'&&c.price_policy===PREVIOUS_RECEPTION_PRICE_POLICY;
   if(service==='catering'){
    const defs=definitions(service);
+   changedPricePolicy=c.price_policy!==CATERING_DRINK_PRICE_POLICY&&rows.some(r=>r.id==='soju'&&r.sale_price!==CATERING.soju.price);
+   if(changedPricePolicy)rows=rows.map(r=>r.id==='soju'?{...r,sale_price:CATERING.soju.price}:r);
    rows=[...rows,...defs.filter(d=>!rows.some(r=>r.id===d.id))];
   }
   if(service==='reception')rows=migrateReceptionRows(rows,c.price_policy);
-  const config={...c,service,...(service==='reception'?{price_policy:RECEPTION.activeCatalog.pricePolicy}:{}),rows:validate(service,rows)};
-  if(service==='reception'&&c.price_policy===PREVIOUS_RECEPTION_PRICE_POLICY){
+  const config={...c,service,price_policy:pricePolicy(service),rows:validate(service,rows)};
+  if(changedPricePolicy){
    // An editor opened before this policy must reload. Keep the D1 revision for the first write.
    config[storedRevision]=c.revision;
    config.revision=c.revision+1;
@@ -81,6 +90,19 @@ export async function readFoodPricing(env,service){
   return config;
  }
  let markup=5000;if(service==='catering'&&env?.DB){const old=await env.DB.prepare('SELECT value FROM settings WHERE key=?').bind('catering').first();if(old){const v=JSON.parse(old.value);if(Number.isFinite(Number(v.markup)))markup=Math.max(0,Number(v.markup));}}
- return {service,revision:0,...(service==='reception'?{price_policy:RECEPTION.activeCatalog.pricePolicy}:{}),rows:definitions(service,markup)};}
-export async function saveFoodPricing(env,service,input){const rows=validate(service,input?.rows),revision=input?.revision;if(!Number.isSafeInteger(revision)||revision<0)throw Error('가격표를 다시 불러온 뒤 저장해 주세요.');const current=await readFoodPricing(env,service);if(current.revision!==revision)return {conflict:true};const pick=rs=>rs.map(({id,vendor_supply,sale_price})=>({id,vendor_supply,sale_price}));if(JSON.stringify(pick(current.rows))===JSON.stringify(pick(rows)))return {config:current,unchanged:true};const config={service,...(service==='reception'?{price_policy:RECEPTION.activeCatalog.pricePolicy}:{}),revision:revision+1,updated_at:new Date().toISOString(),rows},value=JSON.stringify({...config,rows:pick(rows)}),key=service+'_pricing';const result=revision===0?await env.DB.prepare('INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES(?,?,?)').bind(key,value,config.updated_at).run():await env.DB.prepare("UPDATE settings SET value=?,updated_at=? WHERE key=? AND json_extract(value,'$.revision')=?").bind(value,config.updated_at,key,current[storedRevision]??revision).run();return Number(result.meta?.changes??result.changes)===1?{config}:{conflict:true};}
+ return {service,revision:0,price_policy:pricePolicy(service),rows:definitions(service,markup)};}
+export async function saveFoodPricing(env,service,input){
+ const revision=input?.revision;
+ if(!Number.isSafeInteger(revision)||revision<0)throw Error('가격표를 다시 불러온 뒤 저장해 주세요.');
+ const current=await readFoodPricing(env,service);
+ if(current.revision!==revision)return {conflict:true};
+ const rows=validate(service,input?.rows),pick=rs=>rs.map(({id,vendor_supply,sale_price})=>({id,vendor_supply,sale_price}));
+ if(JSON.stringify(pick(current.rows))===JSON.stringify(pick(rows)))return {config:current,unchanged:true};
+ const config={service,price_policy:pricePolicy(service),revision:revision+1,updated_at:new Date().toISOString(),rows};
+ const value=JSON.stringify({...config,rows:pick(rows)}),key=service+'_pricing';
+ const result=revision===0
+  ?await env.DB.prepare('INSERT OR IGNORE INTO settings(key,value,updated_at) VALUES(?,?,?)').bind(key,value,config.updated_at).run()
+  :await env.DB.prepare("UPDATE settings SET value=?,updated_at=? WHERE key=? AND json_extract(value,'$.revision')=?").bind(value,config.updated_at,key,current[storedRevision]??revision).run();
+ return Number(result.meta?.changes??result.changes)===1?{config}:{conflict:true};
+}
 export function foodPricingData(service,config){return P.apply(service,JSON.parse(JSON.stringify(service==='catering'?CATERING:RECEPTION)),publicFoodPricing(config));}

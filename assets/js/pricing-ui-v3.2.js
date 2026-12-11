@@ -560,14 +560,14 @@
     function paintHead(r){ ensureCard(); var was = out('head').querySelector('.rv-lines'); var keepOpen = !!(was && was.open); out('head').innerHTML = headBlock(r); if (keepOpen){ var d = out('head').querySelector('.rv-lines'); if (d) d.open = true; } if(PLAN && r.plan) PLAN.paint(el,r); }   // 인원을 고친 뒤 '금액 구성 보기'를 눌러도 다시 닫히지 않게 열림 상태를 유지
     function paintResult(r){
       ensureCard(); paintHead(r);
-      var cp = !PLAN && CC && CC.preset(), cq = cp && (cp.course || cp.bbq || cp.beer || cp.soju || cp.ice) ? CC.quote(cp) : null;
+      var cp = !PLAN && CC && CC.preset(), cq = cp && (cp.course || cp.bbq || cp.beer || cp.soju || cp.canned_beer || cp.ice) ? CC.quote(cp) : null;
       out('body').innerHTML = (cq && !cq.empty ? '<p class="rv-cat-note"><span class="badge badge-direct">출장뷔페</span> ' + esc(CC.parts(cq)) + ' · 예상 ' + esc(won(cq.total)) + ' <small class="muted">부가세 포함 · 대관료와 별도 · 예약 신청서에 함께 담깁니다</small></p>' : '')
         + '<button type="button" class="btn btn-primary btn-lg rv-go" data-act="reserve">이 조건으로 예약 상담 <span class="arrow">→</span></button>'
         + '<div class="rv-sub"><button type="button" class="btn btn-light btn-sm" data-act="pdf">전체 견적서 저장</button><button type="button" class="btn btn-light btn-sm" data-act="share">견적 링크 공유</button>' + (KAKAO ? '<a class="btn btn-kakao btn-sm" data-act="kakao" href="' + esc(KAKAO) + '" target="_blank" rel="noopener">카카오톡으로 문의</a>' : '') + '</div>'
         + '<div class="rv-docs"><b>참고 자료</b><ul>'
         + (SPACE_ID === 'megaspot-gundae' ? '<li><a href="/assets/docs/megaspot-gundae-floorplan-v01.pdf" target="_blank" rel="noopener">실측 평면도 PDF <span aria-hidden="true">↗</span></a></li>' : '')
         + '<li><a href="/assets/docs/megaspot-catering-guide.pdf" target="_blank" rel="noopener">출장뷔페 안내 PDF <span aria-hidden="true">↗</span></a></li>'
-        + '<li><a href="/assets/docs/megaspot-drinks-guide.pdf" target="_blank" rel="noopener">음료 안내 PDF <span aria-hidden="true">↗</span></a></li></ul></div>'
+        + '<li><a href="/assets/docs/megaspot-drinks-guide.pdf?v=20261211-buffet-drinks" target="_blank" rel="noopener">음료 안내 PDF <span aria-hidden="true">↗</span></a></li></ul></div>'
         + '<p class="tiny muted mt-2">' + (ON_INQUIRY ? '' : '예약/견적 문의 화면에서 지금 고른 조건 그대로 이어서 신청합니다. ') + '예약 신청은 결제가 아닙니다. 담당자가 일정을 확인한 뒤 확정 금액과 결제 방법을 안내드리고, 결제가 끝나면 예약이 확정됩니다.</p>'
         + (D.specialNote ? '<p class="rv-special"><span class="badge badge-rust">추가 협찬 · 할인</span>' + esc(D.specialNote) + '</p>' : '');
       paintAvailability();

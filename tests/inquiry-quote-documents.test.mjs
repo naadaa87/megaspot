@@ -30,15 +30,15 @@ test('수동 협의 금액·할인·옵션을 견적으로 저장하고 다시 �
  await f.api('quotes','POST',ui.ctx.payload());r=await f.api('inquiries/MS-TEST');const reopened=quoteUi();await reopened.saved(r.quotes[0],r.item);assert.equal(reopened.documents().total,900000);assert.equal(reopened.ctx.quoteHistorical,false);
  reopened.ctx.invalidateQuote(true,true);assert.equal(reopened.ctx.Q.roomAgreement,undefined);assert.notEqual(reopened.documents().total,900000);
 });
-for(const effective of [4846000,5166000])test(`saved room agreement can be itemized without changing the booking total of ${effective}`,async t=>{
+for(const effective of [4868000,5188000])test(`saved room agreement can be itemized without changing the booking total of ${effective}`,async t=>{
  const space='megaspot-gundae-2',f=fixture({booking:true,space}),ui=quoteUi();
  t.after(()=>f.db.close());
  const catering=cateringAdmin({course:'basic',people:70,beer:1,soju:20,fee:100000});
- assert.equal(catering.total,3366000);
+ assert.equal(catering.total,3388000);
  const extras=[{kind:'catering',label:'출장뷔페',amount:catering.total,catering}];
  const input=quoteInput({space,people:70,start:18,end:22,discType:'none',discVal:0,discWhy:'',
    opts:{manager:{on:true,count:3,hours:4},cleaning:true},roomAgreement:{base:1480000},extras});
- const total=4846000;
+ const total=4868000;
  const saved=await f.api('quotes','POST',{inquiry_ref:'MS-TEST',customer:input.customer,event_date:DAY,total,
    data:{input,lines:[{label:'공간 이용료 (협의 금액)',desc:'18:00–22:00 · 70명',amount:1480000}],
      subtotal:1480000,discount:0,extras,total,validUntil:NEXT}});
@@ -58,7 +58,7 @@ for(const effective of [4846000,5166000])test(`saved room agreement can be itemi
  const payload=ui.ctx.payload();
  assert.deepEqual(Array.from(payload.data.lines,line=>[line.label,line.amount]),
    [['공간 이용료',980000],['현장 매니저',300000],['뒷정리·청소 지원',200000]]);
- for(const amount of ['980,000원','300,000원','200,000원','3,366,000원','4,846,000원']){
+ for(const amount of ['980,000원','300,000원','200,000원','3,388,000원','4,868,000원']){
    assert.ok(html.includes(amount),amount);
    assert.ok(text.includes(amount),amount);
  }

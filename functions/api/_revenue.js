@@ -135,7 +135,7 @@ function componentId(row) {
   if(/뷔페/.test(label))return 'catering';
   if(/케이터링|리셉션/.test(label))return 'reception';
   if(/칵테일/.test(label))return 'cocktail';
-  if(/얼음|소주|생맥주|병맥주|음료|콜라|사이다/.test(label))return 'food_other';
+  if(/얼음|소주|생맥주|병\s*맥주|캔\s*맥주|음료|콜라|사이다/.test(label))return 'food_other';
   if(/테이블.*(?:세팅|셋팅)/.test(label))return 'table_setup';
   if(/주차/.test(label))return 'parking';
   if(/인원|인당/.test(label))return 'people';

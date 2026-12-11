@@ -1,4 +1,4 @@
-// 출장뷔페 신청 내용 검증 — 고객이 보낸 코스·인원·바베큐·생맥주·소주·식용 얼음을 서버에서 다시 계산해 저장합니다.
+// 출장뷔페 신청 내용 검증 — 고객이 보낸 코스·인원·바베큐·생맥주·소주·캔맥주·식용 얼음을 서버에서 다시 계산해 저장합니다.
 // 금액은 assets/js/data/catering.js(고객 안내 판매가, 부가세 별도)를 tools/build_site.py 가 _catalog.js 로 옮긴 값을 씁니다.
 // 계산 방식은 assets/js/catering-calc.js 의 quote() 와 같습니다.
 import { CATERING } from './_catalog.js';
@@ -11,6 +11,8 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   const bbq = D.bbq.rows.find(x => x.id === String(o.bbq || '')) || null;
   const beer = Math.max(0, Math.min(20, Math.round(+o.beer || 0)));
   const soju = Math.max(0, Math.min(999, Math.round(+o.soju || 0)));
+  const cannedBeer = Math.max(0, Math.min(999, Math.round(+o.canned_beer || 0)));
+  const cannedBeerFields = cannedBeer ? {canned_beer: cannedBeer} : {};
   const ice = D.ice.rows.find(row => row.id === String(o.ice || '')) || null;
   const iceFields = ice ? {ice: ice.id, ice_name: ice.name} : {};
   const people = Math.max(0, Math.min(999, Math.round(+o.people || 0)));
@@ -24,7 +26,7 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
     ? {bbq_extras:Object.fromEntries(bbqExtras.map(item => [item.id,item.quantity]))}
     : {};
   if (course && course.max && people > course.max) return {
-    course: course.id, course_name: course.name, people, bill_people: null, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...iceFields, ...bbqExtraFields,
+    course: course.id, course_name: course.name, people, bill_people: null, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...cannedBeerFields, ...iceFields, ...bbqExtraFields,
     fee: null, supply: null, vat: null, total: null, version: D.version, requires_consultation: true,
     summary: course.name + ' ' + people + '명 희망 — 상담 후 견적 (' + course.max + '인 초과 · 인원에 맞는 코스 재선택 필요)'
   };
@@ -53,6 +55,7 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   }
   if (beer) lines.push({key:'beer', label:'생맥주', qty:beer+'통', unitPrice:D.beer.price, amount:beer * D.beer.price});
   if (soju) lines.push({key:'soju', label:'소주', qty:soju+'병', unitPrice:D.soju.price, amount:soju * D.soju.price});
+  if (cannedBeer) lines.push({key:'canned_beer', label:D.cannedBeer.name, qty:cannedBeer+'캔', unitPrice:D.cannedBeer.price, amount:cannedBeer * D.cannedBeer.price});
   if (ice) lines.push({key:'ice', label:ice.name, qty:'1세트', unitPrice:ice.price, amount:ice.price});
   const dfee = fee != null && fee !== '' && Number.isFinite(+fee) ? Math.max(0, Math.min(1e7, Math.round(+fee))) : D.delivery.fee;
   let supply = lines.reduce((sum, line) => sum + line.amount, 0);
@@ -67,8 +70,9 @@ export function cateringQuote(o, fee, data=CATERING) {   // fee: 관리자가 �
   for (const item of bbqExtras) parts.push(item.name+' · '+item.quantity+item.unit);
   if (beer) parts.push('생맥주 ' + beer + '통');
   if (soju) parts.push('소주 ' + soju + '병');
+  if (cannedBeer) parts.push(D.cannedBeer.name+' '+cannedBeer+'캔');
   if (ice) parts.push(ice.name);
-  return { course: course ? course.id : '', course_name: course ? course.name : '', people, bill_people: bill, tier_people: tierPeople, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...iceFields,
+  return { course: course ? course.id : '', course_name: course ? course.name : '', people, bill_people: bill, tier_people: tierPeople, bbq: bbq ? bbq.id : '', bbq_name: bbq ? bbq.size : '', beer, soju, ...cannedBeerFields, ...iceFields,
            ...bbqExtraFields, fee: supply ? dfee : 0, supply, vat, total: supply + vat, version: D.version, lines,
            summary: supply ? parts.join(' · ') + ' — 예상 ' + won(supply + vat) + ' (부가세 포함)' : '출장뷔페 상담 희망 (코스 미정' + (people ? ' · ' + people + '명' : '') + ')' };
 }
@@ -94,10 +98,10 @@ export function preserveCateringPrice(value, previous) {
   if (!value || !previous || previous.removed) return value;
   const comparable = (selection, key) => {
     if (key === 'bbq_extras') return JSON.stringify(F.bbqExtras(selection));
-    if (key === 'beer' || key === 'soju') return String(Number(selection[key]) || 0);
+    if (key === 'beer' || key === 'soju' || key === 'canned_beer') return String(Number(selection[key]) || 0);
     return String(selection[key] ?? '');
   };
-  const fields = ['course','people','bbq','bbq_extras','beer','soju','ice','fee'];
+  const fields = ['course','people','bbq','bbq_extras','beer','soju','canned_beer','ice','fee'];
   if (!fields.every(key => comparable(value,key) === comparable(previous,key))) return value;
 
   const {supply,vat,total,lines} = previous;
@@ -106,7 +110,8 @@ export function preserveCateringPrice(value, previous) {
   const itemized = Array.isArray(lines) &&
     lines.every(line => Number.isSafeInteger(line?.amount) && line.amount >= 0) &&
     lines.reduce((sum,line) => sum + line.amount, 0) === supply &&
-    (!previous.ice || lines.some(line => line.key === 'ice' && line.amount > 0));
+    (!previous.ice || lines.some(line => line.key === 'ice' && line.amount > 0)) &&
+    (!previous.canned_beer || lines.some(line => line.key === 'canned_beer' && line.amount > 0));
 
   const {course_name,bill_people,tier_people,bbq_name,ice_name,summary,version} = previous;
   return {...value,course_name,bill_people,tier_people,bbq_name,ice_name,supply,vat,total,lines:itemized?lines:undefined,summary,version};

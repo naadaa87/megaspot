@@ -17,7 +17,7 @@ function browser(){
  const ctx={window:{MEGASPOT:{esc:String}},URLSearchParams,location:{search:''},sessionStorage:{getItem(){return null;},setItem(){}}};
  vm.createContext(ctx);
  for(const path of ['data/catering.js','catering-calc.js','event-plan.js'])vm.runInContext(source('assets/js/'+path),ctx);
- return {calc:ctx.window.MEGASPOT_CATERING_CALC,plan:ctx.window.MEGASPOT.eventPlan};
+ return {calc:ctx.window.MEGASPOT_CATERING_CALC,plan:ctx.window.MEGASPOT.eventPlan,catalog:ctx.window.MEGASPOT_CATERING};
 }
 test('31–39 meal prices use the live 30-person tier, with one setup fee and VAT on the full supply', async t => {
  const {calc}=browser();
@@ -102,10 +102,10 @@ test('customer consultation is saved without a price and administrator cannot co
  assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM catering_orders').get().n,0);
 });
 test('admin calculator, customer prose, order prose and quote actions cannot turn an unpriced request into zero won',()=>{
- const {calc}=browser(),code=source('assets/js/pages/admin.js');
+ const {calc,catalog}=browser(),code=source('assets/js/pages/admin.js');
  const actual=name=>{const start=code.indexOf('  function '+name+'('),end=code.indexOf('\n  function ',start+1);assert(start>=0);return code.slice(start,end);};
- const boxes={'#ct-result':{},'#ct-internal':{},'#ct-msg':{},'#ct-ice':{options:[]}},messages=[],Q={extras:[]};let writes=0;
- const ctx={CC:calc,CT:{course:'small',people:200,status:'pending',target:{ref:'MS-TEST'}},CR:null,Q,quoteSaving:false,M:{toast(message){messages.push(message);}},esc:String,$:selector=>boxes[selector],ctRead(){},A(){writes++;},window:{}};
+ const boxes={'#ct-result':{},'#ct-internal':{},'#ct-msg':{},'#ct-ice':{options:[]},'#ct-soju-price':{},'#ct-canned-beer-price':{}},messages=[],Q={extras:[]};let writes=0;
+ const ctx={CC:calc,CD:catalog,CT:{course:'small',people:200,status:'pending',target:{ref:'MS-TEST'}},CR:null,Q,quoteSaving:false,M:{toast(message){messages.push(message);}},esc:String,won:String,$:selector=>boxes[selector],activeQuoteRevision(){return null;},ctRead(){},A(){writes++;},window:{}};
  vm.createContext(ctx);
  for(const name of ['ctCalc','ctCustText','ctOrderText','ctToQuote','ctSave','ctMatchesSaved'])vm.runInContext(actual(name),ctx);
  ctx.ctCalc();assert.match(boxes['#ct-result'].innerHTML,/상담 후 견적 · 합계 미포함/);assert.doesNotMatch(boxes['#ct-result'].innerHTML,/0원|null명/);

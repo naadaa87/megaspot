@@ -75,10 +75,15 @@ for (const mode of ['manual', 'auto', 'none', 'keep']) {
 const room = 1150000, buffet = 3118500, roomAndBuffet = room + buffet;
 async function fixtureWithIncludedBuffet(t) {
   const f = fixture({ amount: room, quote: null }); t.after(() => f.db.close());
+  const pricing = await f.api('catering/pricing');
+  const historical = await f.api('catering/pricing', 'PUT', {
+    ...pricing, rows: pricing.rows.map(row => row.id === 'soju' ? { ...row, sale_price: 2000 } : row)
+  });
   await f.api('catering/orders', 'POST', {
     inquiry_ref: 'MS-TEST', status: 'confirmed', meal_time: '18:00',
     config: { course: 'classic', people: 55, beer: 2, soju: 10 }
   });
+  await f.api('catering/pricing', 'PUT', { ...pricing, revision: historical.revision });
   return f;
 }
 for (const mode of ['direct', 'manual', 'auto']) {

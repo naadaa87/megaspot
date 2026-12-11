@@ -43,7 +43,7 @@ function legacyLine(kind,sale,snapshot,policy) {
     out.quantity=money(snapshot?.bill_people);const fee=money(snapshot?.fee);
     if(!out.quantity)out.reasons.push(issue('billed_people_unknown','출장뷔페의 저장된 계산 인원을 확인해야 합니다.'));
     if(fee==null||tax&&fee>tax.supply)out.reasons.push(issue('buffet_setup_unknown','저장된 출장·세팅비를 확인해야 합니다.'));
-    if(snapshot?.bbq||Number(snapshot?.beer)>0||Number(snapshot?.soju)>0)out.reasons.push(issue('buffet_options_cost_unknown','바베큐·주류의 별도 원가 기준을 확인해야 합니다.'));
+    if(snapshot?.bbq||Number(snapshot?.beer)>0||Number(snapshot?.soju)>0||Number(snapshot?.canned_beer)>0)out.reasons.push(issue('buffet_options_cost_unknown','바베큐·주류의 별도 원가 기준을 확인해야 합니다.'));
     if(snapshot?.ice&&!icePassThrough(snapshot,policy))out.reasons.push(issue('buffet_ice_cost_unknown','식용 얼음과 바스켓의 별도 원가 기준을 확인해야 합니다.'));
     if(snapshot?.bbq&&Object.values(snapshot.bbq_extras||{}).some(value=>Number(value)>0))out.reasons.push(issue('buffet_bbq_extras_cost_unknown','바베큐 추가 신청 품목의 별도 원가 기준을 확인해야 합니다.'));
     if(tax&&out.quantity&&fee!=null)costEx=tax.supply-out.quantity*10000-Math.min(fee,100000);
@@ -69,10 +69,10 @@ function quantityFor(row,snapshot) {
   let value,savedQuantity;
   if(typeof row.qty==='number')savedQuantity=money(row.qty);
   else if(typeof row.qty==='string') {
-    const match=row.qty.match(/^(\d+)(?:병|통|세트|개|봉)$/);
+    const match=row.qty.match(/^(\d+)(?:병|캔|통|세트|개|봉)$/);
     if(match)savedQuantity=money(match[1]);
   }
-  if(row.key==='beer'||row.key==='soju') {
+  if(row.key==='beer'||row.key==='soju'||row.key==='canned_beer') {
     value=money(snapshot[row.key]);
     if(value===0&&row.amount>0)return null;
   }
@@ -90,6 +90,7 @@ function quantityFor(row,snapshot) {
 function supplierId(row,snapshot) {
   if(row.key==='bbq')return snapshot.bbq?'bbq.'+snapshot.bbq:null;
   if(row.key==='ice')return snapshot.ice?'ice.'+snapshot.ice:null;
+  if(row.key==='canned_beer')return 'cannedBeer';
   return row.key;
 }
 
@@ -128,11 +129,11 @@ function itemizedCatering(sale,snapshot,policy,tax) {
   const rows=snapshot.lines;
   if(!Array.isArray(rows)||!rows.length)return null;
   const keys=new Set();
-  const valid=rows.every(row=>row&&typeof row.key==='string'&&/^(?:course|delivery|bbq|beer|soju|ice|bbqExtra\.[a-zA-Z0-9_-]+)$/.test(row.key)&&
+  const valid=rows.every(row=>row&&typeof row.key==='string'&&/^(?:course|delivery|bbq|beer|soju|canned_beer|ice|bbqExtra\.[a-zA-Z0-9_-]+)$/.test(row.key)&&
     !keys.has(row.key)&&keys.add(row.key)&&money(row.amount)!=null);
   const mismatch=()=>{const out=legacyLine('catering',sale,snapshot,policy);out.cost=out.profit=null;out.reasons.push(issue('service_composition_unknown','저장된 식음료 항목 합계와 공급가액·선택 내역을 확인해야 합니다.'));return [out];};
   if(!valid||rows.reduce((sum,row)=>sum+Number(row.amount),0)!==tax.supply)return mismatch();
-  const expected=[snapshot.bbq&&'bbq',Number(snapshot.beer)>0&&'beer',Number(snapshot.soju)>0&&'soju',snapshot.ice&&'ice',
+  const expected=[snapshot.bbq&&'bbq',Number(snapshot.beer)>0&&'beer',Number(snapshot.soju)>0&&'soju',Number(snapshot.canned_beer)>0&&'canned_beer',snapshot.ice&&'ice',
     ...Object.entries(snapshot.bbq_extras||{}).filter(([,quantity])=>Number(quantity)>0).map(([id])=>'bbqExtra.'+id)].filter(Boolean);
   if(expected.some(key=>!keys.has(key)))return mismatch();
   const base=rows.filter(row=>row.key==='course'||row.key==='delivery'),extras=rows.filter(row=>row.key!=='course'&&row.key!=='delivery');

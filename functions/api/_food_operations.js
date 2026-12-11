@@ -34,6 +34,7 @@ async function context(env, code) {
   const menuSelections = services.map(({kind,item}) => {
     const values = menuFields[kind].map(key => item[key] ?? null);
     if (kind === 'catering') {
+      if (item.canned_beer) values.push({canned_beer:item.canned_beer});
       if (item.ice) values.push(item.ice);
       const extras = F.bbqExtras(item);
       if (Object.keys(extras).length) values.push(extras);
@@ -132,7 +133,7 @@ function present(ctx) {
       const stale = Boolean(previous && previous.revision !== revision && previous.status !== 'not_ordered');
       const details = [item.courseName || item.course_name || item.menu_names?.join(', ') || item.title || labels[kind]];
       if (kind === 'catering') {
-        details.push(item.ice_name, ...F.bbqExtraRows(item).map(row => row.label+' · '+row.qty+row.unit));
+        details.push(item.canned_beer?'캔맥주 355ml '+item.canned_beer+'캔':'', item.ice_name, ...F.bbqExtraRows(item).map(row => row.label+' · '+row.qty+row.unit));
       }
       return {
         kind, label:labels[kind],

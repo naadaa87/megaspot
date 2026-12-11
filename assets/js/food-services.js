@@ -41,7 +41,8 @@
       : ['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','pricing_version','pricing_revision','menus','nonalcohol','note','status','meal_time','removed'];
     // Presence-only terms keep historical identities valid for existing quotes.
     if(kind==='catering'&&value.ice)fields.push('ice');
-    var identity=fields.map(function(k){var v=value[k];return k==='status'?(v||'pending'):k==='soju'?(Number(v)||0):v==null?'':v;});
+    if(kind==='catering'&&Number(value.canned_beer)>0)fields.push('canned_beer');
+    var identity=fields.map(function(k){var v=value[k];return k==='status'?(v||'pending'):(k==='soju'||k==='canned_beer')?(Number(v)||0):v==null?'':v;});
     var extras=kind==='catering'?Object.entries(bbqExtras(value)):[];
     if(extras.length)identity.push(extras);
     return JSON.stringify(identity);
@@ -67,15 +68,24 @@
   function documents(data,total){return types.filter(function(kind){return !!data[kind]&&!data[kind].removed;}).map(function(kind){var value=data[kind];return {...JSON.parse(JSON.stringify(kind==='cocktail'?publicCocktail(value):value)),kind:kind,amount:kind==='cocktail'?Number(value.vat_excluded===true?value.total:value.price)||null:Number(value.total)||null,included:amount(kind,value)>0&&Number(data['included_'+kind+'_amount'])===amount(kind,value)&&total!=null&&Number(total)>=amount(kind,value)};});}
   function rows(value,show){
     var kind=value.kind,label=kind==='catering'?'출장뷔페':'출장 칵테일',out=[],won=function(n){return Number(n).toLocaleString('ko-KR')+'원';};
+    var cancelled=value.status==='cancelled'||value.removed;
     if(kind==='catering'){
       out.push(['코스 · 식사 인원',(value.course_name||'옵션 구성')+' · '+(value.people?value.people+'명':'인원 협의')+(value.bill_people&&value.bill_people!==value.people?' (계산 '+value.bill_people+'명)':'')]);
       if(value.tier_people)out.push(['계산 기준',value.tier_people+'인 코스 단가 × '+(value.bill_people||value.people)+'명']);
-      var parts=[value.bbq_name?'바베큐 '+value.bbq_name:'',value.beer?'생맥주 '+value.beer+'통':'',value.soju?'소주 '+value.soju+'병':'',value.ice_name||''].filter(Boolean);
+      var parts=[value.bbq_name?'바베큐 '+value.bbq_name:'',value.beer?'생맥주 '+value.beer+'통':'',value.soju?'소주 '+value.soju+'병':'',value.canned_beer?'캔맥주 355ml '+value.canned_beer+'캔':'',value.ice_name||''].filter(Boolean);
       if(parts.length)out.push(['추가 구성',parts.join(' · ')]);
+      if(!cancelled&&show!==false){
+        var lines=Array.isArray(value.lines)?value.lines:[];
+        [['soju','소주','병'],['canned_beer','캔맥주 355ml','캔']].forEach(function(item){
+          var key=item[0],count=Number(value[key]),line=lines.find(function(row){return row?.key===key;});
+          if(count>0&&Number.isSafeInteger(line?.unitPrice)&&line.unitPrice*count===line.amount){
+            out.push([item[1],count+item[2]+' × '+won(line.unitPrice)+' = '+won(line.amount)+' (부가세 별도)']);
+          }
+        });
+      }
       var bbqItems=bbqExtraRows(value).map(function(row){return row.label+' · '+row.qty+row.unit;});
       if(bbqItems.length)out.push(['바베큐 추가 신청',bbqItems.join(' · ')]);
     }else{out.push(['패키지',value.cups+'잔']);var names=value.menu_names||(value.menus||[]).map(function(id){return typeof window!=='undefined'&&window.MEGASPOT_COCKTAIL_CALC?window.MEGASPOT_COCKTAIL_CALC.names[id]||id:id;});if(names.length)out.push(['희망 메뉴',names.join(', ')]);if(value.nonalcohol)out.push(['논알코올','논알코올 구성 상담']);}
-    var cancelled=value.status==='cancelled'||value.removed;
     if(!cancelled&&value.meal_time)out.push([kind==='catering'?'식사 시작 시간':'제공 시작 시간',value.meal_time]);
     out.push(['진행 상태',cancelled?'취소 · 합계 제외':value.status==='confirmed'?'확정':'대기']);
     if(!cancelled&&kind==='catering'&&(value.course||value.course_name)){

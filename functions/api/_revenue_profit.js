@@ -18,7 +18,7 @@ const parse=value=>{if(value&&typeof value==='object')return value;try{return JS
 const issue=(code,message)=>({code,message});
 const selected=value=>value===true||value===1||(value&&typeof value==='object'&&value.on!==false&&value.on!==0);
 
-export function profitPolicy(config) {
+export function profitPolicy(config,cateringPricing) {
   return {version:'20261210-margin-v3',label:'확인된 원가·마진 기준',vatBasis:'included',vatLabel:'부가세 포함 기준',
     bartenderTreatment:'retained',bartenderLabel:'바텐더 출장·제조비도 이익에 포함',
     scopeNote:'확정·이용 완료 예약금액에서 서비스 예상원가를 차감합니다. 임대료·고정 인건비·결제수수료 등은 포함하지 않으며 실제 과거 매입원가가 아닙니다.',
@@ -33,11 +33,11 @@ export function profitPolicy(config) {
       {kind:'ice',label:'식용 얼음',description:'출장뷔페 매출에 포함 · 판매금액과 원가 동일 · 마진 0원'},
       {kind:'parking',label:'별도 주차권',description:'실제 등록 원가 우선 · 시간권은 무료 등록을 뺀 유료 시간당 3,000원 · 당일권·24시간권 등록 원가 20,000원'},
       {kind:'cocktail',label:names.cocktail,description:'현재 패키지 공급가를 예상원가로 적용하며 바텐더 출장·제조비 원가 0원'}],
-    foodCostReferences:revenueDrinkCostReferences(),
+    foodCostReferences:revenueDrinkCostReferences(cateringPricing),
     cocktailRevision:config?.revision||0,cocktailTable:cocktailPricing(config).map(({cups,sale_price,vendor_supply,bartender_fee,margin})=>({cups,sale_price,vendor_supply,bartender_fee,margin}))};
 }
 
-const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','bbq_extras','beer','soju','ice'];
+const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','bbq_extras','beer','soju','canned_beer','ice'];
 const safeSql=expr=>`CASE WHEN json_valid(${expr}) THEN ${expr} ELSE '{}' END`;
 const foodLinesSql=expr=>`(SELECT json_group_array(json_object(${['key','label','amount','qty','unitPrice'].flatMap(key=>[`'${key}'`,`json_extract(${safeSql('part.value')},'$.${key}')`]).join(',')})) FROM json_each(${expr},'$.lines') part)`;
 const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')},'lines',CASE WHEN json_type(${expr},'$.lines')='array' THEN ${foodLinesSql(expr)} END)`;
@@ -94,8 +94,8 @@ function addonLine(kind,sale,reference,manager) {
 }
 function extraFoodRow(row) {
   const label=String(row.label||''),storedQuantity=row.qty!=null&&row.qty!==''?row.qty:null;
-  const quantity=storedQuantity??label.match(/[×x]\s*(\d+)\s*(?:병|개|통|봉|세트)/i)?.[1]??label.match(/(\d+)\s*(?:병|개|통|봉|세트)/)?.[1];
-  const key=row.key||(/소주/.test(label)?'soju':/병맥주/.test(label)?'bottled_beer':/생맥주/.test(label)?'beer':/콜라|cola/i.test(label)?'cola':/사이다|sprite/i.test(label)?'sprite':/얼음/.test(label)?'ice':'other_food');
+  const quantity=storedQuantity??label.match(/[×x]\s*(\d+)\s*(?:병|캔|개|통|봉|세트)/i)?.[1]??label.match(/(\d+)\s*(?:병|캔|개|통|봉|세트)/)?.[1];
+  const key=row.key||(/소주/.test(label)?'soju':/병\s*맥주/.test(label)?'bottled_beer':/캔\s*맥주|맥주.*355\s*ml/i.test(label)?'canned_beer':/생맥주/.test(label)?'beer':/콜라|cola/i.test(label)?'cola':/사이다|sprite/i.test(label)?'sprite':/얼음/.test(label)?'ice':'other_food');
   return {...row,key,qty:typeof quantity==='string'&&/^\d+$/.test(quantity)?Number(quantity):quantity};
 }
 function otherOptionLine(kind,sale,row,options,policy) {
@@ -201,8 +201,9 @@ export async function revenueProfitAdmin({env,url,method,operationalBookingSql='
   const page=Number(url.searchParams.get('page')??1),pageSize=50;
   if(!Number.isSafeInteger(page)||page<1||page>100000)return err('조회 조건을 확인해 주세요.');
   const cohort=await revenueBookingCohort({env,...scope,operationalBookingSql},true),sources=await profitSourcesFor(env,cohort.map(row=>row.booking_code));
-  const publicPolicy=profitPolicy(await readCocktailPricing(env));
-  const policy={...publicPolicy,foodPricing:{catering:await readFoodPricing(env,'catering'),reception:await readFoodPricing(env,'reception')},
+  const cateringPricing=await readFoodPricing(env,'catering');
+  const publicPolicy=profitPolicy(await readCocktailPricing(env),cateringPricing);
+  const policy={...publicPolicy,foodPricing:{catering:cateringPricing,reception:await readFoodPricing(env,'reception')},
     foodExtraRules:revenueFoodExtraRules()};
   const items=cohort.map(row=>{
     const source=normalizeContractSource(row,sources[row.booking_code]);
