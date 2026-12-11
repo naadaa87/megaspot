@@ -13,7 +13,7 @@ export function offhoursReason(car){
 // Called only after the automation endpoint's HMAC and expiry checks. This path
 // reads the first real, multi-vehicle paid checkout after the watch baseline.
 // No credentials, buyer details, full plates or purchase-access keys are exposed.
-export async function parkingBatchAudit(env,since,oid,single=false,offhours=false){
+export async function parkingBatchAudit(env,since,oid,single=false,offhours=false,longHours=false){
  if(typeof since!=='string'||!/^20\d{2}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(since)||!Number.isFinite(Date.parse(since.replace(' ','T')+'Z')))return err('검증 시작 시각을 확인해 주세요.',400);
  if(oid!==undefined&&!/^MS[A-Z0-9]{1,38}$/.test(oid))return err('검증 주문번호를 확인해 주세요.',400);
  const baseline=Date.parse(since.replace(' ','T')+'Z'),armDay=new Date(baseline+9*36e5).toISOString().slice(0,10);
@@ -30,10 +30,11 @@ export async function parkingBatchAudit(env,since,oid,single=false,offhours=fals
   (SELECT COALESCE(SUM(r.amount),0) FROM payapp_refunds r WHERE r.oid=o.oid) AS refunded_amount
   FROM ${single?'orders o':'parking_batches b JOIN orders o ON o.oid=b.oid'} WHERE o.test=0 AND o.paid_at IS NOT NULL AND ${selection}
   ${oid?'':"AND o.status='paid' AND NOT EXISTS(SELECT 1 FROM payapp_refunds r WHERE r.oid=o.oid)"}
+  ${longHours?"AND EXISTS(SELECT 1 FROM parking_orders v WHERE COALESCE(v.payment_oid,v.oid)=o.oid AND v.ticket IN ('4h','5h','6h'))":''}
   AND (SELECT COUNT(*) FROM parking_orders p WHERE COALESCE(p.payment_oid,p.oid)=o.oid)>=${single?1:2} ORDER BY o.paid_at,o.oid LIMIT 1`).bind(...args).first();
  if(!batch)return json({ok:true,batch:null});
  const {results:cars}=await env.DB.prepare(`SELECT oid,substr(plate,-4) AS plate_last4,visit_date,ticket,hours,price,status,
-  entry_id,entry_at,free_hours,paid_hours,free_external,cost,applied_at,updated_at,refund_requested_at,refund_reviewed_at
+  entry_id,entry_at,free_hours,paid_hours,free_external,free_order,cost,applied_at,updated_at,refund_requested_at,refund_reviewed_at
   FROM (`+JOIN+`) WHERE payment_id=? ORDER BY oid`).bind(batch.oid).all();
  const items=[];
  for(const car of cars||[]){

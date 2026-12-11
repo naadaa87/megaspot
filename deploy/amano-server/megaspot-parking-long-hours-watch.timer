@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the next 4 to 6 hour parking verification every minute
+[Timer]
+OnCalendar=*-*-* *:*:52 Asia/Seoul
+Persistent=true
+AccuracySec=1s
+Unit=megaspot-parking-long-hours-watch.service
+[Install]
+WantedBy=timers.target

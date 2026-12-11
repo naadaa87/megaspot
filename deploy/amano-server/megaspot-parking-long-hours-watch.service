@@ -1,0 +1,18 @@
+[Unit]
+Description=Verify the next Megaspot 4 to 6 hour parking purchase
+After=network-online.target megaspot-aligo.service
+Wants=megaspot-aligo.service
+ConditionPathExists=!/var/lib/megaspot-amano/long-hours-watch.done
+[Service]
+Type=oneshot
+User=megaspot-aligo
+Group=megaspot-aligo
+EnvironmentFile=/etc/megaspot-aligo.env
+ExecStart=/usr/bin/node /opt/megaspot-amano/watch-long-hours.mjs
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/megaspot-amano
+UMask=0077
+TimeoutStartSec=120

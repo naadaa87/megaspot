@@ -20,7 +20,7 @@ export function verificationMessage(result,final=false){
  lines.push(LINK);const msg=lines.join('\n');if(msg.length>600)throw Error('검증 결과 문자 길이 확인 필요');return msg;
 }
 
-export async function runWatch({env,store,since,site=(action,data)=>parkingSite(env.ALIGO_RELAY_SECRET,action,data),upstream=fetch,at=Date.now(),key=KEY,audit=auditBatch,message=verificationMessage,action='audit-batch'}){
+export async function runWatch({env,store,since,site=(action,data)=>parkingSite(env.ALIGO_RELAY_SECRET,action,data),upstream=fetch,at=Date.now(),key=KEY,audit=auditBatch,message=verificationMessage,action='audit-batch',notifyQueryErrors=true}){
  let s=store.read(key)||{version:1,since,phase:'watching',messages:{},errors:0};
  if(!/^20\d{2}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(since||'')||s.since!==since)throw Error('검증 시작 시각 변경은 허용하지 않습니다.');
  if(s.phase==='completed')return {ok:true,phase:'completed',target:s.target};
@@ -45,7 +45,7 @@ export async function runWatch({env,store,since,site=(action,data)=>parkingSite(
    if(final){s.final_kind=result.status==='verified'?'verified':'final_attention';s.phase='reporting';enqueue(s.final_kind,result,true);}
    else if(result.status==='attention')enqueue('attention',result,false);
    save();
-  }catch{s.errors=(s.errors||0)+1;s.error='다음 통합 주문 검증 조회 실패';s.checked_at=new Date(at).toISOString();if(s.errors>=3)enqueue('system',{status:'attention'});save();}
+  }catch{s.errors=(s.errors||0)+1;s.error='다음 통합 주문 검증 조회 실패';s.checked_at=new Date(at).toISOString();if(notifyQueryErrors&&s.errors>=3)enqueue('system',{status:'attention'});save();}
  }
  async function rpc(path,data,id){const body=JSON.stringify({path,data,request_id:id,time:Date.now()});const r=await upstream('http://127.0.0.1:8787/v1/aligo',{method:'POST',headers:{'Content-Type':'application/json','X-Megaspot-Signature':createHmac('sha256',env.ALIGO_RELAY_SECRET).update(body).digest('hex')},body,redirect:'manual',signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('문자 결과 확인 필요');return r.json();}
  // A stable request ID is durably saved before every provider call. The relay's
