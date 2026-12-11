@@ -89,6 +89,7 @@ test('지난 행사의 포스터는 확대하고 라키 팬미팅 현장 사진�
   const rockyCard = past.split('id="e-rocky-fanmeeting-2026"')[1].split('</article>')[0];
   assert.match(rockyCard, /class="ev-cover" href="\/events\/rocky-fanmeeting-2026\/"[^>]*><img src="\/assets\/img\/events\/2026-11-fanmeeting\/thumb-17\.webp"/);
   assert.doesNotMatch(rockyCard, /notice-poster/);
+  assert.doesNotMatch(files['events/rocky-fanmeeting-2026/index.html'], /notice-poster/);
 });
 
 test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파일이 모두 있다', () => {
