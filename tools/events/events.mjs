@@ -56,12 +56,6 @@ export const SAME_DAY = [
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
 const PHARMS_NIGHT_POST = `${IG}/p/Dfw2vfjPfQD/`;
-const ROCKY_POSTER = {
-  src: '/assets/img/events/2026-11-fanmeeting/notice-poster.webp',
-  alt: '현장에 붙은 라키 솔로 데뷔 3주년 팬미팅 포스터',
-  width: 1400,
-  height: 490,
-};
 
 // 소식·후기 구간(#news)의 묶음 — sources 의 kind 를 세 갈래로 나눕니다
 export const NEWS_GROUPS = {
@@ -95,7 +89,6 @@ export const EVENTS = [
     summary: '가수 라키(ROCKY)의 솔로 데뷔 3주년 팬미팅입니다. 100분 팬미팅에 이어 하이터치와 1:1 특전회까지 2호점 한 공간에서 이어서 진행했습니다.',
     facts: [['구성', '테이블 좌석 · 스크린 앞 연단 · 창가 간식 코너 · 풍선 포토존'], ['참가', '사전 예매']],
     cover: { dir: '2026-11-fanmeeting', n: 17, alt: '객석 뒤에서 본 팬미팅 홀 전체 — 흰 테이블 좌석과 메인 홀' },
-    cardPoster: ROCKY_POSTER,
     sources: [
       { kind: '주최 측 안내', label: 'VIP 선예매·현장 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-19', url: `${X}/wonijin_ent/status/2123347042642575440` },
       { kind: '주최 측 안내', label: '1:1 특전회 안내', where: 'X · WONIJIN OFFICIAL', date: '2026-11-23', url: `${X}/wonijin_ent/status/2124835359364177950` },
@@ -130,7 +123,7 @@ export const EVENTS = [
         { h: '창가 간식 코너', p: '창가 쪽에 간식 코너를 따로 차렸습니다. 주최 측은 현장에서 간식을 한정 수량으로 제공한다고 미리 안내했습니다.', img: { dir: '2026-11-fanmeeting', n: 2, alt: '창가에 설치한 팬미팅 간식 코너' } },
         { h: '풍선 포토존', p: '창가와 천장을 노란 풍선으로 꾸며 사진을 남길 자리를 만들었습니다.', img: { dir: '2026-11-fanmeeting', n: 13, alt: '창가와 바닥에 풍선으로 준비한 포토존' } },
       ],
-      notice: { ...ROCKY_POSTER, alt: '현장에 붙은 행사 포스터 아랫부분 — ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING, 메가스팟 건대 2호 (일시는 가림)', cap: '현장에 붙은 행사 포스터. 장소가 ‘메가스팟 건대 2호’로 적혀 있습니다.' },
+      notice: { src: '/assets/img/events/2026-11-fanmeeting/notice-poster.webp', width: 1400, height: 490, alt: '현장에 붙은 행사 포스터 아랫부분 — ROCKY 3RD DEBUT ANNIVERSARY FAN MEETING, 메가스팟 건대 2호 (일시는 가림)', cap: '현장에 붙은 행사 포스터. 장소가 ‘메가스팟 건대 2호’로 적혀 있습니다.' },
       galleryCaption: '메가스팟 건대 2호점 · 라키 솔로 데뷔 3주년 팬미팅',
       gallery: [
         { dir: '2026-11-fanmeeting', n: 17, title: '팬미팅 홀 전체', alt: '객석 뒤에서 본 테이블 배치와 메인 홀 전체' },

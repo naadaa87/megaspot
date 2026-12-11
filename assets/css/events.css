@@ -70,15 +70,12 @@
 .ev-links a small{font-weight:500;color:var(--ink-3);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ev-card > .ev-date{grid-column:1;grid-row:1}
 .ev-card > .ev-body{grid-column:2;grid-row:1;min-width:0}
-.ev-cover{grid-column:1 / -1;grid-row:2;display:block;margin:16px 0 0;border-radius:var(--radius);overflow:hidden;background:var(--concrete-2);aspect-ratio:16/9}
-.ev-cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
-.ev-cover:hover img{transform:scale(1.02)}
-.ev-card.has-cover .ev-cover.is-poster{width:min(100%,240px);aspect-ratio:auto;justify-self:center}
-.ev-cover.is-poster img{height:auto;object-fit:contain}
-.ev-cover.is-poster:hover img{transform:none}
+.ev-cover{grid-column:1 / -1;grid-row:2;display:block;margin:16px 0 0;border-radius:var(--radius);overflow:hidden;background:var(--concrete-2)}
+.ev-cover img{width:100%;height:auto;object-fit:contain;display:block}
+.ev-card.has-cover .ev-cover.is-poster{width:min(100%,240px);justify-self:center}
 @media (min-width:860px){
   .ev-card.has-cover{grid-template-columns:auto minmax(0,1fr) minmax(220px,300px);gap:0 22px}
-  .ev-card.has-cover .ev-cover{grid-column:3;grid-row:1;margin:0;aspect-ratio:4/3;align-self:start}
+  .ev-card.has-cover .ev-cover{grid-column:3;grid-row:1;margin:0;align-self:start}
   .ev-card{padding:24px}
 }
 @media (max-width:719px){
@@ -120,7 +117,7 @@
   .ev-date b{font-size:24px}
   .ev-date span,.ev-date small{margin-top:0}
   .ev-card > .ev-body{grid-column:1;grid-row:auto}
-  .ev-cover{grid-column:1;grid-row:2;margin:0;aspect-ratio:4/3}
+  .ev-cover{grid-column:1;grid-row:2;margin:0}
   .ev-tabs a{justify-content:center;min-height:42px;gap:4px;padding-inline:8px;font-size:13px}
 }
 .ev-empty{margin:0;padding:22px;border:1px dashed var(--concrete);border-radius:var(--radius-lg);color:var(--ink-2);background:var(--concrete-3);line-height:1.7}
