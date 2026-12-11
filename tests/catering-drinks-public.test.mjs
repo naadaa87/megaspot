@@ -57,8 +57,8 @@ test('customer quote and confirmation use saved drink quantities and prices',()=
    {key:'delivery',amount:100000}
   ]};
  const text=overview.buffetQuoteText(quote);
- assert.match(text,/소주 · 1병당 2,000원 × 3병 = 6,000원/);
- assert.match(text,/캔맥주 355ml · 1캔당 4,200원 × 2캔 = 8,400원 \(부가세 840원\)/);
+ assert.match(text,/소주 · 1병당 2,000원 × 3병 = 6,000원 \(부가세 600원 · 부가세 포함 6,600원\)/);
+ assert.match(text,/캔맥주 355ml · 1캔당 4,200원 × 2캔 = 8,400원 \(부가세 840원 · 부가세 포함 9,240원\)/);
  assert.match(text,/부가세 10% 11,440원/);
  const rows=foodServices.rows(quote,true);
  assert.deepEqual(rows.find(row=>row[0]==='소주'),['소주','3병 × 2,000원 = 6,000원 (부가세 별도)']);

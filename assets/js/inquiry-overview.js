@@ -74,17 +74,18 @@
     var parsed=Array.isArray(c.lines)?c.lines:[];
     var fee=amount(c.fee),people=amount(c.people),bill=amount(c.bill_people)||people,beer=amount(c.beer),soju=amount(c.soju);
     var course=copyLine(c.course_name),bbq=copyLine(c.bbq_name),tier=amount(c.tier_people),cannedBeer=amount(c.canned_beer);
-    var addOns=bbqExtras(c),taxRate=(addOns.length||c.ice||cannedBeer)&&taxed&&Math.round(supply/10)===vat?10:null;
+    var addOns=bbqExtras(c);
     var selected=[
       {key:'course',label:course||'뷔페 코스',qty:bill,unit:'명',on:!!(course||c.course)},
       {key:'bbq',label:(bbqLabel||'바베큐')+(bbq?' '+bbq:''),on:!!(bbq||c.bbq)},
       ...addOns.map(function(row){return {...row,label:copyLine(row.label),on:true,itemTax:true};}),
       {key:'beer',label:'생맥주',qty:beer,unit:'통',on:beer>0},
-      {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0},
+      {key:'soju',label:'소주',qty:soju,unit:'병',on:soju>0,itemTax:true},
       {key:'canned_beer',label:'캔맥주 355ml',qty:cannedBeer,unit:'캔',on:cannedBeer>0,itemTax:true},
       {key:'ice',label:copyLine(c.ice_name)||'식용 얼음 + 바스켓',qty:1,unit:'세트',on:!!c.ice,itemTax:true},
       {key:'delivery',label:'출장·세팅비',on:fee>0}
     ].filter(function(row){return row.on;});
+    var taxRate=taxed&&Math.round(supply/10)===vat&&selected.some(function(row){return row.itemTax;})?10:null;
     var valid=taxed&&parsed.length===selected.length&&parsed.reduce(function(sum,row){return sum+(amount(row?.amount)??NaN);},0)===supply&&selected.every(function(row){
       return parsed.filter(function(saved){return saved.key===row.key&&(row.key!=='delivery'||amount(saved.amount)===fee);}).length===1;
     });
@@ -101,7 +102,10 @@
       var qty=row.qty>0?row.qty.toLocaleString('ko-KR')+row.unit:'';
       var item={label:row.label,detail:detail||qty,amount:price};
       // Only show an item VAT share when it can be separated without allocating rounding differences.
-      if(row.itemTax&&saved&&taxRate&&Number.isSafeInteger(price)&&price%10===0)item.vat=price/10;
+      if(row.itemTax&&saved&&taxRate&&Number.isSafeInteger(price)&&price%10===0){
+        item.vat=price/10;
+        if(row.key==='soju'||row.key==='canned_beer')item.gross=price+item.vat;
+      }
       return item;
     });
     var after=[];
@@ -112,7 +116,8 @@
   function quoteServiceCopyLines(summary){
     var details=summary.items.map(function(row){
       var label=row.label+(row.detail?' · '+row.detail:'');
-      return row.amount===null?label:priceLine(label+(row.detail.includes(' × ')?' =':''),row.amount)+(row.vat!=null?' (부가세 '+money(row.vat)+')':'');
+      var tax=row.vat!=null?' (부가세 '+money(row.vat)+(row.gross!=null?' · 부가세 포함 '+money(row.gross):'')+')':'';
+      return row.amount===null?label:priceLine(label+(row.detail.includes(' × ')?' =':''),row.amount)+tax;
     });
     var basis=summary.taxRate?['품목별 금액은 부가세 별도입니다.'] : [];
     return summary.conditions.concat(basis,details,taxBreakdown(summary.supply,summary.vat,summary.total,summary.taxRate));

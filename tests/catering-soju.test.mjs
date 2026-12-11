@@ -91,8 +91,10 @@ test('355ml cans and soju reach a revised order, quote, and confirmation without
  const ui=quoteUi();
  await ui.saved(revised,after.item);
  const {html,text}=ui.documents();
+ assert.match(html,/소주<\/td><td>1병당 3,000원 × 4병<br><small>부가세 1,200원 · 포함 13,200원/);
  assert.match(html,/캔맥주 355ml<\/td><td>1캔당 4,000원 × 8캔<br><small>부가세 3,200원 · 포함 35,200원/);
- assert.match(text,/캔맥주 355ml.*4,000원.*8캔.*32,000원.*부가세 3,200원/);
+ assert.match(text,/소주.*3,000원.*4병.*12,000원.*부가세 1,200원 · 부가세 포함 13,200원/);
+ assert.match(text,/캔맥주 355ml.*4,000원.*8캔.*32,000원.*부가세 3,200원 · 부가세 포함 35,200원/);
  assert.equal(current.catering.canned_beer,8);
  assert.match(O.buffetQuoteText({...current.catering,amount:current.amount}),/캔맥주 355ml.*4,000원.*8캔.*32,000원.*부가세 3,200원/);
  assert.match(O.buffetQuoteText({...current.catering,amount:current.amount}),/소주.*3,000원.*4병.*12,000원/);

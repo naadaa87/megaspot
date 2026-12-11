@@ -88,7 +88,7 @@ test('각 계산 복사문에 저장한 공간·식음료 금액과 단가를 �
  assert.match(room,/공간 대관 합계 759,000원 \(부가세 포함\)/);
  assert.match(room,/반환 보증금 별도 150,000원/);assert.doesNotMatch(room,/출장뷔페/);
  const buffet=O.breakdownText(model,'catering');
- for(const line of ['클래식 코스 · 1인당 45,000원 × 50명 = 2,250,000원','바베큐 50kg 250,000원','생맥주 · 1통당 95,000원 × 2통 = 190,000원','소주 · 1병당 5,000원 × 3병 = 15,000원','출장·세팅비 100,000원','공급가액 2,805,000원','부가세 280,500원','출장뷔페 합계 3,085,500원 (부가세 포함)'])assert.ok(buffet.includes(line),line);
+ for(const line of ['클래식 코스 · 1인당 45,000원 × 50명 = 2,250,000원','바베큐 50kg 250,000원','생맥주 · 1통당 95,000원 × 2통 = 190,000원','소주 · 1병당 5,000원 × 3병 = 15,000원 (부가세 1,500원 · 부가세 포함 16,500원)','출장·세팅비 100,000원','공급가액 2,805,000원','부가세 10% 280,500원','출장뷔페 합계 3,085,500원 (부가세 포함)'])assert.ok(buffet.includes(line),line);
  assert.match(O.breakdownText(model,'reception'),/1인당 35,000원 × 50명 = 1,750,000원/);
  assert.match(O.breakdownText(model,'cocktail'),/200잔 패키지 · 1잔당 5,500원 × 200잔 = 1,100,000원\n바텐더 출장·제조비 200,000원/);
  const copied=O.breakdownText(model,'all');
@@ -121,14 +121,14 @@ test('견적서와 복사문이 같은 저장 단가·품목별 금액·세액�
    {label:'베이직',detail:'1인당 40,000원 × 70명',amount:2800000},
    {label:'통돌이 바비큐 50kg',detail:'',amount:250000},
    {label:'생맥주',detail:'1통당 95,000원 × 2통',amount:190000},
-   {label:'소주',detail:'1병당 5,000원 × 3병',amount:15000},
+   {label:'소주',detail:'1병당 5,000원 × 3병',amount:15000,vat:1500,gross:16500},
    {label:'출장·세팅비',detail:'',amount:100000}
   ],
-  supply:3355000,vat:335500,total:3690500,after:[]
+  supply:3355000,vat:335500,total:3690500,after:[],taxRate:10
  });
  const text=O.buffetQuoteText(buffet);
  assert.match(text,/베이직 · 1인당 40,000원 × 70명 = 2,800,000원/);
- assert.match(text,/공급가액 3,355,000원\n부가세 335,500원\n출장뷔페 총합 3,690,500원 \(부가세 포함\)/);
+ assert.match(text,/공급가액 3,355,000원\n부가세 10% 335,500원\n출장뷔페 총합 3,690,500원 \(부가세 포함\)/);
  assert.doesNotMatch(text,/발주처 메모/);
 });
 
