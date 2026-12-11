@@ -115,7 +115,6 @@ test('소식·후기: 출처가 세 묶음으로 빠짐없이 나오고 첫 화�
   assert.equal(previews.length, all.length, '모든 보도·후기·공지에 썸네일이 표시된다');
   for (const [, src] of previews) assert.ok(src.startsWith('/assets/img/') && existsSync(new URL('..' + src, import.meta.url)), src);
   assert.match(block, /hanatour-mingling-2026[.]webp/);
-  assert.match(block, /forwardthon-2026[.]webp/);
   for (const [g, G] of Object.entries(NEWS_GROUPS)) {
     const n = all.filter(x => G.kinds.includes(x.kind)).length;
     assert.ok(n >= 1, G.label); assert.ok(block.includes(`id="news-${g}"`) && block.includes(`<h3>${G.label} <small>${n}건</small></h3>`), G.label + ' 묶음');
@@ -175,6 +174,13 @@ test('삭제 요청을 받은 12월 4일 2호점 행사는 어디에도 싣지 �
   assert.ok(!existsSync(new URL('../assets/img/events/instagram/campus-year-end.webp', import.meta.url)), '사진 파일 없음');
   for (const f of ['events/index.html', 'index.html', 'spaces/megaspot-gundae-2/index.html', 'events/rocky-fanmeeting-2026/index.html', 'llms.txt', 'rss.xml', 'help/index.html'])
     assert.doesNotMatch(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), /campus-year-end|대학생 연말 모임/, f);
+});
+
+test('세종대학교에서 열리는 포워드톤은 메가스팟 행사로 표시하지 않는다', () => {
+  for (const path of ['events/index.html', 'index.html', 'spaces/megaspot-gundae-2/index.html', 'events/rocky-fanmeeting-2026/index.html', 'club/index.html', 'llms.txt']) {
+    assert.doesNotMatch(read(path), /forwardthon|포워드톤|devevent\.app\/event\/detail\/3609/i, path);
+  }
+  assert.match(read('events/index.html').split('id="upcoming"')[1].split('</section>')[0], /id="e-shadowverse-wgp-viewing-2026"/);
 });
 
 test('지난 행사는 몇 월에 열렸는지만 보인다 — 날짜·요일·시각 없음 (2026-12-08)', async () => {

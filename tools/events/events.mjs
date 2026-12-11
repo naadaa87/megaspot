@@ -52,7 +52,6 @@ export const HUB = {
 // 같은 날 두 홀에서 따로 열린(열리는) 행사 — [날짜, [slug, slug]]
 export const SAME_DAY = [
   ['2026-11-28', ['rocky-fanmeeting-2026', 'the-table-2026']],
-  ['2026-12-12', ['shadowverse-wgp-viewing-2026', 'forwardthon-2026']],
 ];
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
@@ -241,18 +240,6 @@ export const EVENTS = [
       { kind: '보도', label: '세계 대회 국내 단체 관람 행사 마련', where: '경향게임스', url: 'https://www.khgames.co.kr/news/articleView.html?idxno=310859' },
       { kind: '보도', label: '뷰잉파티 참가자 모집', where: '게임포커스', url: 'https://gamefocus.co.kr/detail.php?number=180868' },
       { kind: '보도', label: '섀도우버스 결승 뷰잉파티와 현장 미니 이벤트', where: '게임메카', date: '2026-11-30', url: 'https://www.gamemeca.com/view.php?gid=1784435' },
-    ],
-  },
-  {
-    slug: 'forwardthon-2026', venue: 'g2', type: 'hackathon',
-    date: '2026-12-12', start: '10:00', end: '18:00', timeText: '10:00–18:00',
-    title: 'ForwardThon 2026 · FDE 해커톤', host: '위시켓 (운영 AIDP × 요즘IT)',
-    summary: '참여 기업의 실제 데이터와 과제로 하루 동안 해법을 만들어 발표하는 해커톤입니다. 오전 질의와 오후 기업별 발표를 거쳐 메인 홀에서 결선을 엽니다.',
-    facts: [['규모', '개인 참가 100명 선발'], ['구성', '기업별 발표 · 메인 홀 결선 · 점심 제공']],
-    newsThumbnail: { src: '/assets/img/events/news/forwardthon-2026.webp', credit: '요즘IT', poster: true },
-    sources: [
-      { kind: '주최 측 안내', label: '참가 모집 글 — 일정과 진행 방식', where: '요즘IT', date: '2026-11-16', url: 'https://yozm.wishket.com/magazine/detail/4044/' },
-      { kind: '행사 안내', label: 'ForwardThon 2026 행사 정보', where: '데브이벤트', url: 'https://devevent.app/event/detail/3609' },
     ],
   },
   {
