@@ -240,6 +240,7 @@ export const EVENTS = [
       { kind: '보도', label: '섀도우버스 한국 뷰잉파티 개최', where: '뉴스탭', date: '2026-12-01', url: 'https://www.newstap.co.kr/news/articleView.html?idxno=338694' },
       { kind: '보도', label: '세계 대회 국내 단체 관람 행사 마련', where: '경향게임스', url: 'https://www.khgames.co.kr/news/articleView.html?idxno=310859' },
       { kind: '보도', label: '뷰잉파티 참가자 모집', where: '게임포커스', url: 'https://gamefocus.co.kr/detail.php?number=180868' },
+      { kind: '보도', label: '섀도우버스 결승 뷰잉파티와 현장 미니 이벤트', where: '게임메카', date: '2026-11-30', url: 'https://www.gamemeca.com/view.php?gid=1784435' },
     ],
   },
   {
@@ -298,6 +299,9 @@ export const EVENTS = [
       { kind: '보도', label: '크리스마스이브에 열리는 하나투어 교류 행사', where: '헤럴드경제', date: '2026-12-08', url: 'https://biz.heraldcorp.com/article/10961999' },
       { kind: '보도', label: '국내외 7개 도시에서 이어지는 네트워킹 행사', where: '뉴스핌', date: '2026-12-07', url: 'https://www.newspim.com/news/view/20261207000327' },
       { kind: '보도', label: '혼자 온 또래 여행객을 잇는 글로벌 밍글링 타임', where: '디지틀조선일보', date: '2026-12-07', url: 'https://digitalchosun.dizzo.com/site/data/html_dir/2026/12/07/2026120780032.html' },
+      { kind: '보도', label: '겨울여행 특집에서 소개한 서울 밍글링 타임', where: '이투데이', date: '2026-12-11', url: 'https://www.etoday.co.kr/news/view/2659041' },
+      { kind: '보도', label: '연말 맞춤형 여행과 서울 밍글링 타임', where: '뉴데일리', date: '2026-12-09', url: 'https://biz.newdaily.co.kr/site/data/html/2026/12/09/2026120950043.html' },
+      { kind: '보도', label: '똑똑한여행에 소개된 하나투어 연말 교류 행사', where: '에너지경제신문', date: '2026-12-07', url: 'https://www.ekn.kr/web/view.php?key=20261207024099648' },
     ],
   },
   {
