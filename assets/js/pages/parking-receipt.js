@@ -15,7 +15,7 @@
   if(p.payment_status!=='paid')return {key:'payment',label:paymentLabels[p.payment_status]||'결제 확인 필요',tone:'neutral',hint:['failed','cancelled'].includes(p.payment_status)?'결제가 완료되지 않았습니다.':'결제 결과를 확인 중입니다. 중복 결제하지 말고 잠시 후 새로고침해 주세요.'};
   if(p.refund_requested_at&&!p.refund_reviewed_at)return {key:'cancel',label:'취소 문의 접수',tone:'attention',hint:'담당자가 확인 중입니다. 문의 접수만으로 결제가 취소되지는 않습니다.'};
   var states={
-   waiting:{key:'waiting',label:'입차 대기',tone:'waiting',hint:'입차가 확인되면 자동으로 등록됩니다.'},
+   waiting:{key:'waiting',label:p.entry_checked?'등록 대기':'입차 대기',tone:'waiting',hint:p.entry_checked?'입차를 확인했습니다. 자동 등록이 완료되면 안내해 드립니다.':'입차가 확인되면 자동으로 등록됩니다.'},
    requested:{key:'requested',label:'등록 대기',tone:'waiting',hint:'입차 요청이 접수되었습니다. 등록 완료를 기다려 주세요.'},
    processing:{key:'processing',label:'등록 중',tone:'progress',hint:'주차권을 등록하고 있습니다.'},
    applied:{key:'applied',label:'등록 완료',tone:'success',hint:'출차 시 추가 요금이 있으면 현장에서 정산해 주세요.'},
@@ -27,7 +27,7 @@
  function card(p,r,options){
   var s=state(p),paid=p.payment_status==='paid',refund=p.refund_hold||Number(p.refunded_amount)>0;
   var pending=p.refund_requested_at&&!p.refund_reviewed_at,oid=esc(p.oid);
-  var action=paid&&!refund&&!pending&&p.status==='waiting';
+  var action=paid&&!refund&&!pending&&!p.entry_checked&&p.status==='waiting';
   var canArrive=!!r.accepting_arrivals&&p.visit_date===options.today;
   return '<article class="pk-receipt-card pk-tone-'+s.tone+'" data-oid="'+oid+'" aria-label="'+esc(p.plate)+' · '+s.label+'">'
    +'<div class="pk-receipt-top"><h2>'+esc(p.plate)+'</h2><span class="pk-state pk-tone-'+s.tone+'">'+(s.key==='applied'?'<span aria-hidden="true">✓ </span>':'')+s.label+'</span></div>'

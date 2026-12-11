@@ -1,5 +1,6 @@
 import {wakeParkingRegistration} from '../_parking_wake.js';
 import {prepareParkingBatch} from '../_parking_checkout.js';
+import {parkingCheckoutEntries} from '../_parking_entry_checkout.js';
 import {json,err,hasDb,readJson,str,now,randomToken,sha256,sameOrigin,requireAdmin,tooMany,hit,clientIp,log,kstToday} from '../_lib.js';
 import {payappConfig,requestPayment,equalSecret} from '../_payapp.js';
 import {onRequest as payRequest} from '../pay/[[path]].js';
@@ -24,7 +25,7 @@ export async function onRequest({request,env,params,waitUntil}){
    return await parkingAdmin(request,env,path);
   }
   const settings=await parkingSettings(env),C=payappConfig(env),publicSettings={enabled:settings.enabled,daily_enabled:settings.daily_enabled,daily_basis:settings.daily_enabled?settings.daily_basis:'calendar',daily_terms:settings.daily_enabled?settings.daily_terms:'',pass24_enabled:settings.pass24_enabled,pass24_terms:settings.pass24_enabled?settings.pass24_terms:'',service_hours:settings.service_hours,processing_notice:settings.processing_notice};
-  if(path==='config'&&method==='GET')return json({ok:true,...publicSettings,enabled:settings.enabled&&C.live,tickets:Object.fromEntries(Object.entries(TICKETS).map(([id,t])=>[id,{...t,available:id==='daily'?settings.daily_enabled:id==='24h'?settings.pass24_enabled:true}])),policy:POLICY,holidays:[],accepting_arrivals:arrivalWindow()});
+  if(path==='config'&&method==='GET')return json({ok:true,...publicSettings,enabled:settings.enabled&&C.live,tickets:Object.fromEntries(Object.entries(TICKETS).map(([id,t])=>[id,{...t,available:id==='daily'?settings.daily_enabled:id==='24h'?settings.pass24_enabled:true}])),policy:POLICY,visit_date:kstToday(),holidays:[],accepting_arrivals:arrivalWindow()});
   if(method==='POST'&&!sameOrigin(request))return err('허용되지 않은 요청입니다.',403);
   if(method==='POST'){
    const key='parking:'+clientIp(request);if(await tooMany(env,key,30,10))return err('요청이 많습니다. 잠시 후 다시 시도해 주세요.',429);await hit(env,key,10);
@@ -36,10 +37,12 @@ export async function onRequest({request,env,params,waitUntil}){
    // The UI requires an explicit extra-purchase confirmation. Do not reveal other buyers' orders.
    const duplicate=await env.DB.prepare("SELECT COUNT(*) AS n FROM parking_orders p JOIN orders o ON o.oid=COALESCE(p.payment_oid,p.oid) WHERE p.plate=? AND p.visit_date=? AND o.status='paid'").bind(v.plate,v.date).first();
    if(duplicate.n&&!d.confirm_extra)return err('동일 차량·이용일에 결제된 주차권이 있습니다. 추가 구매가 맞는지 확인해 주세요.',409,'EXTRA_CONFIRM');
+   const entryCheck=await parkingCheckoutEntries(env,[v]);
+   if(entryCheck.error)return entryCheck.error;
    const oid='MS'+new Date(Date.now()+9*3600e3).toISOString().replace(/[-:T]/g,'').slice(0,14)+(await sha256(randomToken())).slice(0,6).toUpperCase(),t=now(),key=await sha256(randomToken()),nonce=randomToken();
    const title='메가스팟 주차 '+v.label;
    await env.DB.batch([
-    env.DB.prepare("INSERT INTO orders(oid,product_id,title,event_date,price,buyer_name,buyer_phone,data,status,test,created_at) VALUES(?,?,?,?,?,?,?,?,'created',0,?)").bind(oid,'parking-'+v.ticket,title,v.date,v.price,v.name,v.phone,JSON.stringify({kind:'parking',policy:POLICY,daily_terms:parkingTicketTerms(settings,v.ticket),agree_daily:fullDayTicket(v.ticket)&&d.agree_daily===true,confirmed_at:t,lines:[{label:title,desc:v.date,amount:v.price,qty:1}]}),t),
+    env.DB.prepare("INSERT INTO orders(oid,product_id,title,event_date,price,buyer_name,buyer_phone,data,status,test,created_at) VALUES(?,?,?,?,?,?,?,?,'created',0,?)").bind(oid,'parking-'+v.ticket,title,v.date,v.price,v.name,v.phone,JSON.stringify({kind:'parking',policy:POLICY,parking_entries:entryCheck.entries,daily_terms:parkingTicketTerms(settings,v.ticket),agree_daily:fullDayTicket(v.ticket)&&d.agree_daily===true,confirmed_at:t,lines:[{label:title,desc:v.date,amount:v.price,qty:1}]}),t),
     env.DB.prepare('INSERT INTO parking_orders(oid,plate,visit_date,ticket,hours,daily_terms,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(oid,v.plate,v.date,v.ticket,v.hours,parkingTicketTerms(settings,v.ticket),await sha256(key),t,t),
     env.DB.prepare('INSERT INTO payapp_payments(oid,nonce,merchant_userid,created_at) VALUES(?,?,?,?)').bind(oid,nonce,C.userid,t)
    ]);

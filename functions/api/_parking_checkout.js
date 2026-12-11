@@ -1,5 +1,6 @@
 import {json,err,str,now,randomToken,sha256,log,kstToday} from './_lib.js';
 import {requestPayment} from './_payapp.js';
+import {parkingCheckoutEntries} from './_parking_entry_checkout.js';
 import {parkingInput,POLICY,fullDayTicket,parkingTicketTerms} from './_parking.js';
 const makeOid=async()=> 'MS'+new Date(Date.now()+9*36e5).toISOString().replace(/[-:T]/g,'').slice(0,14)+(await sha256(randomToken())).slice(0,6).toUpperCase();
 export async function prepareParkingBatch(request,env,settings,C,d){
@@ -16,9 +17,11 @@ export async function prepareParkingBatch(request,env,settings,C,d){
   if(duplicate.n&&!d.confirm_extra)return err('입력한 차량 중 같은 이용일에 결제된 주차권이 있습니다. 추가 구매가 맞는지 확인해 주세요.',409,'EXTRA_CONFIRM');
   items.push({...v,oid:await makeOid()});
  }
+ const entryCheck=await parkingCheckoutEntries(env,items);
+ if(entryCheck.error)return entryCheck.error;
  const oid=await makeOid(),key=await sha256(randomToken()),hash=await sha256(key),nonce=randomToken(),t=now(),total=items.reduce((n,v)=>n+v.price,0),title='메가스팟 주차권 '+items.length+'대';
  const statements=[
-  env.DB.prepare("INSERT INTO orders(oid,product_id,title,event_date,price,buyer_name,buyer_phone,data,status,test,created_at) VALUES(?,'parking-batch',?,?,?,?,?,?,'created',0,?)").bind(oid,title,d.date,total,items[0].name,items[0].phone,JSON.stringify({kind:'parking_batch',policy:POLICY,confirmed_at:t,lines:items.map(v=>({label:v.plate+' · '+v.label,desc:v.date+(fullDayTicket(v.ticket)?' · '+parkingTicketTerms(settings,v.ticket):''),amount:v.price,qty:1})),agree_daily:d.agree_daily===true}),t),
+  env.DB.prepare("INSERT INTO orders(oid,product_id,title,event_date,price,buyer_name,buyer_phone,data,status,test,created_at) VALUES(?,'parking-batch',?,?,?,?,?,?,'created',0,?)").bind(oid,title,d.date,total,items[0].name,items[0].phone,JSON.stringify({kind:'parking_batch',policy:POLICY,parking_entries:entryCheck.entries,confirmed_at:t,lines:items.map(v=>({label:v.plate+' · '+v.label,desc:v.date+(fullDayTicket(v.ticket)?' · '+parkingTicketTerms(settings,v.ticket):''),amount:v.price,qty:1})),agree_daily:d.agree_daily===true}),t),
   env.DB.prepare('INSERT INTO parking_batches(oid,token_hash,created_at) VALUES(?,?,?)').bind(oid,hash,t),
   env.DB.prepare('INSERT INTO payapp_payments(oid,nonce,merchant_userid,created_at) VALUES(?,?,?,?)').bind(oid,nonce,C.userid,t),
   ...items.map(v=>env.DB.prepare('INSERT INTO parking_orders(oid,payment_oid,vehicle_price,plate,visit_date,ticket,hours,daily_terms,token_hash,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(v.oid,oid,v.price,v.plate,v.date,v.ticket,v.hours,parkingTicketTerms(settings,v.ticket),hash,t,t))

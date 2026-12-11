@@ -4,12 +4,13 @@ import {createServer} from 'node:http';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {AmanoClient} from './client.mjs';
+import {AmanoClient,plateParts} from './client.mjs';
+import {checkCheckoutEntries} from './checkout-entry.mjs';
 import {runCycle} from './worker.mjs';
 import {parkingSite} from './site.mjs';
 import {notifyProblems} from './alerts.mjs';
 import {finishVerification,VERIFICATION_DATE} from './verification.mjs';
-let cycleBusy=false;
+let cycleBusy=false,checkoutChecks=0;
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
 export function amanoStore(dir,secret){
  mkdirSync(dir,{recursive:true,mode:0o700});
@@ -30,6 +31,21 @@ export async function amanoRequest(request,env,store,clientFactory=c=>new AmanoC
  if(!Number.isFinite(v.time)||Math.abs(Date.now()-v.time)>60000)return json({error:'Expired request'},400);
  try{
   if(v.action==='status')return json({ok:true,configured:!!store.read('credentials'),enabled:store.read('settings')?.enabled===true,adapter_ready:true,busy:cycleBusy,public_key:store.publicKey(),last_run:store.read('last-run'),verification:store.read('verification-'+VERIFICATION_DATE),error_alert_receivers:(env.ALIGO_PARKING_ADMIN_RECEIVERS||'').split(',').filter(s=>/^01[016789]\d{7,8}$/.test(s)).map(s=>s.slice(-4)),error_notifications:Object.values(store.read('alert-journal')||{}).map(e=>({receiver_last4:e.receiver.slice(-4),status:e.status,error:e.error||'',created_at:e.created_at})).slice(-30)});
+  if(v.action==='checkout-entry'){
+   const date=new Date(Date.now()+9*36e5).toISOString().slice(0,10);
+   const plates=v.plates;
+   if(v.date!==date||!Array.isArray(plates)||plates.length<1||plates.length>10||
+      plates.some(plate=>typeof plate!=='string'||!plateParts(plate).includes(plate))||
+      new Set(plates).size!==plates.length)return json({error:'입차 조회 정보를 확인해 주세요.'},400);
+   const credentials=store.read('credentials');
+   if(!credentials||!store.read('settings')?.enabled||checkoutChecks>=3)return json({error:'입차 확인 연결을 확인해 주세요.'},503);
+   checkoutChecks++;
+   try{
+    const result=await checkCheckoutEntries(clientFactory(credentials),plates,date);
+    if(result.unavailable!==undefined)return json({ok:false,code:'ENTRY_REQUIRED',unavailable:result.unavailable},409);
+    return json({ok:true,date,entries:result.entries});
+   }finally{checkoutChecks--;}
+  }
   if(v.action==='wake'){
    if(!store.read('settings')?.enabled)return json({ok:true,accepted:false,enabled:false});
    if(!store.read('credentials'))return json({error:'아마노 계정 연결 필요'},409);

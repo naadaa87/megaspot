@@ -61,6 +61,7 @@ export async function parkingSettings(env){
  return {enabled:v.enabled===true,daily_enabled:v.daily_enabled===true&&basis!=='unconfirmed'&&!!details&&!!rollover,daily_basis:basis,daily_details:details,daily_rollover:rollover,daily_terms:terms,pass24_enabled:v.pass24_enabled!==false,pass24_terms:PASS24_TERMS,service_hours:'연중무휴 24시간 자동 등록',processing_notice:'버튼을 누르지 않아도 결제·입차 확인 후 바로 자동 등록을 시작합니다. 입차 정보 반영이 늦으면 약 1분 뒤 다시 확인합니다. 야간·주말·공휴일에도 이용할 수 있습니다. 등록 완료를 확인한 뒤 출차해 주세요. 24시간권은 최초 입차부터 24시간까지 유효합니다. 전날 입차 후 추가 구매·재입차는 별도 문의가 필요합니다.'};
 }
 export const JOIN = `SELECT p.*,COALESCE(p.vehicle_price,o.price) AS price,o.status AS payment_status,o.buyer_name,o.buyer_phone,o.paid_at,o.test,
+ CASE WHEN json_valid(o.data) THEN json_extract(o.data,'$.parking_entries.'||p.plate) END AS checkout_entry_id,
  o.price AS payment_total,COALESCE(p.payment_oid,p.oid) AS payment_id,
  s.entry_id,s.entry_at,s.free_external,s.free_order,
  (SELECT COALESCE(SUM(amount),0) FROM payapp_refunds WHERE oid=o.oid) AS payment_refund_amount,
@@ -70,7 +71,7 @@ export const JOIN = `SELECT p.*,COALESCE(p.vehicle_price,o.price) AS price,o.sta
  FROM parking_orders p JOIN orders o ON o.oid=COALESCE(p.payment_oid,p.oid) LEFT JOIN parking_sessions s ON s.id=p.session_id`;
 export function publicParking(p){
  return {oid:p.oid,payment_oid:p.payment_oid||p.oid,refund_hold:!!p.refund_hold,payment_refund_amount:p.payment_refund_amount||0,plate:p.plate,visit_date:p.visit_date,ticket:p.ticket,ticket_label:parkingTicketLabel(p),daily_terms:p.daily_terms,valid_until:parkingValidUntil(p),price:p.price,
- payment_status:p.payment_status,refunded_amount:p.refunded_amount,status:p.status,arrival_at:p.arrival_at,applied_at:p.applied_at,
+ payment_status:p.payment_status,refunded_amount:p.refunded_amount,status:p.status,entry_checked:!!p.checkout_entry_id,arrival_at:p.arrival_at,applied_at:p.applied_at,
  refund_requested_at:p.refund_requested_at,refund_reviewed_at:p.refund_reviewed_at,created_at:p.created_at};
 }
 function integer(v,max){return v!==''&&v!==null&&v!==undefined&&/^\d+$/.test(String(v))&&Number.isSafeInteger(+v)&&+v<=max?+v:null;}

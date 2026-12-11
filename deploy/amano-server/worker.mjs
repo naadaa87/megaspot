@@ -47,7 +47,10 @@ export async function runCycle({site,client,store,maxOrders=10,now=()=>Date.now(
   if(ledger[p.oid]){if(ledger[p.oid].phase!=='completed')summary.issues.push({oid:p.oid,message:'기존 처리 결과 확인 필요'});continue;}
   let locked=false;
   try{
-   const matches=await guardedRead(store,'entry:'+p.oid,'아마노 입차 조회',()=>client.entries(p.plate,p.visit_date));if(!matches.length){summary.waiting++;observation.waiting_ids=[...new Set([...observation.waiting_ids,p.oid])];store.save('observation-'+date,observation);continue;}if(matches.length!==1)throw Error('동일 차량의 입차 건이 여러 개입니다.');
+   const found=await guardedRead(store,'entry:'+p.oid,'아마노 입차 조회',()=>client.entries(p.plate,p.visit_date));
+   const matches=p.checkout_entry_id?found.filter(e=>e.id===p.checkout_entry_id&&!e.out):found;
+   if(p.checkout_entry_id&&!matches.length)throw Error('결제 시 확인한 차량이 출차했거나 입차 기록을 다시 확인해야 합니다.');
+   if(!matches.length){summary.waiting++;observation.waiting_ids=[...new Set([...observation.waiting_ids,p.oid])];store.save('observation-'+date,observation);continue;}if(matches.length!==1)throw Error('동일 차량의 입차 건이 여러 개입니다.');
    const e=matches[0];let d=await guardedRead(store,'detail:'+p.oid,'아마노 할인 이력 조회',()=>client.detail(e,p.visit_date));assertEntry(d,p,e);const wanted=plan(d,p);
    timing[p.oid]={...timing[p.oid],entry_confirmed_at:new Date(now()).toISOString(),entry_at:e.entryAt};store.save('registration-timing',timing);
    save(p.oid,'claim_requested',{entry_id:e.id,cost:wanted.cost});

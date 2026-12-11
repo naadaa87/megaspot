@@ -10,13 +10,14 @@ function attach(f,p,entry,{status='applied',updated='2026-11-17 06:30:10'}={}){
  f.db.prepare('UPDATE parking_orders SET session_id=?,status=?,updated_at=? WHERE oid=?').run(id,status,updated,p.oid);
 }
 test('signed offhours audit selects a prepaid order only after a qualifying actual entry, and returns no buyer secrets or writes',async t=>{
- const f=parkingFixture(t),p=await f.buy({date:'2026-11-18'});await f.feedback(p);f.db.prepare('UPDATE orders SET paid_at=? WHERE oid=?').run('2026-11-17 01:00:00',p.oid);
+ const f=parkingFixture(t);t.mock.method(Date,'now',()=>AT);const p=await f.buy({date:'2026-11-18'});await f.feedback(p);f.db.prepare('UPDATE orders SET paid_at=? WHERE oid=?').run('2026-11-17 01:00:00',p.oid);
  assert.equal((await audit(f)).body.batch,null);t.mock.method(Date,'now',()=>AT);assert.equal((await audit(f)).body.batch,null);
  attach(f,p,'2026-11-18 06:10',{updated:'2026-11-17 21:10:10'});const before=f.db.prepare('SELECT * FROM parking_orders').all();const r=await audit(f);assert.equal(r.body.batch.oid,p.oid);assert.equal(r.body.batch.items[0].offhours_reason,'오전 10시 이전');assert.deepEqual(f.db.prepare('SELECT * FROM parking_orders').all(),before);
  assert.equal((await audit(f,{oid:p.oid})).body.batch.oid,p.oid);assert.equal((await audit(f,{signed:false})).status,403);for(const s of ['buyer_phone','buyer_name','token_hash','123가4567'])assert.ok(!JSON.stringify(r.body).includes(s));
 });
 test('holiday entry after 10am qualifies, but an ordinary daytime entry and night-only prepayment do not',async t=>{
- const f=parkingFixture(t),p=await f.buy({date:'2026-11-18'});await f.feedback(p);f.db.prepare('UPDATE orders SET paid_at=? WHERE oid=?').run('2026-11-17 17:00:00',p.oid);t.mock.method(Date,'now',()=>Date.parse('2026-11-18T14:00:00+09:00'));attach(f,p,'2026-11-18 13:00',{updated:'2026-11-18 04:00:10'});assert.equal((await audit(f)).body.batch,null);
+ const f=parkingFixture(t);t.mock.method(Date,'now',()=>AT);const p=await f.buy({date:'2026-11-18'});await f.feedback(p);f.db.prepare('UPDATE orders SET paid_at=? WHERE oid=?').run('2026-11-17 17:00:00',p.oid);t.mock.method(Date,'now',()=>Date.parse('2026-11-18T14:00:00+09:00'));attach(f,p,'2026-11-18 13:00',{updated:'2026-11-18 04:00:10'});assert.equal((await audit(f)).body.batch,null);
+ t.mock.method(Date,'now',()=>Date.parse('2026-12-25T14:00:00+09:00'));
  const h=await f.buy({date:'2026-12-25',confirm_extra:true});await f.feedback(h);t.mock.method(Date,'now',()=>Date.parse('2026-12-25T14:00:00+09:00'));attach(f,h,'2026-12-25 13:00',{updated:'2026-12-25 04:00:10'});assert.equal((await audit(f)).body.batch.oid,h.oid);assert.equal((await audit(f)).body.batch.items[0].offhours_reason,'공휴일');
 });
 test('pre-baseline registrations, unpaid and test orders never become offhours targets',async t=>{
@@ -24,7 +25,7 @@ test('pre-baseline registrations, unpaid and test orders never become offhours t
  assert.equal((await audit(f,{since:'2026-11-17 21:00:00'})).body.batch,null);f.db.prepare('UPDATE orders SET test=1 WHERE oid=?').run(p.oid);assert.equal((await audit(f)).body.batch,null);f.db.prepare("UPDATE orders SET test=0,status='created' WHERE oid=?").run(p.oid);assert.equal((await audit(f)).body.batch,null);
 });
 test('a failed early-morning registration is eligible even when it failed before claiming an entry',async t=>{
- const f=parkingFixture(t),p=await f.buy({date:'2026-11-18'});await f.feedback(p);t.mock.method(Date,'now',()=>AT);f.db.prepare("UPDATE parking_orders SET status='issue',updated_at='2026-11-17 21:14:00' WHERE oid=?").run(p.oid);const r=await audit(f);assert.equal(r.body.batch.oid,p.oid);assert.match(r.body.batch.items[0].offhours_reason,/이전 등록 확인 필요/);
+ const f=parkingFixture(t);t.mock.method(Date,'now',()=>AT);const p=await f.buy({date:'2026-11-18'});await f.feedback(p);t.mock.method(Date,'now',()=>AT);f.db.prepare("UPDATE parking_orders SET status='issue',updated_at='2026-11-17 21:14:00' WHERE oid=?").run(p.oid);const r=await audit(f);assert.equal(r.body.batch.oid,p.oid);assert.match(r.body.batch.items[0].offhours_reason,/이전 등록 확인 필요/);
 });
 function ready(n=1){
  const phones=['1886','9580'],batch={oid:'MSOFFHOURS',paid_at:'2026-11-17 06:40:00',payment_status:'paid',price:8000*n,items:Array.from({length:n},(_,i)=>({oid:'MSCAR'+i,entry_id:'ENTRY'+i,plate_last4:String(4560+i),visit_date:'2026-11-18',ticket:'2h',hours:2,price:8000,status:'applied',free_hours:1,paid_hours:1,free_external:0,cost:3000,updated_at:'2026-11-17 21:10:12',offhours_reason:'오전 10시 이전',customer_notifications:[{kind:'paid',status:'cancelled'},{kind:'applied',status:'delivered',occurred_at:'2026-11-17 21:10:12'}],admin_payment_sms:phones.map(receiver_last4=>({receiver_last4,status:'delivered'}))}))};

@@ -6,8 +6,9 @@ const ORIGIN='https://megaspot.test';
 export function fixture(t){
  const db=new DatabaseSync(':memory:');db.exec(readFileSync(new URL('../../schema.sql',import.meta.url),'utf8'));t.after(()=>db.close());
  const DB={prepare(sql){const st=db.prepare(sql);let a=[];return{bind(...v){a=v;return this;},async first(){return st.get(...a)||null;},async all(){return{results:st.all(...a)};},async run(){return{meta:{changes:Number(st.run(...a).changes)}};},exec(){return{meta:{changes:Number(st.run(...a).changes)}};}};},async batch(stmts){db.exec('BEGIN');try{const out=stmts.map(s=>s.exec());db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}};
- const env={DB,ADMIN_KEY:'test-admin',PAYAPP_USERID:'test-seller',PAYAPP_LINKKEY:'test-link',PAYAPP_LINKVAL:'test-value',PAYAPP_REQUESTKEY:'test-request'};let sent,n=123;
- t.mock.method(globalThis,'fetch',async(url,o)=>{assert.equal(url,'https://api.payapp.kr/oapi/v2');sent=new URLSearchParams(o.body);return new Response(new URLSearchParams({state:'1',mul_no:String(n++),payurl:'https://payapp.kr/test-payment'}));});
+ const env={DB,ADMIN_KEY:'test-admin',PAYAPP_USERID:'test-seller',PAYAPP_LINKKEY:'test-link',PAYAPP_LINKVAL:'test-value',PAYAPP_REQUESTKEY:'test-request',ALIGO_RELAY_SECRET:'fixture-parking-relay-secret-32-characters'};let sent,n=123;
+ const checkoutMock={reply:d=>Response.json({ok:true,date:d.date,entries:d.plates.map((plate,index)=>({plate,id:'ENTRY-'+String(index+1).padStart(3,'0')}))})};
+ t.mock.method(globalThis,'fetch',async(url,o)=>{if(url==='https://relay.naranhistory.com/megaspot/amano'&&JSON.parse(o.body).action==='checkout-entry')return checkoutMock.reply(JSON.parse(o.body));assert.equal(url,'https://api.payapp.kr/oapi/v2');sent=new URLSearchParams(o.body);return new Response(new URLSearchParams({state:'1',mul_no:String(n++),payurl:'https://payapp.kr/test-payment'}));});
  t.mock.method(Date,'now',()=>Date.parse('2026-11-03T14:00:00+09:00'));
  function call(path,method='GET',body,key,admin=false,origin=ORIGIN){return onRequest({env,params:{path:path.split('?')[0].split('/')},request:new Request(ORIGIN+'/api/parking/'+path,{method,headers:{origin,'content-type':path==='feedback'?'application/x-www-form-urlencoded':'application/json',...(key?{Authorization:'Bearer '+key}:{}),...(admin?{'x-admin-key':'test-admin'}:{})},...(body===undefined?{}:{body:path==='feedback'?new URLSearchParams(body).toString():JSON.stringify(body)})})});}
  const admin=(path,body)=>call('admin/'+path,body?'POST':'GET',body,null,true);
@@ -18,5 +19,5 @@ export function fixture(t){
  const get=async p=>(await (await call('orders/'+p.oid,'GET',undefined,p.key)).json()).order;
  const claim=(p,extra={})=>admin('orders/'+p.oid+'/claim',{entry_id:'ENTRY-001',entry_at:'2026-11-03T13:00',plate_confirm:'123가4567',confirm_entry:true,...extra});
  const complete=p=>admin('orders/'+p.oid+'/complete',{cost:0,confirm_applied:true});
- return{db,env,call,admin,input,buy,get,claim,complete,feedback,sent:()=>sent};
+ return{db,env,call,admin,input,buy,get,claim,complete,feedback,checkoutMock,sent:()=>sent};
 }

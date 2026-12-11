@@ -12,7 +12,7 @@ test('early morning, midnight, weekend and holiday operating windows are open wi
  for(const at of ['2026-12-25T00:00:00+09:00','2026-12-25T05:30:00+09:00','2026-12-25T23:59:59+09:00','2026-12-26T09:00:00+09:00']){assert.equal(arrivalWindow(Date.parse(at)),true);assert.equal(amanoOperating(Date.parse(at)),true);}
  assert.equal(parkingDate('2026-12-25'),true);assert.equal(parkingDate('2026-02-30'),false);assert.equal(arrivalWindow(NaN),false);
 });
-function clientFor(p,entryAt){let balance=50000;const discounts=[],mutations=[],e={id:'ENTRY-ALL-HOURS',plate:p.plate,entryAt,cardType:'0',out:false};return {mutations,client:{credentials:{username:'test'},login:async()=>{},entries:async(plate,date)=>{assert.equal(date,entryAt.slice(0,10));return[e];},detail:async()=>({entry:e,balance,types:Object.entries(DISCOUNTS).map(([id,d])=>({id,...d})),discounts:structuredClone(discounts)}),register:async(entry,code,oid)=>{mutations.push(code);const d=DISCOUNTS[code];balance-=d.price;discounts.push({id:'H'+mutations.length,code,...d,charged:d.price,entryId:e.id,memo:oid,account:'test'});}}};}
+function clientFor(p,entryAt){let balance=50000;const discounts=[],mutations=[],e={id:p.checkout_entry_id||'ENTRY-ALL-HOURS',plate:p.plate,entryAt,cardType:'0',out:false};return {mutations,client:{credentials:{username:'test'},login:async()=>{},entries:async(plate,date)=>{assert.equal(date,entryAt.slice(0,10));return[e];},detail:async()=>({entry:e,balance,types:Object.entries(DISCOUNTS).map(([id,d])=>({id,...d})),discounts:structuredClone(discounts)}),register:async(entry,code,oid)=>{mutations.push(code);const d=DISCOUNTS[code];balance-=d.price;discounts.push({id:'H'+mutations.length,code,...d,charged:d.price,entryId:e.id,memo:oid,account:'test'});}}};}
 const memory=()=>{const d={};return {read:k=>structuredClone(d[k]||null),save:(k,v)=>d[k]=structuredClone(v)};};
 for(const [at,batch] of [['2026-12-25T05:30:00+09:00',false],['2026-12-25T23:59:00+09:00',true]])test('holiday '+at.slice(11,16)+' checkout, arrival and free-first automatic registration',async t=>{
  const f=fixture(t);t.mock.method(Date,'now',()=>Date.parse(at));const c=await(await f.call('config')).json();assert.deepEqual(c.holidays,[]);assert.equal(c.accepting_arrivals,true);assert.match(c.service_hours,/24시간/);
@@ -21,7 +21,11 @@ for(const [at,batch] of [['2026-12-25T05:30:00+09:00',false],['2026-12-25T23:59:
  const {client,mutations}=clientFor(orders[0],'2026-12-25T'+(batch?'23:58':'05:20')+':00');assert.equal((await runCycle({site:(a,d)=>site(f,a,d),client,store:memory()})).processed,1);assert.deepEqual(mutations,['1','6']);assert.equal((await site(f,'order',{oid:orders[0].oid})).order.status,'applied');
 });
 test('a future purchase is checked only on its visit date, including a holiday before 10am',async t=>{
- const f=fixture(t),p=await f.buy({date:'2026-12-25'});await f.feedback(p);assert.equal((await site(f,'orders')).items.length,0);
+ const f=fixture(t),p=await f.buy();
+ // Model an advance purchase saved before the entry-first policy.
+ f.db.prepare('UPDATE parking_orders SET visit_date=? WHERE oid=?').run('2026-12-25',p.oid);
+ f.db.prepare("UPDATE orders SET data=json_remove(data,'$.parking_entries') WHERE oid=?").run(p.oid);
+ await f.feedback(p);assert.equal((await site(f,'orders')).items.length,0);
  t.mock.method(Date,'now',()=>Date.parse('2026-12-25T06:00:00+09:00'));assert.equal((await site(f,'orders')).items.length,1);
 });
 test('just-before-midnight hourly/24h orders can finish after midnight using the same original entry date',async t=>{

@@ -10,6 +10,7 @@ function wakeFixture(t){
  t.mock.method(globalThis,'fetch',async(url,options)=>{
   if(url!=='https://relay.naranhistory.com/megaspot/amano')return paymentFetch(url,options);
   const d=JSON.parse(options.body);assert.equal(options.headers['X-Megaspot-Signature'],createHmac('sha256',secret).update(options.body).digest('hex'));
+  if(d.action==='checkout-entry')return paymentFetch(url,options);
   wakes.push({body:d,paid:f.db.prepare("SELECT COUNT(*) n FROM orders WHERE status='paid'").get().n});
   return Response.json({ok:true,accepted:true},{status:202});
  });return {...f,wakes};

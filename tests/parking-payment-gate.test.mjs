@@ -22,7 +22,7 @@ const SECRET='parking-payment-gate-secret-over-32-chars';
 function setup(t){
  const f=fixture(t);f.env.ALIGO_RELAY_SECRET=SECRET;
  const payapp=globalThis.fetch;let wakes=0;
- t.mock.method(globalThis,'fetch',async(url,o)=>String(url).startsWith('https://relay.naranhistory.com/')?(wakes++,Response.json({ok:true,accepted:true})):payapp(url,o));
+ t.mock.method(globalThis,'fetch',async(url,o)=>String(url).startsWith('https://relay.naranhistory.com/')&&JSON.parse(o.body).action==='wake'?(wakes++,Response.json({ok:true,accepted:true})):payapp(url,o));
  const hooks={afterSite:{},beforeRegister:null};
  const site=async(action,extra={})=>{
   const body=JSON.stringify({action,time:Date.now(),...extra});
@@ -34,6 +34,7 @@ function setup(t){
  // 아마노: 차량마다 오늘 13:00 입차 1건, 등록 요청은 registrations 에 쌓입니다
  const registrations=[],history={};let balance=100000;
  const entry=(plate,date)=>({id:'E'+plate.replace(/\D/g,''),plate:plate+'/XXXX'+plate.slice(-5),cardType:'0',entryAt:date+'T13:00:00',out:false});
+ f.checkoutMock.reply=d=>Response.json({ok:true,date:d.date,entries:d.plates.map(plate=>({plate,id:entry(plate,d.date).id}))});
  const client={credentials:{username:'operator'},login:async()=>{},
   entries:async(plate,date)=>[entry(plate,date)],
   detail:async(e)=>({entry:e,balance,types:Object.entries(DISCOUNTS).map(([id,v])=>({id,name:v.name,price:v.price,minutes:v.minutes})),discounts:structuredClone(history[e.id]||[])}),

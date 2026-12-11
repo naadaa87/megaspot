@@ -7,6 +7,7 @@ import {parkingSign,parkingNoticeAccess,parkingNoticeTick} from '../functions/ap
 import {parkingAdminSMSTick} from '../functions/api/_parking_admin_alerts.js';
 import {PARKING_TEMPLATES as T,PARKING_BUTTONS as B} from '../functions/api/_parking_templates.js';
 import {AmanoClient,DISCOUNTS} from '../deploy/amano-server/client.mjs';
+import {amanoRequest} from '../deploy/amano-server/server.mjs';
 import {runCycle} from '../deploy/amano-server/worker.mjs';
 import {notifyProblems} from '../deploy/amano-server/alerts.mjs';
 import {now} from '../functions/api/_lib.js';
@@ -20,11 +21,17 @@ async function flow(t,{tickets=['1h','2h'],existingFree=[],balance=50000,missing
  t.mock.method(Date,'now',()=>Date.parse('2026-11-03T22:10:00+09:00'));
  Object.assign(f.env,{ALIGO_LIVE_ENABLED:'true',ALIGO_RELAY_URL:'https://relay.naranhistory.com/megaspot/aligo',ALIGO_RELAY_SECRET:'parking-flow-test-secret-more-than-32',ALIGO_SENDER_KEY:'test-channel',ALIGO_SENDER:'01099990000'});
  const cars=tickets.map((ticket,i)=>({plate:['123가4567','234나5678','345다6789'][i],ticket}));
- const memory={},store={read:k=>memory[k]?structuredClone(memory[k]):null,save:(k,v)=>memory[k]=structuredClone(v)};
+ const credentials={username:'test-operator',passwordHash:'a'.repeat(64)};
+ const memory={credentials,settings:{enabled:true}},store={read:k=>memory[k]?structuredClone(memory[k]):null,save:(k,v)=>memory[k]=structuredClone(v)};
  const messages=[],registrations=[],paymentRequests=[];let mid=1000,chargeBalance=balance;
  const entries=cars.map((c,i)=>({id:String(100+i),plate:c.plate,cardType:'0',entryAt:'2026-11-03T21:00:00',discounts:existingFree.includes(i)?[{id:'EXISTING'+i,code:'1',memo:'',account:'another-shop'}]:[]}));
  const msgResponse=m=>Response.json({result_code:1,msg_id:m.mid,success_cnt:1,error_cnt:0});
  t.mock.method(globalThis,'fetch',async(url,opts={})=>{
+  if(url==='https://relay.naranhistory.com/megaspot/amano'){
+   const d=JSON.parse(opts.body);
+   if(d.action==='checkout-entry')return amanoRequest(new Request('http://localhost/v1/amano',opts),f.env,store);
+   return Response.json({ok:true,accepted:true});
+  }
   if(url==='https://api.payapp.kr/oapi/v2'){paymentRequests.push(new URLSearchParams(opts.body));return payapp(url,opts);}
   if(url===f.env.ALIGO_RELAY_URL||url==='http://127.0.0.1:8787/v1/aligo'){
    const r=JSON.parse(opts.body);assert.equal(opts.headers['X-Megaspot-Signature'],await parkingSign(f.env.ALIGO_RELAY_SECRET,opts.body));
@@ -100,11 +107,32 @@ test('한 차량의 기존 무료 사용은 확인하고 다른 차량의 무료
  assert.equal(f.balance(),41000);await f.drain();assert.equal(f.db.prepare("SELECT COUNT(*) n FROM parking_notifications WHERE kind='applied' AND status='delivered'").get().n,2);
 });
 
-test('한 차량이 미입차면 다른 차량만 완료하고 늦게 입차한 차량은 다음 주기에 무료부터 처리한다',async t=>{
- const missing=[1],f=await flow(t,{missing});await f.paid();await f.drain();let r=await f.run();assert.equal(r.processed,1);assert.equal(r.waiting,1);assert.equal(f.registrations.length,1);
- missing.length=0;r=await f.run();assert.equal(r.processed,1);assert.equal(r.waiting,0);assert.equal(f.registrations.length,3);await f.drain();assert.equal(f.db.prepare("SELECT COUNT(*) n FROM parking_orders WHERE status='applied'").get().n,2);
+test('결제 당시 확인한 차량이 출차하면 다른 입차에 적용하지 않고 해당 차량만 확인 필요로 보낸다',async t=>{
+ const missing=[],f=await flow(t,{missing});await f.paid();missing.push(1);
+ const r=await f.run();assert.equal(r.processed,1);assert.equal(r.issues.length,1);
+ assert.equal(f.registrations.length,1);
+ missing.length=0;
+ assert.equal((await f.run()).processed,0);
+ const receipt=await f.api('batches/'+f.p.oid,'GET',undefined,f.p.key);
+ assert.deepEqual(receipt.items.map(item=>item.status).sort(),['applied','issue']);
 });
 
+test('4·5·6시간권을 한 번에 결제하고 등록한 뒤 알림까지 이어진다',async t=>{
+ const f=await flow(t,{tickets:['4h','5h','6h'],existingFree:[2]});
+ assert.equal(f.paymentRequests.length,1);
+ assert.equal(f.paymentRequests[0].get('price'),'60000');
+ await f.paid();
+ const result=await f.run();assert.equal(result.processed,3);assert.deepEqual(result.issues,[]);
+ for(const [idx,expected] of [[0,['1','8']],[1,['1','8','6']],[2,['8','7','6']]]){
+  assert.deepEqual(f.registrations.filter(r=>r.entry_id===f.entries[idx].id).map(r=>r.code),expected);
+ }
+ assert.equal(f.balance(),11000);
+ await f.drain();
+ const receipt=await f.api('batches/'+f.p.oid,'GET',undefined,f.p.key);
+ assert.ok(receipt.items.every(item=>item.status==='applied'));
+ assert.equal(f.db.prepare("SELECT COUNT(*) n FROM parking_notifications WHERE kind='applied' AND status='delivered'").get().n,3);
+ assert.equal((await f.run()).processed,0);
+});
 test('두 차량 모두 등록 완료 알림톡에 실패하면 대체 문자 전달 결과를 차량별로 확인한다',async t=>{
  const f=await flow(t,{appliedFallback:true});await f.paid();await f.drain();assert.equal((await f.run()).processed,2);await f.drain();assert.equal(f.db.prepare("SELECT COUNT(*) n FROM parking_notifications WHERE kind='applied' AND status='sms_delivered'").get().n,2);const sent=f.messages.length;await f.drain();assert.equal(f.messages.length,sent);
 });

@@ -42,7 +42,7 @@ export async function amanoAutomation(request,env){
  const operating=amanoOperating();
  if(d.action==='orders'){
   if(!operating)return json({ok:true,operating:false,date:kstToday(),items:[]});
-  const {results}=await env.DB.prepare("SELECT oid,plate,visit_date,ticket,hours,status,price FROM ("+JOIN+") WHERE payment_status='paid' AND test=0 AND (visit_date=? OR (visit_date=? AND ticket<>'daily')) AND status IN ('waiting','requested') AND (refund_requested_at IS NULL OR refund_reviewed_at IS NOT NULL) AND refunded_amount=0 AND refund_hold=0 ORDER BY created_at,oid LIMIT 50").bind(kstToday(),amanoPreviousDate()).all();return json({ok:true,operating:true,date:kstToday(),items:results||[]});
+  const {results}=await env.DB.prepare("SELECT oid,plate,visit_date,ticket,hours,status,price,checkout_entry_id FROM ("+JOIN+") WHERE payment_status='paid' AND test=0 AND (visit_date=? OR (visit_date=? AND ticket<>'daily')) AND status IN ('waiting','requested') AND (refund_requested_at IS NULL OR refund_reviewed_at IS NOT NULL) AND refunded_amount=0 AND refund_hold=0 ORDER BY created_at,oid LIMIT 50").bind(kstToday(),amanoPreviousDate()).all();return json({ok:true,operating:true,date:kstToday(),items:results||[]});
  }
  if(!['claim','complete','issue','order'].includes(d.action)||!/^MS[A-Z0-9]{1,38}$/.test(d.oid||''))return err('허용되지 않은 작업입니다.',400);
  const p=await env.DB.prepare(JOIN+' WHERE p.oid=? AND o.test=0').bind(d.oid).first();if(!p||p.test||!amanoEligible(p))return err('이용일의 주차권 주문만 처리할 수 있습니다.',409);
@@ -51,6 +51,7 @@ export async function amanoAutomation(request,env){
  if(d.action!=='issue'&&(p.payment_status!=='paid'||p.refunded_amount||p.refund_hold||p.refund_requested_at&&!p.refund_reviewed_at))return err('결제·환불 상태가 변경되었습니다.',409);
  const data=d.data||{};
  if(d.action==='claim'){
+  if(p.checkout_entry_id&&p.checkout_entry_id!==data.entry_id)return err('구매 시 확인한 입차 건과 다릅니다.',409);
   if(!['waiting','requested'].includes(p.status)||data.entry_at?.slice(0,10)!==p.visit_date||data.confirm_overnight)return err('당일의 미등록 입차 건만 자동 처리합니다.',409);
   if(data.free_used!==true&&data.confirm_no_free!==true)return err('무료 1시간 사용 이력을 확인해 주세요.',400);
  }

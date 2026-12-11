@@ -191,3 +191,16 @@
 .pk-validity{font-size:13px;line-height:1.7;color:var(--graphite);margin:0}
 .pk-validity b{margin-right:6px}
 @media(min-width:600px){.page-parking-purchase .pk-ticket-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.page-parking-purchase .pk-ticket[data-ticket="24h"]{grid-column:auto}}
+
+.page-parking-purchase .pk-entry-notice {
+ margin: 16px 0 20px;
+ padding: 14px 16px;
+ border: 1px solid #bdcef7;
+ border-left: 4px solid var(--cobalt);
+ border-radius: 8px;
+ color: #1d325f;
+ background: #edf3ff;
+}
+.page-parking-purchase .pk-entry-notice strong { font-size: 17px; }
+.page-parking-purchase .pk-entry-notice p { margin: 5px 0 0; font-size: 14px; line-height: 1.6; }
+.page-parking-purchase .pk-visit-day { margin: 0 0 4px; font-weight: 700; }
