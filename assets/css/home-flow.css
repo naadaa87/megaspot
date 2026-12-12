@@ -209,3 +209,14 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
   .home-intro-cta .btn-kakao { flex: 1 1 100%; }
   .home-intro-cta .btn-light { flex: 1 1 0; padding: 0 12px; }
 }
+
+/* 공간 카드 위 3D 투어 바로가기 (2026-12-12) */
+.home-venue-card { position: relative; }
+.home-venue-3d {
+  position: absolute; top: 12px; right: 12px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px;
+  border-radius: var(--radius-sm); background: rgba(255, 255, 255, .95); color: var(--cobalt-2);
+  font-size: 13.5px; font-weight: 800; letter-spacing: -.01em; box-shadow: 0 1px 2px rgba(38, 43, 46, .18);
+}
+.home-venue-3d::before { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--ico-3d) center / contain no-repeat; mask: var(--ico-3d) center / contain no-repeat; --ico-3d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linejoin='round'%3E%3Cpath d='M12 2.8 20 7.4v9.2l-8 4.6-8-4.6V7.4z'/%3E%3Cpath d='M4 7.4l8 4.6 8-4.6M12 12v9.2'/%3E%3C/svg%3E"); }
+.home-venue-3d:hover { background: var(--cobalt); color: #fff; }

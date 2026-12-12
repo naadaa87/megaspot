@@ -3427,3 +3427,13 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 @media (max-width: 340px) {
   .gnb-header .logo .en { font-size: 22px; }
 }
+
+/* 3D 공간투어 안내 카드 (공간 상세, 2026-12-12) */
+.tour3d-card{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:center;padding:20px;border:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white)}
+@media (min-width:900px){.tour3d-card{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:44px;padding:28px}}
+.tour3d-ph{position:relative;display:block;overflow:hidden;border-radius:var(--radius-lg);aspect-ratio:16/10;background:var(--concrete-2)}
+.tour3d-ph img{width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.tour3d-ph:hover img{transform:scale(1.03)}
+.tour3d-badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;width:76px;height:76px;border-radius:50%;background:rgba(31,83,213,.94);color:#fff;font-family:var(--font-display);font-size:24px;letter-spacing:.04em;box-shadow:0 0 0 8px rgba(255,255,255,.35)}
+.tour3d-copy .h-l{max-width:none}
+.tour3d-note{color:var(--ink-3);line-height:1.7}

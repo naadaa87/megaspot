@@ -48,6 +48,7 @@ export const CONTENTS = [
 <tr><th scope="row">층</th><td colspan="2">한아름건물 2층 (두 홀이 같은 층에 따로 있습니다)</td></tr>
 </tbody></table></div>
 <p>최대 인원은 운영자가 확인한 기준이며, 실제로 앉을 수 있는 인원은 배치에 따라 달라집니다. 배치별 필요한 면적은 <a href="/event-guide/capacity/">필요 평수 계산기</a>에서 계산해 볼 수 있습니다.</p>
+<p>두 홀 모두 오시기 전에 3D로 먼저 둘러볼 수 있습니다. <a href="/spaces/megaspot-gundae/3d/">건대 1호 3D 둘러보기</a>와 <a href="https://megaspot-kondae2-tour.choisijun.chatgpt.site/" target="_blank" rel="noopener">건대 2호 3D 공간투어</a>에서 홀의 크기와 구조를 확인해 보세요.</p>
 
 <h2 id="where">위치와 교통</h2>
 <ul>

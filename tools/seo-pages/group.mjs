@@ -71,6 +71,7 @@ function layoutSvg(kind) {
 
 export function groupPage(c, h) {
   const { esc, man, won, SITE } = h, P = c.P, g1 = c.g1, g2 = c.g2, PLACE = c.place, F = foodData();
+  const TOUR1 = c.tour['megaspot-gundae'], TOUR2 = c.tour['megaspot-gundae-2'];
   const url = SITE + GROUP.path, KAKAO = 'https://pf.kakao.com/_LnxbmX/chat', MAIL = 'spaceblank0100@gmail.com';
   const num = n => Number(n).toLocaleString('ko-KR');
 
@@ -109,7 +110,7 @@ export function groupPage(c, h) {
     ['음식', `출장뷔페 1인 ${won(buffetMin)}부터 · 케이터링 · 칵테일 바 <span class="gp-sub">외부 음식·주류를 직접 가져오셔도 됩니다</span>`, '#food', '음식 식사 뷔페 출장뷔페 케이터링 다과 주류 술 칵테일 반입'],
     ['결제·증빙', `견적서 · 예약확정서 · 전자 계약서 · 세금계산서 <span class="gp-sub">법인 결제 가능 · 이용 보증금 ${man(P.deposit.amount)}은 이용 뒤 환급</span>`, '#pay', '결제 증빙 세금계산서 계약서 견적서 법인카드 법인 결제 보증금 예약금 잔금'],
     ['취소·환불', `${refundLine} <span class="gp-sub">결제 후 2시간 안에는 전액 환불</span>`, '#pay', '취소 환불 위약금 변경'],
-    ['사전답사', `무료 · 홈페이지에서 날짜와 시간을 골라 신청 <span class="gp-sub">클라이언트나 운영진과 함께 오셔도 됩니다</span>`, '/visit/', '답사 사전답사 방문 미리 보기 투어'],
+    ['사전답사', `무료 · 홈페이지에서 날짜와 시간을 골라 신청 <span class="gp-sub">오시기 전에 <a class="read-more" href="${TOUR1}">1호점 3D</a> · <a class="read-more" href="${TOUR2}" target="_blank" rel="noopener">2호점 3D 공간투어</a>로 먼저 둘러볼 수 있습니다</span>`, '/visit/', '답사 사전답사 방문 미리 보기 투어 3D'],
     ['문의', `카카오톡 1:1 채팅 · 예약·견적 문의서 · 이메일 <span class="gp-sub">상담 평일 10:00–19:00 · 영업시간에는 보통 2시간 안에 첫 답을 드립니다</span>`, '#contact', '문의 연락처 카카오톡 이메일 상담 전화']
   ];
   const summaryText = [
@@ -124,6 +125,7 @@ export function groupPage(c, h) {
     `· 결제·증빙: 예약금 결제로 확정, 잔금은 이용일 15일 전까지, 보증금 ${man(P.deposit.amount)}(이용 뒤 환급), 견적서·계약서·세금계산서 발행, 법인 결제 가능`,
     `· 환불: ${refundLine}`,
     '· 사전답사 무료: https://megaspot.kr/visit/',
+    `· 3D로 먼저 보기: 1호점 ${SITE}${TOUR1} / 2호점 ${TOUR2}`,
     `· 안내 페이지: ${url}`,
     `· 문의: 카카오톡 ${KAKAO} / ${MAIL} (평일 10:00–19:00)`
   ].join('\n');
@@ -256,7 +258,7 @@ export function groupPage(c, h) {
       ['대기실이나 분과 공간이 있나요?', '진행팀 공간과 대형 창고가 있습니다. 더 필요하면 옆 홀이나 같은 건물 4층 세미나실(룸 5개, 15~40명)을 함께 잡을 수 있습니다.'],
       ['다른 행사와 공간을 같이 쓰나요?', '예약한 시간에는 홀 전체를 한 팀만 씁니다. 옆 홀에서는 다른 행사가 열릴 수 있습니다.'],
       ['전날 세팅이나 짐 보관이 되나요?', '세팅과 철수는 예약한 이용 시간 안에 진행합니다. 전날 세팅이 필요하면 그 시간도 함께 잡고, 사전 짐 보관은 일정에 맞춰 상담해 드립니다.'],
-      ['미리 가 볼 수 있나요?', '사전답사는 무료입니다. 홈페이지 사전답사 신청 화면에서 날짜와 시간을 골라 신청하시면 됩니다.']
+      ['미리 가 볼 수 있나요?', '사전답사는 무료입니다. 홈페이지 사전답사 신청 화면에서 날짜와 시간을 골라 신청하시면 됩니다. 오시기 전에 1호점 3D 둘러보기와 2호점 3D 공간투어로 홀의 구조를 먼저 확인하실 수도 있습니다.']
     ]],
     ['요금·결제·계약', [
       ['견적은 어떻게 받나요?', '날짜·시간·인원·행사 성격을 알려 주시면 항목별 금액을 정리해 드립니다. 요금표가 공개돼 있어 홈페이지 날짜·견적 확인에서 직접 계산해 보실 수도 있습니다.'],
@@ -403,7 +405,7 @@ export function groupPage(c, h) {
   <div class="container">
     ${head('03', 'Two halls', '같은 층, 분위기가<br>다른 두 홀', `${esc(PLACE.full)}에 두 홀이 나란히 있습니다. 요금이 같아서 인원과 분위기로 고르시면 되고, 두 홀을 함께 잡아 본 행사와 식사·대기 공간으로 나눠 쓸 수도 있습니다.`)}
     <div class="gp-halls">
-      <article class="gp-hall" id="hall-1" data-find="건대 1호점 190평 200명 인더스트리얼 벽돌 샹들리에 천장고">
+      <article class="gp-hall" id="hall-1" data-find="건대 1호점 190평 200명 인더스트리얼 벽돌 샹들리에 천장고 3D 투어">
         <div class="ph"><img src="/assets/img/views/m/v01.webp" width="960" height="640" alt="창으로 낮빛이 드는 메가스팟 건대 1호점 메인 홀" loading="lazy"></div>
         <div class="bd">
           <div class="tt"><h3>메가스팟 건대 1호점</h3><span class="size">${g1.area.pyeong}PY · ${g1.capacity.max}</span></div>
@@ -415,10 +417,10 @@ export function groupPage(c, h) {
             <div><dt>천장고</dt><dd>${(g1.ceiling.mm / 1000).toFixed(1)}m 노출 천장</dd></div>
             <div><dt>잘 맞는 행사</dt><dd>100~200명 세미나·강연, 송년회, 네트워킹 파티, 단체 관람, 밤샘 모임</dd></div>
           </dl>
-          <div class="row"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/">1호점 사진·도면 보기 →</a><a class="read-more" href="/spaces/megaspot-gundae/3d/">3D로 둘러보기</a></div>
+          <div class="row"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae/">1호점 사진·도면 보기 →</a><a class="btn btn-light btn-sm" href="${TOUR1}">3D로 둘러보기</a></div>
         </div>
       </article>
-      <article class="gp-hall" id="hall-2" data-find="건대 2호점 400평 500명 화이트 홀 화면 2대 대형 행사">
+      <article class="gp-hall" id="hall-2" data-find="건대 2호점 400평 500명 화이트 홀 화면 2대 대형 행사 3D 투어 공간투어">
         <div class="ph"><img src="/assets/img/gundae2/m/r33-side-furniture-layout-retouched.webp" width="960" height="640" alt="기본 가구를 배치한 메가스팟 건대 2호점 홀" loading="lazy"></div>
         <div class="bd">
           <div class="tt"><h3>메가스팟 건대 2호점</h3><span class="size">${g2.area.pyeong}PY · ${g2.capacity.max}</span></div>
@@ -430,7 +432,7 @@ export function groupPage(c, h) {
             <div><dt>구조</dt><dd>가운데 기둥 열을 사이에 둔 긴 홀 · 거울 벽 · 리셉션 통로</dd></div>
             <div><dt>잘 맞는 행사</dt><dd>200명 이상 총회·컨퍼런스, 송년회·시상식, 팬미팅, 대회·해커톤, 마켓·팝업</dd></div>
           </dl>
-          <div class="row"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae-2/">2호점 사진·배치 보기 →</a><a class="read-more" href="/contents/gundae-1-vs-2/">1호점·2호점 차이 읽기</a></div>
+          <div class="row"><a class="btn btn-light btn-sm" href="/spaces/megaspot-gundae-2/">2호점 사진·배치 보기 →</a><a class="btn btn-light btn-sm" href="${TOUR2}" target="_blank" rel="noopener">3D 공간투어 ↗</a><a class="read-more" href="/contents/gundae-1-vs-2/">1호점·2호점 차이 읽기</a></div>
         </div>
       </article>
     </div>
@@ -676,6 +678,8 @@ export function groupPage(c, h) {
         </ul>
         <div class="gp-docs" data-find="자료 소개서 PDF 요금표 도면 다운로드 내려받기">
           <b>함께 보면 좋은 자료</b>
+          <a href="${TOUR1}">1호점 3D 둘러보기</a>
+          <a href="${TOUR2}" target="_blank" rel="noopener">2호점 3D 공간투어 ↗</a>
           <a href="/docs/?type=space">공간소개서 PDF 만들기</a>
           <a href="/spaces/megaspot-gundae/pricing/">1호점 요금표</a>
           <a href="/spaces/megaspot-gundae-2/pricing/">2호점 요금표</a>

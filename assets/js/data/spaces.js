@@ -253,7 +253,7 @@ window.MEGASPOT_SPACES = [
       elevator: '엘리베이터 이용 가능. 탑승 위치와 짐 반입 조건은 예약 상담에서 안내',
       note: '최상급 와이파이와 유선 랜을 쓸 수 있습니다. 화장실·와이파이 접속 정보는 이용 당일 현장에서 안내합니다.'
     },
-    docs: {},
+    docs: { tour3d: 'https://megaspot-kondae2-tour.choisijun.chatgpt.site/' },   // 3D 공간투어 (새 창, 2026-12-12)
     operator: { label:'메가스팟 직영', contract:'메가스팟 운영사가 계약 상대방이며 현장 운영을 직접 맡습니다. 1호와 같은 담당자가 응대합니다.' }
   }
 ];

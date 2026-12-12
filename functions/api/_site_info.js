@@ -14,3 +14,8 @@ export const PLACE = {
 export const POSTAL_ADDRESS = { '@type': 'PostalAddress', streetAddress: '능동로13길 39 한아름건물 2층', addressLocality: '광진구', addressRegion: '서울특별시', addressCountry: 'KR' };
 export const VENUE_NAME = { 'megaspot-gundae': '메가스팟 건대 1호', 'megaspot-gundae-2': '메가스팟 건대 2호' };
 export const CONTACT_EMAIL = 'spaceblank0100@gmail.com';   // 예약·이용 문의 (회사 메일 guspacedev@gmail.com 은 사업자 정보에만)
+// 3D 공간투어 주소 (2026-12-12)
+//  · 1호는 홈페이지 안의 3D 뷰어, 2호는 따로 만든 3D 공간투어(새 창)입니다.
+//  · 1호의 새 3D 공간투어(megaspot-hwayang-2f-3d …chatgpt.site)는 2026-12-12 현재 로그인해야 열려(401) 연결하지 않았습니다.
+//    누구나 볼 수 있게 공개되면 아래 1호 주소와 화면의 1호 3D 링크를 함께 바꿉니다.
+export const TOUR_3D = { 'megaspot-gundae': '/spaces/megaspot-gundae/3d/', 'megaspot-gundae-2': 'https://megaspot-kondae2-tour.choisijun.chatgpt.site/' };

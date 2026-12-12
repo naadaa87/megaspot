@@ -18,7 +18,7 @@ import { CONTENTS, INDEX as CONTENT_INDEX, UPDATED as CONTENT_UPDATED } from './
 import { GROUP, groupPage } from './group.mjs';
 import * as cap from './capacity.mjs';
 import { PLATFORM } from '../../functions/api/_hostplat.js';
-import { PLACE } from '../../functions/api/_site_info.js';
+import { PLACE, TOUR_3D } from '../../functions/api/_site_info.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE = 'https://megaspot.kr', ASSET_V = '20261113seo1';
@@ -433,7 +433,7 @@ const contentPath = slug => slug ? `/contents/${slug}/` : '/contents/';
 function contentCtx() {
   const SP = spaces(), s = id => { const x = SP.list.find(v => v.id === id); if (!x) throw new Error('공간 정보 없음: ' + id); return x; };
   const c = guideCtx(), P = c.P, hh = h => String(h % 24).padStart(2, '0') + ':00';
-  return { ...c, g1: s('megaspot-gundae'), g2: s('megaspot-gundae-2'), place: PLACE, open: hh(P.openFrom), close: hh(P.openTo), minHours: P.minHours, included: P.includedShort, corporate: P.corporate };
+  return { ...c, g1: s('megaspot-gundae'), g2: s('megaspot-gundae-2'), place: PLACE, tour: TOUR_3D, open: hh(P.openFrom), close: hh(P.openTo), minHours: P.minHours, included: P.includedShort, corporate: P.corporate };
 }
 const contentFaq = (g, c) => (g.faq || []).map(([q, a]) => [q, typeof a === 'function' ? a(c) : a]);
 const contentLinks = (slugs, cls = '') => `<div class="hub-links ${cls}">${slugs.map(slug => { const g = CONTENTS.find(x => x.slug === slug); if (!g) throw new Error('콘텐츠가 없습니다: ' + slug); return `<a href="${contentPath(slug)}"><small>${esc(g.cat)}</small><b>${esc(text(g.h1))}</b><span>${esc(g.card)}</span></a>`; }).join('')}</div>`;
