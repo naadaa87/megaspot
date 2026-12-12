@@ -1,4 +1,5 @@
 import { err, isDate, json, kstToday, log, readJson } from './_lib.js';
+import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode, getTaxonomyPath } from './_sales_taxonomy.js';
 
 const CUSTOMER_TYPES = ['agency', 'direct'];
 const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
@@ -10,6 +11,8 @@ const DIRECTIONS = ['outbound', 'inbound', 'internal'];
 const CHANNELS = ['email', 'phone', 'form', 'meeting', 'note', 'sms', 'kakao', 'other'];
 const CLOSED_SQL = "('행사 완료','종료')";
 const CRM_ID = /^[a-z0-9-]{1,64}$/i;
+const UNCLASSIFIED = 'unclassified';
+const TAXONOMY_LABEL = { organizer: '주최자 분류', event: '행사 형태' };
 
 class InputError extends Error {
   constructor(message, status = 400, code = 'CRM_INPUT') {
@@ -47,6 +50,29 @@ function date(value, label) {
   return s;
 }
 
+function occurredOn(value) {
+  const label = '행사 개최 시기';
+  const s = text(value, label, 10);
+  if (!s) return s;
+  if (!/^[1-9]\d{3}(?:-\d{2}(?:-\d{2})?)?$/.test(s)) invalid(label);
+  if ((s.length === 7 && !isDate(s + '-01')) || (s.length === 10 && !isDate(s))) invalid(label);
+  if (s > kstToday()) throw new InputError('지난 행사로 기록할 개최 시기를 확인해 주세요.');
+  return s;
+}
+
+function categoryId(value, axis, allowUnclassified = false) {
+  const label = TAXONOMY_LABEL[axis];
+  const s = text(value, label, 160);
+  if (s && !(allowUnclassified && s === UNCLASSIFIED) && !getTaxonomyNode(axis, s)) invalid(label);
+  return s;
+}
+
+function categoryCondition(column, axis, value, params) {
+  if (value === UNCLASSIFIED) return `${column} = ''`;
+  params.push(JSON.stringify(getTaxonomyDescendantIds(axis, value)));
+  return `${column} IN (SELECT value FROM json_each(?))`;
+}
+
 function timestamp(value, label) {
   const input = text(value, label, 40);
   if (!input) return '';
@@ -80,9 +106,9 @@ function optionalId(value, label) {
   return value == null || value === '' ? null : id(value, label);
 }
 
-function headcount(value) {
+function headcount(value, label = '예상 인원') {
   if (value === '' || value == null) return null;
-  if ((typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 100000) invalid('예상 인원');
+  if ((typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 100000) invalid(label);
   return Number(value);
 }
 
@@ -94,8 +120,10 @@ function permissions(value) {
 
 function customerInput(input) {
   const d = object(input);
+  const type = enumValue(d.type, '고객 유형', CUSTOMER_TYPES, 'direct');
   return {
-    type: enumValue(d.type, '고객 유형', CUSTOMER_TYPES, 'direct'),
+    type,
+    organizer_category_id: categoryId(d.organizerCategoryId ?? (type === 'agency' ? 'agency' : ''), 'organizer'),
     name: text(d.name, '기관·업체명', 200, { required: true }),
     organization_unit: text(d.organizationUnit, '주최 부서·모임', 200),
     category: text(d.category, '고객 분류', 200),
@@ -124,6 +152,7 @@ function opportunityInput(input) {
   return {
     title: text(d.title, '기회 이름', 300, { required: true }),
     event_type: text(d.eventType, '행사 유형', 200),
+    event_category_id: categoryId(d.eventCategoryId, 'event'),
     status: enumValue(d.status, '진행 상태', STATUSES, '미접촉'),
     priority: enumValue(d.priority, '우선순위', PRIORITIES, '보통'),
     venue: enumValue(d.venue, '추천 지점', VENUES, '미정'),
@@ -141,6 +170,19 @@ function opportunityInput(input) {
   };
 }
 
+function eventInput(input) {
+  const d = object(input);
+  return {
+    title: text(d.title, '행사명', 300, { required: true }),
+    event_category_id: categoryId(d.eventCategoryId, 'event'),
+    occurred_on: occurredOn(d.occurredOn),
+    location: text(d.location, '개최 지역·장소', 200),
+    headcount: headcount(d.headcount, '참석 인원'),
+    source_url: urlValue(d.sourceUrl, '행사 출처'),
+    notes: text(d.notes, '행사 메모', 6000, { preserve: true })
+  };
+}
+
 function activityInput(input, time) {
   const d = object(input);
   return {
@@ -153,12 +195,14 @@ function activityInput(input, time) {
 }
 
 const camel = (value) => value.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+const camelRow = (row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [camel(key), value]));
 
 function customerView(raw) {
-  const { opportunity, ...row } = raw;
-  const view = Object.fromEntries(Object.entries(row).map(([key, value]) => [camel(key), value]));
+  const { opportunity, matched_event: matchedEvent, ...row } = raw;
+  const view = camelRow(row);
   view.emailPermission = Boolean(view.emailPermission);
   if (opportunity !== undefined) view.opportunity = opportunity === null ? null : JSON.parse(opportunity);
+  if (matchedEvent !== undefined) view.matchedEvent = matchedEvent === null ? null : JSON.parse(matchedEvent);
   return view;
 }
 
@@ -217,12 +261,51 @@ async function checkReservationLinks(db, values) {
 }
 
 const listOpportunityProjection = `CASE WHEN op.id IS NULL THEN NULL ELSE json_object(
-  'id',op.id,'customerId',op.customer_id,'title',op.title,'eventType',op.event_type,
+  'id',op.id,'customerId',op.customer_id,'title',op.title,'eventType',op.event_type,'eventCategoryId',op.event_category_id,
   'status',op.status,'priority',op.priority,'venue',op.venue,'leadType',op.lead_type,'headcount',op.headcount,
   'eventDate',op.event_date,'nextContactDate',op.next_contact_date,'nextAction',op.next_action,
   'owner',op.owner,'inquiryRef',COALESCE(op.inquiry_ref,''),'bookingCode',COALESCE(op.booking_code,''),
   'lastSentAt',op.last_sent_at,'sendState',op.send_state,'updatedAt',op.updated_at
 ) END AS opportunity`;
+
+const listEventProjection = `json_object(
+  'id',history.id,'title',history.title,'eventCategoryId',history.event_category_id,
+  'occurredOn',history.occurred_on,'location',history.location
+) AS matched_event`;
+
+function taxonomyCounts(axis, rows) {
+  const counts = {};
+  let unclassified = 0;
+  for (const { category_id: categoryId, n } of rows) {
+    const path = getTaxonomyPath(axis, categoryId);
+    if (path) {
+      for (const node of path) counts[node.id] = (counts[node.id] || 0) + n;
+    } else if (!categoryId) {
+      unclassified += n;
+    }
+  }
+  return { counts, unclassified };
+}
+
+async function taxonomy(db) {
+  const [customerRows, opportunityRows, historyRows] = await Promise.all([
+    db.prepare('SELECT organizer_category_id AS category_id, COUNT(*) AS n FROM sales_customers GROUP BY organizer_category_id').all(),
+    db.prepare('SELECT event_category_id AS category_id, COUNT(*) AS n FROM sales_opportunities GROUP BY event_category_id').all(),
+    db.prepare('SELECT event_category_id AS category_id, COUNT(*) AS n FROM sales_event_history GROUP BY event_category_id').all()
+  ]);
+  const organizer = taxonomyCounts('organizer', customerRows.results || []);
+  const event = taxonomyCounts('event', opportunityRows.results || []);
+  const history = taxonomyCounts('event', historyRows.results || []);
+  return json({
+    ok: true,
+    taxonomies: TAXONOMIES,
+    counts: {
+      organizer: organizer.counts, event: event.counts, history: history.counts,
+      unclassifiedOrganizer: organizer.unclassified, unclassifiedEvent: event.unclassified,
+      unclassifiedHistory: history.unclassified
+    }
+  });
+}
 
 async function listCustomers(env, url) {
   const db = env.DB;
@@ -231,6 +314,11 @@ async function listCustomers(env, url) {
   if (type && !CUSTOMER_TYPES.includes(type)) invalid('고객 유형');
   const status = p.get('status') || '';
   if (status && ![...STATUSES, '진행 중'].includes(status)) invalid('진행 상태');
+  const organizerCategory = categoryId(p.get('organizerCategoryId'), 'organizer', true);
+  const eventCategory = categoryId(p.get('eventCategoryId'), 'event', true);
+  const eventScope = enumValue(p.get('eventScope'), '행사 검색 범위', ['opportunity', 'history'], 'opportunity');
+  const filterOpportunityType = Boolean(eventCategory) && eventScope === 'opportunity';
+  const filterHistoryType = Boolean(eventCategory) && eventScope === 'history';
   const due = p.get('due') === '1';
   const page = Math.max(0, Math.min(10000, Number.parseInt(p.get('page'), 10) || 0));
   const limit = Math.max(1, Math.min(100, Number.parseInt(p.get('limit'), 10) || 30));
@@ -252,15 +340,30 @@ async function listCustomers(env, url) {
     opportunities.push(`o.next_contact_date <> '' AND o.next_contact_date <= ? AND o.status NOT IN ${CLOSED_SQL}`);
     params.push(today);
   }
+  if (filterOpportunityType) {
+    opportunities.push(categoryCondition('o.event_category_id', 'event', eventCategory, params));
+  }
 
   const filters = [];
+  let historyJoin = '';
+  if (filterHistoryType) {
+    const match = categoryCondition('past.event_category_id', 'event', eventCategory, params);
+    historyJoin = `LEFT JOIN sales_event_history history ON history.id = (
+      SELECT past.id FROM sales_event_history past WHERE past.customer_id = c.id AND ${match}
+      ORDER BY past.occurred_on DESC, past.id LIMIT 1
+    )`;
+    filters.push('history.id IS NOT NULL');
+  }
   if (type) {
     filters.push('c.type = ?');
     params.push(type);
   }
-  if (status === '미접촉' && !due) {
+  if (organizerCategory) {
+    filters.push(categoryCondition('c.organizer_category_id', 'organizer', organizerCategory, params));
+  }
+  if (status === '미접촉' && !due && !filterOpportunityType) {
     filters.push('(op.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sales_opportunities other WHERE other.customer_id = c.id))');
-  } else if (status || due) {
+  } else if (status || due || filterOpportunityType) {
     filters.push('op.id IS NOT NULL');
   }
   if (find) {
@@ -270,8 +373,10 @@ async function listCustomers(env, url) {
     filters.push(`(${columns.map(match).join(' OR ')} OR EXISTS (
       SELECT 1 FROM sales_opportunities searched WHERE searched.customer_id = c.id
       AND (${match('searched.title')} OR ${match('searched.event_type')})
+    ) OR EXISTS (
+      SELECT 1 FROM sales_event_history searched WHERE searched.customer_id = c.id AND ${match('searched.title')}
     ))`);
-    params.push(...Array(columns.length + 2).fill(escaped));
+    params.push(...Array(columns.length + 3).fill(escaped));
   }
 
   const from = `FROM sales_customers c
@@ -280,10 +385,11 @@ async function listCustomers(env, url) {
       ORDER BY CASE WHEN o.status IN ${CLOSED_SQL} THEN 1 ELSE 0 END,
         CASE WHEN o.next_contact_date = '' THEN 1 ELSE 0 END, o.next_contact_date, o.updated_at DESC, o.id
       LIMIT 1
-    ) ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
+    ) ${historyJoin} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
+  const projection = filterHistoryType ? `${listOpportunityProjection}, ${listEventProjection}` : listOpportunityProjection;
 
   const [items, total, typeCounts, statusCounts, summary] = await Promise.all([
-    db.prepare(`SELECT c.*, ${listOpportunityProjection} ${from}
+    db.prepare(`SELECT c.*, ${projection} ${from}
       ORDER BY CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END,
         CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END,
         op.next_contact_date, c.name COLLATE NOCASE, c.id LIMIT ? OFFSET ?`).bind(...params, limit, page * limit).all(),
@@ -320,12 +426,18 @@ async function listCustomers(env, url) {
 
 async function customerDetail(db, customerId) {
   const customer = customerView(await findRow(db, 'sales_customers', customerId));
-  const [opportunities, activities] = await Promise.all([
+  const [opportunities, activities, events] = await Promise.all([
     db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
       ORDER BY CASE WHEN status IN ${CLOSED_SQL} THEN 1 ELSE 0 END, updated_at DESC, id`).bind(customerId).all(),
-    db.prepare('SELECT * FROM sales_activities WHERE customer_id = ? ORDER BY occurred_at DESC, id').bind(customerId).all()
+    db.prepare('SELECT * FROM sales_activities WHERE customer_id = ? ORDER BY occurred_at DESC, id').bind(customerId).all(),
+    db.prepare('SELECT * FROM sales_event_history WHERE customer_id = ? ORDER BY occurred_on DESC, id').bind(customerId).all()
   ]);
-  return json({ ok: true, customer, opportunities: (opportunities.results || []).map(opportunityView), activities: (activities.results || []).map(activityView) });
+  return json({
+    ok: true, customer,
+    opportunities: (opportunities.results || []).map(opportunityView),
+    activities: (activities.results || []).map(activityView),
+    events: (events.results || []).map(camelRow)
+  });
 }
 
 async function writeCustomer(env, payload, time, customerId) {
@@ -365,6 +477,25 @@ async function writeOpportunity(env, payload, time, opportunityId) {
   const updated = await updateRow(db, 'sales_opportunities', row, patch, payload.expectedUpdatedAt);
   if (updated !== row) await log(env, 'sales.opportunity.updated', opportunityId, 'admin', { from: row.status, to: updated.status });
   return json({ ok: true, opportunity: opportunityView(updated) });
+}
+
+async function writeEvent(env, payload, time, eventId) {
+  const db = env.DB;
+  if (!eventId) {
+    const customerId = id(payload.customerId, '고객 번호');
+    await findRow(db, 'sales_customers', customerId);
+    const newId = `SE-${crypto.randomUUID()}`;
+    const row = { id: newId, customer_id: customerId, ...eventInput(payload), created_at: time, updated_at: time };
+    await insert(db, 'sales_event_history', row).run();
+    await log(env, 'sales.event.created', newId, 'admin', { customerId });
+    return json({ ok: true, event: camelRow(row) }, 201);
+  }
+  const row = await findRow(db, 'sales_event_history', eventId);
+  if (payload.customerId !== undefined && payload.customerId !== row.customer_id) invalid('고객 번호');
+  const patch = eventInput({ ...camelRow(row), ...payload });
+  const updated = await updateRow(db, 'sales_event_history', row, patch, payload.expectedUpdatedAt);
+  if (updated !== row) await log(env, 'sales.event.updated', eventId, 'admin', {});
+  return json({ ok: true, event: camelRow(updated) });
 }
 
 async function writeActivity(env, payload, time) {
@@ -426,11 +557,19 @@ async function importCustomers(env, payload, time) {
       if (opportunityId && !opportunityIds.has(opportunityId) && (await findRow(db, 'sales_opportunities', opportunityId)).customer_id !== customerId) invalid('이관 대관 기회 번호');
       add('sales_activities', { id: activityId, customer_id: customerId, opportunity_id: opportunityId, ...activityInput(data, time), created_at: time });
     }
+    for (const entry of importArray(source.events, '이관 행사 이력')) {
+      const data = object(entry);
+      const eventId = id(data.id, '이관 행사 이력 번호');
+      if (!eventId.startsWith(`${customerId}-`) || (data.customerId !== undefined && data.customerId !== customerId)) invalid('이관 행사 이력 번호');
+      add('sales_event_history', { id: eventId, customer_id: customerId, ...eventInput(data), created_at: time, updated_at: time });
+    }
   }
   const results = await db.batch(operations.map(op => op.statement));
   const inserted = { customers: 0, opportunities: 0, activities: 0 };
   for (const [index, result] of results.entries()) {
-    inserted[operations[index].table.replace('sales_', '')] += result.meta?.changes ?? result.changes ?? 0;
+    const table = operations[index].table;
+    const key = table === 'sales_event_history' ? 'events' : table.replace('sales_', '');
+    inserted[key] = (inserted[key] ?? 0) + (result.meta?.changes ?? result.changes ?? 0);
   }
   await log(env, 'sales.imported', '', 'admin', { submitted: records.length, inserted });
   return json({ ok: true, submitted: records.length, inserted });
@@ -440,11 +579,13 @@ async function importCustomers(env, payload, time) {
 export async function salesCrmAdmin({ env, request, url, path, method }) {
   try {
     if (path === 'sales-crm' && method === 'GET') return await listCustomers(env, url);
+    if (path === 'sales-crm/taxonomy' && method === 'GET') return await taxonomy(env.DB);
     const customerMatch = path.match(/^sales-crm\/customers\/([a-z0-9-]{1,64})$/i);
     if (customerMatch && method === 'GET') return await customerDetail(env.DB, customerMatch[1]);
     const opportunityMatch = path.match(/^sales-crm\/opportunities\/([a-z0-9-]{1,64})$/i);
-    const incoming = method === 'POST' && ['sales-crm/customers', 'sales-crm/opportunities', 'sales-crm/activities', 'sales-crm/import'].includes(path);
-    const updating = method === 'PATCH' && (customerMatch || opportunityMatch);
+    const eventMatch = path.match(/^sales-crm\/events\/([a-z0-9-]{1,64})$/i);
+    const incoming = method === 'POST' && ['sales-crm/customers', 'sales-crm/opportunities', 'sales-crm/activities', 'sales-crm/events', 'sales-crm/import'].includes(path);
+    const updating = method === 'PATCH' && (customerMatch || opportunityMatch || eventMatch);
     if (!incoming && !updating) return err('지원하지 않는 고객·영업 요청입니다.', 404, 'CRM_ROUTE');
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {
       return err('JSON 형식으로 요청해 주세요.', 415, 'CRM_CONTENT_TYPE');
@@ -455,11 +596,12 @@ export async function salesCrmAdmin({ env, request, url, path, method }) {
     const time = new Date().toISOString();
     if (customerMatch || path === 'sales-crm/customers') return await writeCustomer(env, payload, time, customerMatch?.[1]);
     if (opportunityMatch || path === 'sales-crm/opportunities') return await writeOpportunity(env, payload, time, opportunityMatch?.[1]);
+    if (eventMatch || path === 'sales-crm/events') return await writeEvent(env, payload, time, eventMatch?.[1]);
     if (path === 'sales-crm/activities') return await writeActivity(env, payload, time);
     return await importCustomers(env, payload, time);
   } catch (error) {
     if (error instanceof InputError) return err(error.message, error.status, error.code);
-    if (/no such table: sales_/i.test(error?.message || '')) {
+    if (/no such table: sales_|(?:no such column|has no column named):?.*\b(?:organizer_category_id|event_category_id)\b/i.test(error?.message || '')) {
       return err('고객·영업 데이터베이스를 준비 중입니다. 관리자에게 문의해 주세요.', 503, 'CRM_SCHEMA_REQUIRED');
     }
     throw error;

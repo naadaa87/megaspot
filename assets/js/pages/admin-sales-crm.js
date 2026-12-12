@@ -12,14 +12,12 @@
   const types = { agency: '대행사', direct: '직접 고객' };
   const directions = { outbound: '발신', inbound: '수신', internal: '내부 기록' };
   const channels = { email: '이메일', phone: '전화', form: '문의폼', meeting: '미팅·답사', note: '메모', sms: '문자', kakao: '카카오톡', other: '기타' };
-  const customerCategories = [
-    '대학·학교·교육', '의료·보건·전문직', '기업·보험·산업', '공공·복지·국제',
-    '종교·팬덤·문화', '예식·가족행사', '미디어·촬영', '기타'
-  ];
-  const eventFormats = [
-    '해커톤', '패션쇼·쇼룸', '박람회·상담회', '웨딩·피로연', '로케이션·촬영', '시험·선발',
-    '발표·시상', '학술대회·세미나', '연수·워크숍', '총회·교류회', '팬미팅·공연', '팝업·전시', '기타'
-  ];
+  const taxonomyFields = {
+    organizer: { label: '주최자 분류', name: 'organizerCategoryId', unspecified: '주최자 미분류', suffix: '곳' },
+    event: { label: '행사 형식', name: 'eventCategoryId', unspecified: '행사 형식 미정', suffix: '건' }
+  };
+  const taxonomyLevels = ['대분류', '중분류', '세분류'];
+  const eventScopes = { opportunity: '대관 기회', history: '개최 이력' };
   const activeStatuses = new Set(['연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송']);
   const defaults = {
     statuses: ['미접촉', ...activeStatuses, '예약 확정', '행사 완료', '재문의', '보류', '종료'],
@@ -28,6 +26,8 @@
     leadTypes: ['신규', '재문의', '재예약']
   };
   let catalog = defaults;
+  let taxonomy = null;
+  let taxonomyRequest = null;
   let page = 0;
   let lastPage = 0;
   let listRequest = 0;
@@ -35,6 +35,8 @@
   let detail = null;
   let tab = 'customer';
   let opportunityId = '';
+  let historyId = '';
+  let editingHistory = false;
   let dirty = false;
   let saving = false;
   let importFileVersion = 0;
@@ -46,6 +48,7 @@
       <div><h1>고객·영업</h1><p class="small muted">고객별 대관 제안과 다음 연락을 한곳에서 관리합니다.</p></div>
       <div class="sc-actions">
         <button type="button" class="btn btn-light" data-crm-action="refresh">새로고침</button>
+        <button type="button" class="btn btn-light" data-crm-action="taxonomy">분류 기준</button>
         <button type="button" class="btn btn-primary" data-crm-action="new-customer">고객 추가</button>
       </div>
     </header>
@@ -61,12 +64,27 @@
     <section class="adm-card sc-board" aria-labelledby="sc-list-heading">
       <div class="sc-list-heading"><h2 id="sc-list-heading">고객 목록</h2><span class="small muted" data-crm-result role="status"></span></div>
       <form class="sc-filters" data-crm-form="filters">
-        <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="이름·부서·행사·이메일"></label>
-        <label>고객 유형<select class="select" name="type"><option value="">전체 유형</option><option value="agency">대행사</option><option value="direct">직접 고객</option></select></label>
-        <label>진행 상태<select class="select" name="status"></select></label>
-        <label class="sc-check"><input type="checkbox" name="due"> 오늘까지 연락</label>
-        <button type="submit" class="btn btn-light">조회</button>
+        <div class="sc-search-row">
+          <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="이름·부서·행사·이메일"></label>
+          <button type="submit" class="btn btn-light">조회</button>
+        </div>
+        <details class="sc-filter-panel">
+          <summary>분류·진행 필터</summary>
+          <div class="sc-filter-fields">
+            <label>고객 유형<select class="select" name="type"><option value="">전체 유형</option><option value="agency">대행사</option><option value="direct">직접 고객</option></select></label>
+            <label>진행 상태<select class="select" name="status"></select></label>
+            ${picker('행사 형식 적용 대상', 'eventScope', Object.entries(eventScopes), 'opportunity')}
+            <label class="sc-check"><input type="checkbox" name="due"> 오늘까지 연락</label>
+          </div>
+          <div class="sc-filter-taxonomies" data-crm-taxonomy-filters>
+            ${taxonomyFieldsHtml('organizer', '', true)}
+            ${taxonomyFieldsHtml('event', '', true)}
+          </div>
+          <p class="sc-meta sc-filter-caption" data-crm-filter-caption></p>
+          <p class="sc-message" data-crm-taxonomy-message role="status" hidden></p>
+        </details>
       </form>
+      <div class="sc-active-filters" data-crm-active-filters aria-label="적용된 필터" hidden></div>
       <p class="sc-message" data-crm-list-message role="alert" hidden></p>
       <div class="sc-customers" data-crm-customers aria-busy="false"></div>
       <nav class="sc-pagination" aria-label="고객 목록 페이지">
@@ -75,22 +93,168 @@
         <button type="button" class="btn btn-light btn-sm" data-crm-action="next" disabled>다음</button>
       </nav>
     </section>
-    <dialog class="sc-dialog" aria-labelledby="sc-dialog-title">
-      <datalist id="sc-customer-categories">${options(customerCategories, '')}</datalist>
-      <datalist id="sc-event-formats">${options(eventFormats, '')}</datalist>
+    <dialog class="sc-dialog sc-customer-dialog" aria-labelledby="sc-dialog-title">
       <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div>
       <div class="sc-dialog-main" data-crm-dialog-main></div>
+    </dialog>
+    <dialog class="sc-dialog sc-taxonomy-dialog" aria-labelledby="sc-taxonomy-title">
+      <div class="sc-dialog-head"><div><h2 id="sc-taxonomy-title">분류 기준</h2><p class="small muted">상위 분류의 숫자는 하위 분류를 포함합니다.</p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close-taxonomy">닫기</button></div>
+      <div class="sc-dialog-main" data-crm-taxonomy-catalog></div>
     </dialog>`;
 
   const filterForm = select('[data-crm-form="filters"]');
-  const dialog = select('.sc-dialog');
+  const dialog = select('.sc-customer-dialog');
   const dialogMain = select('[data-crm-dialog-main]');
+  const taxonomyDialog = select('.sc-taxonomy-dialog');
 
   function options(values, selected) {
     return values.map((item) => {
       const [value, label] = Array.isArray(item) ? item : [item, item];
       return `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`;
     }).join('');
+  }
+
+  function categoryTrail(axis, id, nodes = taxonomy?.taxonomies?.[axis] || []) {
+    if (!id || id === 'unclassified') return [];
+    for (const node of nodes) {
+      if (node.id === id) return [node];
+      const rest = node.children?.length ? categoryTrail(axis, id, node.children) : [];
+      if (rest.length) return [node, ...rest];
+    }
+    return [];
+  }
+
+  function categoryLabel(axis, id) {
+    return categoryTrail(axis, id).map((node) => node.label).join(' › ');
+  }
+
+  function taxonomyOptions(axis, nodes, level, filter, value) {
+    const empty = level === 0
+      ? filter ? '전체' : taxonomyFields[axis].unspecified
+      : filter ? '상위 분류 전체' : '선택하지 않음';
+    const choices = [['', empty]];
+    if (filter && level === 0) choices.push(['unclassified', taxonomyFields[axis].unspecified]);
+    return options([...choices, ...nodes.map((node) => [node.id, node.label])], value);
+  }
+
+  function taxonomyFieldsHtml(axis, value, filter = false) {
+    const field = taxonomyFields[axis];
+    const path = categoryTrail(axis, value);
+    const nodesByLevel = [taxonomy?.taxonomies?.[axis] || [], path[0]?.children || [], path[1]?.children || []];
+    return `<fieldset class="sc-taxonomy-picker sc-wide" data-crm-taxonomy="${axis}"${filter ? ' data-crm-taxonomy-filter' : ''}>
+      <legend>${field.label}</legend>
+      <div class="sc-taxonomy-levels">
+        ${taxonomyLevels.map((label, i) => `<label>${label}<select class="select" aria-label="${field.label} ${label}" data-crm-taxonomy-level="${i}"${nodesByLevel[i].length ? '' : ' disabled'}>
+          ${taxonomyOptions(axis, nodesByLevel[i], i, filter, i === 0 && value === 'unclassified' ? value : path[i]?.id)}</select></label>`).join('')}
+      </div>
+      <input type="hidden" name="${field.name}" value="${esc(value || '')}">
+    </fieldset>`;
+  }
+
+  function updateTaxonomyField(fieldset, changed) {
+    const axis = fieldset.dataset.crmTaxonomy;
+    const filter = fieldset.hasAttribute('data-crm-taxonomy-filter');
+    const levels = Array.from(fieldset.querySelectorAll('[data-crm-taxonomy-level]'));
+    const index = Number(changed.dataset.crmTaxonomyLevel);
+    const chosen = levels.map((control, i) => i <= index ? control.value : '');
+    let nodes = taxonomy?.taxonomies?.[axis] || [];
+    let value = '';
+    levels.forEach((control, i) => {
+      if (i > index) {
+        control.disabled = !nodes.length;
+        control.innerHTML = taxonomyOptions(axis, nodes, i, filter, '');
+      }
+      if (chosen[i]) value = chosen[i];
+      nodes = nodes.find((node) => node.id === chosen[i])?.children || [];
+    });
+    fieldset.querySelector('[type="hidden"]').value = value;
+  }
+
+  function activeFilters() {
+    const controls = filterForm.elements;
+    const chips = [];
+    if (controls.type.value) chips.push(['type', types[controls.type.value]]);
+    if (controls.status.value) chips.push(['status', controls.status.value]);
+    if (controls.due.checked) chips.push(['due', '오늘까지 연락']);
+    for (const [axis, field] of Object.entries(taxonomyFields)) {
+      const value = controls[field.name].value;
+      if (!value) continue;
+      const label = value === 'unclassified' ? field.unspecified : categoryLabel(axis, value) || field.label;
+      chips.push([field.name, axis === 'event' ? `${eventScopes[controls.eventScope.value]} · ${label}` : label]);
+    }
+    select('[data-crm-filter-caption]').textContent = controls.eventScope.value === 'history'
+      ? '행사 형식은 개최 이력에, 진행 상태와 연락일은 대관 기회에 적용됩니다.'
+      : '행사 형식, 진행 상태, 연락일은 같은 대관 기회에 적용됩니다.';
+    const container = select('[data-crm-active-filters]');
+    const focused = container.contains(document.activeElement) ? document.activeElement.dataset.crmClearFilter : '';
+    container.hidden = !chips.length;
+    container.innerHTML = chips.map(([id, label]) => `<button type="button" class="sc-filter-chip"
+      data-crm-clear-filter="${id}" aria-label="${esc(label)} 필터 해제">${esc(label)} <span aria-hidden="true">×</span></button>`).join('');
+    if (focused) {
+      const buttons = Array.from(container.children);
+      (buttons.find((button) => button.dataset.crmClearFilter === focused) || buttons[0] || filterForm.elements.q).focus();
+    }
+  }
+
+  function taxonomyCounts(axis, id, scope) {
+    const field = taxonomyFields[axis];
+    const kind = axis === 'organizer' ? 'organizer' : scope;
+    const unclassified = { organizer: 'unclassifiedOrganizer', event: 'unclassifiedEvent', history: 'unclassifiedHistory' };
+    const count = id === 'unclassified'
+      ? taxonomy?.counts?.[unclassified[kind]]
+      : taxonomy?.counts?.[kind]?.[id];
+    return `${(Number(count) || 0).toLocaleString('ko-KR')}${field.suffix}`;
+  }
+
+  function taxonomyCountLabel(axis, id) {
+    if (axis === 'organizer') return taxonomyCounts(axis, id);
+    return `대관 ${taxonomyCounts(axis, id, 'event')} · 개최 ${taxonomyCounts(axis, id, 'history')}`;
+  }
+
+  function taxonomyTree(axis, nodes) {
+    return `<ul class="sc-taxonomy-tree">${nodes.map((node) => {
+      const counts = `<span class="sc-taxonomy-count">${taxonomyCountLabel(axis, node.id)}</span>`;
+      return node.children?.length
+        ? `<li><details><summary><span>${esc(node.label)}</span>${counts}</summary>${taxonomyTree(axis, node.children)}</details></li>`
+        : `<li><div><span>${esc(node.label)}</span>${counts}</div></li>`;
+    }).join('')}</ul>`;
+  }
+
+  function renderTaxonomyCatalog() {
+    const container = select('[data-crm-taxonomy-catalog]');
+    if (!taxonomy) {
+      container.innerHTML = '<p class="sc-empty small">분류 기준을 불러오지 못했습니다. 다시 열어 주세요.</p>';
+      return;
+    }
+    container.innerHTML = Object.entries(taxonomyFields).map(([axis, field]) => `<section class="sc-catalog-section">
+      <h3>${field.label} <span class="sc-meta">${axis === 'organizer' ? '고객 수' : '대관 기회·개최 이력 건수'}</span></h3>
+      <p class="sc-taxonomy-unclassified">${field.unspecified} <strong>${taxonomyCountLabel(axis, 'unclassified')}</strong></p>
+      ${taxonomyTree(axis, taxonomy.taxonomies[axis])}
+    </section>`).join('');
+  }
+
+  function loadTaxonomy(refresh = false) {
+    if (taxonomyRequest) return taxonomyRequest;
+    if (taxonomy && !refresh) return Promise.resolve();
+    const message = select('[data-crm-taxonomy-message]');
+    taxonomyRequest = admin.A(`${endpoint}/taxonomy`).then((data) => {
+      if (!Array.isArray(data?.taxonomies?.organizer) || !Array.isArray(data?.taxonomies?.event)) {
+        throw new Error('분류 목록을 확인할 수 없습니다.');
+      }
+      if (!taxonomy) {
+        taxonomy = data;
+        view.querySelectorAll('[data-crm-taxonomy]').forEach((fieldset) => {
+          const value = fieldset.querySelector('[type="hidden"]').value;
+          fieldset.outerHTML = taxonomyFieldsHtml(fieldset.dataset.crmTaxonomy, value, fieldset.hasAttribute('data-crm-taxonomy-filter'));
+        });
+      } else {
+        taxonomy = data;
+      }
+      notice(message, '');
+    }).catch((err) => {
+      if (!admin.guard(err)) notice(message, err.message || '분류 기준을 불러오지 못했습니다.');
+    }).finally(() => { taxonomyRequest = null; });
+    return taxonomyRequest;
   }
 
   function refreshStatusOptions() {
@@ -181,12 +345,18 @@
 
   function customerRow(item) {
     const opportunity = item.opportunity || {};
+    const matched = item.matchedEvent || {};
     const nextDate = opportunity.nextContactDate;
-    const meta = [types[item.type], item.organizationUnit, item.category, item.region].filter(Boolean).join(' · ');
-    const event = opportunity.eventType || item.representativeEvent;
+    const organizer = categoryLabel('organizer', item.organizerCategoryId) || taxonomyFields.organizer.unspecified;
+    const meta = [types[item.type], item.organizationUnit, item.region].filter(Boolean).join(' · ');
+    const event = matched.id
+      ? ['개최 이력', matched.title, categoryLabel('event', matched.eventCategoryId)].filter(Boolean).join(' · ')
+      : opportunity.id && opportunity.eventCategoryId
+        ? `대관 기회 · ${categoryLabel('event', opportunity.eventCategoryId)}`
+        : item.representativeEvent ? `대표 행사 · ${item.representativeEvent}` : '';
     const next = nextDate ? `다음 연락 ${fmtDate(nextDate)}` : '';
-    return `<button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}">
-      <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}${event ? `<span class="sc-event">${esc(event)}</span>` : ''}</span>
+    return `<button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
+      <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}<span class="sc-meta">${esc(organizer)}</span>${event ? `<span class="sc-event">${esc(event)}</span>` : ''}</span>
       <span class="sc-customer-next">${next ? `<span class="sc-date${nextDate <= today() ? ' sc-due' : ''}">${esc(next)}</span>` : ''}${opportunity.nextAction ? `<span class="sc-meta">${esc(opportunity.nextAction)}</span>` : ''}</span>
       <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.leadType && opportunity.leadType !== '신규' && opportunity.leadType !== opportunity.status ? `<span class="sc-meta">${esc(opportunity.leadType)}</span>` : ''}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}</span>
     </button>`;
@@ -199,11 +369,15 @@
     const error = select('[data-crm-list-message]');
     const previous = select('[data-crm-action="prev"]');
     const next = select('[data-crm-action="next"]');
+    const controls = filterForm.elements;
     const query = new URLSearchParams({
-      q: filterForm.elements.q.value.trim(), type: filterForm.elements.type.value,
-      status: filterForm.elements.status.value, due: filterForm.elements.due.checked ? '1' : '',
+      q: controls.q.value.trim(), type: controls.type.value,
+      status: controls.status.value, due: controls.due.checked ? '1' : '',
+      organizerCategoryId: controls.organizerCategoryId.value,
+      eventCategoryId: controls.eventCategoryId.value, eventScope: controls.eventScope.value,
       page: String(page), limit: '20'
     });
+    activeFilters();
     notice(error, '');
     setBusy(list, true);
     list.innerHTML = '<p class="sc-empty small">고객을 불러오는 중입니다.</p>';
@@ -211,7 +385,7 @@
     previous.disabled = true;
     next.disabled = true;
     try {
-      const data = await admin.A(`${endpoint}?${query}`);
+      const [data] = await Promise.all([admin.A(`${endpoint}?${query}`), loadTaxonomy()]);
       if (request !== listRequest) return;
       catalog = Object.fromEntries(Object.keys(defaults).map((key) => [key, Array.isArray(data[key]) && data[key].length ? data[key] : defaults[key]]));
       refreshStatusOptions();
@@ -327,8 +501,8 @@
   }
 
   function input(label, name, value, config = {}) {
-    const { type = 'text', max = 200, required = false, wide = false, placeholder = '', list = '', inputMode = '' } = config;
-    return `<label class="${wide ? 'sc-wide' : ''}">${esc(label)}<input class="input" type="${type}" name="${name}" value="${esc(value ?? '')}" ${type === 'number' ? 'min="1" max="100000"' : `maxlength="${max}"`}${required ? ' required' : ''}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${list ? ` list="${list}"` : ''}${inputMode ? ` inputmode="${inputMode}"` : ''}></label>`;
+    const { type = 'text', max = 200, required = false, wide = false, placeholder = '', inputMode = '' } = config;
+    return `<label class="${wide ? 'sc-wide' : ''}">${esc(label)}<input class="input" type="${type}" name="${name}" value="${esc(value ?? '')}" ${type === 'number' ? 'min="1" max="100000"' : `maxlength="${max}"`}${required ? ' required' : ''}${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}${inputMode ? ` inputmode="${inputMode}"` : ''}></label>`;
   }
 
   function picker(label, name, values, current) {
@@ -348,8 +522,9 @@
     return `<form class="sc-form" data-crm-form="customer">
       ${input('기관·브랜드명', 'name', customer.name, { required: true })}
       ${picker('고객 유형', 'type', Object.entries(types), customer.type || 'direct')}
+      ${taxonomyFieldsHtml('organizer', customer.organizerCategoryId)}
       ${input('담당 부서·모임', 'organizationUnit', customer.organizationUnit)}
-      ${input('주최자 분류', 'category', customer.category, { list: 'sc-customer-categories', placeholder: '예: 대학·교육 › 창업지원단' })}
+      ${input('전문 분야·추가 설명', 'category', customer.category)}
       ${input('소재 지역', 'region', customer.region)}
       ${input('공개 업무 이메일', 'email', customer.email, { type: 'email' })}
       ${input('공개 업무 전화', 'contactPhone', customer.phone, { inputMode: 'tel', max: 120 })}
@@ -385,7 +560,8 @@
         ${opp.bookingCode ? `<button type="button" class="linkish" data-crm-booking="${esc(opp.bookingCode)}">예약 ${esc(opp.bookingCode)} 찾기</button>` : ''}</div>` : ''}
       <form class="sc-form" data-crm-form="opportunity">
         ${input('제안 행사명', 'title', opp.title, { required: true, wide: true })}
-        ${input('행사 형식', 'eventType', opp.eventType, { list: 'sc-event-formats', placeholder: '예: 기업·기관 세미나' })}
+        ${taxonomyFieldsHtml('event', opp.eventCategoryId)}
+        ${input('행사 세부 설명', 'eventType', opp.eventType)}
         ${picker('진행 상태', 'status', catalog.statuses, opp.status || '미접촉')}
         ${picker('신규·재문의·재예약', 'leadType', catalog.leadTypes, opp.leadType || '신규')}
         ${picker('연락 우선순위', 'priority', catalog.priorityOptions, opp.priority || '보통')}
@@ -428,6 +604,41 @@
     </article>`).join('') : '<p class="sc-empty small">아직 기록된 연락이 없습니다.</p>'}</div>`;
   }
 
+  function selectedHistory() {
+    return detail?.events?.find((item) => item.id === historyId) || {};
+  }
+
+  function historyView() {
+    const events = detail.events || [];
+    const selected = selectedHistory();
+    const historyForm = editingHistory ? `<form class="sc-form sc-event-form" data-crm-form="history">
+      <div class="sc-section-head sc-wide"><h3>${selected.id ? '행사 실적 수정' : '행사 실적 추가'}</h3>
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-history">취소</button></div>
+      ${input('행사명', 'title', selected.title, { required: true, wide: true })}
+      ${taxonomyFieldsHtml('event', selected.eventCategoryId)}
+      ${input('개최 시기', 'occurredOn', selected.occurredOn, { max: 10, placeholder: '예: 2026-10 또는 2026-10-15' })}
+      ${input('개최 장소·지역', 'location', selected.location)}
+      ${input('참가 인원', 'headcount', selected.headcount, { type: 'number' })}
+      ${input('행사 출처 URL', 'sourceUrl', selected.sourceUrl, { type: 'url', max: 2048, wide: true })}
+      ${textarea('회차·개최 근거 메모', 'notes', selected.notes, 4, 5000)}
+      ${formFooter(selected.id ? '행사 실적 저장' : '행사 실적 등록')}
+    </form>` : '';
+    return `<section aria-labelledby="sc-history-title">
+      <div class="sc-section-head"><h3 id="sc-history-title">실제 개최 이력 <span class="sc-meta">${events.length}건</span></h3>
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="new-history">행사 실적 추가</button></div>
+      ${historyForm}
+      <div class="sc-history sc-event-history">${events.length ? events.map((item) => {
+        const format = categoryLabel('event', item.eventCategoryId) || taxonomyFields.event.unspecified;
+        const meta = [fmtDate(item.occurredOn), item.location, item.headcount ? `${Number(item.headcount).toLocaleString('ko-KR')}명` : ''].filter(Boolean).join(' · ');
+        return `<article${item.id === historyId ? ' data-highlighted' : ''}>
+          <div><div class="sc-event-history-title"><strong>${esc(item.title)}</strong><span class="sc-meta">${esc(format)}</span>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}</div>
+            <button type="button" class="btn btn-light btn-sm" data-crm-history="${esc(item.id)}" aria-label="${esc(item.title)} 수정">수정</button></div>
+          ${item.notes ? `<p>${esc(item.notes)}</p>` : ''}${externalLink(item.sourceUrl, '행사 출처')}
+        </article>`;
+      }).join('') : '<p class="sc-empty small">아직 등록된 개최 이력이 없습니다.</p>'}</div>
+    </section>`;
+  }
+
   function contactSummary(customer) {
     const links = [externalLink(customer.websiteUrl, '홈페이지'), externalLink(customer.contactUrl, '공식 문의'), telLink(customer.phone)].filter(Boolean);
     const references = [externalLink(customer.representativeEventUrl, '실적 출처'), externalLink(customer.contactSourceUrl, '연락처 출처')].filter(Boolean);
@@ -466,10 +677,12 @@
   function renderDetail() {
     const customer = detail.customer;
     select('#sc-dialog-title').textContent = customer.name || '고객 추가';
-    select('[data-crm-caption]').textContent = customer.id ? [types[customer.type], customer.organizationUnit, customer.region].filter(Boolean).join(' · ') : '';
-    const tabs = [['customer', '고객 정보'], ['opportunity', '대관 기회'], ['activity', '연락 이력']];
+    select('[data-crm-caption]').textContent = customer.id
+      ? [types[customer.type], customer.organizationUnit, customer.region, categoryLabel('organizer', customer.organizerCategoryId)].filter(Boolean).join(' · ')
+      : '';
+    const tabs = [['customer', '고객 정보'], ['opportunity', '대관 기회'], ['history', '행사 실적'], ['activity', '연락 이력']];
     const navigation = customer.id ? `<div class="sc-detail-tabs" role="group" aria-label="고객 상세 보기">${tabs.map(([id, label]) => `<button class="btn btn-light btn-sm" data-crm-tab="${id}" type="button" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>` : '';
-    const body = tab === 'opportunity' ? opportunityForm() : tab === 'activity' ? activityView() : customerForm(customer);
+    const body = tab === 'opportunity' ? opportunityForm() : tab === 'history' ? historyView() : tab === 'activity' ? activityView() : customerForm(customer);
     dialogMain.innerHTML = `${customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent) ? contactSummary(customer) : ''}${navigation}${body}`;
     dirty = false;
     updateComposeLinks();
@@ -483,6 +696,7 @@
       if (request !== detailRequest) return false;
       detail = data;
       if (opportunityId && !data.opportunities.some((item) => item.id === opportunityId)) opportunityId = '';
+      if (historyId && !data.events?.some((item) => item.id === historyId)) historyId = '';
       renderDetail();
       return true;
     } catch (err) {
@@ -499,9 +713,11 @@
     }
   }
 
-  function openCustomer(id, opportunity) {
+  function openCustomer(id, opportunity, matchedEvent) {
     opportunityId = opportunity || '';
-    tab = opportunity ? 'opportunity' : 'customer';
+    historyId = matchedEvent || '';
+    editingHistory = false;
+    tab = historyId ? 'history' : opportunity ? 'opportunity' : 'customer';
     dirty = false;
     detail = null;
     select('#sc-dialog-title').textContent = id ? '고객 상세' : '고객 추가';
@@ -512,7 +728,7 @@
       loadDetail(id);
       return;
     }
-    detail = { customer: { type: 'direct' }, opportunities: [], activities: [] };
+    detail = { customer: { type: 'direct' }, opportunities: [], events: [], activities: [] };
     renderDetail();
     select('[name="name"]').focus();
   }
@@ -529,9 +745,33 @@
   function transitionTo(tabName) {
     if (tab === tabName || !canLeave()) return;
     if (tabName === 'opportunity' && !opportunityId) opportunityId = detail.opportunities?.[0]?.id || '';
+    if (tabName === 'history') editingHistory = false;
     tab = tabName;
     renderDetail();
     select(`[data-crm-tab="${tabName}"]`)?.focus();
+  }
+
+  function setHistoryEditor(id, open) {
+    if (!canLeave()) return;
+    historyId = id;
+    editingHistory = open;
+    renderDetail();
+    select(open ? '[data-crm-form="history"] [name="title"]' : '[data-crm-action="new-history"]')?.focus();
+  }
+
+  function clearFilter(name) {
+    const control = filterForm.elements[name];
+    const fieldset = control.closest('[data-crm-taxonomy]');
+    if (fieldset) {
+      const rootControl = fieldset.querySelector('[data-crm-taxonomy-level="0"]');
+      rootControl.value = '';
+      updateTaxonomyField(fieldset, rootControl);
+    } else if (control.type === 'checkbox') {
+      control.checked = false;
+    } else {
+      control.value = '';
+    }
+    refreshFilters();
   }
 
   function readMutation(form) {
@@ -551,6 +791,12 @@
       body.headcount = body.headcount ? Number(body.headcount) : null;
       if (opportunity.updatedAt) body.expectedUpdatedAt = opportunity.updatedAt;
       return { url: `/opportunities${opportunity.id ? `/${encodeURIComponent(opportunity.id)}` : ''}`, method: opportunity.id ? 'PATCH' : 'POST', body };
+    }
+    if (kind === 'history') {
+      const event = selectedHistory();
+      body.headcount = body.headcount ? Number(body.headcount) : null;
+      if (event.updatedAt) body.expectedUpdatedAt = event.updatedAt;
+      return { url: `/events${event.id ? `/${encodeURIComponent(event.id)}` : ''}`, method: event.id ? 'PATCH' : 'POST', body };
     }
     body.at = new Date(`${body.localAt}:00+09:00`).toISOString();
     delete body.localAt;
@@ -576,6 +822,7 @@
       dirty = false;
       const id = response.customer?.id || detail.customer.id;
       if (response.opportunity?.id) opportunityId = response.opportunity.id;
+      if (response.event?.id) historyId = response.event.id;
       const rendered = await loadDetail(id);
       if (rendered) notice(select('[data-crm-form-message]'), '저장했습니다.', 'success');
       else if (dialog.open) notice(formNotice, '저장했습니다. 다시 열어 현재 내용을 확인해 주세요.', 'info');
@@ -604,7 +851,13 @@
   view.addEventListener('change', (event) => {
     const control = event.target;
     if (control.matches('[data-crm-import-file]')) return readImport(control.files[0]);
-    if (control.form === filterForm && control.name !== 'q') refreshFilters();
+    if (control.matches('[data-crm-taxonomy-level]')) {
+      updateTaxonomyField(control.closest('[data-crm-taxonomy]'), control);
+      if (control.form === filterForm) refreshFilters();
+      else dirty = true;
+      return;
+    }
+    if (control.form === filterForm && control.name !== 'q') return refreshFilters();
     if (control.name !== 'opportunityChoice') return;
     if (!canLeave()) {
       control.value = opportunityId;
@@ -634,6 +887,8 @@
   });
 
   view.addEventListener('click', (event) => {
+    const chip = event.target.closest('[data-crm-clear-filter]');
+    if (chip) return clearFilter(chip.dataset.crmClearFilter);
     const summary = event.target.closest('[data-crm-summary-filter]');
     if (summary) {
       const filter = summary.dataset.crmSummaryFilter;
@@ -644,7 +899,7 @@
     }
     const customer = event.target.closest('[data-crm-customer]');
     if (customer) {
-      openCustomer(customer.dataset.crmCustomer, customer.dataset.crmOpportunity);
+      openCustomer(customer.dataset.crmCustomer, customer.dataset.crmOpportunity, customer.dataset.crmMatchedEvent);
       return;
     }
     const tabButton = event.target.closest('[data-crm-tab]');
@@ -652,6 +907,8 @@
       transitionTo(tabButton.dataset.crmTab);
       return;
     }
+    const history = event.target.closest('[data-crm-history]');
+    if (history) return setHistoryEditor(history.dataset.crmHistory, true);
     const inquiry = event.target.closest('[data-crm-inquiry]');
     if (inquiry && canLeave()) {
       dialog.close();
@@ -673,7 +930,15 @@
     if (action === 'refresh') loadList();
     if (action === 'import') importCustomers();
     if (action === 'new-customer') openCustomer('');
+    if (action === 'new-history') setHistoryEditor('', true);
+    if (action === 'cancel-history') setHistoryEditor(historyId, false);
     if (action === 'close' && canLeave()) dialog.close();
+    if (action === 'taxonomy' && !taxonomyDialog.open) {
+      select('[data-crm-taxonomy-catalog]').innerHTML = '<p class="sc-empty small" role="status">분류 기준을 불러오는 중입니다.</p>';
+      taxonomyDialog.showModal();
+      loadTaxonomy(true).then(renderTaxonomyCatalog);
+    }
+    if (action === 'close-taxonomy') taxonomyDialog.close();
     if (action === 'prev' && page > 0) { page--; loadList(); }
     if (action === 'next' && page < lastPage) { page++; loadList(); }
     if (action === 'copy-body') {

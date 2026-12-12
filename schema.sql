@@ -1689,6 +1689,7 @@ CREATE TABLE IF NOT EXISTS sales_customers (
   name TEXT NOT NULL,
   organization_unit TEXT NOT NULL DEFAULT '',
   category TEXT NOT NULL DEFAULT '',
+  organizer_category_id TEXT NOT NULL DEFAULT '',
   region TEXT NOT NULL DEFAULT '',
   website_url TEXT NOT NULL DEFAULT '',
   contact_url TEXT NOT NULL DEFAULT '',
@@ -1714,6 +1715,7 @@ CREATE TABLE IF NOT EXISTS sales_opportunities (
   customer_id TEXT NOT NULL REFERENCES sales_customers(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   event_type TEXT NOT NULL DEFAULT '',
+  event_category_id TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT '미접촉' CHECK (status IN (
     '미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송',
     '예약 확정', '행사 완료', '재문의', '보류', '종료'
@@ -1754,3 +1756,24 @@ CREATE TABLE IF NOT EXISTS sales_activities (
   FOREIGN KEY (opportunity_id, customer_id) REFERENCES sales_opportunities(id, customer_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_sales_activities_customer ON sales_activities(customer_id, occurred_at);
+
+-- 고객·영업 분류 및 개최 실적
+CREATE INDEX IF NOT EXISTS idx_sales_customers_organizer ON sales_customers(organizer_category_id, id);
+
+CREATE INDEX IF NOT EXISTS idx_sales_opportunities_event_category ON sales_opportunities(event_category_id, customer_id);
+
+CREATE TABLE IF NOT EXISTS sales_event_history (
+  id TEXT PRIMARY KEY NOT NULL,
+  customer_id TEXT NOT NULL REFERENCES sales_customers(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  event_category_id TEXT NOT NULL DEFAULT '',
+  occurred_on TEXT NOT NULL DEFAULT '',
+  location TEXT NOT NULL DEFAULT '',
+  headcount INTEGER CHECK (headcount BETWEEN 1 AND 100000),
+  source_url TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_sales_event_history_customer ON sales_event_history(customer_id, occurred_on);
