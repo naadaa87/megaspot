@@ -50,7 +50,7 @@ NAVY_LINEN_PHOTOS = [
     (2, '네이비 세팅 측면 시안', '낮의 자연광이 들어오는 홀 측면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
 ]
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
-JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end'
+JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end-mosaic'
 JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 송년의밤'
 JCI_YEAR_END_PHOTOS = [
     (1, '송년 만찬 현장', '레드카펫 옆 원형 테이블에서 식사하는 송년 행사 참석자들'),
@@ -58,7 +58,7 @@ JCI_YEAR_END_PHOTOS = [
 ]
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
-MISOPE_YEAR_END_ASSET_DIR = '/assets/img/events/2026-misope-year-end'
+MISOPE_YEAR_END_ASSET_DIR = '/assets/img/events/2026-misope-year-end-mosaic'
 MISOPE_YEAR_END_TITLE = '미소페 2026년 송년의밤'
 MISOPE_YEAR_END_PHOTOS = [
     (1, '크리스마스 테마 좌석', '산타 의상을 입은 참석자들과 따뜻한 조명 아래 마련된 좌석'),
