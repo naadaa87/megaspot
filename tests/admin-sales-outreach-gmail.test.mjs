@@ -39,7 +39,8 @@ function setup(t) {
         assert.equal(params.get('grant_type'), 'refresh_token');
         assert.equal(params.get('refresh_token'), 'only-stored-in-ciphertext');
       }
-      return Response.json({ access_token: 'test-access-token', refresh_token: 'only-stored-in-ciphertext', scope: state.scopes });
+      if (state.oauthError) return Response.json({ error: state.oauthError, error_description: 'private provider details' }, { status: 400 });
+      return Response.json({ access_token: 'test-access-token', refresh_token: state.noRefresh ? undefined : 'only-stored-in-ciphertext', scope: state.scopes });
     }
     if (url === 'https://openidconnect.googleapis.com/v1/userinfo') {
       await state.beforeIdentity?.();
@@ -106,6 +107,26 @@ test('Gmail OAuth binds a short-lived browser proof and consumes state once', as
   assert.equal(f.raw.prepare('SELECT COUNT(*) AS count FROM sales_outreach_oauth_states').get().count, 0);
   assert.match((await finish(f, flow)).headers.get('location'), /salesGmail=error/);
   assert.equal(f.state.requests.length, 2);
+});
+
+test('Gmail OAuth reports bounded failure reasons without publishing Google details', async t => {
+  const f = setup(t);
+  const outcome = async flow => new URL((await finish(f, flow)).headers.get('location')).searchParams.get('salesGmail');
+  const denied = await begin(f);
+  denied.url.searchParams.delete('code');
+  denied.url.searchParams.set('error', 'access_denied');
+  denied.url.searchParams.set('error_description', 'private provider details');
+  assert.equal(await outcome(denied), 'error_declined');
+  assert.equal(f.state.requests.length, 0);
+  f.state.oauthError = 'invalid_client';
+  assert.equal(await outcome(await begin(f)), 'error_configuration');
+  f.state.oauthError = '';
+  f.state.scopes = 'openid email';
+  assert.equal(await outcome(await begin(f)), 'error_scope');
+  f.state.scopes += ` ${SEND}`;
+  f.state.noRefresh = true;
+  assert.equal(await outcome(await begin(f)), 'error_refresh');
+  assert.equal(account(f), undefined);
 });
 
 test('read authorization is incremental, upgrades the same verified account, and only decodes tracked plain text', async t => {
