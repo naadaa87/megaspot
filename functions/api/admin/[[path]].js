@@ -58,6 +58,8 @@ import { guideAdmin, confirmedGuide, guideSummary, guideInquiryChecks } from '..
 import { platformAdmin, platformCounts } from '../_platform_admin.js';   // 입점·공간 등록·광고 신청, 등록 공간, 모임, 배너 광고
 import { visitsAdmin, createVisit, visitsForInquiry, visitCounts, timeOk } from '../_visits.js';   // 현장답사 일정
 import { salesCrmAdmin } from '../_sales_crm.js';
+import { salesOutreachAdmin } from '../_sales_outreach.js';
+import { finishGmailOAuth } from '../_sales_outreach_gmail.js';
 import { cateringOrdersAdmin, cateringCounts, cateringOrderFor, ORDER_OF_BOOKING, ORDER_OF_INQUIRY, orderBrief } from '../_catering_orders.js';   // 출장뷔페 진행 건 (대기·확정)
 // 운영 설정 (settings 표에 JSON으로 저장) — 공개 저장소·홈페이지 파일에 두지 않을 값은 관리자 화면에서 입력해 여기에 둡니다.
 const SETTINGS = {
@@ -327,8 +329,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
     return withCookies(json({ ok: true }), [adminCookie('', 0)]);
   }
 
+  // OAuth arrives cross-site. The callback checks a dedicated one-use state and browser proof.
+  if (path === 'sales-crm/outreach/oauth/callback' && method === 'GET') {
+    return await finishGmailOAuth({ env, url, request });
+  }
   const denied = await requireAdmin(request, env); if (denied) return denied;
   try {
+    if (path === 'sales-crm/outreach' || path.startsWith('sales-crm/outreach/')) return await salesOutreachAdmin({ env, request, url, path, method });
     if (path === 'sales-crm' || path.startsWith('sales-crm/')) return await salesCrmAdmin({ env, request, url, path, method });
     const venueTerms=await venuePaymentTerms({env,request,path,method});if(venueTerms)return venueTerms;
     if(/^inquiries\/[A-Z0-9-]+\/settlement(?:\/entries\/\d+)?$/.test(path))return await inquirySettlementAdmin({env,request,path,method,url});

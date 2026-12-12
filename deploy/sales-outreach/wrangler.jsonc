@@ -1,0 +1,9 @@
+{
+  "name": "megaspot-sales-outreach",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "observability": { "enabled": true }
+}

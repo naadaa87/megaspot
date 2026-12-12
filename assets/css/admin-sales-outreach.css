@@ -1,0 +1,87 @@
+.so-dialog { width: min(860px, calc(100% - 28px)); }
+.so-dialog-main h3 { margin: 0; font-size: 16px; line-height: 1.4; }
+.so-dialog .btn { min-height: 40px; }
+.so-dialog .sc-message { margin-bottom: 12px; }
+.so-header { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 8px; }
+.so-header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.so-header .sc-detail-tabs { margin: 0; }
+.so-stack { display: grid; gap: 12px; min-width: 0; }
+.so-info, .so-record, .so-draft, .so-preview {
+  padding: 12px 14px;
+  border: 1px solid var(--concrete-2);
+  border-radius: 9px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.so-info { background: var(--concrete-3); }
+.so-info p, .so-record p, .so-preview p { margin: 4px 0 0; }
+.so-info code { font-size: 12px; }
+.so-requirements { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 0; }
+.so-requirements div { display: flex; gap: 6px; }
+.so-requirements dd { margin: 0; font-weight: 700; }
+.so-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 12px;
+}
+.so-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.so-record .so-actions { justify-content: flex-end; }
+.so-fields, .so-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.so-fields label, .so-form label, .so-recipient label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 700;
+}
+.so-dialog .input, .so-dialog .select { min-width: 0; width: 100%; }
+.so-search, .so-form > p, .so-form .so-actions, .so-form label:has(textarea) { grid-column: 1 / -1; }
+.so-drafts { display: grid; gap: 8px; min-width: 0; }
+.so-draft { display: grid; gap: 9px; }
+.so-draft-head, .so-recipient { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-width: 0; }
+.so-check { display: flex; align-items: flex-start; gap: 7px; min-width: 0; cursor: pointer; }
+.so-check input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--cobalt); }
+.so-check .sc-meta { display: block; }
+.so-recipient { align-items: flex-end; }
+.so-recipient label { flex: 1; }
+.so-recipient .btn { flex: none; }
+.so-preview { padding: 8px 10px; }
+.so-preview summary { min-height: 26px; color: var(--ink-2); font-weight: 700; cursor: pointer; }
+.so-preview[open] summary { margin-bottom: 6px; }
+.so-message-text {
+  max-height: 260px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--concrete-3);
+  font-size: 14px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.so-draft-foot {
+  position: sticky;
+  bottom: 0;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border: 1px solid var(--concrete-2);
+  border-radius: 8px;
+  background: var(--white);
+}
+.so-reply-body { grid-column: 1 / -1; }
+.so-mail-footer { color: var(--ink-2); }
+
+@media (max-width: 639px) {
+  .so-dialog { width: 100%; }
+  .so-dialog .input, .so-dialog .select { font-size: 16px; }
+  .so-dialog .btn { min-height: 44px; }
+  .so-info, .so-record, .so-draft { padding: 10px; }
+  .so-record { grid-template-columns: minmax(0, 1fr); }
+  .so-record .so-actions { justify-content: flex-start; }
+  .so-fields, .so-form { grid-template-columns: minmax(0, 1fr); }
+  .so-draft-head { flex-wrap: wrap; }
+}
