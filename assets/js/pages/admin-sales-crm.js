@@ -53,16 +53,16 @@
       </div>
     </header>
     <div class="sc-summary" data-crm-summary role="group" aria-label="영업 현황 필터"></div>
-    <details class="sc-import">
-      <summary>기존 목록 가져오기</summary>
-      <div class="sc-import-controls">
+    <section class="adm-card sc-board" aria-labelledby="sc-list-heading">
+      <div class="sc-board-head">
+        <div class="sc-list-heading"><h2 id="sc-list-heading">고객 목록</h2><span class="small muted" data-crm-result role="status"></span></div>
+        <button type="button" class="btn btn-light btn-sm sc-import-toggle" aria-controls="sc-import-panel" aria-expanded="false">기존 목록 가져오기</button>
+      </div>
+      <div class="sc-import-controls" id="sc-import-panel" hidden>
         <label>기존 고객 목록 JSON<input class="input" type="file" data-crm-import-file accept=".json,application/json"></label>
         <button class="btn btn-primary btn-sm" type="button" data-crm-action="import" disabled>목록 가져오기</button>
         <p class="sc-message" data-crm-import-notice role="status" hidden></p>
       </div>
-    </details>
-    <section class="adm-card sc-board" aria-labelledby="sc-list-heading">
-      <div class="sc-list-heading"><h2 id="sc-list-heading">고객 목록</h2><span class="small muted" data-crm-result role="status"></span></div>
       <form class="sc-filters" data-crm-form="filters">
         <div class="sc-search-row">
           <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="이름·부서·행사·이메일"></label>
@@ -106,6 +106,14 @@
   const dialog = select('.sc-customer-dialog');
   const dialogMain = select('[data-crm-dialog-main]');
   const taxonomyDialog = select('.sc-taxonomy-dialog');
+  const importPanel = select('#sc-import-panel');
+  const importToggle = select('.sc-import-toggle');
+
+  importToggle.addEventListener('click', () => {
+    const opening = importPanel.hidden;
+    importPanel.hidden = !opening;
+    importToggle.setAttribute('aria-expanded', String(opening));
+  });
 
   function options(values, selected) {
     return values.map((item) => {
@@ -354,12 +362,16 @@
       : opportunity.id && opportunity.eventCategoryId
         ? `대관 기회 · ${categoryLabel('event', opportunity.eventCategoryId)}`
         : item.representativeEvent ? `대표 행사 · ${item.representativeEvent}` : '';
-    const next = nextDate ? `다음 연락 ${fmtDate(nextDate)}` : '';
-    return `<button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
-      <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}<span class="sc-meta">${esc(organizer)}</span>${event ? `<span class="sc-event">${esc(event)}</span>` : ''}</span>
-      <span class="sc-customer-next">${next ? `<span class="sc-date${nextDate <= today() ? ' sc-due' : ''}">${esc(next)}</span>` : ''}${opportunity.nextAction ? `<span class="sc-meta">${esc(opportunity.nextAction)}</span>` : ''}</span>
+    const next = nextDate ? `<span class="sc-date${nextDate <= today() ? ' sc-due' : ''}">다음 연락 ${esc(fmtDate(nextDate))}</span>` : '';
+    const nextAction = opportunity.nextAction ? `<span class="sc-meta">${esc(opportunity.nextAction)}</span>` : '';
+    const empty = '<span class="sc-customer-placeholder" aria-hidden="true">—</span>';
+    return `<li><button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
+      <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}</span>
+      <span class="sc-customer-organizer sc-meta">${esc(organizer)}</span>
+      <span class="sc-customer-event sc-event">${event ? esc(event) : empty}</span>
       <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.leadType && opportunity.leadType !== '신규' && opportunity.leadType !== opportunity.status ? `<span class="sc-meta">${esc(opportunity.leadType)}</span>` : ''}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}</span>
-    </button>`;
+      <span class="sc-customer-next">${next || nextAction ? next + nextAction : empty}</span>
+    </button></li>`;
   }
 
   async function loadList() {
@@ -400,7 +412,9 @@
       select('[data-crm-page]').textContent = total ? `${page + 1} / ${lastPage + 1}` : '';
       previous.disabled = page === 0;
       next.disabled = page >= lastPage;
-      list.innerHTML = data.items?.length ? data.items.map(customerRow).join('') : '<p class="sc-empty small">조건에 맞는 고객이 없습니다.</p>';
+      list.innerHTML = data.items?.length ? `
+        <div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대관·행사</span><span>진행 상태</span><span>다음 연락</span></div>
+        <ul class="sc-customer-rows" role="list">${data.items.map(customerRow).join('')}</ul>` : '<p class="sc-empty small">조건에 맞는 고객이 없습니다.</p>';
     } catch (err) {
       if (request !== listRequest || admin.guard(err)) return;
       list.replaceChildren();
