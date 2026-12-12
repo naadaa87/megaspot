@@ -8,7 +8,7 @@ export function cocktailHtml(html,path,config){
    const cups=[100,200,300,400][index++],price=prices[cups],unit=price/cups;
    const perCup=(Number.isInteger(unit)?'':'약 ')+won(Math.round(unit))+'원';
    return block.replace(/<strong>[\s\S]*?<\/strong>/,'<strong>'+won(price)+'<small>원</small></strong>')
-    .replace(/<p>잔당 [\s\S]*?<\/p>/,'<p>잔당 <span class="nw">'+perCup+'</span> · 부가세 별도</p>');
+    .replace(/(<p>잔당 <span class="nw">)[^<]*/,(_,prefix)=>prefix+perCup);
   });
   html=html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g,(whole,text)=>{try{const data=JSON.parse(text);if(data['@type']==='Service'&&Array.isArray(data.offers))for(const offer of data.offers){const n=Number(String(offer.name).match(/\d+/)?.[0]);if(prices[n])offer.price=String(prices[n]+fee);offer.description='패키지 '+won(prices[n])+'원 + 바텐더 출장 및 제조 '+won(fee)+'원, 부가세 별도';}return '<script type="application/ld+json">'+JSON.stringify(data)+'</script>';}catch{return whole;}});
  }

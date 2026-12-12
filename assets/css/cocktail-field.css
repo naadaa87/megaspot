@@ -29,14 +29,7 @@
   white-space:nowrap;
 }
 .page-cocktail .cocktail-price strong small{font-size:clamp(11px,.6em,17px)}
-.page-cocktail .cocktail-price p .nw{font-weight:inherit}
-@media(max-width:600px){
-  .page-cocktail .cocktail-prices{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .page-cocktail .cocktail-price{padding-inline:clamp(10px,3vw,17px)}
-}
-@media(max-width:299px){
-  .page-cocktail .cocktail-prices{grid-template-columns:minmax(0,1fr)}
-}
+.page-cocktail .cocktail-price p span{font-weight:inherit}
 
 /* Keep menu artwork inside its frame, regardless of the source proportions. */
 .page-cocktail .cocktail-menu-image{position:relative;display:block;height:230px;overflow:hidden}
@@ -47,4 +40,74 @@
 /* A portrait glass must not determine the height of the whole enquiry card. */
 .page-cocktail .cat-band>.cat-band-ph{position:relative;aspect-ratio:16/10;height:auto;max-height:360px;min-height:0;overflow:hidden;background:#fff}
 .page-cocktail .cat-band>.cat-band-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%}
-@media(max-width:600px){.page-cocktail .cocktail-menu-image{height:210px}}
+.cocktail-hero-actions{gap:10px}
+
+@media(max-width:600px){
+  .page-cocktail main{font-size:15px;line-height:1.65}
+  .page-cocktail main .section{padding-block:44px}
+  .page-cocktail main .section-head{gap:10px;margin-bottom:24px}
+  .page-cocktail main .h-l{font-size:clamp(23px,6vw,28px)}
+  .page-cocktail main .lead{font-size:15px;line-height:1.65}
+  .page-cocktail main .btn{
+    min-height:44px;
+    padding:6px 12px;
+    gap:6px;
+    font-size:14px;
+    white-space:normal;
+    text-align:center;
+  }
+  .page-cocktail main .btn .arrow{font-size:15px}
+
+  .page-cocktail .cocktail-hero{padding-block:28px}
+  .page-cocktail .cocktail-hero .h-xl{font-size:clamp(27px,7.5vw,34px);margin-block:12px}
+  .page-cocktail .cocktail-hero-grid{gap:20px}
+  .page-cocktail .cocktail-hero-actions{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    align-items:stretch;
+    width:fit-content;
+    max-width:100%;
+    gap:8px;
+    margin-top:20px;
+  }
+  .page-cocktail .cocktail-hero-actions .btn-primary{grid-column:1/-1}
+  .page-cocktail .cocktail-hero-actions .btn-ghost{padding-inline:8px;font-size:13px;border-color:var(--concrete)}
+
+  .page-cocktail .cocktail-prices{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
+  .page-cocktail .cocktail-price{padding:14px clamp(10px,3vw,17px) 8px;gap:6px}
+  .page-cocktail .cocktail-price>span{font-size:14px}
+  .page-cocktail .cocktail-price>p{font-size:13px;line-height:1.5}
+  .page-cocktail .cocktail-price-vat{display:block;font-size:12px}
+  .page-cocktail .cocktail-price-vat>span{display:none}
+  .page-cocktail .cocktail-price>a{
+    display:inline-flex;
+    align-items:center;
+    align-self:flex-start;
+    min-height:44px;
+    padding-top:0;
+    font-size:13px;
+    line-height:1.4;
+  }
+
+  .page-cocktail #cocktail-calc .card{min-width:0;padding:16px}
+  .page-cocktail #cocktail-calc .cc-step + .cc-step{margin-top:20px;padding-top:16px}
+  .page-cocktail #cocktail-calc .cc-opt{padding:10px}
+  .page-cocktail .cocktail-package-pick .cc-opt-name b{font-size:14px}
+  .page-cocktail .cocktail-package-pick .cc-opt-price{margin-top:5px}
+
+  .page-cocktail .cocktail-category-nav{margin-block:16px 24px;gap:6px}
+  .page-cocktail .cocktail-category-nav a{padding:7px 10px;font-size:13px}
+  .page-cocktail .cocktail-category{margin-top:28px}
+  .page-cocktail .cocktail-category>h3{font-size:19px;margin-bottom:12px}
+  .page-cocktail .cocktail-menu-image{height:210px}
+  .page-cocktail main .cocktail-menu>div:last-child{padding:16px}
+  .page-cocktail .cocktail-menu h3{font-size:17px;margin-bottom:4px}
+  .page-cocktail .cocktail-menu p{margin-bottom:6px}
+  .page-cocktail .cocktail-notes,.page-cocktail .cat-band{gap:12px}
+  .page-cocktail .cat-band-txt{padding:16px}
+  .page-cocktail .cat-band-txt .row{margin-top:16px}
+}
+
+@media(max-width:299px){
+  .page-cocktail .cocktail-prices{grid-template-columns:minmax(0,1fr)}
+}
