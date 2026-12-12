@@ -57,6 +57,7 @@ import { depositPaidStatements, batch, bookingClashes, conflictResponse, linkedB
 import { guideAdmin, confirmedGuide, guideSummary, guideInquiryChecks } from '../_guide_messages.js';
 import { platformAdmin, platformCounts } from '../_platform_admin.js';   // 입점·공간 등록·광고 신청, 등록 공간, 모임, 배너 광고
 import { visitsAdmin, createVisit, visitsForInquiry, visitCounts, timeOk } from '../_visits.js';   // 현장답사 일정
+import { salesCrmAdmin } from '../_sales_crm.js';
 import { cateringOrdersAdmin, cateringCounts, cateringOrderFor, ORDER_OF_BOOKING, ORDER_OF_INQUIRY, orderBrief } from '../_catering_orders.js';   // 출장뷔페 진행 건 (대기·확정)
 // 운영 설정 (settings 표에 JSON으로 저장) — 공개 저장소·홈페이지 파일에 두지 않을 값은 관리자 화면에서 입력해 여기에 둡니다.
 const SETTINGS = {
@@ -328,6 +329,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
 
   const denied = await requireAdmin(request, env); if (denied) return denied;
   try {
+    if (path === 'sales-crm' || path.startsWith('sales-crm/')) return await salesCrmAdmin({ env, request, url, path, method });
     const venueTerms=await venuePaymentTerms({env,request,path,method});if(venueTerms)return venueTerms;
     if(/^inquiries\/[A-Z0-9-]+\/settlement(?:\/entries\/\d+)?$/.test(path))return await inquirySettlementAdmin({env,request,path,method,url});
     if(/^bookings\/[A-Z0-9-]{1,40}\/food-operations(?:\/reminder)?$/.test(path))return await foodOperationsAdmin({env,request,path,method});
