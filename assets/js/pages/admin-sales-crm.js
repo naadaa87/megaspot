@@ -13,6 +13,7 @@
   const directions = { outbound: '발신', inbound: '수신', internal: '내부 기록' };
   const channels = { email: '이메일', phone: '전화', form: '문의폼', meeting: '미팅·답사', note: '메모', sms: '문자', kakao: '카카오톡', other: '기타' };
   const contactChannels = { email: '이메일', phone: '전화', form: '문의폼', sns: 'SNS', messenger: '메신저', fax: '팩스', web: '웹사이트', other: '기타' };
+  const contactCoverageLabels = { present: '연락 채널 있음', missing: '연락 채널 미등록' };
   const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '대관 기회', activities: '연락 이력' };
   const contactFieldTypes = {
     email: { type: 'email', max: 254 },
@@ -87,7 +88,9 @@
             <label>고객 유형<select class="select" name="type"><option value="">전체 유형</option><option value="agency">대행사</option><option value="direct">직접 고객</option></select></label>
             <label>진행 상태<select class="select" name="status"></select></label>
             ${picker('행사 형식 적용 대상', 'eventScope', Object.entries(eventScopes), 'opportunity')}
+            ${picker('연락 채널', 'contactCoverage', [['', '전체'], ...Object.entries(contactCoverageLabels)], '')}
             <label class="sc-check"><input type="checkbox" name="due"> 오늘까지 연락</label>
+            <label class="sc-check"><input type="checkbox" name="priority"> 우선 연락만</label>
           </div>
           <div class="sc-filter-taxonomies" data-crm-taxonomy-filters>
             ${taxonomyFieldsHtml('organizer', '', true)}
@@ -196,7 +199,9 @@
     const chips = [];
     if (controls.type.value) chips.push(['type', types[controls.type.value]]);
     if (controls.status.value) chips.push(['status', controls.status.value]);
+    if (controls.contactCoverage.value) chips.push(['contactCoverage', contactCoverageLabels[controls.contactCoverage.value]]);
     if (controls.due.checked) chips.push(['due', '오늘까지 연락']);
+    if (controls.priority.checked) chips.push(['priority', '우선 연락만']);
     for (const [axis, field] of Object.entries(taxonomyFields)) {
       const value = controls[field.name].value;
       if (!value) continue;
@@ -204,8 +209,8 @@
       chips.push([field.name, axis === 'event' ? `${eventScopes[controls.eventScope.value]} · ${label}` : label]);
     }
     select('[data-crm-filter-caption]').textContent = controls.eventScope.value === 'history'
-      ? '행사 형식은 개최 이력에, 진행 상태와 연락일은 대관 기회에 적용됩니다.'
-      : '행사 형식, 진행 상태, 연락일은 같은 대관 기회에 적용됩니다.';
+      ? '행사 형식은 개최 이력에 적용됩니다. 진행 상태, 연락일, 우선 연락은 같은 대관 기회에 적용됩니다.'
+      : '행사 형식, 진행 상태, 연락일, 우선 연락은 같은 대관 기회에 적용됩니다.';
     const container = select('[data-crm-active-filters]');
     const focused = container.contains(document.activeElement) ? document.activeElement.dataset.crmClearFilter : '';
     container.hidden = !chips.length;
@@ -398,6 +403,7 @@
     const query = new URLSearchParams({
       q: controls.q.value.trim(), type: controls.type.value,
       status: controls.status.value, due: controls.due.checked ? '1' : '',
+      contactCoverage: controls.contactCoverage.value, priority: controls.priority.checked ? 'high' : '',
       organizerCategoryId: controls.organizerCategoryId.value,
       eventCategoryId: controls.eventCategoryId.value, eventScope: controls.eventScope.value,
       page: String(page), limit: '20'
