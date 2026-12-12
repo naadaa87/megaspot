@@ -14,6 +14,19 @@ const MAILBOX = /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9.-]*[a-z
 const MESSAGE_ID = /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])$/i;
 const PROVIDER_ID = /^[a-z0-9_-]{1,128}$/i;
 const utf8 = new TextEncoder();
+const oauthFailures = {
+  GMAIL_NOT_CONFIGURED: 'error_configuration',
+  GMAIL_CLIENT_REJECTED: 'error_configuration',
+  GMAIL_TOKEN_REJECTED: 'error_exchange',
+  GMAIL_TOKEN_UNAVAILABLE: 'error_exchange',
+  GMAIL_REAUTHORIZE: 'error_session',
+  GMAIL_CREDENTIAL_INVALID: 'error_session',
+  GMAIL_IDENTITY_INVALID: 'error_identity',
+  GMAIL_ACCOUNT_MISMATCH: 'error_account',
+  GMAIL_ACCOUNT_EXISTS: 'error_existing',
+  GMAIL_SCOPE_REQUIRED: 'error_scope',
+  GMAIL_REFRESH_REQUIRED: 'error_refresh'
+};
 
 export class GmailProviderError extends Error {
   constructor(message, code = 'GMAIL_ERROR', { status = 502, definite = true } = {}) {
@@ -193,8 +206,10 @@ async function googleToken(env, params) {
   }
   const token = await response.json().catch(() => null);
   if (!response.ok || typeof token?.access_token !== 'string' || !token.access_token) {
-    throw new GmailProviderError('Google이 Gmail 연결을 승인하지 않았습니다.',
-      token?.error === 'invalid_grant' ? 'GMAIL_REAUTHORIZE' : 'GMAIL_TOKEN_REJECTED', { status: 409 });
+    const providerError = token?.error;
+    const errorCodes = { invalid_grant: 'GMAIL_REAUTHORIZE', invalid_client: 'GMAIL_CLIENT_REJECTED', unauthorized_client: 'GMAIL_CLIENT_REJECTED' };
+    const code = typeof providerError === 'string' && Object.hasOwn(errorCodes, providerError) ? errorCodes[providerError] : 'GMAIL_TOKEN_REJECTED';
+    throw new GmailProviderError('Google이 Gmail 연결을 승인하지 않았습니다.', code, { status: 409 });
   }
   return token;
 }
@@ -226,9 +241,11 @@ async function storeAccount(env, state, email, token, previousVersion) {
   if (previousVersion !== await accountVersion(expected)) {
     throw new GmailProviderError('Gmail 연결이 변경됐습니다. 계정을 다시 확인해 주세요.', 'GMAIL_REAUTHORIZE', { status: 409 });
   }
-  if (typeof token.refresh_token !== 'string' || !token.refresh_token || !hasScope(token.scope, SEND_SCOPE) ||
-      (state.mode === 'read' && !hasScope(token.scope, READ_SCOPE))) {
+  if (!hasScope(token.scope, SEND_SCOPE) || (state.mode === 'read' && !hasScope(token.scope, READ_SCOPE))) {
     throw new GmailProviderError('필요한 Gmail 권한을 받지 못했습니다.', 'GMAIL_SCOPE_REQUIRED', { status: 409 });
+  }
+  if (typeof token.refresh_token !== 'string' || !token.refresh_token) {
+    throw new GmailProviderError('Google에서 지속 연결을 승인하지 않았습니다.', 'GMAIL_REFRESH_REQUIRED', { status: 409 });
   }
   const date = new Date().toISOString();
   const cipher = await encrypt(env, token.refresh_token, `gmail:${email}`);
@@ -251,23 +268,26 @@ export async function finishGmailOAuth({ env, url, request }) {
   try {
     const state = url.searchParams.get('state') || '';
     const browserProof = request ? getCookie(request, COOKIE_NAME) : '';
-    if (!TOKEN_SHAPE.test(state) || !TOKEN_SHAPE.test(browserProof)) return redirect(env, 'error');
+    if (!TOKEN_SHAPE.test(state) || !TOKEN_SHAPE.test(browserProof)) return redirect(env, 'error_session');
     const hash = await sha256(state);
     const date = new Date().toISOString();
     const saved = await env.DB.prepare(`SELECT verifier_cipher, mode, account_id FROM sales_outreach_oauth_states
       WHERE state_hash = ? AND expires_at > ?`).bind(hash, date).first();
-    if (!saved) return redirect(env, 'error');
+    if (!saved) return redirect(env, 'error_session');
     const proof = JSON.parse(await decrypt(env, saved.verifier_cipher, `oauth:${hash}`));
-    if (await sha256(browserProof) !== proof.browserHash) return redirect(env, 'error');
+    if (await sha256(browserProof) !== proof.browserHash) return redirect(env, 'error_session');
     const consumed = await env.DB.prepare(`DELETE FROM sales_outreach_oauth_states WHERE state_hash = ?
       AND expires_at > ? RETURNING state_hash`).bind(hash, date).first();
     const code = url.searchParams.get('code') || '';
-    if (!consumed || !code || code.length > 2048 || url.searchParams.has('error')) return redirect(env, 'error');
+    if (!consumed) return redirect(env, 'error_session');
+    if (url.searchParams.get('error') === 'access_denied') return redirect(env, 'error_declined');
+    if (!code || code.length > 2048 || url.searchParams.has('error')) return redirect(env, 'error_exchange');
     const token = await authorizeGoogle(env, proof, code);
     await storeAccount(env, saved, await getVerifiedIdentity(token.access_token), token, proof.accountVersion);
     return redirect(env, 'connected');
-  } catch {
-    return redirect(env, 'error');
+  } catch (error) {
+    const outcome = error instanceof GmailProviderError && Object.hasOwn(oauthFailures, error.code) ? oauthFailures[error.code] : 'error';
+    return redirect(env, outcome);
   }
 }
 

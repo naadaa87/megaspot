@@ -18,6 +18,18 @@
   const jobLabels = { scheduled: '발송 예약', sending: '발송 중', sent: '발송 처리 완료', failed: '발송 실패', uncertain: '보낸편지함 확인 필요', canceled: '예약 취소', blocked: '발송 차단' };
   const jobNotes = { GMAIL_REJECTED: 'Gmail에서 발송 요청을 거부했습니다.', GMAIL_RESULT_UNKNOWN: '발신 계정의 보낸편지함에서 발송 여부를 확인해 주세요.', PERMISSION_BLOCKED: '수신 주소의 발송 설정이 변경됐습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', recipient_opted_out: '수신자가 수신을 거부했습니다.' };
   const replyLabels = { reply: '회신', bounce: '반송', auto_reply: '자동 회신', unsubscribe: '수신 거부' };
+  const oauthNotices = {
+    connected: 'Gmail 계정을 연결했습니다.',
+    error_session: '연결 요청이 만료됐거나 이 창에서 시작한 요청과 일치하지 않습니다. 이 창의 Gmail 연결 버튼으로 다시 시작해 주세요.',
+    error_declined: 'Google 권한 승인이 취소됐습니다. 다시 연결하면 권한을 선택할 수 있습니다.',
+    error_configuration: 'Google이 운영 OAuth 클라이언트 설정을 확인하지 못했습니다. 관리자에게 알려 주세요.',
+    error_exchange: 'Google에서 연결을 마치지 못했습니다. 이 창에서 다시 연결해 주세요.',
+    error_identity: 'Google 계정의 확인된 이메일 주소를 받지 못했습니다. 연결할 Gmail을 선택해 주세요.',
+    error_scope: '필요한 Gmail 권한이 선택되지 않았습니다. Google 동의 화면에서 메일 보내기를 선택해 주세요. 회신 연결 중이면 메일 읽기도 선택해 주세요.',
+    error_refresh: 'Google에서 Gmail 지속 연결을 승인하지 않았습니다. 연결할 계정을 다시 선택해 주세요.',
+    error_account: '발송에 연결된 Gmail 계정과 같아야 합니다. 해당 계정을 선택해 주세요.',
+    error_existing: '이미 연결한 Gmail 계정입니다. 기존 계정의 연결 버튼을 사용해 주세요.'
+  };
   const formatTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' });
 
   const trigger = document.createElement('button');
@@ -482,7 +494,8 @@
       if (!oauthResult) return;
       url.searchParams.delete('salesGmail');
       window.history.replaceState(null, '', url);
-      notice(oauthResult === 'connected' ? 'Gmail 계정을 연결했습니다.' : 'Gmail 연결을 완료하지 못했습니다. 연결 설정을 확인해 주세요.', oauthResult === 'connected' ? 'success' : 'error');
+      const text = Object.hasOwn(oauthNotices, oauthResult) ? oauthNotices[oauthResult] : 'Gmail 연결을 완료하지 못했습니다. 관리자에게 알려 주세요.';
+      notice(text, oauthResult === 'connected' ? 'success' : 'error');
     });
   }
 
