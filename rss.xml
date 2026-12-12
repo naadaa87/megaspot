@@ -6,7 +6,7 @@
   <atom:link href="https://megaspot.kr/rss.xml" rel="self" type="application/rss+xml"/>
   <description>50명부터 500명까지 큰 모임에 맞는 대형·초대형 공간을 모아 찾고 예약하는 플랫폼. 건대입구 190평·400평 직영 홀 안내와 인원·목적별 공간 모음, 행사 준비 가이드를 전합니다.</description>
   <language>ko</language>
-  <lastBuildDate>Wed, 09 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Sat, 12 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
    <title>메가스팟 건대 1호 | 건대입구 190평 대관 · 최대 200명 · 200인치 빔프로젝터</title>
    <link>https://megaspot.kr/spaces/megaspot-gundae/</link>
@@ -743,6 +743,13 @@
    <guid isPermaLink="true">https://megaspot.kr/contents/foreign-guests-event/</guid>
    <description>외국인 참석자가 함께하는 세미나, 네트워킹, 파티를 준비할 때 챙길 것을 정리했습니다. 영문 안내와 길 찾기, 통역과 다국어 진행, 음식 제한, 결제와 증빙까지 담았습니다. 메가스팟은 영어·일본어·중국어 안내 화면이 있습니다.</description>
    <pubDate>Tue, 08 Dec 2026 09:00:00 +0900</pubDate>
+  </item>
+  <item>
+   <title>단체 행사 담당자 안내 | 50~500명 행사장 메가스팟 건대 1·2호점</title>
+   <link>https://megaspot.kr/group/</link>
+   <guid isPermaLink="true">https://megaspot.kr/group/</guid>
+   <description>기업·기관·학교·동아리·팬클럽·커뮤니티 행사 담당자를 위한 한 장 안내. 건대입구 190평·400평 직영 홀(최대 500명)의 인원별 요금, 포함 장비, 출장뷔페, 결제·증빙·환불, 진행 순서, 주차를 정리했고 견적 확인·답사 신청·문의를 바로 할 수 있습니다.</description>
+   <pubDate>Sat, 12 Dec 2026 09:00:00 +0900</pubDate>
   </item>
   <!-- seo-pages:end -->
   <!-- events:start · tools/events/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->

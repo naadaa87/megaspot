@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { HUBS, INDEX as HUB_INDEX, NAV, DIRECT_COPY, UPDATED as HUB_UPDATED } from './venues.mjs';
 import { GUIDES, INDEX as GUIDE_INDEX, UPDATED as GUIDE_UPDATED, RELATED } from './guides.mjs';
 import { CONTENTS, INDEX as CONTENT_INDEX, UPDATED as CONTENT_UPDATED } from './contents.mjs';
+import { GROUP, groupPage } from './group.mjs';
 import * as cap from './capacity.mjs';
 import { PLATFORM } from '../../functions/api/_hostplat.js';
 import { PLACE } from '../../functions/api/_site_info.js';
@@ -587,6 +588,12 @@ export function buildPages() {
   for (const g of GUIDES) add(guidePath(g.slug), renderGuide(S, g), g.title, g.desc, g.updated || g.date || GUIDE_UPDATED, '0.7');
   add('/contents/', renderContentIndex(S), CONTENT_INDEX.title, CONTENT_INDEX.desc, CONTENTS.map(g => g.updated || g.date || CONTENT_UPDATED).sort().pop(), '0.8');
   for (const g of CONTENTS) add(contentPath(g.slug), renderContent(S, g), g.title, g.desc, g.updated || g.date || CONTENT_UPDATED, '0.7');
+  // 단체 행사 담당자 안내 (/group/) — 메일·공간 제안서와 함께 보내는 한 장 안내 (2026-12-12)
+  const hashOf = f => createHash('sha256').update(read(f)).digest('hex').slice(0, 12);
+  const gp = groupPage(contentCtx(), { esc, man, won, SITE, crumbs, crumbsLd, faqLd });
+  add(GROUP.path, page(S, { path: GROUP.path, title: GROUP.title, desc: GROUP.desc, og: GROUP.og, graph: gp.graph, bodyClass: 'page-group', main: gp.main,
+    headExtra: `<meta name="keywords" content="${esc(GROUP.keywords)}">\n<link rel="stylesheet" href="/assets/css/group.css?v=${hashOf('assets/css/group.css')}">\n`,
+    scripts: `<script src="/assets/js/pages/group.js?v=${hashOf('assets/js/pages/group.js')}"></script>\n` }), GROUP.title, GROUP.desc, GROUP.updated, '0.9');
   return out;
 }
 const START = 'seo-pages:start', END = 'seo-pages:end';
@@ -614,7 +621,7 @@ function factsHtml() {
   const rows = [
     ['메가스팟이란', '50명 이상 모이는 대형·초대형 공간을 찾고 예약하는 공간 대관 플랫폼입니다. 직접 운영하는 공간과 호스트가 등록한 공간을 같은 형식으로 보여 줍니다.'],
     ['직영 공간', `<a href="/spaces/megaspot-gundae/">메가스팟 건대 1호</a> — ${g1.area.pyeong}평(약 ${g1.area.m2.toLocaleString('ko-KR')}㎡) · 최대 ${g1.capacity.max}명<br><a href="/spaces/megaspot-gundae-2/">메가스팟 건대 2호</a> — ${g2.area.pyeong}평(약 ${g2.area.m2.toLocaleString('ko-KR')}㎡) · 최대 ${g2.capacity.max}명`],
-    ['위치', `${esc(PLACE.withJibun)} · ${esc(PLACE.transit)}`],
+    ['위치', `${esc(PLACE.withJibun).replace(/(\d+-\d+)/, '<span class="nw">$1</span>')} · ${esc(PLACE.transit)}`],   // 지번은 줄이 나뉘지 않게 (2026-12-12 모바일 줄바꿈 정리에 맞춤)
     ['이용 시간', `${hh(P.openFrom)}부터 다음 날 ${hh(P.openTo)}까지 · ${P.minHours}시간 단위 예약`],
     ['요금', `기준 인원 ${P.people.base}명 포함 1시간 총 ${man(from)}부터 (평소 월–목 아침, 시간당 ${man(P.hourly.wd.morning)} + 예약 1건당 ${man(P.surcharge.amount)}). ${P.people.base + 1}명째부터 1명당 ${man(P.people.extra)}. 부가세 포함. <a href="/spaces/megaspot-gundae/pricing/">요금표</a>`],
     ['보증금', `${man(P.deposit.amount)} (이용료와 따로 받고, 이용 뒤 확인하고 돌려 드립니다)`],

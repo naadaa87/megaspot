@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { buildAll } from '../tools/seo-pages/build.mjs';
 import { CONTENTS } from '../tools/seo-pages/contents.mjs';
+import { GROUP, MONTHS, HEADS } from '../tools/seo-pages/group.mjs';
 import { HUBS, NAV } from '../tools/seo-pages/venues.mjs';
 import { GUIDES } from '../tools/seo-pages/guides.mjs';
 import * as cap from '../tools/seo-pages/capacity.mjs';
@@ -24,7 +25,7 @@ test('만든 페이지와 sitemap·rss 구간이 저장소 파일과 같다', ()
     assert.ok(existsSync(new URL(file, root)), file + ' 이 없습니다' + REBUILD);
     assert.ok(read(file) === body, file + ' 이 최신이 아닙니다 (공통 메뉴·공간 정보·문구가 바뀌었을 수 있습니다)' + REBUILD);
   }
-  assert.equal(pages.length, 1 + HUBS.length + 1 + GUIDES.length + 1 + CONTENTS.length);   // 메가스팟 콘텐츠(/contents/) 2026-12-08
+  assert.equal(pages.length, 1 + HUBS.length + 1 + GUIDES.length + 1 + CONTENTS.length + 1);   // 메가스팟 콘텐츠(/contents/) 2026-12-08 · 단체 행사 담당자 안내(/group/) 2026-12-12
 });
 
 test('페이지마다 제목·설명·대표 주소·큰 제목이 하나씩 있고 서로 겹치지 않는다', () => {
@@ -51,7 +52,7 @@ test('구조화 데이터가 올바른 JSON 이고 경로·질문·글 정보가
     assert.equal(crumb[crumb.length - 1].item, 'https://megaspot.kr' + p.path);
     const faq = graph.find(g => g['@type'] === 'FAQPage');
     if (faq) {   // 구조화 데이터의 질문·답은 화면에 보이는 내용과 같아야 합니다
-      const shown = [...p.html.matchAll(/<details><summary>([^<]*)<\/summary><p>([^<]*)<\/p><\/details>/g)].map(m => [m[1], m[2]]);
+      const shown = [...p.html.matchAll(p.path === GROUP.path ? /<details id="q-\d+" data-gp-faq><summary>([^<]*)<\/summary><div class="body">([^<]*)<\/div><\/details>/g : /<details><summary>([^<]*)<\/summary><p>([^<]*)<\/p><\/details>/g)].map(m => [m[1], m[2]]);
       assert.equal(faq.mainEntity.length, shown.length, p.path);
       faq.mainEntity.forEach((q, i) => { assert.equal(esc(q.name), shown[i][0]); assert.equal(esc(q.acceptedAnswer.text), shown[i][1]); });
     }
@@ -192,4 +193,42 @@ test('메가스팟 콘텐츠: 메뉴·첫 화면 연결, 글마다 한눈에 보
   assert.match(nav, /href="\/contents\/">메가스팟 콘텐츠/);
   assert.match(readFileSync(new URL('../llms.txt', import.meta.url), 'utf8'), /## 메가스팟 콘텐츠/);
   assert.match(readFileSync(new URL('../sitemap.xml', import.meta.url), 'utf8'), /https:\/\/megaspot\.kr\/contents\/how-to-book\//);
+});
+
+test('단체 행사 담당자 안내(/group/): 요금표·계산기는 요금 자료와 같고, 찾기·대상별 안내·문의로 이어진다 (2026-12-12)', () => {
+  const p = pages.find(x => x.path === GROUP.path); assert.ok(p, '/group/ 화면');
+  const h = p.html, main = h.slice(h.indexOf('<main'), h.indexOf('</main>'));
+  assert.doesNotMatch(main, /undefined|NaN|\[object|예스출장/, '빈 값·비공개 이름');
+  // 요금 자료에서 따로 계산한 값과 화면의 표·계산기 값이 같아야 합니다
+  const ctx = { window: {} }; vm.runInNewContext(read('assets/js/data/pricing-gundae.js'), ctx);
+  const P = ctx.window.MEGASPOT_PRICING['megaspot-gundae'], cols = P.cols.map(c => c.id), kinds = ['day', 'eve', 'night', 'full'];
+  const base = (ym, col, kind) => {
+    const pm = P.peak.months[ym], t = pm ? P.peak.types[pm[col]] : null, pkg = id => t ? t.pkg[id] : P.packages.find(x => x.id === id).price[col];
+    return kind === 'day' ? pkg('day') : kind === 'night' ? pkg('allnight') : kind === 'eve' ? (t ? t.hourly.evening : P.hourly[col].evening) * 4 + (t ? t.surcharge : P.surcharge.amount) : P.fullDayOffer.prices[ym][col];
+  };
+  const rates = JSON.parse(main.match(/<script type="application\/json" data-gp-rates>([^<]+)<\/script>/)[1]);
+  assert.equal(rates.base, P.people.base); assert.equal(rates.extra, P.people.extra);
+  for (const [ym] of MONTHS) {
+    const from = main.indexOf(`id="price-${ym}"`), table = main.slice(from, main.indexOf('</table>', from));
+    const rows = [...table.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].slice(1).map(m => [...m[1].matchAll(/<td>([\d,.]+)<small>만<\/small><\/td>/g)].map(x => Number(x[1].replace(/,/g, '')) * 10000));
+    assert.equal(rows.length, cols.length * kinds.length, ym + ' 표 줄 수');
+    cols.forEach((col, i) => kinds.forEach((kind, j) => {
+      assert.equal(rates.months[ym][col][kind], base(ym, col, kind), `${ym} ${col} ${kind} 계산기 기준 금액`);
+      assert.deepEqual(rows[i * kinds.length + j], HEADS.map(n => base(ym, col, kind) + Math.max(0, n - P.people.base) * P.people.extra), `${ym} ${col} ${kind} 표 금액`);
+    }));
+  }
+  for (const o of P.options) assert.ok(main.includes(o.price.toLocaleString('ko-KR') + '원'), o.label + ' 옵션 금액');
+  for (const r of P.refund) assert.ok(main.includes(r.k), r.k + ' 환불 기준');
+  // 찾기 · 대상별 안내 · 문의로 이어지는 길
+  assert.match(main, /<input id="gp-q" type="search"/);
+  assert.equal((main.match(/role="tab" id="tab-/g) || []).length, (main.match(/class="gp-who-panel"/g) || []).length);
+  assert.ok((main.match(/class="gp-who-panel"/g) || []).length >= 6, '대상별 안내');
+  assert.ok((main.match(/data-gp-faq>/g) || []).length >= 20, '자주 묻는 질문');
+  for (const href of ['/#date-first', '/visit/', '/inquiry/', '/inquiry/?type=partner', 'https://pf.kakao.com/_LnxbmX/chat', '/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/parking/', '/events/']) assert.ok(main.includes(`href="${href}"`), href + ' 연결');
+  assert.doesNotMatch(main, /tel:|010-\d{4}-\d{4}/, '본문에는 전화번호를 적지 않습니다');
+  assert.match(h, /\/assets\/css\/group\.css\?v=[0-9a-f]{12}/); assert.match(h, /\/assets\/js\/pages\/group\.js\?v=[0-9a-f]{12}/);
+  assert.match(read('tools/site-chrome/partials/mobile-nav.html'), /href="\/group\/">단체 행사 안내/);
+  assert.match(read('llms.txt'), /https:\/\/megaspot\.kr\/group\//);
+  assert.match(read('sitemap.xml'), /https:\/\/megaspot\.kr\/group\//);
+  assert.match(read('_redirects'), /^\/proposal\s+\/group\/\s+302$/m);
 });

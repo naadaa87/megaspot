@@ -51,7 +51,7 @@ test('한국어 홈과 주요 고객 화면에 같은 머리말과 모바일 메
   assert.deepEqual(groups.map(group => group.match(/<h2 [^>]*>([^<]+)<\/h2>/)[1]), [
     '공간·예약', '방문·이용', '기타 행사 서비스', '모임·도구', '메가스팟 소개', '계정·운영', '언어 · Language',
   ]);
-  assert.deepEqual(hrefs(groups[0]), ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/events/', '/my-booking/', '/visit/']);
+  assert.deepEqual(hrefs(groups[0]), ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/', '/group/', '/events/', '/my-booking/', '/visit/']);
   assert.deepEqual(hrefs(groups[1]), ['/guide/', '/parking/', '/parking/purchase/']);
   assert.deepEqual(hrefs(groups[2]), serviceLinks);
   assert.deepEqual(hrefs(groups[3]), ['/club/', '/community/', '/meetups/start/', '/invite/new/', '/play/']);
