@@ -50,6 +50,12 @@ NAVY_LINEN_PHOTOS = [
     (2, '네이비 세팅 측면 시안', '낮의 자연광이 들어오는 홀 측면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
 ]
 NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
+JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end'
+JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 송년의밤'
+JCI_YEAR_END_PHOTOS = [
+    (1, '송년 만찬 현장', '레드카펫 옆 원형 테이블에서 식사하는 송년 행사 참석자들'),
+    (2, '송년의밤 홀 전경', '송년 행사 스크린 앞 네이비 원형 테이블과 흰 리본을 묶은 의자'),
+]
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
 OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted-v2'
@@ -169,6 +175,13 @@ def navy_linen_gallery():
         f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (1, 2),
     )
 
+
+
+def jci_year_end_gallery():
+    return venue_album(
+        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장',
+        f'메가스팟 건대 2호 · {JCI_YEAR_END_TITLE}', JCI_YEAR_END_ASSET_DIR, JCI_YEAR_END_PHOTOS, (2, 1),
+    )
 
 
 def buffet_reception_gallery():
@@ -366,6 +379,12 @@ def build_second_venue():
     else:
         marker = '<!-- FAN_MEETING_GALLERY_START -->'
         page = page.replace(marker, buffet_reception_gallery() + '\n\n' + marker, 1)
+    if '<!-- JCI_YEAR_END_GALLERY_START -->' in page:
+        page = re.sub(r'<!-- JCI_YEAR_END_GALLERY_START -->.*?<!-- JCI_YEAR_END_GALLERY_END -->',
+                      lambda _: jci_year_end_gallery(), page, flags=re.S)
+    else:
+        marker = '<!-- BUFFET_RECEPTION_GALLERY_START -->'
+        page = page.replace(marker, jci_year_end_gallery() + '\n\n' + marker, 1)
     if '/assets/css/event-gallery.css?' not in page:
         page = page.replace('</head>', CSS_LINK + '\n</head>')
     if '/assets/js/event-gallery.js?' not in page:

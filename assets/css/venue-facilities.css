@@ -359,3 +359,11 @@
   .venue-event-album .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .venue-event-preview > .event-photo:first-child:nth-last-child(3) { grid-column: 1 / -1; }
 }
+
+/* Keep both views of the year-end banquet in their original 4:3 framing. */
+#jci-year-end-gallery { scroll-margin-top: 120px; }
+#jci-year-end-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.page-space2 img[src*="/2026-gwangjin-jci-year-end/"] { filter: brightness(1.12) contrast(.95); }
+@media (max-width: 560px) {
+  #jci-year-end-gallery .venue-event-preview { grid-template-columns: minmax(0, 1fr); }
+}
