@@ -11,6 +11,35 @@ def photo(filename,alt,lazy=True):
  return f'<img src="{IMG+filename}" alt="{e(alt)}" width="960" height="640" '+('loading="lazy" decoding="async"' if lazy else 'fetchpriority="high"')+'>'
 def head(eyebrow,title,desc=''):
  return f'<div class="section-head"><div class="eyebrow">{eyebrow}</div><h2 class="h-l">{title}</h2>'+ (f'<p class="lead">{desc}</p>' if desc else '')+'</div>'
+def recent_event_gallery(event_dir):
+    video_path = '/assets/video/reception/20261212-table-setup.mp4'
+    photos = [
+        ('wide', '연말 케이터링 테이블 전경', '꽃 장식과 조명을 곁들인 연말 행사 케이터링 테이블', 900, 1800, 1014),
+        ('detail', '핑거푸드와 테이블 장식', '과일과 한입 요리, 촛불이 놓인 테이블', 480, 1014, 1800),
+    ]
+    gallery = '<div class="cf-gallery cf-gallery-recent" role="group" aria-label="연말 케이터링 현장">'
+    for filename, title, description, thumb, width, height in photos:
+        path = f'{event_dir}20261212-table-{filename}'
+        gallery += f"""
+<figure>
+  <a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="{e(description)}" aria-label="{e(title)} 사진 크게 보기">
+    <img src="{path}-{thumb}.webp" srcset="{path}-{thumb}.webp {thumb}w, {path}.webp {width}w"
+      sizes="auto, calc(100vw - 40px)" alt="{e(description)}" width="{width}" height="{height}" loading="lazy" decoding="async">
+  </a>
+  <figcaption>{e(title)}</figcaption>
+</figure>"""
+    return gallery + f"""
+<figure class="cf-gallery-video">
+  <video controls playsinline muted preload="none" width="1280" height="720"
+    poster="{event_dir}20261212-table-setup-poster.webp" aria-labelledby="cf-recent-video-caption">
+    <source src="{video_path}" type="video/mp4">
+    <a href="{video_path}">연말 케이터링 현장 영상 열기</a>
+  </video>
+  <figcaption id="cf-recent-video-caption">연말 테이블 세팅 영상</figcaption>
+</figure>
+</div>
+"""
+
 def event_gallery():
  event_dir='/assets/img/reception/events/'
  video_path='/assets/video/reception/20261207-event-highlight.mp4'
@@ -21,6 +50,7 @@ def event_gallery():
  ]
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
  gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
+ gallery+=recent_event_gallery(event_dir)
  gallery+='<div class="cf-gallery-media"><div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
  for i,(filename,title,detail,alt) in enumerate(event_photos,1):
   path=event_dir+filename
@@ -196,6 +226,6 @@ def build_web():
  html=html.replace('25,000원부터 · 핑거푸드·파티','맞춤 구성 · 식사·다과·핑거푸드')
  html=re.sub(r'(/assets/(?:js/(?:data/reception-quote|reception-calc|pages/reception)|css/reception)\.(?:js|css)\?v=)[^"\s]+',lambda m:m[1]+V,html)
  html=html.replace('/assets/js/pages/reception.js?v='+V,'/assets/js/pages/reception.js?v=20261105cfbudgethistory1')
- html=html.replace('/assets/css/reception.css?v='+V,'/assets/css/reception.css?v=20261109cateringcopy1')
+ html=html.replace('/assets/css/reception.css?v='+V,'/assets/css/reception.css?v=20261212eventmedia')
  p.write_text(html)
 if __name__=='__main__':build_web()
