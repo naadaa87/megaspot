@@ -12,6 +12,17 @@
   const types = { agency: '대행사', direct: '직접 고객' };
   const directions = { outbound: '발신', inbound: '수신', internal: '내부 기록' };
   const channels = { email: '이메일', phone: '전화', form: '문의폼', meeting: '미팅·답사', note: '메모', sms: '문자', kakao: '카카오톡', other: '기타' };
+  const contactChannels = { email: '이메일', phone: '전화', form: '문의폼', sns: 'SNS', messenger: '메신저', fax: '팩스', web: '웹사이트', other: '기타' };
+  const contactFieldTypes = {
+    email: { type: 'email', max: 254 },
+    phone: { type: 'tel', max: 120 },
+    form: { type: 'url', max: 2000, placeholder: 'https://' },
+    sns: { type: 'text', max: 2000, placeholder: 'URL 또는 계정' },
+    messenger: { type: 'text', max: 2000, placeholder: 'URL 또는 계정' },
+    fax: { type: 'tel', max: 120 },
+    web: { type: 'url', max: 2000, placeholder: 'https://' },
+    other: { type: 'text', max: 2000 }
+  };
   const taxonomyFields = {
     organizer: { label: '주최자 분류', name: 'organizerCategoryId', unspecified: '주최자 미분류', suffix: '곳' },
     event: { label: '행사 형식', name: 'eventCategoryId', unspecified: '행사 형식 미정', suffix: '건' }
@@ -37,6 +48,7 @@
   let opportunityId = '';
   let historyId = '';
   let editingHistory = false;
+  let contactEditorId = null;
   let dirty = false;
   let saving = false;
   let importFileVersion = 0;
@@ -65,11 +77,11 @@
       </div>
       <form class="sc-filters" data-crm-form="filters">
         <div class="sc-search-row">
-          <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="이름·부서·행사·이메일"></label>
+          <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="고객명·기관·부서·행사·이메일"></label>
           <button type="submit" class="btn btn-light">조회</button>
         </div>
-        <details class="sc-filter-panel">
-          <summary>분류·진행 필터</summary>
+        <div class="sc-filter-panel" role="group" aria-labelledby="sc-filter-heading">
+          <h3 id="sc-filter-heading">분류·진행 필터</h3>
           <div class="sc-filter-fields">
             <label>고객 유형<select class="select" name="type"><option value="">전체 유형</option><option value="agency">대행사</option><option value="direct">직접 고객</option></select></label>
             <label>진행 상태<select class="select" name="status"></select></label>
@@ -82,7 +94,7 @@
           </div>
           <p class="sc-meta sc-filter-caption" data-crm-filter-caption></p>
           <p class="sc-message" data-crm-taxonomy-message role="status" hidden></p>
-        </details>
+        </div>
       </form>
       <div class="sc-active-filters" data-crm-active-filters aria-label="적용된 필터" hidden></div>
       <p class="sc-message" data-crm-list-message role="alert" hidden></p>
@@ -356,7 +368,7 @@
     const matched = item.matchedEvent || {};
     const nextDate = opportunity.nextContactDate;
     const organizer = categoryLabel('organizer', item.organizerCategoryId) || taxonomyFields.organizer.unspecified;
-    const meta = [types[item.type], item.organizationUnit, item.region].filter(Boolean).join(' · ');
+    const meta = [types[item.type], item.parentOrganization, item.organizationUnit, item.region].filter(Boolean).join(' · ');
     const event = matched.id
       ? ['개최 이력', matched.title, categoryLabel('event', matched.eventCategoryId)].filter(Boolean).join(' · ')
       : opportunity.id && opportunity.eventCategoryId
@@ -537,6 +549,7 @@
       ${input('기관·브랜드명', 'name', customer.name, { required: true })}
       ${picker('고객 유형', 'type', Object.entries(types), customer.type || 'direct')}
       ${taxonomyFieldsHtml('organizer', customer.organizerCategoryId)}
+      ${input('상위 기관', 'parentOrganization', customer.parentOrganization)}
       ${input('담당 부서·모임', 'organizationUnit', customer.organizationUnit)}
       ${input('전문 분야·추가 설명', 'category', customer.category)}
       ${input('소재 지역', 'region', customer.region)}
@@ -663,6 +676,76 @@
     </div>`;
   }
 
+  function selectedContact() {
+    return detail.contacts?.find((item) => item.id === contactEditorId) || {};
+  }
+
+  function contactValue(contact) {
+    if (contact.channel === 'phone' && /^[+\d().\s-]+$/.test(contact.value)) {
+      return telLink(contact.value) || esc(contact.value);
+    }
+    if (['form', 'sns', 'messenger', 'web'].includes(contact.channel)) {
+      return externalLink(contact.value, contact.value) || esc(contact.value);
+    }
+    return esc(contact.value);
+  }
+
+  function primaryContactView(customer) {
+    const routes = [
+      customer.email && `<span><span class="sc-meta">이메일</span> ${esc(customer.email)}</span>`,
+      customer.phone && `<span><span class="sc-meta">전화</span> ${telLink(customer.phone) || esc(customer.phone)}</span>`,
+      externalLink(customer.contactUrl, '공식 문의'), externalLink(customer.websiteUrl, '홈페이지')
+    ].filter(Boolean);
+    const contact = [customer.contactName, customer.contactRole, customer.verifiedAt ? `확인일 ${fmtDate(customer.verifiedAt)}` : ''].filter(Boolean).join(' · ');
+    const source = externalLink(customer.contactSourceUrl, '연락처 출처');
+    return `<section class="sc-primary-contact" aria-labelledby="sc-primary-contact-title">
+      <div class="sc-section-head"><h3 id="sc-primary-contact-title">대표 연락처</h3>
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="edit-primary-contact">대표 연락처 수정</button></div>
+      ${routes.length ? `<div class="sc-links">${routes.join('')}</div>` : '<p class="sc-meta">등록된 대표 연락처가 없습니다.</p>'}
+      ${contact || source ? `<div class="sc-links">${contact ? `<span class="sc-meta">${esc(contact)}</span>` : ''}${source}</div>` : ''}
+    </section>`;
+  }
+
+  function contactForm() {
+    const contact = selectedContact();
+    const channel = contact.channel || 'email';
+    return `<form class="sc-form sc-event-form" data-crm-form="contact">
+      <div class="sc-section-head sc-wide"><h3>${contact.id ? '연락 채널 수정' : '연락 채널 추가'}</h3>
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-contact">취소</button></div>
+      ${picker('연락 유형', 'channel', Object.entries(contactChannels), channel)}
+      ${input('연락처', 'value', contact.value, { ...contactFieldTypes[channel], required: true })}
+      ${input('담당 부서', 'department', contact.department)}
+      ${input('담당자 이름', 'contactName', contact.contactName, { max: 160 })}
+      ${input('직책', 'contactRole', contact.contactRole)}
+      ${input('확인일', 'verifiedOn', contact.verifiedOn, { type: 'date' })}
+      ${input('출처 URL', 'sourceUrl', contact.sourceUrl, { type: 'url', max: 2000, wide: true })}
+      ${formFooter('연락 채널 저장')}
+    </form>`;
+  }
+
+  function contactsView() {
+    const contacts = detail.contacts || [];
+    return `<div class="sc-contacts-view">
+      ${primaryContactView(detail.customer)}
+      <section aria-labelledby="sc-additional-contacts-title">
+        <div class="sc-section-head"><h3 id="sc-additional-contacts-title">추가 연락 채널 <span class="sc-meta">${contacts.length}건</span></h3>
+          <button type="button" class="btn btn-light btn-sm" data-crm-action="new-contact">연락 채널 추가</button></div>
+        ${contactEditorId !== null ? contactForm() : ''}
+        <div class="sc-contact-records">${contacts.length ? contacts.map((contact) => {
+          const channel = contactChannels[contact.channel] || '기타';
+          const meta = [contact.department, contact.contactName, contact.contactRole, contact.verifiedOn ? `확인일 ${fmtDate(contact.verifiedOn)}` : ''].filter(Boolean).join(' · ');
+          const source = externalLink(contact.sourceUrl, '연락처 출처');
+          return `<article class="sc-contact-record${contact.id === contactEditorId ? ' sc-contact-record-active' : ''}">
+            <div class="sc-contact-record-detail"><span class="sc-meta">${channel}</span><strong>${contactValue(contact)}</strong>
+              ${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}${source}
+            </div>
+            <button type="button" class="btn btn-light btn-sm" data-crm-contact="${esc(contact.id)}" aria-label="${channel} ${esc(contact.value)} 수정">수정</button>
+          </article>`;
+        }).join('') : '<p class="sc-empty small">등록된 추가 연락 채널이 없습니다.</p>'}</div>
+      </section>
+    </div>`;
+  }
+
   function gmailUrl(email, subject, body) {
     const address = String(email || '').trim();
     if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) || !subject.trim() || !body.trim()) return '';
@@ -692,12 +775,13 @@
     const customer = detail.customer;
     select('#sc-dialog-title').textContent = customer.name || '고객 추가';
     select('[data-crm-caption]').textContent = customer.id
-      ? [types[customer.type], customer.organizationUnit, customer.region, categoryLabel('organizer', customer.organizerCategoryId)].filter(Boolean).join(' · ')
+      ? [types[customer.type], customer.parentOrganization, customer.organizationUnit, customer.region, categoryLabel('organizer', customer.organizerCategoryId)].filter(Boolean).join(' · ')
       : '';
-    const tabs = [['customer', '고객 정보'], ['opportunity', '대관 기회'], ['history', '행사 실적'], ['activity', '연락 이력']];
+    const tabs = [['customer', '고객 정보'], ['contacts', '연락 채널'], ['opportunity', '대관 기회'], ['history', '행사 실적'], ['activity', '연락 이력']];
     const navigation = customer.id ? `<div class="sc-detail-tabs" role="group" aria-label="고객 상세 보기">${tabs.map(([id, label]) => `<button class="btn btn-light btn-sm" data-crm-tab="${id}" type="button" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>` : '';
-    const body = tab === 'opportunity' ? opportunityForm() : tab === 'history' ? historyView() : tab === 'activity' ? activityView() : customerForm(customer);
-    dialogMain.innerHTML = `${customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent) ? contactSummary(customer) : ''}${navigation}${body}`;
+    const body = tab === 'opportunity' ? opportunityForm() : tab === 'history' ? historyView() : tab === 'activity' ? activityView() : tab === 'contacts' ? contactsView() : customerForm(customer);
+    const showSummary = tab !== 'contacts' && customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent);
+    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${navigation}${body}`;
     dirty = false;
     updateComposeLinks();
   }
@@ -711,6 +795,7 @@
       detail = data;
       if (opportunityId && !data.opportunities.some((item) => item.id === opportunityId)) opportunityId = '';
       if (historyId && !data.events?.some((item) => item.id === historyId)) historyId = '';
+      if (contactEditorId && !data.contacts?.some((item) => item.id === contactEditorId)) contactEditorId = null;
       renderDetail();
       return true;
     } catch (err) {
@@ -731,6 +816,7 @@
     opportunityId = opportunity || '';
     historyId = matchedEvent || '';
     editingHistory = false;
+    contactEditorId = null;
     tab = historyId ? 'history' : opportunity ? 'opportunity' : 'customer';
     dirty = false;
     detail = null;
@@ -742,7 +828,7 @@
       loadDetail(id);
       return;
     }
-    detail = { customer: { type: 'direct' }, opportunities: [], events: [], activities: [] };
+    detail = { customer: { type: 'direct' }, contacts: [], opportunities: [], events: [], activities: [] };
     renderDetail();
     select('[name="name"]').focus();
   }
@@ -760,6 +846,7 @@
     if (tab === tabName || !canLeave()) return;
     if (tabName === 'opportunity' && !opportunityId) opportunityId = detail.opportunities?.[0]?.id || '';
     if (tabName === 'history') editingHistory = false;
+    if (tabName === 'contacts') contactEditorId = null;
     tab = tabName;
     renderDetail();
     select(`[data-crm-tab="${tabName}"]`)?.focus();
@@ -771,6 +858,13 @@
     editingHistory = open;
     renderDetail();
     select(open ? '[data-crm-form="history"] [name="title"]' : '[data-crm-action="new-history"]')?.focus();
+  }
+
+  function setContactEditor(id) {
+    if (!canLeave()) return;
+    contactEditorId = id;
+    renderDetail();
+    select(id === null ? '[data-crm-action="new-contact"]' : '[data-crm-form="contact"] [name="value"]')?.focus();
   }
 
   function clearFilter(name) {
@@ -812,6 +906,11 @@
       if (event.updatedAt) body.expectedUpdatedAt = event.updatedAt;
       return { url: `/events${event.id ? `/${encodeURIComponent(event.id)}` : ''}`, method: event.id ? 'PATCH' : 'POST', body };
     }
+    if (kind === 'contact') {
+      const contact = selectedContact();
+      if (contact.updatedAt) body.expectedUpdatedAt = contact.updatedAt;
+      return { url: `/contacts${contact.id ? `/${encodeURIComponent(contact.id)}` : ''}`, method: contact.id ? 'PATCH' : 'POST', body };
+    }
     body.at = new Date(`${body.localAt}:00+09:00`).toISOString();
     delete body.localAt;
     return { url: '/activities', method: 'POST', body };
@@ -837,6 +936,7 @@
       const id = response.customer?.id || detail.customer.id;
       if (response.opportunity?.id) opportunityId = response.opportunity.id;
       if (response.event?.id) historyId = response.event.id;
+      if (response.contact?.id) contactEditorId = response.contact.id;
       const rendered = await loadDetail(id);
       if (rendered) notice(select('[data-crm-form-message]'), '저장했습니다.', 'success');
       else if (dialog.open) notice(formNotice, '저장했습니다. 다시 열어 현재 내용을 확인해 주세요.', 'info');
@@ -872,6 +972,15 @@
       return;
     }
     if (control.form === filterForm && control.name !== 'q') return refreshFilters();
+    if (control.name === 'channel' && control.form?.dataset.crmForm === 'contact') {
+      const { type, max, placeholder = '' } = contactFieldTypes[control.value];
+      const value = control.form.elements.value;
+      value.type = type;
+      value.maxLength = max;
+      value.placeholder = placeholder;
+      dirty = true;
+      return;
+    }
     if (control.name !== 'opportunityChoice') return;
     if (!canLeave()) {
       control.value = opportunityId;
@@ -923,6 +1032,8 @@
     }
     const history = event.target.closest('[data-crm-history]');
     if (history) return setHistoryEditor(history.dataset.crmHistory, true);
+    const contact = event.target.closest('[data-crm-contact]');
+    if (contact) return setContactEditor(contact.dataset.crmContact);
     const inquiry = event.target.closest('[data-crm-inquiry]');
     if (inquiry && canLeave()) {
       dialog.close();
@@ -946,6 +1057,12 @@
     if (action === 'new-customer') openCustomer('');
     if (action === 'new-history') setHistoryEditor('', true);
     if (action === 'cancel-history') setHistoryEditor(historyId, false);
+    if (action === 'new-contact') setContactEditor('');
+    if (action === 'cancel-contact') setContactEditor(null);
+    if (action === 'edit-primary-contact') {
+      transitionTo('customer');
+      if (tab === 'customer') dialogMain.querySelector('[name="email"]')?.focus();
+    }
     if (action === 'close' && canLeave()) dialog.close();
     if (action === 'taxonomy' && !taxonomyDialog.open) {
       select('[data-crm-taxonomy-catalog]').innerHTML = '<p class="sc-empty small" role="status">분류 기준을 불러오는 중입니다.</p>';

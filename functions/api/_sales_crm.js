@@ -9,6 +9,7 @@ const VENUES = ['미정', '건대 1호점', '건대 2호점', '건대 1·2호점
 const LEAD_TYPES = ['신규', '재문의', '재예약'];
 const DIRECTIONS = ['outbound', 'inbound', 'internal'];
 const CHANNELS = ['email', 'phone', 'form', 'meeting', 'note', 'sms', 'kakao', 'other'];
+const CONTACT_CHANNELS = ['email', 'phone', 'form', 'sns', 'messenger', 'fax', 'web', 'other'];
 const CLOSED_SQL = "('행사 완료','종료')";
 const CRM_ID = /^[a-z0-9-]{1,64}$/i;
 const UNCLASSIFIED = 'unclassified';
@@ -125,6 +126,7 @@ function customerInput(input) {
     type,
     organizer_category_id: categoryId(d.organizerCategoryId ?? (type === 'agency' ? 'agency' : ''), 'organizer'),
     name: text(d.name, '기관·업체명', 200, { required: true }),
+    parent_organization: text(d.parentOrganization, '상위 기관', 200),
     organization_unit: text(d.organizationUnit, '주최 부서·모임', 200),
     category: text(d.category, '고객 분류', 200),
     region: text(d.region, '소재 지역', 160),
@@ -142,6 +144,46 @@ function customerInput(input) {
     representative_event_date: text(d.representativeEventDate, '대표 행사 시기', 100),
     notes: text(d.notes, '고객 메모', 6000, { preserve: true }),
     email_permission: permissions(d.emailPermission)
+  };
+}
+
+function contactAddress(channel, input) {
+  const label = '연락처';
+  const value = text(input, label, 2000, { required: true });
+  if (/[\r\n]/.test(value)) invalid(label);
+  if (channel === 'email') {
+    const address = email(value);
+    return { value: address, normalized_value: address.toLowerCase() };
+  }
+  if (channel === 'phone' || channel === 'fax') {
+    const phone = text(value, '전화·팩스 번호', 120);
+    const parts = phone.normalize('NFKC').match(/^(\+?[\d().\s-]+)(?:\s*(?:ext\.?|x|#|내선)\s*(\d{1,8}))?$/i);
+    if (!parts) invalid('전화·팩스 번호');
+    const digits = parts[1].replace(/[^\d+]/g, '');
+    if (!/^\+?\d{3,20}$/.test(digits)) invalid('전화·팩스 번호');
+    const domestic = digits.replace(/^\+82(?:0)?(?=\d{8,10}$)/, '0');
+    return { value: phone, normalized_value: parts[2] ? `${domestic}x${parts[2]}` : domestic };
+  }
+  const webOnly = channel === 'form' || channel === 'web';
+  const socialLink = (channel === 'sns' || channel === 'messenger') && /^[a-z][a-z0-9+.-]*:/i.test(value);
+  if (webOnly || socialLink) {
+    const address = urlValue(value, label);
+    return { value: address, normalized_value: address };
+  }
+  return { value, normalized_value: value.normalize('NFKC').replace(/\s+/g, ' ').toLowerCase() };
+}
+
+function contactInput(input) {
+  const d = object(input);
+  const channel = enumValue(d.channel, '연락 채널 종류', CONTACT_CHANNELS);
+  return {
+    channel,
+    ...contactAddress(channel, d.value),
+    department: text(d.department, '담당 부서', 200),
+    contact_name: text(d.contactName, '담당자', 160),
+    contact_role: text(d.contactRole, '담당자 직책', 200),
+    source_url: urlValue(d.sourceUrl, '연락처 출처'),
+    verified_on: date(d.verifiedOn, '연락처 확인일')
   };
 }
 
@@ -204,6 +246,10 @@ function customerView(raw) {
   if (opportunity !== undefined) view.opportunity = opportunity === null ? null : JSON.parse(opportunity);
   if (matchedEvent !== undefined) view.matchedEvent = matchedEvent === null ? null : JSON.parse(matchedEvent);
   return view;
+}
+
+function contactView({ normalized_value: _, ...fields }) {
+  return camelRow(fields);
 }
 
 function opportunityView(row) {
@@ -368,15 +414,21 @@ async function listCustomers(env, url) {
   }
   if (find) {
     const escaped = `%${find.replace(/[\\%_]/g, '\\$&')}%`;
-    const columns = ['c.name', 'c.organization_unit', 'c.category', 'c.region', 'c.email', 'c.contact_name', 'c.representative_event'];
-    const match = column => `${column} LIKE ? ESCAPE '\\'`;
+    const columns = ['c.name', 'c.parent_organization', 'c.organization_unit', 'c.category', 'c.region', 'c.email', 'c.phone', 'c.contact_name', 'c.representative_event'];
+    const contactColumns = ['contact.value', 'contact.normalized_value', 'contact.department', 'contact.contact_name', 'contact.contact_role'];
+    const match = column => {
+      params.push(escaped);
+      return `${column} LIKE ? ESCAPE '\\'`;
+    };
     filters.push(`(${columns.map(match).join(' OR ')} OR EXISTS (
       SELECT 1 FROM sales_opportunities searched WHERE searched.customer_id = c.id
       AND (${match('searched.title')} OR ${match('searched.event_type')})
     ) OR EXISTS (
       SELECT 1 FROM sales_event_history searched WHERE searched.customer_id = c.id AND ${match('searched.title')}
+    ) OR EXISTS (
+      SELECT 1 FROM sales_contact_channels contact WHERE contact.customer_id = c.id
+      AND (${contactColumns.map(match).join(' OR ')})
     ))`);
-    params.push(...Array(columns.length + 3).fill(escaped));
   }
 
   const from = `FROM sales_customers c
@@ -426,18 +478,39 @@ async function listCustomers(env, url) {
 
 async function customerDetail(db, customerId) {
   const customer = customerView(await findRow(db, 'sales_customers', customerId));
-  const [opportunities, activities, events] = await Promise.all([
+  const [opportunities, activities, events, contacts] = await Promise.all([
     db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
       ORDER BY CASE WHEN status IN ${CLOSED_SQL} THEN 1 ELSE 0 END, updated_at DESC, id`).bind(customerId).all(),
     db.prepare('SELECT * FROM sales_activities WHERE customer_id = ? ORDER BY occurred_at DESC, id').bind(customerId).all(),
-    db.prepare('SELECT * FROM sales_event_history WHERE customer_id = ? ORDER BY occurred_on DESC, id').bind(customerId).all()
+    db.prepare('SELECT * FROM sales_event_history WHERE customer_id = ? ORDER BY occurred_on DESC, id').bind(customerId).all(),
+    db.prepare('SELECT * FROM sales_contact_channels WHERE customer_id = ? ORDER BY created_at desc, id').bind(customerId).all()
   ]);
   return json({
     ok: true, customer,
     opportunities: (opportunities.results || []).map(opportunityView),
     activities: (activities.results || []).map(activityView),
-    events: (events.results || []).map(camelRow)
+    events: (events.results || []).map(camelRow),
+    contacts: (contacts.results || []).map(contactView)
   });
+}
+
+async function writeContact(env, payload, time, contactId) {
+  const db = env.DB;
+  if (!contactId) {
+    const customerId = id(payload.customerId, '고객 번호');
+    await findRow(db, 'sales_customers', customerId);
+    const newId = `SCL-${crypto.randomUUID()}`;
+    const row = { id: newId, customer_id: customerId, ...contactInput(payload), created_at: time, updated_at: time };
+    await insert(db, 'sales_contact_channels', row).run();
+    await log(env, 'sales.contact.created', newId, 'admin', { customerId, channel: row.channel });
+    return json({ ok: true, contact: contactView(row) }, 201);
+  }
+  const row = await findRow(db, 'sales_contact_channels', contactId);
+  if (payload.customerId !== undefined && payload.customerId !== row.customer_id) invalid('고객 번호');
+  const patch = contactInput({ ...contactView(row), ...payload });
+  const updated = await updateRow(db, 'sales_contact_channels', row, patch, payload.expectedUpdatedAt);
+  if (updated !== row) await log(env, 'sales.contact.updated', contactId, 'admin', { customerId: row.customer_id, channel: updated.channel });
+  return json({ ok: true, contact: contactView(updated) });
 }
 
 async function writeCustomer(env, payload, time, customerId) {
@@ -584,8 +657,9 @@ export async function salesCrmAdmin({ env, request, url, path, method }) {
     if (customerMatch && method === 'GET') return await customerDetail(env.DB, customerMatch[1]);
     const opportunityMatch = path.match(/^sales-crm\/opportunities\/([a-z0-9-]{1,64})$/i);
     const eventMatch = path.match(/^sales-crm\/events\/([a-z0-9-]{1,64})$/i);
-    const incoming = method === 'POST' && ['sales-crm/customers', 'sales-crm/opportunities', 'sales-crm/activities', 'sales-crm/events', 'sales-crm/import'].includes(path);
-    const updating = method === 'PATCH' && (customerMatch || opportunityMatch || eventMatch);
+    const contactMatch = path.match(/^sales-crm\/contacts\/([a-z0-9-]{1,64})$/i);
+    const incoming = method === 'POST' && ['sales-crm/customers', 'sales-crm/opportunities', 'sales-crm/activities', 'sales-crm/events', 'sales-crm/contacts', 'sales-crm/import'].includes(path);
+    const updating = method === 'PATCH' && (customerMatch || opportunityMatch || eventMatch || contactMatch);
     if (!incoming && !updating) return err('지원하지 않는 고객·영업 요청입니다.', 404, 'CRM_ROUTE');
     if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {
       return err('JSON 형식으로 요청해 주세요.', 415, 'CRM_CONTENT_TYPE');
@@ -597,11 +671,15 @@ export async function salesCrmAdmin({ env, request, url, path, method }) {
     if (customerMatch || path === 'sales-crm/customers') return await writeCustomer(env, payload, time, customerMatch?.[1]);
     if (opportunityMatch || path === 'sales-crm/opportunities') return await writeOpportunity(env, payload, time, opportunityMatch?.[1]);
     if (eventMatch || path === 'sales-crm/events') return await writeEvent(env, payload, time, eventMatch?.[1]);
+    if (contactMatch || path === 'sales-crm/contacts') return await writeContact(env, payload, time, contactMatch?.[1]);
     if (path === 'sales-crm/activities') return await writeActivity(env, payload, time);
     return await importCustomers(env, payload, time);
   } catch (error) {
     if (error instanceof InputError) return err(error.message, error.status, error.code);
-    if (/no such table: sales_|(?:no such column|has no column named):?.*\b(?:organizer_category_id|event_category_id)\b/i.test(error?.message || '')) {
+    if (/UNIQUE constraint failed: sales_contact_channels\.customer_id, sales_contact_channels\.channel, sales_contact_channels\.normalized_value/i.test(error?.message || '')) {
+      return err('이 고객에게 같은 연락 채널이 이미 있습니다.', 409, 'CRM_CONTACT_DUPLICATE');
+    }
+    if (/no such table: sales_|(?:no such column|has no column named):?.*\b(?:organizer_category_id|event_category_id|parent_organization)\b/i.test(error?.message || '')) {
       return err('고객·영업 데이터베이스를 준비 중입니다. 관리자에게 문의해 주세요.', 503, 'CRM_SCHEMA_REQUIRED');
     }
     throw error;
