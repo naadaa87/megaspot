@@ -58,6 +58,13 @@ JCI_YEAR_END_PHOTOS = [
 ]
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
+MISOPE_YEAR_END_ASSET_DIR = '/assets/img/events/2026-misope-year-end'
+MISOPE_YEAR_END_TITLE = '미소페 2026년 송년의밤'
+MISOPE_YEAR_END_PHOTOS = [
+    (1, '크리스마스 테마 좌석', '산타 의상을 입은 참석자들과 따뜻한 조명 아래 마련된 좌석'),
+    (2, '연말 시상식 스크린', '연말 시상식 화면과 크리스마스 테이블에 둘러앉은 참석자들'),
+    (3, '송년의밤 홀 전경', '펜던트 조명 아래 길게 배치된 테이블과 행사장 중앙 통로'),
+]
 OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted-v2'
 OB_YEAR_END_TITLE = '2026 IH Year-End Party'
 OB_YEAR_END_PHOTOS = [
@@ -316,6 +323,10 @@ def build_venue():
     featured = (0, 2, 3)
     dinner_preview = ''.join(dinner[i] for i in featured)
     dinner_more = ''.join(card for i,card in enumerate(dinner) if i not in featured)
+    misope_year_end = venue_album(
+        'MISOPE_YEAR_END', 'misope-year-end-gallery', MISOPE_YEAR_END_TITLE, '행사 현장',
+        f'메가스팟 건대 1호 · {MISOPE_YEAR_END_TITLE}', MISOPE_YEAR_END_ASSET_DIR, MISOPE_YEAR_END_PHOTOS, (2, 1, 3),
+    )
     year_end = venue_album(
         'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '송년 만찬과 케이터링 세팅',
         f'메가스팟 건대 1호 · {OB_YEAR_END_TITLE}', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
@@ -324,6 +335,7 @@ def build_venue():
 <section class="section sec-white sec-line" id="event-gallery">
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
+{misope_year_end}
 {year_end}
     <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
       <h3 class="h-m">디너 행사 현장</h3>
