@@ -116,6 +116,12 @@
 .home-brand-points b{display:block;font-family:var(--font-body);font-size:30px;line-height:1;color:var(--cobalt);font-weight:700;font-variant-numeric:tabular-nums}
 .home-brand-points b small{font-family:var(--font-body);font-size:.42em;font-weight:700;color:var(--graphite);margin-left:3px}
 .home-brand-points span{display:block;margin-top:8px;font-size:14px;line-height:1.55;color:var(--ink-2)}
+@media (max-width:560px){
+  .br-stat-grid,.home-brand-points{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .br-stat-grid li,.home-brand-points li{padding:16px 12px}
+  .br-stat-grid b,.home-brand-points b{font-size:clamp(22px,6.5vw,30px);white-space:nowrap}
+  .br-timeline time{font-size:15px;white-space:nowrap}
+}
 
 /* 만드는 사람들 (2026-12-06) — 브랜드 스토리 03 People, 첫 화면 메가스팟 이야기 띠 */
 .br-people{display:grid;gap:16px}

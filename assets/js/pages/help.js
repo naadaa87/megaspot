@@ -44,8 +44,10 @@
   }
   // 찾을 글 (띄어쓰기 없이 비교)
   items.forEach(function(el){
-    el._q=$('summary',el).textContent; el._a=$('.hp-a p',el).textContent;
-    el._hay=flat(el._q+' '+el._a+' '+(($('.hp-src',el)||{}).textContent||''));
+    var answer=$('.hp-a p',el);
+    el._q=$('summary',el).textContent;
+    el._answerParts=Array.from(answer.childNodes,function(node){ return {text:node.textContent, nowrap:node.nodeType===1&&node.classList.contains('nw')}; });
+    el._hay=flat(el._q+' '+answer.textContent+' '+(($('.hp-src',el)||{}).textContent||''));
     el._qflat=flat(el._q);
   });
 
@@ -70,7 +72,10 @@
       var on=okCat&&okQ; el.hidden=!on;
       if(on){ shown++; if(q) scored.push(el); }
       $('summary',el).innerHTML=mark(el._q,on&&q?words:[]);
-      $('.hp-a p',el).innerHTML=mark(el._a,on&&q?words:[]);
+      $('.hp-a p',el).innerHTML=el._answerParts.map(function(part){
+        var html=mark(part.text,on&&q?words:[]);
+        return part.nowrap?'<span class="nw">'+html+'</span>':html;
+      }).join('');
     });
     groups.forEach(function(g){ g.hidden=!$$('.hp-item',g).some(function(el){ return !el.hidden; }); });
     // 분류 단추의 숫자는 지금 넣은 단어로 찾은 수

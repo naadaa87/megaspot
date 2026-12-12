@@ -107,7 +107,10 @@ export function render(list) {
   const tabs = `<div class="hp-cats" role="tablist" aria-label="분류">\n  <button type="button" class="hp-cat on" data-cat="" role="tab" aria-selected="true">전체 <small>${list.length}</small></button>\n`
     + CATS.filter(([k]) => counts[k]).map(([k, label]) => `  <button type="button" class="hp-cat" data-cat="${k}" role="tab" aria-selected="false">${esc(label)} <small>${counts[k]}</small></button>`).join('\n') + '\n</div>';
   const groups = CATS.filter(([k]) => counts[k]).map(([k, label]) => `<section class="hp-group" data-group="${k}" aria-labelledby="hp-h-${k}">\n  <h2 class="hp-group-h" id="hp-h-${k}">${esc(label)}</h2>\n`
-    + list.filter(x => x.cat === k).map(x => `  <details class="hp-item" id="${x.id}" data-cat="${k}"><summary>${esc(x.q)}</summary><div class="hp-a"><p>${esc(x.a)}</p><a class="hp-src" href="${esc(x.path)}">${esc(x.source)} 바로 가기 →</a></div></details>`).join('\n')
+    + list.filter(x => x.cat === k).map(x => {
+      const answer = esc(x.a).replace(/\d+(?:[,.]\d+)*(?:만|천|억) 원|\d{1,2}:\d{2}[–~]\d{1,2}:\d{2}|\d{1,2}[–~]\d{1,2}시|\d{2,3}-\d{3,4}-\d{4}|(?<=화양동 )10-1/g, '<span class="nw">$&</span>');
+      return `  <details class="hp-item" id="${x.id}" data-cat="${k}"><summary>${esc(x.q)}</summary><div class="hp-a"><p>${answer}</p><a class="hp-src" href="${esc(x.path)}">${esc(x.source)} 바로 가기 →</a></div></details>`;
+    }).join('\n')
     + '\n</section>').join('\n');
   return tabs + '\n<div class="hp-list" id="hp-list">\n' + groups + '\n</div>';
 }

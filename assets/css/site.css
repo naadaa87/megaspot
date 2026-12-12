@@ -3030,9 +3030,26 @@ body.page-inquiry #estimator{margin-top:18px}
 @media(max-width:560px){
   body:not(.page-admin) .ask-band > *{min-width:0}
   body:not(.page-admin) .ask-four{grid-template-columns:repeat(2,minmax(0,1fr))}
+  main a[href^="tel:"]{white-space:nowrap}
+  .prod-price{flex-wrap:wrap;gap:4px 10px}
+  .prod-price b{font-size:clamp(24px,7vw,30px);white-space:nowrap}
+  .seller-card .def{grid-template-columns:90px minmax(0,1fr);column-gap:8px}
+  .zone-list button .zn{flex:none;white-space:nowrap}
+  #fac-table td:nth-child(4),#pending-count{white-space:nowrap}
+  .page-catering .cat-table:not(.compact) tbody td:nth-last-child(-n+2){white-space:nowrap}
+  .page-catering .cc-total,.page-cocktail .cc-total,.plan-total{flex-wrap:wrap;column-gap:12px;row-gap:6px}
+  .page-catering .cc-total b,.page-cocktail .cc-total b{font-size:clamp(24px,7.2vw,30px);margin-inline-start:auto}
+  .plan-total b{white-space:nowrap}
+  .food-mobile-summary a{flex:none;white-space:nowrap}
+  .rv-hours-range,.rv-hours-total{white-space:nowrap}
+  .rv-hours-range{font-size:clamp(12px,3.6vw,14px)}
+  .ex-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 8px}
+  .ex-total small{margin-left:0}
+  .pcal{padding-inline:9px}
+  .pcal .pc-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
   .pcal .pc-cell{padding:5px 2px}
-  .pcal .pc-cell b{max-width:100%;font-size:12px;white-space:normal}
-  .pcal .pc-cell .pc-unit{display:block;font-size:10px}
+  .pcal .pc-cell b{font-size:clamp(11px,2.9vw,13px);white-space:nowrap}
+  .pcal .pc-cell .pc-unit{font-size:.8em}
   .pcal .pc-cell small{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:374px){
@@ -3043,7 +3060,7 @@ body.page-inquiry #estimator{margin-top:18px}
   }
   body:not(.page-admin) .ask-cta .btn small{flex-basis:100%;margin-left:0;overflow-wrap:anywhere}
   .pcal .pc-cell{padding:5px 1px}
-  .pcal .pc-cell b{font-size:10px}
+  .pcal .pc-cell b{font-size:clamp(9px,2.7vw,10px)}
 }
 /* ---------- 머리말 '호스트센터' 바로가기 (2026-11-12) — 모바일에서도 머리말에 보입니다 ---------- */
 .hdr-host{display:inline-flex;align-items:center;height:34px;padding:0 12px;border:1px solid var(--cobalt);border-radius:var(--radius-dialog,16px);font-size:13.5px;font-weight:800;color:var(--cobalt-2);background:#fff;white-space:nowrap;flex:none}

@@ -94,6 +94,13 @@ body.pf-noquick.has-quick-bar{padding-bottom:0}
 .hl-plan .day b{font-family:var(--font-body);font-weight:700;font-size:34px;color:var(--ink);line-height:1;margin-right:2px;font-variant-numeric:tabular-nums}
 .hl-plan .mon{margin-top:8px;font-size:14px;color:var(--ink-2)}
 .hl-plan .mon b{color:var(--ink)}
+@media (max-width:560px){
+  .hl-calc-out{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hl-vs,.hl-plan,.hl-facts div{padding-inline:12px}
+  .hl-vs b{font-size:clamp(15px,4.3vw,20px);white-space:nowrap}
+  .hl-plan .day b,.hl-facts b{font-size:clamp(19px,6vw,26px);white-space:nowrap}
+  .hl-plan .mon b{white-space:nowrap}
+}
 .hl-types{display:grid;gap:10px}
 @media (min-width:860px){.hl-types{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .hl-types div{background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:16px}
