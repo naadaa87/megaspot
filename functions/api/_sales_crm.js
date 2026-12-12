@@ -1,0 +1,467 @@
+import { err, isDate, json, kstToday, log, readJson } from './_lib.js';
+
+const CUSTOMER_TYPES = ['agency', 'direct'];
+const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
+const IN_PROGRESS = ['연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송'];
+const PRIORITIES = ['높음', '보통', '낮음'];
+const VENUES = ['미정', '건대 1호점', '건대 2호점', '건대 1·2호점'];
+const LEAD_TYPES = ['신규', '재문의', '재예약'];
+const DIRECTIONS = ['outbound', 'inbound', 'internal'];
+const CHANNELS = ['email', 'phone', 'form', 'meeting', 'note', 'sms', 'kakao', 'other'];
+const CLOSED_SQL = "('행사 완료','종료')";
+const CRM_ID = /^[a-z0-9-]{1,64}$/i;
+
+class InputError extends Error {
+  constructor(message, status = 400, code = 'CRM_INPUT') {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function invalid(field) {
+  throw new InputError(`${field} 값을 확인해 주세요.`);
+}
+
+function object(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) invalid('요청 형식');
+  return value;
+}
+
+function text(value, label, max, { required = false, preserve = false } = {}) {
+  if (value == null) value = '';
+  if (typeof value !== 'string' || value.length > max || value.includes('\0')) invalid(label);
+  if (required && !value.trim()) invalid(label);
+  return preserve ? value : value.trim();
+}
+
+function enumValue(value, label, values, fallback) {
+  if (value == null || value === '') value = fallback;
+  if (!values.includes(value)) invalid(label);
+  return value;
+}
+
+function date(value, label) {
+  const s = text(value, label, 10);
+  if (s && !isDate(s)) invalid(label);
+  return s;
+}
+
+function timestamp(value, label) {
+  const input = text(value, label, 40);
+  if (!input) return '';
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d{1,3})?)?(?:Z|[+-]\d\d:\d\d)$/.test(input) || !isDate(input.slice(0, 10))) invalid(label);
+  const parsed = new Date(input);
+  if (!Number.isFinite(parsed.getTime())) invalid(label);
+  return parsed.toISOString();
+}
+
+function urlValue(value, label) {
+  const s = text(value, label, 2000);
+  if (!s) return '';
+  let url;
+  try { url = new URL(s); } catch { invalid(label); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) invalid(label);
+  return url.href;
+}
+
+function email(value) {
+  const s = text(value, '업무 이메일', 254);
+  if (s && !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(s)) invalid('업무 이메일');
+  return s;
+}
+
+function id(value, label) {
+  if (typeof value !== 'string' || !CRM_ID.test(value)) invalid(label);
+  return value;
+}
+
+function optionalId(value, label) {
+  return value == null || value === '' ? null : id(value, label);
+}
+
+function headcount(value) {
+  if (value === '' || value == null) return null;
+  if ((typeof value !== 'number' && (typeof value !== 'string' || !/^\d+$/.test(value))) || !Number.isSafeInteger(Number(value)) || Number(value) < 1 || Number(value) > 100000) invalid('예상 인원');
+  return Number(value);
+}
+
+function permissions(value) {
+  if (value == null) return 0;
+  if (typeof value !== 'boolean') invalid('이메일 수신 근거 확인');
+  return Number(value);
+}
+
+function customerInput(input) {
+  const d = object(input);
+  return {
+    type: enumValue(d.type, '고객 유형', CUSTOMER_TYPES, 'direct'),
+    name: text(d.name, '기관·업체명', 200, { required: true }),
+    organization_unit: text(d.organizationUnit, '주최 부서·모임', 200),
+    category: text(d.category, '고객 분류', 200),
+    region: text(d.region, '소재 지역', 160),
+    website_url: urlValue(d.websiteUrl, '홈페이지'),
+    contact_url: urlValue(d.contactUrl, '공식 문의 페이지'),
+    email: email(d.email),
+    phone: text(d.phone, '업무 전화', 120),
+    contact_name: text(d.contactName, '담당자', 160),
+    contact_role: text(d.contactRole, '담당 팀·직책', 200),
+    source_url: urlValue(d.sourceUrl, '조사 자료 출처'),
+    contact_source_url: urlValue(d.contactSourceUrl, '연락처 출처'),
+    verified_at: date(d.verifiedAt, '확인일'),
+    representative_event: text(d.representativeEvent, '대표 행사', 300),
+    representative_event_url: urlValue(d.representativeEventUrl, '대표 행사 출처'),
+    representative_event_date: text(d.representativeEventDate, '대표 행사 시기', 100),
+    notes: text(d.notes, '고객 메모', 6000, { preserve: true }),
+    email_permission: permissions(d.emailPermission)
+  };
+}
+
+function opportunityInput(input) {
+  const d = object(input);
+  const subject = text(d.subject, '메일 제목', 400, { preserve: true });
+  if (/[\r\n]/.test(subject)) invalid('메일 제목');
+  return {
+    title: text(d.title, '기회 이름', 300, { required: true }),
+    event_type: text(d.eventType, '행사 유형', 200),
+    status: enumValue(d.status, '진행 상태', STATUSES, '미접촉'),
+    priority: enumValue(d.priority, '우선순위', PRIORITIES, '보통'),
+    venue: enumValue(d.venue, '추천 지점', VENUES, '미정'),
+    lead_type: enumValue(d.leadType, '유입 구분', LEAD_TYPES, '신규'),
+    headcount: headcount(d.headcount),
+    event_date: date(d.eventDate, '예상 행사일'),
+    next_contact_date: date(d.nextContactDate, '다음 연락일'),
+    next_action: text(d.nextAction, '다음 할 일', 500, { preserve: true }),
+    owner: text(d.owner, '내부 담당자', 160),
+    subject,
+    body: text(d.body, '메일 본문', 20000, { preserve: true }),
+    notes: text(d.notes, '대관 기회 메모', 6000, { preserve: true }),
+    inquiry_ref: optionalId(d.inquiryRef, '문의번호'),
+    booking_code: optionalId(d.bookingCode, '예약번호')
+  };
+}
+
+function activityInput(input, time) {
+  const d = object(input);
+  return {
+    direction: enumValue(d.direction, '연락 구분', DIRECTIONS, 'internal'),
+    channel: enumValue(d.channel, '연락 채널', CHANNELS, 'note'),
+    note: text(d.note, '연락 기록', 3000, { required: true, preserve: true }),
+    link: urlValue(d.link, '연락 원문 링크'),
+    occurred_at: timestamp(d.at, '연락 일시') || time
+  };
+}
+
+const camel = (value) => value.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+
+function customerView(raw) {
+  const { opportunity, ...row } = raw;
+  const view = Object.fromEntries(Object.entries(row).map(([key, value]) => [camel(key), value]));
+  view.emailPermission = Boolean(view.emailPermission);
+  if (opportunity !== undefined) view.opportunity = opportunity === null ? null : JSON.parse(opportunity);
+  return view;
+}
+
+function opportunityView(row) {
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [camel(key), value ?? (key === 'headcount' ? null : '')]));
+}
+
+function activityView({ id, customer_id, opportunity_id, direction, channel, note, link, occurred_at, created_at }) {
+  return { id, customerId: customer_id, opportunityId: opportunity_id || '', direction, channel, note, link, at: occurred_at, createdAt: created_at };
+}
+
+const placeholders = (count) => Array(count).fill('?').join(', ');
+
+// Table names and column sets here are defined entirely by this module.
+function insert(db, table, values, ignoreDuplicate = false) {
+  const keys = Object.keys(values);
+  const conflict = ignoreDuplicate ? ' ON CONFLICT(id) DO NOTHING' : '';
+  return db.prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${placeholders(keys.length)})${conflict}`).bind(...Object.values(values));
+}
+
+async function findRow(db, table, rowId) {
+  const found = await db.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(rowId).first();
+  if (!found) throw new InputError('CRM에서 이 기록을 찾지 못했습니다.', 404, 'CRM_NOT_FOUND');
+  return found;
+}
+
+function conflict() {
+  throw new InputError('다른 화면에서 변경된 기록입니다. 새로고침한 뒤 다시 수정해 주세요.', 409, 'CRM_CONFLICT');
+}
+
+async function updateRow(db, table, row, values, expectedUpdatedAt) {
+  if (expectedUpdatedAt !== undefined && expectedUpdatedAt !== row.updated_at) conflict();
+  if (Object.entries(values).every(([key, value]) => value === row[key])) return row;
+  const updated_at = new Date(Math.max(Date.now(), Date.parse(row.updated_at) + 1)).toISOString();
+  const written = { ...values, updated_at };
+  const columns = Object.keys(written).map((column) => `${column} = ?`).join(', ');
+  const result = await db.prepare(`UPDATE ${table} SET ${columns} WHERE id = ? AND updated_at = ?`)
+    .bind(...Object.values(written), row.id, row.updated_at).run();
+  if ((result.meta?.changes ?? result.changes) === 0) conflict();
+  return { ...row, ...written };
+}
+
+async function checkReservationLinks(db, values) {
+  const { inquiry_ref, booking_code } = values;
+  if (inquiry_ref) {
+    const inquiry = await db.prepare('SELECT ref FROM inquiries WHERE ref = ?').bind(inquiry_ref).first();
+    if (!inquiry) invalid('기존 문의번호');
+  }
+  if (booking_code) {
+    const booking = await db.prepare('SELECT booking_code, inquiry_ref FROM bookings WHERE booking_code = ?').bind(booking_code).first();
+    if (!booking) invalid('기존 예약번호');
+    if (inquiry_ref && booking.inquiry_ref && inquiry_ref !== booking.inquiry_ref) {
+      throw new InputError('이 예약에 연결된 문의번호와 입력한 문의번호가 다릅니다.');
+    }
+  }
+}
+
+const listOpportunityProjection = `CASE WHEN op.id IS NULL THEN NULL ELSE json_object(
+  'id',op.id,'customerId',op.customer_id,'title',op.title,'eventType',op.event_type,
+  'status',op.status,'priority',op.priority,'venue',op.venue,'leadType',op.lead_type,'headcount',op.headcount,
+  'eventDate',op.event_date,'nextContactDate',op.next_contact_date,'nextAction',op.next_action,
+  'owner',op.owner,'inquiryRef',COALESCE(op.inquiry_ref,''),'bookingCode',COALESCE(op.booking_code,''),
+  'lastSentAt',op.last_sent_at,'sendState',op.send_state,'updatedAt',op.updated_at
+) END AS opportunity`;
+
+async function listCustomers(env, url) {
+  const db = env.DB;
+  const p = url.searchParams;
+  const type = p.get('type') || '';
+  if (type && !CUSTOMER_TYPES.includes(type)) invalid('고객 유형');
+  const status = p.get('status') || '';
+  if (status && ![...STATUSES, '진행 중'].includes(status)) invalid('진행 상태');
+  const due = p.get('due') === '1';
+  const page = Math.max(0, Math.min(10000, Number.parseInt(p.get('page'), 10) || 0));
+  const limit = Math.max(1, Math.min(100, Number.parseInt(p.get('limit'), 10) || 30));
+  const find = text(p.get('q'), '검색어', 180);
+  const today = kstToday();
+
+  const opportunities = ['o.customer_id = c.id'];
+  const params = [];
+  if (status === '진행 중') {
+    opportunities.push(`o.status IN (${placeholders(IN_PROGRESS.length)})`);
+    params.push(...IN_PROGRESS);
+  } else if (status === '재문의') {
+    opportunities.push("(o.status = '재문의' OR o.lead_type = '재문의')");
+  } else if (status) {
+    opportunities.push('o.status = ?');
+    params.push(status);
+  }
+  if (due) {
+    opportunities.push(`o.next_contact_date <> '' AND o.next_contact_date <= ? AND o.status NOT IN ${CLOSED_SQL}`);
+    params.push(today);
+  }
+
+  const filters = [];
+  if (type) {
+    filters.push('c.type = ?');
+    params.push(type);
+  }
+  if (status === '미접촉' && !due) {
+    filters.push('(op.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sales_opportunities other WHERE other.customer_id = c.id))');
+  } else if (status || due) {
+    filters.push('op.id IS NOT NULL');
+  }
+  if (find) {
+    const escaped = `%${find.replace(/[\\%_]/g, '\\$&')}%`;
+    const columns = ['c.name', 'c.organization_unit', 'c.category', 'c.region', 'c.email', 'c.contact_name', 'c.representative_event'];
+    const match = column => `${column} LIKE ? ESCAPE '\\'`;
+    filters.push(`(${columns.map(match).join(' OR ')} OR EXISTS (
+      SELECT 1 FROM sales_opportunities searched WHERE searched.customer_id = c.id
+      AND (${match('searched.title')} OR ${match('searched.event_type')})
+    ))`);
+    params.push(...Array(columns.length + 2).fill(escaped));
+  }
+
+  const from = `FROM sales_customers c
+    LEFT JOIN sales_opportunities op ON op.id = (
+      SELECT o.id FROM sales_opportunities o WHERE ${opportunities.join(' AND ')}
+      ORDER BY CASE WHEN o.status IN ${CLOSED_SQL} THEN 1 ELSE 0 END,
+        CASE WHEN o.next_contact_date = '' THEN 1 ELSE 0 END, o.next_contact_date, o.updated_at DESC, o.id
+      LIMIT 1
+    ) ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
+
+  const [items, total, typeCounts, statusCounts, summary] = await Promise.all([
+    db.prepare(`SELECT c.*, ${listOpportunityProjection} ${from}
+      ORDER BY CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END,
+        CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END,
+        op.next_contact_date, c.name COLLATE NOCASE, c.id LIMIT ? OFFSET ?`).bind(...params, limit, page * limit).all(),
+    db.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...params).first(),
+    db.prepare('SELECT type, COUNT(*) AS n FROM sales_customers GROUP BY type').all(),
+    db.prepare('SELECT status, COUNT(DISTINCT customer_id) AS n FROM sales_opportunities GROUP BY status').all(),
+    db.prepare(`SELECT
+      (SELECT COUNT(*) FROM sales_customers c WHERE NOT EXISTS (SELECT 1 FROM sales_opportunities o WHERE o.customer_id = c.id)) AS without_opportunity,
+      (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE status IN (${placeholders(IN_PROGRESS.length)})) AS in_progress,
+      (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE next_contact_date <> '' AND next_contact_date <= ? AND status NOT IN ${CLOSED_SQL}) AS due,
+      (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE status = '재문의' OR lead_type = '재문의') AS reinquiries`).bind(...IN_PROGRESS, today).first()
+  ]);
+  const byType = Object.fromEntries((typeCounts.results || []).map(({ type, n }) => [type, n]));
+  const byStatus = Object.fromEntries(STATUSES.map(status => [status, 0]));
+  for (const row of statusCounts.results || []) byStatus[row.status] = row.n;
+  byStatus['미접촉'] += summary.without_opportunity;
+  byStatus['재문의'] = summary.reinquiries;
+  const agency = byType.agency || 0;
+  const direct = byType.direct || 0;
+  return json({
+    ok: true,
+    items: (items.results || []).map(customerView),
+    total: total.n,
+    page,
+    limit,
+    counts: { customers: agency + direct, agency, direct, due: summary.due, inProgress: summary.in_progress, byStatus },
+    statuses: STATUSES,
+    customerTypes: CUSTOMER_TYPES,
+    priorityOptions: PRIORITIES,
+    venueOptions: VENUES,
+    leadTypes: LEAD_TYPES
+  });
+}
+
+async function customerDetail(db, customerId) {
+  const customer = customerView(await findRow(db, 'sales_customers', customerId));
+  const [opportunities, activities] = await Promise.all([
+    db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
+      ORDER BY CASE WHEN status IN ${CLOSED_SQL} THEN 1 ELSE 0 END, updated_at DESC, id`).bind(customerId).all(),
+    db.prepare('SELECT * FROM sales_activities WHERE customer_id = ? ORDER BY occurred_at DESC, id').bind(customerId).all()
+  ]);
+  return json({ ok: true, customer, opportunities: (opportunities.results || []).map(opportunityView), activities: (activities.results || []).map(activityView) });
+}
+
+async function writeCustomer(env, payload, time, customerId) {
+  const db = env.DB;
+  if (!customerId) {
+    const newId = `SC-${crypto.randomUUID()}`;
+    const row = { id: newId, ...customerInput(payload), created_at: time, updated_at: time };
+    await insert(db, 'sales_customers', row).run();
+    await log(env, 'sales.customer.created', newId, 'admin', { type: row.type });
+    return json({ ok: true, customer: customerView(row) }, 201);
+  }
+  const row = await findRow(db, 'sales_customers', customerId);
+  const patch = customerInput({ ...customerView(row), ...payload });
+  if (row.email_permission && row.email.toLowerCase() !== patch.email.toLowerCase()) patch.email_permission = 0;
+  const updated = await updateRow(db, 'sales_customers', row, patch, payload.expectedUpdatedAt);
+  if (updated !== row) await log(env, 'sales.customer.updated', customerId, 'admin', {});
+  return json({ ok: true, customer: customerView(updated) });
+}
+
+async function writeOpportunity(env, payload, time, opportunityId) {
+  const db = env.DB;
+  if (!opportunityId) {
+    const customerId = id(payload.customerId, '고객 번호');
+    await findRow(db, 'sales_customers', customerId);
+    const fields = opportunityInput(payload);
+    await checkReservationLinks(db, fields);
+    const newId = `SO-${crypto.randomUUID()}`;
+    const row = { id: newId, customer_id: customerId, ...fields, last_sent_at: '', send_state: '', created_at: time, updated_at: time };
+    await insert(db, 'sales_opportunities', row).run();
+    await log(env, 'sales.opportunity.created', newId, 'admin', { customerId, status: row.status });
+    return json({ ok: true, opportunity: opportunityView(row) }, 201);
+  }
+  const row = await findRow(db, 'sales_opportunities', opportunityId);
+  if (payload.customerId !== undefined && payload.customerId !== row.customer_id) invalid('고객 번호');
+  const patch = opportunityInput({ ...opportunityView(row), ...payload });
+  await checkReservationLinks(db, patch);
+  const updated = await updateRow(db, 'sales_opportunities', row, patch, payload.expectedUpdatedAt);
+  if (updated !== row) await log(env, 'sales.opportunity.updated', opportunityId, 'admin', { from: row.status, to: updated.status });
+  return json({ ok: true, opportunity: opportunityView(updated) });
+}
+
+async function writeActivity(env, payload, time) {
+  const db = env.DB;
+  const customerId = id(payload.customerId, '고객 번호');
+  const opportunityId = optionalId(payload.opportunityId, '대관 기회 번호');
+  await findRow(db, 'sales_customers', customerId);
+  if (opportunityId && (await findRow(db, 'sales_opportunities', opportunityId)).customer_id !== customerId) invalid('대관 기회 번호');
+  const newId = `SA-${crypto.randomUUID()}`;
+  const row = { id: newId, customer_id: customerId, opportunity_id: opportunityId, ...activityInput(payload, time), created_at: time };
+  await insert(db, 'sales_activities', row).run();
+  await log(env, 'sales.activity.created', newId, 'admin', { customerId, opportunityId, channel: row.channel });
+  return json({ ok: true, activity: activityView(row) }, 201);
+}
+
+function importArray(value, label) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) invalid(label);
+  return value;
+}
+
+async function importCustomers(env, payload, time) {
+  const db = env.DB;
+  const records = payload.customers;
+  if (!Array.isArray(records) || !records.length || records.length > 15) {
+    throw new InputError('가져올 고객을 1~15곳으로 나눠 주세요.');
+  }
+  const operations = [];
+  const seen = new Set();
+  function add(table, values) {
+    if (operations.length >= 60) throw new InputError('한 번에 최대 60개 기록을 가져올 수 있습니다.');
+    if (seen.has(values.id)) throw new InputError('가져올 기록 번호가 중복됩니다.');
+    seen.add(values.id);
+    operations.push({ table, statement: insert(db, table, values, true) });
+  }
+  for (const record of records) {
+    const source = object(record);
+    const customerId = id(source.id, '이관 고객 번호');
+    if (!/^MS-\d{3,8}$/.test(customerId)) invalid('기존 업체 번호');
+    const customer = customerInput(source);
+    add('sales_customers', { id: customerId, ...customer, created_at: time, updated_at: time });
+    const opportunityIds = new Set();
+    for (const entry of importArray(source.opportunities, '이관 대관 기회')) {
+      const data = object(entry);
+      const opportunityId = id(data.id, '이관 대관 기회 번호');
+      if (!opportunityId.startsWith(`${customerId}-`) || (data.customerId !== undefined && data.customerId !== customerId)) invalid('이관 대관 기회 번호');
+      const values = opportunityInput(data);
+      await checkReservationLinks(db, values);
+      const last_sent_at = timestamp(data.lastSentAt, '기존 발송 일시');
+      const send_state = text(data.sendState, '기존 발송 상태', 160);
+      add('sales_opportunities', { id: opportunityId, customer_id: customerId, ...values, last_sent_at, send_state, created_at: time, updated_at: time });
+      opportunityIds.add(opportunityId);
+    }
+    for (const entry of importArray(source.activities, '이관 연락 기록')) {
+      const data = object(entry);
+      const activityId = id(data.id, '이관 연락 기록 번호');
+      const opportunityId = optionalId(data.opportunityId, '이관 대관 기회 번호');
+      if (!activityId.startsWith(`${customerId}-`) || (data.customerId !== undefined && data.customerId !== customerId)) invalid('이관 연락 기록 번호');
+      if (opportunityId && !opportunityIds.has(opportunityId) && (await findRow(db, 'sales_opportunities', opportunityId)).customer_id !== customerId) invalid('이관 대관 기회 번호');
+      add('sales_activities', { id: activityId, customer_id: customerId, opportunity_id: opportunityId, ...activityInput(data, time), created_at: time });
+    }
+  }
+  const results = await db.batch(operations.map(op => op.statement));
+  const inserted = { customers: 0, opportunities: 0, activities: 0 };
+  for (const [index, result] of results.entries()) {
+    inserted[operations[index].table.replace('sales_', '')] += result.meta?.changes ?? result.changes ?? 0;
+  }
+  await log(env, 'sales.imported', '', 'admin', { submitted: records.length, inserted });
+  return json({ ok: true, submitted: records.length, inserted });
+}
+
+// The enclosing /api/admin handler owns the session and same-origin checks.
+export async function salesCrmAdmin({ env, request, url, path, method }) {
+  try {
+    if (path === 'sales-crm' && method === 'GET') return await listCustomers(env, url);
+    const customerMatch = path.match(/^sales-crm\/customers\/([a-z0-9-]{1,64})$/i);
+    if (customerMatch && method === 'GET') return await customerDetail(env.DB, customerMatch[1]);
+    const opportunityMatch = path.match(/^sales-crm\/opportunities\/([a-z0-9-]{1,64})$/i);
+    const incoming = method === 'POST' && ['sales-crm/customers', 'sales-crm/opportunities', 'sales-crm/activities', 'sales-crm/import'].includes(path);
+    const updating = method === 'PATCH' && (customerMatch || opportunityMatch);
+    if (!incoming && !updating) return err('지원하지 않는 고객·영업 요청입니다.', 404, 'CRM_ROUTE');
+    if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type') || '')) {
+      return err('JSON 형식으로 요청해 주세요.', 415, 'CRM_CONTENT_TYPE');
+    }
+    let payload;
+    try { payload = object(await readJson(request, path === 'sales-crm/import' ? 240 * 1024 : 64 * 1024)); }
+    catch (error) { throw new InputError(error.message); }
+    const time = new Date().toISOString();
+    if (customerMatch || path === 'sales-crm/customers') return await writeCustomer(env, payload, time, customerMatch?.[1]);
+    if (opportunityMatch || path === 'sales-crm/opportunities') return await writeOpportunity(env, payload, time, opportunityMatch?.[1]);
+    if (path === 'sales-crm/activities') return await writeActivity(env, payload, time);
+    return await importCustomers(env, payload, time);
+  } catch (error) {
+    if (error instanceof InputError) return err(error.message, error.status, error.code);
+    if (/no such table: sales_/i.test(error?.message || '')) {
+      return err('고객·영업 데이터베이스를 준비 중입니다. 관리자에게 문의해 주세요.', 503, 'CRM_SCHEMA_REQUIRED');
+    }
+    throw error;
+  }
+}
