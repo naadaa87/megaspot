@@ -16,9 +16,18 @@
 .gp-hero .h-xl{font-size:clamp(30px,4.7vw,54px);line-height:1.17;margin:14px 0 18px}
 .gp-hero .h-xl em{font-style:normal;color:var(--cobalt)}
 .gp-hero .lead{max-width:56ch}
-.gp-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.gp-cta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:26px}
+.gp-cta .btn{justify-content:center;padding:0 14px;white-space:nowrap}
+.gp-cta .gp-cta-main{grid-column:1/-1}
+@media (min-width:560px){.gp-cta{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;max-width:600px}.gp-cta .btn{grid-column:span 2}.gp-cta .gp-cta-main,.gp-cta .btn-kakao{grid-column:span 3}}
+.gp-mail{max-width:600px}
 .gp-cta .btn-kakao{gap:8px}
 .gp-cta .ico-talk,.gp-tpl .ico-talk{width:18px;height:18px;flex:none}
+.gp-mail{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px;padding:12px 16px;border:1px solid var(--concrete-2);border-radius:var(--radius);background:var(--concrete-3);font-size:15px}
+.gp-mail span{font-size:13.5px;font-weight:700;color:var(--ink-2)}
+.gp-mail a{font-size:16.5px;font-weight:800;color:var(--cobalt-2);letter-spacing:-.01em;overflow-wrap:anywhere}
+.gp-mail a:hover{text-decoration:underline;text-underline-offset:3px}
+.gp-mail .btn{min-height:32px;margin-left:auto}
 .gp-hours{margin-top:12px;font-size:13.5px;line-height:1.6;color:var(--ink-3)}
 .gp-mosaic{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;gap:10px;aspect-ratio:5/4;min-width:0}
 .gp-mosaic figure{margin:0;position:relative;overflow:hidden;border-radius:var(--radius-lg);background:var(--concrete-2)}
@@ -338,7 +347,7 @@
 
 /* 인쇄 — 품의·보고용으로 뽑아도 읽기 좋게 */
 @media print{
-  .gp-bar,.gp-cta,.gp-quick,.gp-glance-tools,.gp-price-tabs,.gp-calc,.gp-who-tabs,.gp-access-btns{display:none!important}
+  .gp-bar,.gp-cta,.gp-mail .btn,.gp-quick,.gp-glance-tools,.gp-price-tabs,.gp-calc,.gp-who-tabs,.gp-access-btns{display:none!important}
   .gp-who-panel[hidden],.gp-month[hidden]{display:grid!important}
   .gp-month[hidden]{display:block!important}
   .page-group .section{padding:28px 0}

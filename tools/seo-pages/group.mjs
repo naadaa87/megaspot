@@ -111,7 +111,7 @@ export function groupPage(c, h) {
     ['결제·증빙', `견적서 · 예약확정서 · 전자 계약서 · 세금계산서 <span class="gp-sub">법인 결제 가능 · 이용 보증금 ${man(P.deposit.amount)}은 이용 뒤 환급</span>`, '#pay', '결제 증빙 세금계산서 계약서 견적서 법인카드 법인 결제 보증금 예약금 잔금'],
     ['취소·환불', `${refundLine} <span class="gp-sub">결제 후 2시간 안에는 전액 환불</span>`, '#pay', '취소 환불 위약금 변경'],
     ['사전답사', `무료 · 홈페이지에서 날짜와 시간을 골라 신청 <span class="gp-sub">오시기 전에 <a class="read-more" href="${TOUR1}">1호점 3D</a> · <a class="read-more" href="${TOUR2}" target="_blank" rel="noopener">2호점 3D 공간투어</a>로 먼저 둘러볼 수 있습니다</span>`, '/visit/', '답사 사전답사 방문 미리 보기 투어 3D'],
-    ['문의', `카카오톡 1:1 채팅 · 예약·견적 문의서 · 이메일 <span class="gp-sub">상담 평일 10:00–19:00 · 영업시간에는 보통 2시간 안에 첫 답을 드립니다</span>`, '#contact', '문의 연락처 카카오톡 이메일 상담 전화']
+    ['문의', `카카오톡 1:1 채팅 · 예약·견적 문의서 · 이메일 <a class="read-more" href="mailto:${MAIL}">${MAIL}</a> <span class="gp-sub">상담 평일 10:00–19:00 · 영업시간에는 보통 2시간 안에 첫 답을 드립니다</span>`, '#contact', '문의 연락처 카카오톡 이메일 상담 전화']
   ];
   const summaryText = [
     '[메가스팟 건대 1·2호점 — 단체 행사 안내 요약]',
@@ -164,7 +164,7 @@ export function groupPage(c, h) {
         ['학교 예산으로 결제해야 해요', '견적서와 계약서, 세금계산서를 드립니다. 예산 집행에 필요한 서류가 더 있으면 상담 때 알려 주세요.']
       ],
       refs: '전국 단위 학생 단체 결산총회, 대학원 학생회 겨울 갈라',
-      cta: ['/inquiry/?type=partner&purpose=community', '대학·동아리 행사 문의'], more: ['/club/', '단체·모임 제휴 안내 자세히 보기 →'] },
+      cta: ['/inquiry/?purpose=community', '대학·동아리 행사 문의'], more: ['/contents/save-venue-cost/', '대관비 줄이는 방법 읽기 →'] },
     { id: 'fan', tab: '팬클럽·엔터', en: 'Fan events · Entertainment', head: '객석과 무대, 특전회 동선이<br>한 층에서 나옵니다',
       points: [
         [`${g2.capacity.max}명까지 한 공간에`, `2호점은 ${g2.area.pyeong}평에 최대 ${g2.capacity.max}명입니다. 테이블 좌석형과 극장식 가운데 행사에 맞는 배치를 함께 정합니다.`],
@@ -228,7 +228,7 @@ export function groupPage(c, h) {
         ['외부 케이터링이나 장비 업체가 들어와도 되나요?', '네. 들어오는 업체와 시간, 설치 범위를 미리 알려 주시면 됩니다.']
       ],
       refs: '게임사 세계 대회 단체 관람, 여행사 참가자 140명 네트워킹 파티',
-      cta: ['/inquiry/?type=partner', '대행사 제휴·견적 문의'], more: ['/docs/?type=space', '클라이언트에게 보낼 공간소개서 만들기 →'] },
+      cta: ['/inquiry/', '대행사 견적 문의'], more: ['/docs/?type=space', '클라이언트에게 보낼 공간소개서 만들기 →'] },
     { id: 'community', tab: '동호회·커뮤니티', en: 'Clubs · Communities', head: '회원이 모두 모이는 날,<br>정모와 송년회를 여는 자리',
       points: [
         ['첫 오프라인 정모도 부담 없이', '웰컴 스크린에 모임 이름을 띄우고, 다과와 함께 교류형으로 테이블을 돌며 인사한 뒤 회원 발표나 초청 강연을 엽니다.'],
@@ -244,7 +244,7 @@ export function groupPage(c, h) {
         ['회비를 모아 결제하는데 증빙은요?', '온라인 결제, 계좌 입금, 법인카드 결제 가운데 모임 사정에 맞는 방법으로 진행하고 필요한 서류를 드립니다.']
       ],
       refs: '매달 여는 커뮤니티 정기 모임과 초청 강연, 청년 네트워킹 디너',
-      cta: ['/inquiry/?type=partner&purpose=community', '모임·제휴 문의'], more: ['/club/', '단체·모임 제휴 안내 자세히 보기 →'] }
+      cta: ['/inquiry/?purpose=community', '동호회·커뮤니티 행사 문의'], more: ['/club/', '단체·모임 제휴 안내 자세히 보기 →'] }
   ];
 
   // ---------- 자주 묻는 질문 ----------
@@ -339,12 +339,15 @@ export function groupPage(c, h) {
       ${h.crumbs([['단체 행사 안내', GROUP.path]])}
       <div class="eyebrow mt-2">For Event Organizers</div>
       <h1 class="h-xl">50명부터 500명까지,<br>단체 행사에 필요한 것을<br><em>한 장</em>에 모았습니다</h1>
-      <p class="lead">기업·기관·학교·동아리·팬클럽·커뮤니티 행사를 준비하는 담당자께 드리는 안내입니다. 공간과 요금, 음식, 결제와 증빙, 진행 순서까지 장소를 정할 때 확인하실 내용을 한 화면에 정리했습니다.</p>
-      <div class="gp-cta">
-        <a class="btn btn-primary btn-lg" href="/#date-first">날짜·견적 확인 <span class="arrow">→</span></a>
+      <p class="lead">메가스팟은 건대입구역 인근에서 ${g1.area.pyeong}평·${g2.area.pyeong}평 대형 홀 두 곳을 직접 운영합니다. 기업·기관·학교·동아리·팬클럽·커뮤니티 행사를 준비하는 담당자께서 공간과 요금, 음식, 결제까지 한 화면에서 확인하고 바로 예약하거나 문의하실 수 있게 정리했습니다.</p>
+      <div class="gp-cta" aria-label="예약과 문의">
+        <a class="btn btn-primary btn-lg gp-cta-main" href="/#date-first">예약하기 <span class="arrow">→</span></a>
+        <a class="btn btn-kakao btn-lg" href="${KAKAO}" target="_blank" rel="noopener" data-kakao>${kakaoIco}카톡문의</a>
+        <a class="btn btn-light btn-lg" href="#food">출장뷔페·케이터링</a>
         <a class="btn btn-light btn-lg" href="/visit/">사전답사 신청</a>
-        <a class="btn btn-kakao btn-lg" href="${KAKAO}" target="_blank" rel="noopener" data-kakao>${kakaoIco}카카오톡 문의</a>
+        <a class="btn btn-light btn-lg" href="/inquiry/?type=partner">제휴문의</a>
       </div>
+      <p class="gp-mail"><span>이메일 문의</span><a href="mailto:${MAIL}?subject=${encodeURIComponent('[메가스팟 문의] ')}">${MAIL}</a><button class="btn btn-light btn-sm" type="button" data-gp-copy-text="${MAIL}" data-gp-done="이메일 주소를 복사했습니다.">주소 복사</button></p>
       <p class="gp-hours">상담 평일 10:00–19:00 · 문의만으로는 날짜가 확정되지 않고 비용도 들지 않습니다</p>
     </div>
     <div class="gp-mosaic">
@@ -689,11 +692,12 @@ export function groupPage(c, h) {
         </div>
       </div>
       <div class="gp-ways">
-        <a class="main" href="/#date-first"><b>날짜·견적 확인</b><small>날짜와 인원을 넣으면 두 홀 금액이 바로 나옵니다 · 예약까지 이어집니다</small><span class="go">→</span></a>
+        <a class="main" href="/#date-first"><b>예약하기</b><small>날짜와 인원을 넣으면 두 홀 금액이 바로 나오고 예약 신청까지 이어집니다</small><span class="go">→</span></a>
         <a href="${KAKAO}" target="_blank" rel="noopener" data-kakao><b>카카오톡 문의</b><small>메가스팟 카카오톡 채널 1:1 채팅 · 가장 빠른 답변</small><span class="go">↗</span></a>
         <a href="/inquiry/"><b>예약·견적 문의서</b><small>홈페이지에서 조건을 적어 보내기 · 담당자가 연락드립니다</small><span class="go">→</span></a>
         <a href="/visit/"><b>사전답사 신청</b><small>원하는 날짜와 시간을 골라 신청 · 답사는 무료</small><span class="go">→</span></a>
-        <a href="/inquiry/?type=partner"><b>제휴·협력 제안</b><small>정기 행사, 대행사·기관·커뮤니티 제휴 조건 상담</small><span class="go">→</span></a>
+        <a href="/catering/"><b>출장뷔페·케이터링</b><small>메뉴와 금액을 보고 대관과 함께 신청</small><span class="go">→</span></a>
+        <a href="/inquiry/?type=partner"><b>제휴문의</b><small>정기 행사, 대행사·기관·커뮤니티 제휴 조건 상담</small><span class="go">→</span></a>
         <a href="mailto:${MAIL}?subject=${encodeURIComponent('[단체 행사 문의] ')}"><b>이메일 문의</b><small>${MAIL}</small><span class="go">→</span></a>
       </div>
     </div>
