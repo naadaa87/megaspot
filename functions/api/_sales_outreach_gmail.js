@@ -1,0 +1,446 @@
+import { getCookie, randomToken, sha256 } from './_lib.js';
+
+const DEFAULT_ORIGIN = 'https://megaspot.kr';
+const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const CALLBACK_PATH = '/api/admin/sales-crm/outreach/oauth/callback';
+const COOKIE_NAME = 'ms_sales_gmail_oauth';
+const FLOW_SECONDS = 600;
+const AUTH_SCOPE = 'https://www.googleapis.com/auth/';
+const SEND_SCOPE = AUTH_SCOPE + 'gmail.send';
+const READ_SCOPE = AUTH_SCOPE + 'gmail.readonly';
+const TOKEN_SHAPE = /^[A-Za-z0-9_-]{43}$/;
+const MAILBOX = /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]{1,64}@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])$/i;
+const MESSAGE_ID = /^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])$/i;
+const PROVIDER_ID = /^[a-z0-9_-]{1,128}$/i;
+const utf8 = new TextEncoder();
+
+export class GmailProviderError extends Error {
+  constructor(message, code = 'GMAIL_ERROR', { status = 502, definite = true } = {}) {
+    super(message);
+    this.name = 'GmailProviderError';
+    this.code = code;
+    this.status = status;
+    this.definite = definite;
+  }
+}
+
+function base64(bytes) {
+  let binary = '';
+  for (let index = 0; index < bytes.length; index += 0x4000) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + 0x4000));
+  }
+  return btoa(binary);
+}
+
+function base64url(bytes) {
+  return base64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function unbase64url(value) {
+  return Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), char => char.charCodeAt(0));
+}
+
+function canonicalOrigin(value) {
+  try {
+    const url = new URL(value || DEFAULT_ORIGIN);
+    if (url.protocol === 'https:' && !url.username && !url.password && url.pathname === '/' && !url.search && !url.hash) {
+      return url.origin;
+    }
+  } catch {
+    return '';
+  }
+  return '';
+}
+
+function tokenKey(env) {
+  const value = String(env.SALES_OUTREACH_TOKEN_KEY || '').trim().replace(/=$/, '');
+  if (!TOKEN_SHAPE.test(value)) return null;
+  const bytes = unbase64url(value);
+  return bytes.length === 32 && base64url(bytes) === value ? bytes : null;
+}
+
+export function gmailConfiguration(env) {
+  const origin = canonicalOrigin(env.SALES_OUTREACH_ORIGIN);
+  return {
+    configured: Boolean(origin && String(env.SALES_OUTREACH_GMAIL_CLIENT_ID || '').trim() &&
+      String(env.SALES_OUTREACH_GMAIL_CLIENT_SECRET || '').trim() && tokenKey(env)),
+    redirectUri: (origin || DEFAULT_ORIGIN) + CALLBACK_PATH
+  };
+}
+
+function requireConfiguration(env) {
+  const configuration = gmailConfiguration(env);
+  if (!configuration.configured) {
+    throw new GmailProviderError('Gmail 연결 설정이 필요합니다.', 'GMAIL_NOT_CONFIGURED', { status: 503 });
+  }
+  return configuration;
+}
+
+async function encrypt(env, value, purpose) {
+  const key = await crypto.subtle.importKey('raw', tokenKey(env), 'AES-GCM', false, ['encrypt']);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const bytes = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: utf8.encode(purpose) }, key, utf8.encode(value));
+  return `v1.${base64url(iv)}.${base64url(new Uint8Array(bytes))}`;
+}
+
+async function decrypt(env, value, purpose) {
+  try {
+    const [version, iv, payload] = String(value).split('.');
+    if (version !== 'v1') throw new Error('Version');
+    const key = await crypto.subtle.importKey('raw', tokenKey(env), 'AES-GCM', false, ['decrypt']);
+    const bytes = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unbase64url(iv), additionalData: utf8.encode(purpose) }, key, unbase64url(payload));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    throw new GmailProviderError('보관된 Gmail 연결 정보로 인증할 수 없습니다.', 'GMAIL_CREDENTIAL_INVALID', { status: 409 });
+  }
+}
+
+function mailbox(value) {
+  const address = String(value || '').trim();
+  return address.length <= 254 && MAILBOX.test(address) ? address.toLowerCase() : '';
+}
+
+function cookie(value, age) {
+  return `${COOKIE_NAME}=${value}; Path=${CALLBACK_PATH}; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function redirect(env, outcome) {
+  return new Response(null, { status: 303, headers: {
+    location: `${canonicalOrigin(env.SALES_OUTREACH_ORIGIN) || DEFAULT_ORIGIN}/admin/?salesGmail=${outcome}#sales-crm`,
+    'cache-control': 'no-store',
+    'referrer-policy': 'no-referrer',
+    'set-cookie': cookie('', 0)
+  } });
+}
+
+function credentials(env) {
+  return { client_id: env.SALES_OUTREACH_GMAIL_CLIENT_ID.trim(), client_secret: env.SALES_OUTREACH_GMAIL_CLIENT_SECRET.trim() };
+}
+
+function hasScope(scopes, scope) {
+  return String(scopes || '').split(/\s+/).includes(scope);
+}
+
+async function getAccount(env, accountId) {
+  if (!accountId) return null;
+  return env.DB.prepare('SELECT id, email, scopes, refresh_cipher, status, updated_at FROM sales_outreach_accounts WHERE id = ?').bind(accountId).first();
+}
+
+async function accountVersion(account) {
+  return account ? sha256(`${account.status}\n${account.updated_at}\n${account.refresh_cipher}`) : '';
+}
+
+function assertConnected(account) {
+  if (!account || account.status !== 'connected' || !account.refresh_cipher) {
+    throw new GmailProviderError('Gmail 계정을 다시 연결해 주세요.', 'GMAIL_ACCOUNT_DISCONNECTED', { status: 409 });
+  }
+}
+
+export async function startGmailOAuth({ env, mode, accountId }) {
+  const { redirectUri } = requireConfiguration(env);
+  if (mode !== 'send' && mode !== 'read') {
+    throw new GmailProviderError('연결할 Gmail 권한을 확인해 주세요.', 'GMAIL_SCOPE_INVALID', { status: 400 });
+  }
+  const existing = accountId ? await getAccount(env, accountId) : null;
+  if (accountId && !existing) {
+    throw new GmailProviderError('Gmail 계정을 찾을 수 없습니다.', 'GMAIL_ACCOUNT_NOT_FOUND', { status: 404 });
+  }
+  if (mode === 'read') assertConnected(existing);
+  const state = randomToken();
+  const hash = await sha256(state);
+  const verifier = randomToken();
+  const browserProof = randomToken();
+  const envelope = JSON.stringify({ verifier, browserHash: await sha256(browserProof), accountVersion: await accountVersion(existing) });
+  const now = new Date();
+  const date = now.toISOString();
+  const expires = new Date(now.getTime() + FLOW_SECONDS * 1000).toISOString();
+  await env.DB.prepare('DELETE FROM sales_outreach_oauth_states WHERE expires_at <= ?').bind(date).run();
+  await env.DB.prepare(`INSERT INTO sales_outreach_oauth_states
+    (state_hash, verifier_cipher, mode, account_id, created_at, expires_at)
+    VALUES (?, ?, ?, ?, ?, ?)`).bind(hash, await encrypt(env, envelope, `oauth:${hash}`), mode, existing?.id || '', date, expires).run();
+  const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8.encode(verifier))));
+  const authorize = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+  const scopes = ['openid', 'email', SEND_SCOPE];
+  if (mode === 'read') scopes.push(READ_SCOPE);
+  authorize.search = new URLSearchParams({
+    client_id: credentials(env).client_id,
+    redirect_uri: redirectUri,
+    response_type: 'code',
+    access_type: 'offline',
+    prompt: 'consent select_account',
+    scope: scopes.join(' '),
+    state,
+    code_challenge: challenge,
+    code_challenge_method: 'S256'
+  });
+  if (mode === 'read') authorize.searchParams.set('include_granted_scopes', 'true');
+  if (existing) authorize.searchParams.set('login_hint', existing.email);
+  return { authorizeUrl: authorize.href, browserCookie: cookie(browserProof, FLOW_SECONDS) };
+}
+
+async function googleToken(env, params) {
+  let response;
+  try {
+    response = await fetch(TOKEN_URL, {
+      method: 'POST',
+      body: new URLSearchParams({ ...params, ...credentials(env) }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(12000)
+    });
+  } catch {
+    throw new GmailProviderError('Google 인증 서버에 연결하지 못했습니다.', 'GMAIL_TOKEN_UNAVAILABLE');
+  }
+  const token = await response.json().catch(() => null);
+  if (!response.ok || typeof token?.access_token !== 'string' || !token.access_token) {
+    throw new GmailProviderError('Google이 Gmail 연결을 승인하지 않았습니다.',
+      token?.error === 'invalid_grant' ? 'GMAIL_REAUTHORIZE' : 'GMAIL_TOKEN_REJECTED', { status: 409 });
+  }
+  return token;
+}
+
+async function authorizeGoogle(env, state, code) {
+  const { redirectUri } = requireConfiguration(env);
+  return googleToken(env, {
+    grant_type: 'authorization_code', code, code_verifier: state.verifier, redirect_uri: redirectUri
+  });
+}
+
+async function getVerifiedIdentity(accessToken) {
+  const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
+    headers: { authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new GmailProviderError('Google 계정을 확인하지 못했습니다.', 'GMAIL_IDENTITY_INVALID');
+  const identity = await response.json();
+  if (identity.email_verified !== true || !mailbox(identity.email)) {
+    throw new GmailProviderError('인증된 Google 이메일 주소가 필요합니다.', 'GMAIL_IDENTITY_INVALID', { status: 409 });
+  }
+  return mailbox(identity.email);
+}
+
+async function storeAccount(env, state, email, token, previousVersion) {
+  const expected = state.account_id ? await getAccount(env, state.account_id) : null;
+  if ((state.account_id && (!expected || expected.email !== email)) || (state.mode === 'read' && expected?.status !== 'connected')) {
+    throw new GmailProviderError('연결 대상과 다른 Google 계정입니다.', 'GMAIL_ACCOUNT_MISMATCH', { status: 409 });
+  }
+  if (previousVersion !== await accountVersion(expected)) {
+    throw new GmailProviderError('Gmail 연결이 변경됐습니다. 계정을 다시 확인해 주세요.', 'GMAIL_REAUTHORIZE', { status: 409 });
+  }
+  if (typeof token.refresh_token !== 'string' || !token.refresh_token || !hasScope(token.scope, SEND_SCOPE) ||
+      (state.mode === 'read' && !hasScope(token.scope, READ_SCOPE))) {
+    throw new GmailProviderError('필요한 Gmail 권한을 받지 못했습니다.', 'GMAIL_SCOPE_REQUIRED', { status: 409 });
+  }
+  const date = new Date().toISOString();
+  const cipher = await encrypt(env, token.refresh_token, `gmail:${email}`);
+  const scopes = state.mode === 'read' ? `${SEND_SCOPE} ${READ_SCOPE}` : SEND_SCOPE;
+  if (expected) {
+    const updated = await env.DB.prepare(`UPDATE sales_outreach_accounts SET scopes = ?, refresh_cipher = ?, status = 'connected', updated_at = ?
+      WHERE id = ? AND status = ? AND refresh_cipher = ? AND updated_at = ? RETURNING id`)
+      .bind(scopes, cipher, date, expected.id, expected.status, expected.refresh_cipher, expected.updated_at).first();
+    if (!updated) throw new GmailProviderError('Gmail 연결이 변경됐습니다. 계정을 다시 확인해 주세요.', 'GMAIL_REAUTHORIZE', { status: 409 });
+    return;
+  }
+  const inserted = await env.DB.prepare(`INSERT INTO sales_outreach_accounts
+    (id, email, scopes, refresh_cipher, status, created_at, updated_at)
+    VALUES (?, ?, ?, ?, 'connected', ?, ?)
+    ON CONFLICT(email) DO NOTHING RETURNING id`).bind(crypto.randomUUID(), email, scopes, cipher, date, date).first();
+  if (!inserted) throw new GmailProviderError('이미 등록된 Gmail 계정입니다.', 'GMAIL_ACCOUNT_EXISTS', { status: 409 });
+}
+
+export async function finishGmailOAuth({ env, url, request }) {
+  try {
+    const state = url.searchParams.get('state') || '';
+    const browserProof = request ? getCookie(request, COOKIE_NAME) : '';
+    if (!TOKEN_SHAPE.test(state) || !TOKEN_SHAPE.test(browserProof)) return redirect(env, 'error');
+    const hash = await sha256(state);
+    const date = new Date().toISOString();
+    const saved = await env.DB.prepare(`SELECT verifier_cipher, mode, account_id FROM sales_outreach_oauth_states
+      WHERE state_hash = ? AND expires_at > ?`).bind(hash, date).first();
+    if (!saved) return redirect(env, 'error');
+    const proof = JSON.parse(await decrypt(env, saved.verifier_cipher, `oauth:${hash}`));
+    if (await sha256(browserProof) !== proof.browserHash) return redirect(env, 'error');
+    const consumed = await env.DB.prepare(`DELETE FROM sales_outreach_oauth_states WHERE state_hash = ?
+      AND expires_at > ? RETURNING state_hash`).bind(hash, date).first();
+    const code = url.searchParams.get('code') || '';
+    if (!consumed || !code || code.length > 2048 || url.searchParams.has('error')) return redirect(env, 'error');
+    const token = await authorizeGoogle(env, proof, code);
+    await storeAccount(env, saved, await getVerifiedIdentity(token.access_token), token, proof.accountVersion);
+    return redirect(env, 'connected');
+  } catch {
+    return redirect(env, 'error');
+  }
+}
+
+export async function disconnectGmail(env, accountId) {
+  const result = await env.DB.prepare(`UPDATE sales_outreach_accounts SET status = 'disconnected', scopes = '',
+    refresh_cipher = '', updated_at = ? WHERE id = ? RETURNING id`).bind(new Date().toISOString(), accountId).first();
+  if (!result) throw new GmailProviderError('Gmail 계정을 찾을 수 없습니다.', 'GMAIL_ACCOUNT_NOT_FOUND', { status: 404 });
+  await env.DB.prepare('DELETE FROM sales_outreach_oauth_states WHERE account_id = ?').bind(accountId).run();
+  return { id: result.id };
+}
+
+async function accessFor(env, account, scope) {
+  requireConfiguration(env);
+  const current = await getAccount(env, account?.id);
+  assertConnected(current);
+  if (!hasScope(current.scopes, scope)) {
+    throw new GmailProviderError('이 작업에 필요한 Gmail 권한을 먼저 연결해 주세요.', 'GMAIL_SCOPE_REQUIRED', { status: 409 });
+  }
+  let token;
+  try {
+    token = await googleToken(env, {
+      grant_type: 'refresh_token', refresh_token: await decrypt(env, current.refresh_cipher, `gmail:${current.email}`)
+    });
+  } catch (error) {
+    if (error instanceof GmailProviderError && error.code === 'GMAIL_REAUTHORIZE') {
+      await env.DB.prepare(`UPDATE sales_outreach_accounts SET status = 'reauthorization', refresh_cipher = '', updated_at = ?
+        WHERE id = ? AND status = 'connected' AND refresh_cipher = ?`).bind(new Date().toISOString(), current.id, current.refresh_cipher).run();
+    }
+    throw error;
+  }
+  const checked = await getAccount(env, current.id);
+  assertConnected(checked);
+  if (current.refresh_cipher !== checked.refresh_cipher || !hasScope(checked.scopes, scope) ||
+      (typeof token.scope === 'string' && !hasScope(token.scope, scope))) {
+    throw new GmailProviderError('Gmail 연결이 변경됐습니다. 계정을 확인해 주세요.', 'GMAIL_REAUTHORIZE', { status: 409 });
+  }
+  return { accessToken: token.access_token, email: current.email };
+}
+
+function encodedSubject(subject) {
+  const words = [];
+  let word = '';
+  let bytes = 0;
+  for (const letter of subject) {
+    const size = utf8.encode(letter).length;
+    if (bytes + size > 42) {
+      words.push(`=?UTF-8?B?${base64(utf8.encode(word))}?=`);
+      word = '';
+      bytes = 0;
+    }
+    word += letter;
+    bytes += size;
+  }
+  words.push(`=?UTF-8?B?${base64(utf8.encode(word))}?=`);
+  return words.join('\r\n ');
+}
+
+function outgoing({ recipient, subject, body, rfcMessageId }) {
+  const to = mailbox(recipient);
+  const subjectText = typeof subject === 'string' ? subject.trim() : '';
+  const messageBody = typeof body === 'string' ? body.replace(/\r?\n|\r/g, '\r\n') : '';
+  const id = String(rfcMessageId || '').trim().replace(/^<([^<>]+)>$/, '$1');
+  if (!to || !subjectText || subjectText.length > 300 || /[\u0000-\u001f\u007f]/.test(subjectText) ||
+      !messageBody.trim() || messageBody.length > 24000 || messageBody.includes('\0') ||
+      id.length > 254 || !MESSAGE_ID.test(id)) {
+    throw new GmailProviderError('수신 주소와 제목, 본문을 확인해 주세요.', 'GMAIL_MESSAGE_INVALID', { status: 400 });
+  }
+  return { to, subjectText, messageBody, id };
+}
+
+function encodeMessage(from, { to, subjectText, messageBody, id }) {
+  const bodyLines = base64(utf8.encode(messageBody)).match(/.{1,76}/g).join('\r\n');
+  const mime = [
+    `From: <${from}>`, `To: <${to}>`, `Subject: ${encodedSubject(subjectText)}`,
+    `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, 'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines, ''
+  ].join('\r\n');
+  return base64url(utf8.encode(mime));
+}
+
+export async function sendGmail(env, account, draft) {
+  const content = outgoing(draft);
+  const { accessToken, email } = await accessFor(env, account, SEND_SCOPE);
+  const requestBody = JSON.stringify({ raw: encodeMessage(email, content) });
+  if (draft.beforeDispatch && await draft.beforeDispatch() === false) {
+    throw new GmailProviderError('발송 직전 수신 조건이 변경됐습니다.', 'GMAIL_DISPATCH_BLOCKED', { status: 409 });
+  }
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}/messages/send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
+      body: requestBody, redirect: 'error', signal: AbortSignal.timeout(15000)
+    });
+  } catch {
+    throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
+  }
+  if (!response.ok) {
+    const definite = [400, 401, 403, 404, 413, 422, 429].includes(response.status);
+    if (definite) throw new GmailProviderError('Gmail이 발송 요청을 거절했습니다.', 'GMAIL_SEND_REJECTED', { status: 409 });
+    throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
+  }
+  const responseBody = await response.json().catch(() => null);
+  if (!PROVIDER_ID.test(responseBody?.id || '') || !PROVIDER_ID.test(responseBody?.threadId || '')) {
+    throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
+  }
+  return { id: responseBody.id, threadId: responseBody.threadId };
+}
+
+function payloadHeader(payload, name) {
+  return String(payload?.headers?.find(item => String(item.name).toLowerCase() === name)?.value || '');
+}
+
+function readPlainBody(part, depth = 0) {
+  if (!part || depth >= 16 || part.filename || /^attachment\b/i.test(payloadHeader(part, 'content-disposition'))) return '';
+  if (String(part.mimeType || '').toLowerCase() === 'text/plain' && part.body?.data) {
+    try {
+      const bytes = unbase64url(part.body.data.slice(0, 131072));
+      const charset = payloadHeader(part, 'content-type').match(/charset\s*=\s*"?([A-Za-z0-9._-]+)/i)?.[1] || 'utf-8';
+      let decoder;
+      try { decoder = new TextDecoder(charset); } catch { decoder = new TextDecoder(); }
+      return decoder.decode(bytes).replace(/\0/g, '').slice(0, 16000);
+    } catch {
+      return '';
+    }
+  }
+  if (/^multipart\//i.test(part.mimeType || '') && Array.isArray(part.parts)) {
+    for (const child of part.parts) {
+      const text = readPlainBody(child, depth + 1);
+      if (text) return text;
+    }
+  }
+  return '';
+}
+
+function parseMessage(message) {
+  const payload = message.payload;
+  const header = name => payloadHeader(payload, name).slice(0, 2048);
+  const sender = header('from');
+  const address = sender.match(/<([^<>]+)>\s*$/)?.[1] || sender;
+  const date = new Date(Number(message.internalDate));
+  const snippet = String(message.snippet || '').slice(0, 1600);
+  return {
+    id: message.id,
+    threadId: message.threadId,
+    from: mailbox(address),
+    subject: header('subject').slice(0, 300),
+    snippet,
+    body: readPlainBody(payload) || snippet,
+    receivedAt: message.internalDate && Number.isFinite(date.getTime()) ? date.toISOString() : '',
+    rfcMessageId: header('message-id'),
+    inReplyTo: header('in-reply-to'),
+    references: header('references'),
+    labels: Array.isArray(message.labelIds) ? message.labelIds.slice(0, 50) : [],
+    autoSubmitted: header('auto-submitted')
+  };
+}
+
+export async function readGmailThread(env, account, threadId) {
+  if (!PROVIDER_ID.test(threadId || '')) {
+    throw new GmailProviderError('Gmail 대화 번호를 확인해 주세요.', 'GMAIL_THREAD_INVALID', { status: 400 });
+  }
+  const { accessToken } = await accessFor(env, account, READ_SCOPE);
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}/threads/${encodeURIComponent(threadId)}?format=full`, {
+      headers: { authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(12000)
+    });
+  } catch {
+    throw new GmailProviderError('Gmail 회신을 불러오지 못했습니다.', 'GMAIL_THREAD_UNAVAILABLE');
+  }
+  if (!response.ok) throw new GmailProviderError('Gmail 회신을 불러오지 못했습니다.', 'GMAIL_THREAD_UNAVAILABLE');
+  const result = await response.json().catch(() => null);
+  if (!Array.isArray(result?.messages)) throw new GmailProviderError('Gmail 회신을 확인하지 못했습니다.', 'GMAIL_THREAD_UNAVAILABLE');
+  return result.messages.filter(message => PROVIDER_ID.test(message?.id || '') && message.threadId === threadId).map(parseMessage);
+}
