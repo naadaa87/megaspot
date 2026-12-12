@@ -13,6 +13,7 @@
   const directions = { outbound: '발신', inbound: '수신', internal: '내부 기록' };
   const channels = { email: '이메일', phone: '전화', form: '문의폼', meeting: '미팅·답사', note: '메모', sms: '문자', kakao: '카카오톡', other: '기타' };
   const contactChannels = { email: '이메일', phone: '전화', form: '문의폼', sns: 'SNS', messenger: '메신저', fax: '팩스', web: '웹사이트', other: '기타' };
+  const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '대관 기회', activities: '연락 이력' };
   const contactFieldTypes = {
     email: { type: 'email', max: 254 },
     phone: { type: 'tel', max: 120 },
@@ -444,18 +445,34 @@
     const ids = new Set();
     const batches = [];
     const encoder = new TextEncoder();
+    const totals = { contacts: 0, events: 0, opportunities: 0, activities: 0 };
     let batch = [];
     let operations = 0;
     let size = 20;
     for (const customer of customers) {
-      if (typeof customer?.id !== 'string' || !/^MS-\d{3,8}$/.test(customer.id) || ids.has(customer.id) ||
-          typeof customer.name !== 'string' || !customer.name.trim() || !Object.hasOwn(types, customer.type) ||
-          (customer.opportunities !== undefined && !Array.isArray(customer.opportunities)) ||
-          (customer.activities !== undefined && !Array.isArray(customer.activities))) {
-        throw new Error('기존 업체 번호, 고객 이름, 유형 또는 기록 목록을 확인해 주세요.');
+      if (typeof customer?.id !== 'string' || !/^(?:MS-\d{3,8}|P-[A-F0-9]{12})$/.test(customer.id) || ids.has(customer.id) ||
+          typeof customer.name !== 'string' || !customer.name.trim() || !Object.hasOwn(types, customer.type)) {
+        throw new Error('고객 번호, 이름, 유형을 확인해 주세요.');
       }
       ids.add(customer.id);
-      const count = 1 + (customer.opportunities?.length || 0) + (customer.activities?.length || 0);
+      let count = 1;
+      for (const [key, label] of Object.entries(importRecordLabels)) {
+        const records = customer[key];
+        if (records === undefined) continue;
+        if (!Array.isArray(records)) throw new Error(`고객 ${customer.id}의 ${label} 목록을 확인해 주세요.`);
+        for (const record of records) {
+          if (typeof record?.id !== 'string' || !/^[a-z0-9-]{1,64}$/i.test(record.id) || !record.id.startsWith(`${customer.id}-`) ||
+              (record.customerId !== undefined && record.customerId !== customer.id) || ids.has(record.id)) {
+            throw new Error(`고객 ${customer.id}의 ${label} 번호 또는 소속 고객을 확인해 주세요.`);
+          }
+          if (key === 'contacts' && (!Object.hasOwn(contactChannels, record.channel) || typeof record.value !== 'string' || !record.value.trim())) {
+            throw new Error(`고객 ${customer.id}의 연락 채널 유형과 값을 확인해 주세요.`);
+          }
+          ids.add(record.id);
+        }
+        count += records.length;
+        totals[key] += records.length;
+      }
       const bytes = encoder.encode(JSON.stringify(customer)).length + 1;
       if (count > 60 || bytes > 230 * 1024) throw new Error(`고객 ${customer.id}의 기록이 너무 많습니다.`);
       if (batch.length === 15 || operations + count > 60 || size + bytes > 230 * 1024) {
@@ -469,7 +486,11 @@
       size += bytes;
     }
     if (batch.length) batches.push(batch);
-    return { batches, total: customers.length };
+    return { batches, total: customers.length, totals };
+  }
+
+  function importRecordSummary(totals) {
+    return Object.entries(importRecordLabels).map(([key, label]) => `${label} ${totals[key]}건`).join(' · ');
   }
 
   async function readImport(file) {
@@ -486,7 +507,7 @@
       const parsed = parseImport(JSON.parse((await file.text()).replace(/^\uFEFF/, '')));
       if (version !== importFileVersion) return;
       importBatches = parsed.batches;
-      notice(message, `가져올 고객 ${parsed.total}곳을 확인했습니다.`, 'info');
+      notice(message, `가져오기 대상 고객 ${parsed.total}곳 · ${importRecordSummary(parsed.totals)}`, 'info');
       button.disabled = false;
     } catch (err) {
       if (version === importFileVersion) notice(message, err instanceof SyntaxError ? 'JSON 파일 형식을 확인해 주세요.' : err.message);
@@ -500,8 +521,7 @@
     const message = select('[data-crm-import-notice]');
     let submitted = 0;
     let customers = 0;
-    let opportunities = 0;
-    let activities = 0;
+    const totals = { contacts: 0, events: 0, opportunities: 0, activities: 0 };
     importing = true;
     button.disabled = fileInput.disabled = true;
     try {
@@ -510,14 +530,13 @@
         const result = await admin.A(`${endpoint}/import`, { method: 'POST', body: { customers: batch } });
         submitted += result.submitted;
         customers += result.inserted.customers;
-        opportunities += result.inserted.opportunities;
-        activities += result.inserted.activities;
+        for (const key of Object.keys(totals)) totals[key] += result.inserted[key] ?? 0;
       }
-      notice(message, `고객 ${customers}곳 등록 · 기존 고객 ${submitted - customers}곳 · 대관 기회 ${opportunities}건 · 연락 이력 ${activities}건`, 'success');
+      notice(message, `신규 고객 ${customers}곳 · 기존 고객 ${submitted - customers}곳 · ${importRecordSummary(totals)}`, 'success');
       importBatches = [];
       fileInput.value = '';
     } catch (err) {
-      if (!admin.guard(err)) notice(message, `${submitted}곳까지 처리 결과를 확인했습니다. 새 고객 ${customers}곳, 대관 기회 ${opportunities}건, 연락 이력 ${activities}건입니다. ${err.message || '가져오기를 완료하지 못했습니다.'}`);
+      if (!admin.guard(err)) notice(message, `${submitted}곳까지 처리되었습니다. 신규 고객 ${customers}곳 · 기존 고객 ${submitted - customers}곳 · ${importRecordSummary(totals)}. ${err.message || '가져오기를 완료하지 못했습니다.'}`);
     } finally {
       importing = false;
       fileInput.disabled = false;

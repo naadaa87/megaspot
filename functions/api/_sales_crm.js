@@ -12,6 +12,7 @@ const CHANNELS = ['email', 'phone', 'form', 'meeting', 'note', 'sms', 'kakao', '
 const CONTACT_CHANNELS = ['email', 'phone', 'form', 'sns', 'messenger', 'fax', 'web', 'other'];
 const CLOSED_SQL = "('행사 완료','종료')";
 const CRM_ID = /^[a-z0-9-]{1,64}$/i;
+const IMPORT_CUSTOMER_ID = /^(?:MS-\d{3,8}|P-[A-F0-9]{12})$/;
 const UNCLASSIFIED = 'unclassified';
 const TAXONOMY_LABEL = { organizer: '주최자 분류', event: '행사 형태' };
 
@@ -265,7 +266,8 @@ const placeholders = (count) => Array(count).fill('?').join(', ');
 // Table names and column sets here are defined entirely by this module.
 function insert(db, table, values, ignoreDuplicate = false) {
   const keys = Object.keys(values);
-  const conflict = ignoreDuplicate ? ' ON CONFLICT(id) DO NOTHING' : '';
+  const target = table === 'sales_contact_channels' ? '' : '(id)';
+  const conflict = ignoreDuplicate ? ` ON CONFLICT${target} DO NOTHING` : '';
   return db.prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${placeholders(keys.length)})${conflict}`).bind(...Object.values(values));
 }
 
@@ -590,26 +592,66 @@ function importArray(value, label) {
   return value;
 }
 
+function matchesRepresentativeContact(customer, contact) {
+  const { channel, normalized_value } = contact;
+  const values = {
+    email: [customer.email],
+    phone: [customer.phone],
+    form: [customer.contact_url],
+    sns: [customer.contact_url],
+    messenger: [customer.contact_url],
+    web: [customer.contact_url, customer.website_url]
+  }[channel] ?? [];
+  return values.filter(Boolean).some(value => {
+    try { return contactAddress(channel, value).normalized_value === normalized_value; }
+    catch (error) {
+      if (!(error instanceof InputError)) throw error;
+      return false;
+    }
+  });
+}
+
 async function importCustomers(env, payload, time) {
   const db = env.DB;
   const records = payload.customers;
   if (!Array.isArray(records) || !records.length || records.length > 15) {
     throw new InputError('가져올 고객을 1~15곳으로 나눠 주세요.');
   }
-  const operations = [];
-  const seen = new Set();
-  function add(table, values) {
-    if (operations.length >= 60) throw new InputError('한 번에 최대 60개 기록을 가져올 수 있습니다.');
-    if (seen.has(values.id)) throw new InputError('가져올 기록 번호가 중복됩니다.');
-    seen.add(values.id);
-    operations.push({ table, statement: insert(db, table, values, true) });
-  }
-  for (const record of records) {
+  const sources = records.map(record => {
     const source = object(record);
     const customerId = id(source.id, '이관 고객 번호');
-    if (!/^MS-\d{3,8}$/.test(customerId)) invalid('기존 업체 번호');
+    if (!IMPORT_CUSTOMER_ID.test(customerId)) invalid('이관 고객 번호');
+    return { source, customerId, contacts: importArray(source.contacts, '이관 연락 채널') };
+  });
+  const contactCustomerIds = sources.filter(({ contacts }) => contacts.length).map(({ customerId }) => customerId);
+  const representatives = new Map();
+  if (contactCustomerIds.length) {
+    const { results = [] } = await db.prepare(`SELECT id, email, phone, contact_url, website_url FROM sales_customers
+      WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(contactCustomerIds)).all();
+    for (const row of results) representatives.set(row.id, row);
+  }
+  const operations = [];
+  const seen = new Set();
+  const inserted = { customers: 0, opportunities: 0, activities: 0 };
+  function add(table, values, skip = false) {
+    if (seen.size >= 60) throw new InputError('한 번에 최대 60개 기록을 가져올 수 있습니다.');
+    if (seen.has(values.id)) throw new InputError('가져올 기록 번호가 중복됩니다.');
+    seen.add(values.id);
+    if (!skip) operations.push({ table, statement: insert(db, table, values, true) });
+  }
+  for (const { source, customerId, contacts } of sources) {
     const customer = customerInput(source);
     add('sales_customers', { id: customerId, ...customer, created_at: time, updated_at: time });
+    if (source.contacts !== undefined) inserted.contacts = 0;
+    const representative = representatives.get(customerId);
+    for (const entry of contacts) {
+      const data = object(entry);
+      const contactId = id(data.id, '이관 연락 채널 번호');
+      if (!contactId.startsWith(`${customerId}-`) || (data.customerId !== undefined && data.customerId !== customerId)) invalid('이관 연락 채널 번호');
+      const contact = contactInput(data);
+      const matchesRepresentative = Boolean(representative && matchesRepresentativeContact(representative, contact));
+      add('sales_contact_channels', { id: contactId, customer_id: customerId, ...contact, created_at: time, updated_at: time }, matchesRepresentative);
+    }
     const opportunityIds = new Set();
     for (const entry of importArray(source.opportunities, '이관 대관 기회')) {
       const data = object(entry);
@@ -638,10 +680,10 @@ async function importCustomers(env, payload, time) {
     }
   }
   const results = await db.batch(operations.map(op => op.statement));
-  const inserted = { customers: 0, opportunities: 0, activities: 0 };
+  const childCounts = { sales_event_history: 'events', sales_contact_channels: 'contacts' };
   for (const [index, result] of results.entries()) {
     const table = operations[index].table;
-    const key = table === 'sales_event_history' ? 'events' : table.replace('sales_', '');
+    const key = childCounts[table] ?? table.replace('sales_', '');
     inserted[key] = (inserted[key] ?? 0) + (result.meta?.changes ?? result.changes ?? 0);
   }
   await log(env, 'sales.imported', '', 'admin', { submitted: records.length, inserted });
