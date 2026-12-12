@@ -22,6 +22,22 @@
 }
 @media(prefers-reduced-motion:reduce){.cocktail-field-grid img{transition:none}}
 
+.page-cocktail .cocktail-price{container-type:inline-size}
+.page-cocktail .cocktail-price strong{
+  font-size:clamp(13px,13cqi,44px);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.page-cocktail .cocktail-price strong small{font-size:clamp(11px,.6em,17px)}
+.page-cocktail .cocktail-price p .nw{font-weight:inherit}
+@media(max-width:600px){
+  .page-cocktail .cocktail-prices{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .page-cocktail .cocktail-price{padding-inline:clamp(10px,3vw,17px)}
+}
+@media(max-width:299px){
+  .page-cocktail .cocktail-prices{grid-template-columns:minmax(0,1fr)}
+}
+
 /* Keep menu artwork inside its frame, regardless of the source proportions. */
 .page-cocktail .cocktail-menu-image{position:relative;display:block;height:230px;overflow:hidden}
 .page-cocktail .cocktail-menu-image img{position:absolute;inset:10px;width:calc(100% - 20px);height:calc(100% - 20px);max-width:none;max-height:none;object-fit:contain}
