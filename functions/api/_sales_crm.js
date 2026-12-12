@@ -362,6 +362,8 @@ async function listCustomers(env, url) {
   if (type && !CUSTOMER_TYPES.includes(type)) invalid('고객 유형');
   const status = p.get('status') || '';
   if (status && ![...STATUSES, '진행 중'].includes(status)) invalid('진행 상태');
+  const contactCoverage = enumValue(p.get('contactCoverage'), '연락 채널', ['', 'present', 'missing'], '');
+  const priority = enumValue(p.get('priority'), '우선 연락', ['', 'high'], '');
   const organizerCategory = categoryId(p.get('organizerCategoryId'), 'organizer', true);
   const eventCategory = categoryId(p.get('eventCategoryId'), 'event', true);
   const eventScope = enumValue(p.get('eventScope'), '행사 검색 범위', ['opportunity', 'history'], 'opportunity');
@@ -391,6 +393,7 @@ async function listCustomers(env, url) {
   if (filterOpportunityType) {
     opportunities.push(categoryCondition('o.event_category_id', 'event', eventCategory, params));
   }
+  if (priority) opportunities.push("o.priority = '높음'");
 
   const filters = [];
   let historyJoin = '';
@@ -406,12 +409,18 @@ async function listCustomers(env, url) {
     filters.push('c.type = ?');
     params.push(type);
   }
+  if (contactCoverage) {
+    const hasContact = `(c.email <> '' OR c.phone <> '' OR c.contact_url <> '' OR EXISTS (
+      SELECT 1 FROM sales_contact_channels channel WHERE channel.customer_id = c.id
+    ))`;
+    filters.push(contactCoverage === 'present' ? hasContact : `NOT ${hasContact}`);
+  }
   if (organizerCategory) {
     filters.push(categoryCondition('c.organizer_category_id', 'organizer', organizerCategory, params));
   }
-  if (status === '미접촉' && !due && !filterOpportunityType) {
+  if (status === '미접촉' && !due && !filterOpportunityType && !priority) {
     filters.push('(op.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sales_opportunities other WHERE other.customer_id = c.id))');
-  } else if (status || due || filterOpportunityType) {
+  } else if (status || due || filterOpportunityType || priority) {
     filters.push('op.id IS NOT NULL');
   }
   if (find) {
