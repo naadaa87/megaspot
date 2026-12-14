@@ -66,6 +66,7 @@ export const NEWS_GROUPS = {
 
 // 행사 카드가 없는 소식 — order 는 목록에서 놓일 자리를 정하는 날짜이고 화면에는 나오지 않습니다
 export const NEWS = [
+  { kind: '주최 측 안내', label: '성균지능 AI 메이커스 데이 2027 참가자 모집', where: 'PHYSICBOX', about: '성균지능 AI 메이커스 데이 2027', date: '2026-12-07', order: '2026-12-07', url: 'https://www.physicbox.com/notice/skku-2027-0116-free-edu' },
   { kind: '주최 측 안내', label: '12월 파티 & 클래스 일정 안내', where: 'Instagram · 뽕그루브', about: '뽕그루브 건대 연말 파티', order: '2026-12-03', url: `${IG}/p/Dgb-W0DEsEK/` },
 ];
 
