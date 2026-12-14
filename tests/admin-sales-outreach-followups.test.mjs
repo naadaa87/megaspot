@@ -3,6 +3,7 @@ import test from 'node:test';
 import { fixture } from './helpers/admin-fixture.mjs';
 import { kstToday } from '../functions/api/_lib.js';
 import { runSalesOutreach } from '../functions/api/_sales_outreach.js';
+import { assets, SEND_URL, UPLOAD_URL, sentMail } from './helpers/outreach-mail.mjs';
 
 const root = 'sales-crm/outreach';
 const from = 'sender@example.test';
@@ -24,6 +25,7 @@ function setup(t, { scopes = `openid email ${sendScope} ${readScope}` } = {}) {
     SALES_OUTREACH_SENDER_EMAIL: from,
     SALES_OUTREACH_SENDER_PHONE: '02-1234-5678',
     SALES_OUTREACH_SENDER_ADDRESS: '서울 테스트 주소',
+    ASSETS: assets,
   });
   f.db.prepare(`INSERT INTO sales_customers(id,type,name,organization_unit,email,contact_source_url,created_at,updated_at)
     VALUES ('customer','direct','테스트 고객','행사팀',?,'https://example.test/contact',?,?)`).run(target, updatedAt, updatedAt);
@@ -37,11 +39,10 @@ function setup(t, { scopes = `openid email ${sendScope} ${readScope}` } = {}) {
       return Response.json({ access_token: 'test-access-token', refresh_token: 'test-refresh-token', scope: scopes });
     }
     if (url === 'https://openidconnect.googleapis.com/v1/userinfo') return Response.json({ email: from, email_verified: true });
-    if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') {
-      const request = JSON.parse(init.body);
-      const mime = Buffer.from(request.raw, 'base64url').toString('utf8');
+    if (url === SEND_URL || url === UPLOAD_URL) {
+      const { request, mime, upload } = sentMail(url, init);
       const id = `message-${mail.sent.length + 1}`;
-      mail.sent.push({ request, mime });
+      mail.sent.push({ request, mime, upload });
       const rfc = mail.sent.length === 1 ? gmailMessageId : mime.match(/^Message-ID: (<[^>]+>)/m)[1];
       mail.thread.push(message(id, [{ name: 'From', value: from }, { name: 'Message-ID', value: rfc }], ['SENT']));
       return Response.json({ id, threadId: 'thread-1' });
@@ -110,6 +111,7 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   await f.plan([{ step: 2, delayDays: 1, body: '변경' }], 409);
 
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
+  assert.equal(f.mail.sent[0].upload, true, 'the first mail attaches the proposal summary');
   assert.doesNotMatch(f.mail.sent[0].mime, /In-Reply-To/);
   assert.equal(f.mail.sent[0].request.threadId, undefined);
   f.ageFirstMail(4);
@@ -121,7 +123,10 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   assert.match(second.mime, /References: <CAgmail-first@mail\.gmail\.com>/);
   const secondJob = f.db.prepare('SELECT * FROM sales_outreach_jobs WHERE step=2').get();
   assert.equal(secondJob.subject, '(광고) 첫 메일 제목');
-  assert.match(secondJob.body, /^두 번째 안내[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
+  assert.match(secondJob.body, /^두 번째 안내\n\n상세 제안서 \(PDF 13\.7MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\n\n[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
+  assert.equal(secondJob.attachment, '', 'follow-ups link the proposal and do not attach it');
+  assert.equal(second.upload, false);
+  assert.doesNotMatch(second.mime, /multipart/);
   assert.equal(secondJob.status, 'sent');
   assert.deepEqual(f.followupRows().map(row => row.status), ['sent', 'approved']);
 

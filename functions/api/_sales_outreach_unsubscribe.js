@@ -1,3 +1,5 @@
+import { proposalLinkLine } from './_sales_outreach_proposal.js';
+import { stopRecipientFollowups } from './_sales_outreach_stop.js';
 const path = '/api/sales-outreach-unsubscribe';
 const tokenPattern = /^([a-z0-9-]{1,64})\.([A-Za-z0-9_-]{43})$/i;
 const text = new TextEncoder();
@@ -38,15 +40,22 @@ function signedText(id) {
   return text.encode(`unsubscribe:${id}`);
 }
 
-export async function campaignGmailContent(env, { id, subject, body }) {
+// Signed per-job unsubscribe link. The same link goes in the mail body and in the List-Unsubscribe header.
+export async function outreachUnsubscribeLink(env, id) {
   const identity = outreachPublicIdentity(env);
   const key = await signKey(env);
-  if (!identity || !key || !/^[a-z0-9-]{1,64}$/i.test(id)) throw new Error('OUTREACH_SENDER_UNCONFIGURED');
+  if (!identity || !key || !/^[a-z0-9-]{1,64}$/i.test(id || '')) throw new Error('OUTREACH_SENDER_UNCONFIGURED');
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, signedText(id)));
   const encoded = btoa(String.fromCharCode(...signature)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const link = `${identity.origin}${path}?t=${id}.${encoded}`;
+  return `${identity.origin}${path}?t=${id}.${encoded}`;
+}
+
+export async function campaignGmailContent(env, { id, subject, body }, { proposalLink = false } = {}) {
+  const identity = outreachPublicIdentity(env);
+  const link = await outreachUnsubscribeLink(env, id);
   const advertised = subject.startsWith('(광고)') ? subject : `(광고) ${subject}`;
-  return { subject: advertised, body: `${body.trimEnd()}\n\n${identity.name}\n${identity.contact}\n무료 수신거부 및 수신동의 철회: ${link}` };
+  const proposal = proposalLink ? `\n\n${proposalLinkLine(identity.origin)}` : '';
+  return { subject: advertised, body: `${body.trimEnd()}${proposal}\n\n${identity.name}\n${identity.contact}\n무료 수신거부 및 수신동의 철회: ${link}` };
 }
 
 async function verifiedJobId(env, token) {
@@ -67,19 +76,43 @@ function page(status, heading, description, token = '') {
   });
 }
 
+async function postedForm(request) {
+  const type = request.headers.get('content-type') || '';
+  if (Number(request.headers.get('content-length') || 0) > 4096) return null;
+  if (type.startsWith('application/x-www-form-urlencoded')) {
+    const input = await request.text();
+    return input.length <= 256 ? new URLSearchParams(input) : null;
+  }
+  if (type.startsWith('multipart/form-data')) {
+    const input = await request.text();
+    if (input.length > 4096) return null;
+    try {
+      const form = await new Response(input, { headers: { 'content-type': type } }).formData();
+      const params = new URLSearchParams();
+      for (const [name, value] of form) if (typeof value === 'string') params.append(name, value);
+      return params;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export async function unsubscribeOutreach({ request, env }) {
   if (!['GET', 'POST'].includes(request.method)) return page(405, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
   try {
     let token;
+    let oneClick = false;
     if (request.method === 'POST') {
-      if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')) return page(415, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
-      const input = await request.text();
-      if (input.length > 256) return page(400, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
-      token = new URLSearchParams(input).get('t');
+      const params = await postedForm(request);
+      if (!params) return page(400, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
+      // RFC 8058 one-click: the mail client posts List-Unsubscribe=One-Click to the signed link from the header.
+      oneClick = params.get('List-Unsubscribe') === 'One-Click';
+      token = oneClick ? new URL(request.url).searchParams.get('t') : params.get('t');
     } else token = new URL(request.url).searchParams.get('t');
     const id = await verifiedJobId(env, token);
     if (!id) return page(404, '유효하지 않은 링크', '최근에 받은 메일에 있는 수신거부 링크를 확인해 주세요.');
-    const job = await env.DB.prepare("SELECT recipient FROM sales_outreach_jobs WHERE id = ? AND mode = 'campaign'").bind(id).first();
+    const job = await env.DB.prepare("SELECT recipient, customer_id, opportunity_id FROM sales_outreach_jobs WHERE id = ? AND mode = 'campaign'").bind(id).first();
     if (!job) return page(404, '유효하지 않은 링크', '최근에 받은 메일에 있는 수신거부 링크를 확인해 주세요.');
     if (request.method === 'GET') return page(200, '메가스팟 이메일 수신 거부', '아래 버튼을 누르면 이 주소로 보내는 메가스팟 영업 안내 메일을 차단합니다.', token);
     const now = new Date().toISOString();
@@ -90,6 +123,13 @@ export async function unsubscribeOutreach({ request, env }) {
         WHERE sales_outreach_permissions.status <> 'blocked'`).bind(job.recipient, `수신거부 링크 (${id})`, now, now),
       env.DB.prepare("UPDATE sales_outreach_jobs SET status='blocked', error_code='recipient_opted_out', updated_at=? WHERE recipient=? AND mode='campaign' AND status='scheduled'")
         .bind(now, job.recipient),
+      // Same record as an opt-out reply: an inbound activity on the mail's customer and opportunity (once per mail).
+      env.DB.prepare(`INSERT INTO sales_activities(id,customer_id,opportunity_id,direction,channel,note,occurred_at,created_at)
+        SELECT ?,o.customer_id,o.id,'inbound','email',?,?,? FROM sales_opportunities o WHERE o.id=? AND o.customer_id=?
+        ON CONFLICT(id) DO NOTHING`).bind(`SA-UNSUB-${id}`,
+        oneClick ? '메일 앱의 수신거부(원클릭)로 발송 중지를 요청했습니다.' : '수신거부 링크로 발송 중지를 요청했습니다.',
+        now, now, job.opportunity_id, job.customer_id),
+      ...await stopRecipientFollowups(env.DB, job.recipient, now, 'RECIPIENT_UNSUBSCRIBED', job.opportunity_id),
     ]);
     return page(200, '수신 거부를 처리했습니다', '이 주소로 발송 예정인 메가스팟 영업 안내 메일이 차단됐습니다.');
   } catch {

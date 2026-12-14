@@ -1,4 +1,4 @@
--- 메일 컨택 후속 메일(2·3차), 문안 템플릿
+-- 메일 컨택 후속 메일(2·3차), 문안 템플릿, 공간 제안서 첨부
 -- 적용: npx wrangler d1 execute megaspot-db --remote --file=./migrations/20261214_sales_outreach_followups.sql
 -- 기존 발송 기록과 초안은 바꾸지 않습니다. 기존 발송 기록은 모두 1차(step 1)로 남습니다.
 -- 코드 배포 전에 적용해야 합니다. 적용 전에 새 코드가 배포되면 메일 컨택 화면이 "데이터베이스 설정 필요"를 표시합니다.
@@ -7,6 +7,10 @@ ALTER TABLE sales_outreach_jobs ADD COLUMN step INTEGER NOT NULL DEFAULT 1 CHECK
 ALTER TABLE sales_outreach_jobs ADD COLUMN thread_id TEXT NOT NULL DEFAULT '';
 ALTER TABLE sales_outreach_jobs ADD COLUMN in_reply_to TEXT NOT NULL DEFAULT '';
 ALTER TABLE sales_outreach_jobs ADD COLUMN reference_ids TEXT NOT NULL DEFAULT '';
+-- 발송본에 붙일 첨부('' 또는 'proposal-summary'). 승인 때 정해져 바뀌지 않습니다.
+ALTER TABLE sales_outreach_jobs ADD COLUMN attachment TEXT NOT NULL DEFAULT '';
+-- 제안서 요약본 첨부·상세본 링크. 기본은 켜짐(1)입니다.
+ALTER TABLE sales_opportunities ADD COLUMN attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1));
 
 -- 기회·주소당 한 통 제한을 단계별 한 통으로 바꿉니다.
 DROP INDEX IF EXISTS idx_sales_outreach_first_touch;
@@ -38,5 +42,6 @@ CREATE TABLE IF NOT EXISTS sales_outreach_templates (
   subject TEXT NOT NULL,
   body TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1))
 );

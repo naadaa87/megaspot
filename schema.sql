@@ -1738,6 +1738,7 @@ CREATE TABLE IF NOT EXISTS sales_opportunities (
   send_state TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1)),
   UNIQUE (id, customer_id)
 );
 CREATE INDEX IF NOT EXISTS idx_sales_opportunities_customer ON sales_opportunities(customer_id, updated_at);
@@ -1852,6 +1853,7 @@ CREATE TABLE IF NOT EXISTS sales_outreach_jobs (
   thread_id TEXT NOT NULL DEFAULT '',
   in_reply_to TEXT NOT NULL DEFAULT '',
   reference_ids TEXT NOT NULL DEFAULT '',
+  attachment TEXT NOT NULL DEFAULT '',
   UNIQUE (batch_id, recipient),
   FOREIGN KEY (opportunity_id, customer_id) REFERENCES sales_opportunities(id, customer_id),
   CHECK ((mode = 'test' AND customer_id IS NULL AND opportunity_id IS NULL) OR
@@ -1909,7 +1911,8 @@ CREATE TABLE IF NOT EXISTS sales_outreach_templates (
   subject TEXT NOT NULL,
   body TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1))
 );
 
 -- 홍보 DB 대조

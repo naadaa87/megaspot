@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixture } from './helpers/admin-fixture.mjs';
 import { runSalesOutreach } from '../functions/api/_sales_outreach.js';
+import { assets, SEND_URL, UPLOAD_URL, sentMail } from './helpers/outreach-mail.mjs';
 
 const root = 'sales-crm/outreach';
 const from = 'sender@example.test';
@@ -23,6 +24,7 @@ function setup(t) {
     SALES_OUTREACH_SENDER_EMAIL: from,
     SALES_OUTREACH_SENDER_PHONE: '02-1234-5678',
     SALES_OUTREACH_SENDER_ADDRESS: '서울 테스트 주소',
+    ASSETS: assets,
   });
   f.db.prepare(`INSERT INTO sales_customers(id,type,name,email,email_permission,created_at,updated_at)
     VALUES ('customer','direct','테스트 고객',?,1,?,?)`).run(target, updatedAt, updatedAt);
@@ -87,9 +89,9 @@ test('Gmail acceptance and replies update tracked campaign only, and ambiguous s
       return Response.json({ access_token: 'test-access-token', refresh_token: 'test-refresh-token', scope: scopes });
     }
     if (url === 'https://openidconnect.googleapis.com/v1/userinfo') return Response.json({ email: from, email_verified: true });
-    if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send') {
+    if (url === SEND_URL || url === UPLOAD_URL) {
       sendCount++;
-      const mime = Buffer.from(JSON.parse(init.body).raw, 'base64url').toString('utf8');
+      const { mime } = sentMail(url, init);
       assert.match(mime, new RegExp(`To: <${sendCount === 1 ? from : target}>`));
       if (mode === 'unknown') throw new Error('mock network interruption');
       return Response.json({ id: `message-${sendCount}`, threadId: `thread-${sendCount}` });
