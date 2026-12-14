@@ -105,6 +105,11 @@ test('관리자: 직접 등록 → 상담 → 제안 보내기 → 고객 수정
   await f.hq('planning/' + ref, 'PATCH', { status: 'done' });
   assert.equal((await f.put({ ref, k, answers: { title: 'x' } })).status, 409);
   assert.equal((await f.hq('planning?status=open')).json.items.length, 0);
+  // 삭제는 ‘종료’ 상태에서만 (시험 건 정리)
+  assert.equal((await f.hq('planning/' + ref, 'DELETE')).status, 409);
+  await f.hq('planning/' + ref, 'PATCH', { status: 'closed' });
+  assert.equal((await f.hq('planning/' + ref, 'DELETE')).status, 200); assert.equal((await f.hq('planning/' + ref)).status, 404);
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM planning_messages').get().n, 0);
 });
 
 test('화면 연결: 현황 화면·관리자 화면이 같은 정의 파일을 쓰고, 안내문에 금액·주소가 들어감', () => {

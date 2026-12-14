@@ -2,6 +2,7 @@
 //   GET   /api/hq/planning[?status=]        목록 (다음 할 일 계산에 필요한 값 포함)
 //   POST  /api/hq/planning                  직접 등록 (카카오톡·전화·문자로 들어온 요청)
 //   GET   /api/hq/planning/PL-…             한 건 + 주고받은 글 + 단계별 안내문 (열면 고객 글을 읽음으로 표시)
+//   DELETE /api/hq/planning/PL-…            ‘종료’ 상태인 요청 삭제 (시험 건 정리)
 //   PATCH /api/hq/planning/PL-…             상태 · 메모 · 기본 정보 · 제안(요약·금액·링크) · 견적 · 진행 기록 · 준비 일정 체크 · 답글 · 제안 보내기
 import { json, err, readJson, str, num, isDate, isEmail, now, kstToday, uniqueRef, log } from './_lib.js';
 import { safeJson, httpsUrl, phoneOk, last4 } from './_platform.js';
@@ -66,6 +67,14 @@ export async function hqPlanning({ env, request, path, method, url, ctx }) {
   const r = await env.DB.prepare('SELECT * FROM planning_requests WHERE ref = ?').bind(m[1]).first();
   if (!r) return err('요청을 찾을 수 없습니다.', 404, 'NOT_FOUND');
   if (method === 'GET') return json(await detail(env, url, r, q.get('read') !== '0'));
+  // 삭제 — 시험으로 넣은 요청 정리용. 잘못 지우지 않도록 ‘종료’ 상태인 요청만 지웁니다.
+  if (method === 'DELETE') {
+    if (r.status !== 'closed') return err('‘종료’ 상태로 바꾼 요청만 삭제할 수 있습니다.', 409, 'NOT_CLOSED');
+    await env.DB.prepare('DELETE FROM planning_messages WHERE ref = ?').bind(r.ref).run();
+    await env.DB.prepare('DELETE FROM planning_requests WHERE ref = ?').bind(r.ref).run();
+    await log(env, 'planning.deleted', r.ref, 'admin', { status: r.status });
+    return json({ ok: true });
+  }
   if (method !== 'PATCH') return null;
 
   const d = await readJson(request, 256 * 1024), data = safeJson(r.data), work = safeJson(r.work), old = safeJson(r.proposal);

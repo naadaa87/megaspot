@@ -108,7 +108,8 @@
       +'<div class="field-row"><div class="f"><label>인원</label><input class="input" name="b_people" type="number" min="1" value="'+(p.people||'')+'"></div><div class="f"><label>1인 예산 (원)</label><input class="input" name="b_budget" type="number" min="0" step="1000" value="'+(p.budget_pp||'')+'"></div></div>'
       +'<div class="f"><label>행사 종류</label><select class="select" name="b_purpose">'+opts(pairs(PL.meta.purposes), p.purpose, '미정')+'</select></div>'
       +'<div class="f"><label>맡긴 항목</label><div class="pla-checks">'+needChecks(p.need_ids)+'</div></div></details>'
-      +'<div class="row pla-acts"><button class="btn btn-primary btn-sm" type="submit">저장</button>'+(p.customer_url?'<button class="btn btn-light btn-sm" type="button" data-copy="'+esc(p.customer_url)+'">고객 현황 주소 복사</button><a class="btn btn-light btn-sm" href="'+esc(p.customer_url)+'" target="_blank" rel="noopener">고객 화면 ↗</a><a class="btn btn-light btn-sm" href="'+esc(doc)+'" target="_blank" rel="noopener">행사기획서 ↗</a>':'')+'</div></form>';
+      +'<div class="row pla-acts"><button class="btn btn-primary btn-sm" type="submit">저장</button>'+(p.customer_url?'<button class="btn btn-light btn-sm" type="button" data-copy="'+esc(p.customer_url)+'">고객 현황 주소 복사</button><a class="btn btn-light btn-sm" href="'+esc(p.customer_url)+'" target="_blank" rel="noopener">고객 화면 ↗</a><a class="btn btn-light btn-sm" href="'+esc(doc)+'" target="_blank" rel="noopener">행사기획서 ↗</a>':'')+'</div>'
+      +(p.status==='closed'?'<p class="tiny muted mt-2">시험으로 넣은 요청이라면 지울 수 있습니다. <button class="btn btn-light btn-sm" type="button" id="pla-del">이 요청 삭제</button></p>':'')+'</form>';
   }
   /* 브리프 */
   function briefPane(p){
@@ -203,6 +204,8 @@
     if((b=t.closest('[data-del-opt]'))){ b.closest('.pla-opt').remove(); $('#pla-add-opt').hidden=false; return; }
     if(t.closest('#pla-add-opt')){ var box=$('#pla-opts'), n=$$('.pla-opt', box).length; if(n>=3) return;
       var first=readQuote().options[0]||{ lines:[] }; box.insertAdjacentHTML('beforeend', optBox({ name:n===1?'다른 안':'다른 안 2', lines:first.lines.map(function(l){ return { cat:l.cat, label:l.label, note:l.note, qty:l.qty, unit:l.unit, price:l.price===''?null:l.price }; }), note:'' }, n)); if(n+1>=3) $('#pla-add-opt').hidden=true; recalc(); return; }
+    if(t.closest('#pla-del')){ if(!window.confirm(PL.cur.name+' · '+PL.cur.ref+' 요청과 주고받은 글을 모두 지웁니다. 되돌릴 수 없습니다. 삭제할까요?')) return;
+      H('/planning/'+encodeURIComponent(PL.cur.ref), { method:'DELETE' }).then(function(){ M.toast('삭제했습니다.'); X.closeDrawer(dr, true); load(); }).catch(oops); return; }
     if((b=t.closest('[data-act]'))) PL.act=b.getAttribute('data-act');
   }
   function input(e){ if(e.target.closest('#pla-quote')&&e.target.matches('[data-l=qty],[data-l=price]')) recalc(); }
