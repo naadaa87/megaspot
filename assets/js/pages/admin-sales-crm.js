@@ -969,6 +969,35 @@
     preview.querySelector('[data-crm-preview-attachment]').textContent = attach && proposal.detailUrl ? '첨부 없음 · 공간 제안서 링크 포함' : '첨부 없음 · 제안서 링크 없음';
     preview.querySelector('[data-crm-preview-body]').textContent = `${form.elements.body.value.trimEnd()}${mailFooter(attach)}`;
     select('[data-crm-action="copy-body"]').hidden = !form.elements.body.value.trim();
+    updateGmailLink(subject, form.elements.body.value, attach);
+  }
+
+  // A Gmail compose window filled with this customer's first mail, for sending one by hand. Mail sent this way
+  // is outside the automation: no send record, follow-ups or reply tracking, so the hint says so.
+  function updateGmailLink(subject, body, attach) {
+    const link = select('[data-crm-gmail]');
+    const hint = select('[data-crm-gmail-hint]');
+    if (!link || !hint) return;
+    const address = String(detail.customer.email || '').trim().toLowerCase();
+    const grant = outreach().permissions.find((item) => item.email === address) || {};
+    const allowed = grant.status === 'allowed' && (!grant.expiresOn || grant.expiresOn >= today());
+    const footer = mailFooter(attach).replace('(발송할 때 주소별 링크가 들어갑니다)', '이 메일에 ‘수신거부’라고 회신해 주시면 더 보내지 않습니다.');
+    let url = '';
+    if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) && subject && body.trim()) {
+      const compose = new URL('https://mail.google.com/mail/');
+      compose.search = new URLSearchParams({ view: 'cm', fs: '1', to: address,
+        su: subject.startsWith('(광고)') ? subject : `(광고) ${subject}`, body: `${body.trimEnd()}${footer}` }).toString();
+      url = compose.href;
+    }
+    const tooLong = url.length > 7500;
+    link.hidden = !allowed || !url || tooLong;
+    if (link.hidden) link.removeAttribute('href');
+    else link.href = url;
+    hint.textContent = !address ? '고객 정보에 대표 이메일이 없습니다.'
+      : !allowed ? '대표 이메일의 발송 근거를 먼저 확인해 주세요(연락 채널 탭).'
+      : !url ? '제목과 본문을 저장하면 쓸 수 있습니다.'
+      : tooLong ? '본문이 길어 Gmail 창으로 넘길 수 없습니다. 본문 복사를 써 주세요.'
+      : 'Gmail 창에서 직접 보내는 메일은 발송 기록·후속 메일·회신 확인에 잡히지 않습니다. 보낸 뒤 타임라인에 연락 기록을 남겨 주세요.';
   }
 
   // The mail tab: first-mail text, proposal attachment, 2nd/3rd follow-up text and a preview of what the recipient sees.
@@ -1013,6 +1042,13 @@
           <div class="sc-actions">
             <button type="button" class="btn btn-light btn-sm" data-crm-action="copy-body" hidden>본문 복사</button>
             ${opp.subject ? '<button type="button" class="btn btn-primary btn-sm" data-crm-action="open-outreach">메일 발송 검토로</button>' : ''}
+            <details class="sc-more sc-mail-more">
+              <summary class="btn btn-light btn-sm">더보기</summary>
+              <div class="sc-more-menu" aria-label="메일 직접 보내기">
+                <a class="btn btn-light" data-crm-gmail target="_blank" rel="noopener noreferrer" hidden>Gmail에서 직접 작성</a>
+                <p class="sc-meta" data-crm-gmail-hint></p>
+              </div>
+            </details>
           </div>
         </section>
       </div>`;
