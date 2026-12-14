@@ -51,9 +51,9 @@ test('the customer list carries each opportunity\'s mail state', async t => {
   const { items } = await f.api('sales-crm?limit=50');
   const mail = Object.fromEntries(items.map(item => [item.id, item.opportunity.mail]));
   assert.equal(mail.noemail.access, 'none');
-  assert.equal(mail.needed.access, 'needed');
+  assert.equal(mail.needed.access, 'allowed', 'an address with no record may be mailed');
   assert.equal(mail.allowed.access, 'allowed');
-  assert.equal(mail.expired.access, 'needed', 'an expired grant is not a grant');
+  assert.equal(mail.expired.access, 'allowed', 'an old expiry date no longer stops mail');
   assert.equal(mail.blocked.access, 'blocked');
   assert.equal(mail.channel.access, 'allowed', 'an allowed extra email channel counts');
   assert.deepEqual({ ...mail.sequence, access: undefined, replyKind: undefined, replyAt: undefined }, {
@@ -89,7 +89,7 @@ test('the customer detail carries the customer\'s mail jobs, replies, follow-up 
   assert.deepEqual(sequence.jobs.map(job => [job.id, job.step, job.status]), [['seq-2', 2, 'scheduled'], ['seq-1', 1, 'sent']]);
   assert.deepEqual(sequence.plans['sequence-o'].steps.map(step => [step.step, step.status, step.body]), [[2, 'queued', '후속 본문']]);
   assert.match(sequence.plans['sequence-o'].version, /^plan-2@/);
-  assert.deepEqual(sequence.permissions, [{ email: 'seq@example.test', status: 'unverified', reason: '', proof: '', expiresOn: '', updatedAt: '' }]);
+  assert.deepEqual(sequence.permissions, [{ email: 'seq@example.test', status: 'allowed', reason: '', proof: '', expiresOn: '', updatedAt: '' }]);
   assert.equal(sequence.settings.proposal.summaryUrl, 'https://megaspot.kr/proposal/megaspot-space-proposal-summary.pdf');
 
   const replied = (await f.api('sales-crm/customers/replied')).outreach;
@@ -119,8 +119,8 @@ test('the customer list filters by mail state and counts the day\'s mail work', 
   assert.equal(mailToday.scheduled, 2);
   assert.equal(mailToday.attention, 2);
   assert.equal(mailToday.dailyLimit, 20);
-  assert.equal(mailToday.permissionNeeded, 2, 'drafts whose addresses have no (or an expired) grant');
-  assert.equal(mailToday.readyToSend, 1);
+  assert.equal(mailToday.permissionNeeded, undefined);
+  assert.equal(mailToday.readyToSend, 3, 'every draft with an address that is not blocked');
 });
 
 test('handling the last open reply clears only the automatic reply-check next contact', async t => {

@@ -20,10 +20,9 @@
     RECIPIENT_BOUNCED: '반송으로 멈춤', RECIPIENT_AUTO_REPLIED: '자동 응답으로 멈춤', PERMISSION_BLOCKED: '발송 차단으로 멈춤',
     ADMIN_CANCELED: '관리자 취소', OPPORTUNITY_PROGRESSED: '진행 상태가 바뀌어 멈춤', FOLLOWUP_THREAD_ACTIVITY: '대화에 새 메일이 있어 멈춤',
     PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈춤',
-    SEND_PERMISSION_CHANGED: '발송 근거가 바뀌어 멈춤', SENDER_DISCONNECTED: '발신 계정 연결 해제', SENDER_UNCONFIGURED: '발신자 정보 설정 필요'
+    SEND_PERMISSION_CHANGED: '발송 조건이 바뀌어 멈춤', SENDER_DISCONNECTED: '발신 계정 연결 해제', SENDER_UNCONFIGURED: '발신자 정보 설정 필요'
   };
-  const permissionLabels = { allowed: '발송 근거 확인', unverified: '발송 근거 없음', expired: '근거 기한 만료', blocked: '발송 차단' };
-  const publicEmailReason = '공식 홈페이지 등에 공개된 업무용 이메일';
+  const permissionLabels = { allowed: '발송 가능', blocked: '발송 차단' };
   const contactCoverageLabels = { email: '메일 있음', present: '연락 채널 있음', missing: '연락 채널 미등록' };
   const mailFilterLabels = { reply: '회신 미처리', scheduled: '메일 발송 예약', attention: '메일 확인 필요' };
   const panes = { customers: '고객', mail: '메일 발송', replies: '회신함' };
@@ -433,7 +432,6 @@
       items.push(
         ['replies', '미처리 회신', mail.openReplies, mail.openReplies ? 'reply' : ''],
         ['scheduled', '오늘 예약 메일', mail.scheduledToday, '', `오늘 ${mail.usedToday}/${mail.dailyLimit}통`],
-        ['needed', '발송 근거 필요', mail.permissionNeeded, ''],
         ['attention', '메일 확인 필요', mail.attention, mail.attention ? 'warn' : '']
       );
     }
@@ -499,7 +497,6 @@
     if (!open) return null;
     if (mail.access === 'blocked') return ['발송 차단', 'stop'];
     if (mail.access === 'allowed') return ['메일 발송 가능', 'base'];
-    if (mail.access === 'needed') return ['발송 근거 필요', 'warn'];
     return null;
   }
 
@@ -980,7 +977,7 @@
     if (!link || !hint) return;
     const address = String(detail.customer.email || '').trim().toLowerCase();
     const grant = outreach().permissions.find((item) => item.email === address) || {};
-    const allowed = grant.status === 'allowed' && (!grant.expiresOn || grant.expiresOn >= today());
+    const allowed = grant.status !== 'blocked';
     const footer = mailFooter(attach).replace('(발송할 때 주소별 링크가 들어갑니다)', '이 메일에 ‘수신거부’라고 회신해 주시면 더 보내지 않습니다.');
     let url = '';
     if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) && subject && body.trim()) {
@@ -994,7 +991,7 @@
     if (link.hidden) link.removeAttribute('href');
     else link.href = url;
     hint.textContent = !address ? '고객 정보에 대표 이메일이 없습니다.'
-      : !allowed ? '대표 이메일의 발송 근거를 먼저 확인해 주세요(연락 채널 탭).'
+      : !allowed ? '대표 이메일이 수신거부·발송 차단 상태입니다.'
       : !url ? '제목과 본문을 저장하면 쓸 수 있습니다.'
       : tooLong ? '본문이 길어 Gmail 창으로 넘길 수 없습니다. 본문 복사를 써 주세요.'
       : 'Gmail 창에서 직접 보내는 메일은 발송 기록·후속 메일·회신 확인에 잡히지 않습니다. 보낸 뒤 타임라인에 연락 기록을 남겨 주세요.';
@@ -1058,12 +1055,10 @@
     const grant = outreach().permissions.find((item) => item.email === address) || {};
     const blocked = grant.status === 'blocked';
     return `<form class="sc-form sc-permission-form" data-crm-form="permission" data-email="${esc(address)}">
-      ${picker('처리', 'status', [['allowed', '근거 확인 후 발송 허용'], ['blocked', '발송 차단']], blocked ? 'blocked' : 'allowed')}
-      ${input('근거 유형', 'reason', grant.reason || publicEmailReason, { max: 200 })}
-      ${textarea('확인 기록', 'proof', grant.proof || (sourceUrl ? `${sourceUrl} (확인일 ${today()})` : ''), 2, 1500)}
-      ${input('근거 유효 기한 (선택)', 'expiresOn', grant.expiresOn, { type: 'date' })}
+      ${picker('처리', 'status', [['allowed', '발송 가능'], ['blocked', '발송 차단']], blocked ? 'blocked' : 'allowed')}
+      ${input('메모 (선택)', 'reason', blocked ? grant.reason : '', { max: 200 })}
       <div class="sc-form-foot sc-wide"><p class="sc-message" data-crm-form-message role="status" hidden></p>
-        <button type="button" class="btn btn-light" data-crm-action="close-permission">닫기</button><button class="btn btn-primary" type="submit">발송 근거 저장</button></div>
+        <button type="button" class="btn btn-light" data-crm-action="close-permission">닫기</button><button class="btn btn-primary" type="submit">저장</button></div>
     </form>`;
   }
 
@@ -1071,10 +1066,10 @@
   function permissionBadge(address, sourceUrl = '') {
     const value = String(address || '').trim().toLowerCase();
     if (!value || !detail.outreach) return '';
-    const grant = outreach().permissions.find((item) => item.email === value) || { status: 'unverified' };
-    const tone = grant.status === 'allowed' ? 'good' : grant.status === 'blocked' ? 'stop' : 'warn';
-    return `<span class="sc-permission"><span class="sc-mail sc-mail-${tone}"${grant.reason ? ` title="${esc(grant.reason)}"` : ''}>${esc(permissionLabels[grant.status] || grant.status)}</span>
-      <button type="button" class="linkish" data-crm-action="edit-permission" data-crm-id="${esc(value)}" aria-expanded="${permissionEditor === value}">${grant.status === 'allowed' || grant.status === 'blocked' ? '근거 보기·수정' : '근거 입력'}</button></span>`;
+    const grant = outreach().permissions.find((item) => item.email === value) || {};
+    const blocked = grant.status === 'blocked';
+    return `<span class="sc-permission"><span class="sc-mail sc-mail-${blocked ? 'stop' : 'good'}"${blocked && grant.reason ? ` title="${esc(grant.reason)}"` : ''}>${permissionLabels[blocked ? 'blocked' : 'allowed']}</span>
+      <button type="button" class="linkish" data-crm-action="edit-permission" data-crm-id="${esc(value)}" aria-expanded="${permissionEditor === value}">${blocked ? '차단 풀기' : '발송 차단'}</button></span>`;
   }
 
   function permissionEditorFor(address, sourceUrl = '') {
@@ -1354,11 +1349,9 @@
         body: { opportunityId: opportunity.id, expectedVersion: outreach().plans[opportunity.id]?.version || '', steps } };
     }
     if (kind === 'permission') {
-      // Blocking keeps no allow reason; the server records "관리자 발송 중지" when the reason is empty.
-      const blocked = body.status === 'blocked';
+      // The server records "관리자 발송 중지" when a block has no memo.
       return { url: '/outreach/permission', method: 'POST', body: { customerId: body.customerId, email: form.dataset.email,
-        status: body.status, reason: blocked && body.reason === publicEmailReason ? '' : body.reason, proof: blocked ? '' : body.proof,
-        expiresOn: blocked ? '' : body.expiresOn } };
+        status: body.status, reason: body.reason || '', proof: '', expiresOn: '' } };
     }
     if (kind === 'history') {
       const event = selectedHistory();
