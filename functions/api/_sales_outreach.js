@@ -53,8 +53,18 @@ const scopesOf = (account) => String(account?.scopes || '').split(/\s+/);
 const can = (account, scope) => account?.status === 'connected' && scopesOf(account).includes(scope);
 const runnerReady = (env) => typeof env.SALES_OUTREACH_RUNNER_SECRET === 'string' && env.SALES_OUTREACH_RUNNER_SECRET.length >= 32;
 const rows = async (query) => (await query.all()).results || [];
-const jobSelect = 'SELECT j.id, j.mode, j.step, j.recipient, j.subject, j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id';
-const replySelect = 'SELECT r.id, r.job_id AS jobId, r.kind, r.sender, r.subject, r.snippet, r.received_at AS receivedAt, r.handled_at AS handledAt, c.name AS customerName, a.scopes AS accountScopes, a.status AS accountStatus FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id JOIN sales_outreach_accounts a ON a.id=r.account_id LEFT JOIN sales_customers c ON c.id=j.customer_id';
+const jobSelect = 'SELECT j.id, j.mode, j.step, j.opportunity_id AS opportunityId, j.customer_id AS customerId, j.recipient, j.subject, j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id';
+const replySelect = `SELECT r.id, r.job_id AS jobId, r.kind, r.sender, r.subject, r.snippet, r.received_at AS receivedAt, r.handled_at AS handledAt,
+  j.step, j.customer_id AS customerId, j.opportunity_id AS opportunityId, c.name AS customerName, o.title, o.status AS opportunityStatus,
+  o.next_contact_date AS nextContactDate, o.next_action AS nextAction, o.updated_at AS opportunityUpdatedAt,
+  a.scopes AS accountScopes, a.status AS accountStatus FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+  JOIN sales_outreach_accounts a ON a.id=r.account_id LEFT JOIN sales_customers c ON c.id=j.customer_id
+  LEFT JOIN sales_opportunities o ON o.id=j.opportunity_id`;
+
+// Campaign mail that needs a look: Gmail could not confirm the send, or it failed and was not sent again since.
+export const OUTREACH_ATTENTION_SQL = `(j.status='uncertain' OR (j.status='failed' AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs later
+  WHERE later.opportunity_id=j.opportunity_id AND later.mode='campaign' AND later.step=j.step AND later.status IN ('scheduled','sending','sent'))))`;
+const REPLY_CHECK_ACTION = '메일 회신 확인';
 
 function permissionStatus(row) {
   if (!row) return 'unverified';
@@ -875,11 +885,48 @@ async function cancel(env, payload) {
   return json({ ok: true });
 }
 
+// Marking the last open reply of an opportunity handled also clears the "메일 회신 확인" next contact
+// this module set when the reply came in. A date the operator set in the meantime is kept.
 async function markHandled(env, payload) {
-  const result = await env.DB.prepare(`UPDATE sales_outreach_replies SET handled_at=CASE WHEN handled_at='' THEN ? ELSE handled_at END
-    WHERE id=? RETURNING id,handled_at`).bind(iso(), id(payload.replyId)).first();
+  const db = env.DB;
+  const time = iso();
+  const result = await db.prepare(`UPDATE sales_outreach_replies SET handled_at=CASE WHEN handled_at='' THEN ? ELSE handled_at END
+    WHERE id=? RETURNING id,handled_at,job_id`).bind(time, id(payload.replyId)).first();
   if (!result) bad('회신을 찾을 수 없습니다.', 404, 'OUTREACH_REPLY');
-  return json({ ok: true, handledAt: result.handled_at });
+  const cleared = await db.prepare(`UPDATE sales_opportunities SET next_contact_date='',next_action='',updated_at=?
+    WHERE id=(SELECT opportunity_id FROM sales_outreach_jobs WHERE id=?) AND next_action=?
+    AND NOT EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+      WHERE j.opportunity_id=sales_opportunities.id AND r.kind='reply' AND r.handled_at='')
+    RETURNING id`).bind(time, result.job_id, REPLY_CHECK_ACTION).first();
+  return json({ ok: true, handledAt: result.handled_at, clearedNextContact: Boolean(cleared) });
+}
+
+function draftGroup(draft) {
+  if (!draft.recipients.length) return 'noemail';
+  if (draft.recipients.some(item => item.permissionStatus === 'allowed')) return 'ready';
+  if (draft.recipients.every(item => item.permissionStatus === 'blocked')) return 'blocked';
+  return 'needed';
+}
+
+// The numbers on the CRM's "오늘 할 일" line.
+export async function outreachToday(env) {
+  const db = env.DB;
+  const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
+  const dayEnd = new Date(dayStart.getTime() + DAY_MS).toISOString();
+  const [counts, drafts] = await Promise.all([
+    db.prepare(`SELECT
+      (SELECT COUNT(*) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id WHERE j.mode='campaign' AND r.kind='reply' AND r.handled_at='') AS openReplies,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('scheduled','sending') AND j.scheduled_at<?) AS scheduledToday,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('scheduled','sending')) AS scheduled,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
+      (SELECT COUNT(DISTINCT j.opportunity_id) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND ${OUTREACH_ATTENTION_SQL}) AS attention,
+      (SELECT COUNT(*) FROM sales_outreach_accounts a WHERE a.status='connected') AS accounts`)
+      .bind(dayEnd, dayStart.toISOString()).first(),
+    draftRows(db, ''),
+  ]);
+  return { ...counts, dailyLimit: PER_ACCOUNT_DAY * Math.max(1, counts.accounts || 0),
+    permissionNeeded: drafts.filter(draft => draftGroup(draft) === 'needed').length,
+    readyToSend: drafts.filter(draft => draftGroup(draft) === 'ready').length };
 }
 
 function requireCampaignSetup(env) {

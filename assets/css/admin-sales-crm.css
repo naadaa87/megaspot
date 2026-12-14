@@ -276,3 +276,15 @@
 @media (max-width:760px){.sc-mail-layout{grid-template-columns:minmax(0,1fr)}.sc-mail-preview{position:static}}
 .sc-wide-row{grid-column:1/-1;min-width:0}
 .sc-wide-row:empty{display:none}
+/* Stage 3: today line and page tabs */
+.sc-today{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px;padding:9px 12px;border:1px solid var(--concrete-2);border-radius:10px;background:var(--white)}
+.sc-today-title{margin-right:4px;font-size:14px}
+.sc-today-item{display:inline-flex;align-items:baseline;gap:4px;min-height:36px;padding:6px 11px;border:1px solid var(--concrete-2);border-radius:999px;background:var(--concrete-3);color:var(--ink-2);font:inherit;font-size:13px;cursor:pointer}
+.sc-today-item strong{font-size:15px;color:var(--ink)}
+.sc-today-item:hover{border-color:var(--cobalt)}
+.sc-today-reply{background:var(--cobalt-soft);border-color:#c9d5f3}
+.sc-today-warn{background:#fff6e5;border-color:#f0d29a}
+.sc-page-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--concrete-2)}
+.sc-page-tab{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:inherit;font-weight:700;cursor:pointer}
+.sc-page-tab[aria-pressed="true"]{border-bottom-color:var(--cobalt);color:var(--cobalt-2)}
+.sc-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--cobalt);color:#fff;font-size:12px}
