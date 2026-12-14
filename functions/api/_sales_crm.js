@@ -1,6 +1,6 @@
 import { err, isDate, json, kstToday, log, readJson } from './_lib.js';
 import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode, getTaxonomyPath } from './_sales_taxonomy.js';
-import { cancelFollowupStatements } from './_sales_outreach.js';
+import { OUTREACH_ATTENTION_SQL, cancelFollowupStatements, customerOutreach, outreachToday } from './_sales_outreach.js';
 
 const CUSTOMER_TYPES = ['agency', 'direct'];
 const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
@@ -398,6 +398,7 @@ async function listCustomers(env, url) {
   const filterOpportunityType = Boolean(eventCategory) && eventScope === 'opportunity';
   const filterHistoryType = Boolean(eventCategory) && eventScope === 'history';
   const due = p.get('due') === '1';
+  const mail = enumValue(p.get('mail'), '메일 상태', ['', 'reply', 'scheduled', 'attention'], '');
   const page = Math.max(0, Math.min(10000, Number.parseInt(p.get('page'), 10) || 0));
   const limit = Math.max(1, Math.min(100, Number.parseInt(p.get('limit'), 10) || 30));
   const find = text(p.get('q'), '검색어', 180);
@@ -422,6 +423,14 @@ async function listCustomers(env, url) {
     opportunities.push(categoryCondition('o.event_category_id', 'event', eventCategory, params));
   }
   if (priority) opportunities.push("o.priority = '높음'");
+  if (mail === 'reply') {
+    opportunities.push(`EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+      WHERE j.opportunity_id=o.id AND j.mode='campaign' AND r.kind='reply' AND r.handled_at='')`);
+  } else if (mail === 'scheduled') {
+    opportunities.push("EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign' AND j.status IN ('scheduled','sending'))");
+  } else if (mail === 'attention') {
+    opportunities.push(`EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign' AND ${OUTREACH_ATTENTION_SQL})`);
+  }
 
   const filters = [];
   let historyJoin = '';
@@ -446,9 +455,9 @@ async function listCustomers(env, url) {
   if (organizerCategory) {
     filters.push(categoryCondition('c.organizer_category_id', 'organizer', organizerCategory, params));
   }
-  if (status === '미접촉' && !due && !filterOpportunityType && !priority) {
+  if (status === '미접촉' && !due && !filterOpportunityType && !priority && !mail) {
     filters.push('(op.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sales_opportunities other WHERE other.customer_id = c.id))');
-  } else if (status || due || filterOpportunityType || priority) {
+  } else if (status || due || filterOpportunityType || priority || mail) {
     filters.push('op.id IS NOT NULL');
   }
   if (find) {
@@ -479,7 +488,7 @@ async function listCustomers(env, url) {
     ) ${historyJoin} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
   const projection = filterHistoryType ? `${listOpportunityProjection}, ${listEventProjection}` : listOpportunityProjection;
 
-  const [items, total, typeCounts, statusCounts, summary] = await Promise.all([
+  const [items, total, typeCounts, statusCounts, summary, mailToday] = await Promise.all([
     db.prepare(`SELECT c.*, ${projection} ${from}
       ORDER BY CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END,
         CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END,
@@ -491,7 +500,11 @@ async function listCustomers(env, url) {
       (SELECT COUNT(*) FROM sales_customers c WHERE NOT EXISTS (SELECT 1 FROM sales_opportunities o WHERE o.customer_id = c.id)) AS without_opportunity,
       (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE status IN (${placeholders(IN_PROGRESS.length)})) AS in_progress,
       (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE next_contact_date <> '' AND next_contact_date <= ? AND status NOT IN ${CLOSED_SQL}) AS due,
-      (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE status = '재문의' OR lead_type = '재문의') AS reinquiries`).bind(...IN_PROGRESS, today).first()
+      (SELECT COUNT(DISTINCT customer_id) FROM sales_opportunities WHERE status = '재문의' OR lead_type = '재문의') AS reinquiries`).bind(...IN_PROGRESS, today).first(),
+    outreachToday(env).catch((error) => {
+      if (/no such (?:table|column)/i.test(String(error?.message))) return null;
+      throw error;
+    })
   ]);
   const byType = Object.fromEntries((typeCounts.results || []).map(({ type, n }) => [type, n]));
   const byStatus = Object.fromEntries(STATUSES.map(status => [status, 0]));
@@ -507,12 +520,24 @@ async function listCustomers(env, url) {
     page,
     limit,
     counts: { customers: agency + direct, agency, direct, due: summary.due, inProgress: summary.in_progress, byStatus },
+    mailToday,
     statuses: STATUSES,
     customerTypes: CUSTOMER_TYPES,
     priorityOptions: PRIORITIES,
     venueOptions: VENUES,
     leadTypes: LEAD_TYPES
   });
+}
+
+// Mail state for the detail view. Missing outreach tables (before their migration) leave it empty.
+async function outreachForDetail(env, customer, contacts) {
+  const addresses = [customer.email, ...contacts.filter(row => row.channel === 'email').map(row => row.normalized_value)];
+  try {
+    return await customerOutreach(env, customer.id, addresses);
+  } catch (error) {
+    if (/no such (?:table|column)/i.test(String(error?.message))) return null;
+    throw error;
+  }
 }
 
 // The follow-up table arrives with a separate migration; until then the detail view simply has none.
@@ -531,7 +556,8 @@ async function followupRows(db, customerId) {
   }
 }
 
-async function customerDetail(db, customerId) {
+async function customerDetail(env, customerId) {
+  const db = env.DB;
   const customer = customerView(await findRow(db, 'sales_customers', customerId));
   const [opportunities, activities, events, contacts, followups] = await Promise.all([
     db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
@@ -547,7 +573,8 @@ async function customerDetail(db, customerId) {
     activities: (activities.results || []).map(activityView),
     events: (events.results || []).map(camelRow),
     contacts: (contacts.results || []).map(contactView),
-    followups
+    followups,
+    outreach: await outreachForDetail(env, customer, contacts.results || [])
   });
 }
 
@@ -760,7 +787,7 @@ export async function salesCrmAdmin({ env, request, url, path, method }) {
     if (path === 'sales-crm' && method === 'GET') return await listCustomers(env, url);
     if (path === 'sales-crm/taxonomy' && method === 'GET') return await taxonomy(env.DB);
     const customerMatch = path.match(/^sales-crm\/customers\/([a-z0-9-]{1,64})$/i);
-    if (customerMatch && method === 'GET') return await customerDetail(env.DB, customerMatch[1]);
+    if (customerMatch && method === 'GET') return await customerDetail(env, customerMatch[1]);
     const opportunityMatch = path.match(/^sales-crm\/opportunities\/([a-z0-9-]{1,64})$/i);
     const eventMatch = path.match(/^sales-crm\/events\/([a-z0-9-]{1,64})$/i);
     const contactMatch = path.match(/^sales-crm\/contacts\/([a-z0-9-]{1,64})$/i);

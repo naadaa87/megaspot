@@ -80,3 +80,70 @@ test('the mail overview reports today\'s use of the daily limit per sender', asy
   assert.equal(sender.usedToday, 2);
   assert.equal(sender.queuedToday, 1);
 });
+
+test('the customer detail carries the customer\'s mail jobs, replies, follow-up plans and address permissions', async t => {
+  const f = seed(t);
+  f.db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,job_id,approved_at,created_at,updated_at)
+    VALUES ('plan-2','sequence-o','sequence',2,3,'후속 본문','queued','seq-2',?,?,?)`).run(now, now, now);
+  const sequence = (await f.api('sales-crm/customers/sequence')).outreach;
+  assert.deepEqual(sequence.jobs.map(job => [job.id, job.step, job.status]), [['seq-2', 2, 'scheduled'], ['seq-1', 1, 'sent']]);
+  assert.deepEqual(sequence.plans['sequence-o'].steps.map(step => [step.step, step.status, step.body]), [[2, 'queued', '후속 본문']]);
+  assert.match(sequence.plans['sequence-o'].version, /^plan-2@/);
+  assert.deepEqual(sequence.permissions, [{ email: 'seq@example.test', status: 'unverified', reason: '', proof: '', expiresOn: '', updatedAt: '' }]);
+  assert.equal(sequence.settings.proposal.attachmentName, '메가스팟_공간제안서_요약본.pdf');
+
+  const replied = (await f.api('sales-crm/customers/replied')).outreach;
+  assert.deepEqual(replied.replies.map(reply => [reply.kind, reply.opportunityId, reply.snippet, reply.handledAt]), [['reply', 'replied-o', '견적 문의', '']]);
+
+  const channel = (await f.api('sales-crm/customers/channel')).outreach;
+  assert.deepEqual(channel.permissions.map(item => [item.email, item.status]), [['main@example.test', 'blocked'], ['team@example.test', 'allowed']]);
+});
+
+test('the customer list filters by mail state and counts the day\'s mail work', async t => {
+  const f = seed(t);
+  f.db.prepare("UPDATE sales_opportunities SET subject='제목', body='본문' WHERE id IN ('needed-o','allowed-o','expired-o')").run();
+  f.db.prepare(`INSERT INTO sales_outreach_jobs(id,batch_id,account_id,customer_id,opportunity_id,recipient,subject,body,mode,status,
+    scheduled_at,rfc_message_id,step,created_at,updated_at) VALUES ('unsure','b9','sender','allowed','allowed-o','allowed@example.test','제목','본문','campaign','uncertain',?,'u@x.test',1,?,?),
+    ('failed','b9','sender','needed','needed-o','needed@example.test','제목','본문','campaign','failed',?,'f@x.test',1,?,?),
+    ('failed-old','b8','sender','expired','expired-o','expired@example.test','제목','본문','campaign','failed',?,'fo@x.test',1,?,?),
+    ('resent','b10','sender','expired','expired-o','expired@example.test','제목','본문','campaign','scheduled','2026-12-20T00:00:00.000Z','r@x.test',1,?,?)`)
+    .run(now, now, now, now, now, now, now, now, now, now, now);
+  const ids = async (mail) => (await f.api(`sales-crm?limit=50&mail=${mail}`)).items.map(item => item.id).sort();
+  assert.deepEqual(await ids('reply'), ['replied']);
+  assert.deepEqual(await ids('scheduled'), ['expired', 'sequence']);
+  assert.deepEqual(await ids('attention'), ['allowed', 'needed'], 'a failure that was scheduled again needs no look');
+  await f.api('sales-crm?mail=other', 'GET', undefined, 400);
+
+  const { mailToday } = await f.api('sales-crm?limit=1');
+  assert.equal(mailToday.openReplies, 1);
+  assert.equal(mailToday.scheduled, 2);
+  assert.equal(mailToday.attention, 2);
+  assert.equal(mailToday.dailyLimit, 20);
+  assert.equal(mailToday.permissionNeeded, 2, 'drafts whose addresses have no (or an expired) grant');
+  assert.equal(mailToday.readyToSend, 1);
+});
+
+test('handling the last open reply clears only the automatic reply-check next contact', async t => {
+  const f = seed(t);
+  const { replies } = await f.api('sales-crm/outreach');
+  const reply = replies.find(item => item.id === 'r1');
+  assert.equal(reply.opportunityId, 'replied-o');
+  assert.equal(reply.customerId, 'replied');
+  assert.equal(reply.opportunityStatus, '회신');
+  assert.ok(reply.opportunityUpdatedAt);
+
+  f.db.prepare("UPDATE sales_opportunities SET next_contact_date='2026-12-15', next_action='메일 회신 확인' WHERE id='replied-o'").run();
+  f.db.prepare(`INSERT INTO sales_outreach_replies(id,account_id,job_id,provider_message_id,sender,kind,subject,snippet,received_at,created_at)
+    VALUES ('r3','sender','reply-1','m3','reply@example.test','reply','Re','추가 문의','2026-12-15T02:00:00.000Z',?)`).run(now);
+  const first = await f.api('sales-crm/outreach/replies/handled', 'POST', { replyId: 'r1' });
+  assert.equal(first.clearedNextContact, false, 'another reply is still open');
+  const second = await f.api('sales-crm/outreach/replies/handled', 'POST', { replyId: 'r3' });
+  assert.equal(second.clearedNextContact, true);
+  const row = f.db.prepare("SELECT next_contact_date, next_action FROM sales_opportunities WHERE id='replied-o'").get();
+  assert.deepEqual({ ...row }, { next_contact_date: '', next_action: '' });
+
+  f.db.prepare("UPDATE sales_outreach_replies SET handled_at='' WHERE id='r1'").run();
+  f.db.prepare("UPDATE sales_opportunities SET next_contact_date='2026-12-18', next_action='견적서 보내기' WHERE id='replied-o'").run();
+  assert.equal((await f.api('sales-crm/outreach/replies/handled', 'POST', { replyId: 'r1' })).clearedNextContact, false);
+  assert.equal(f.db.prepare("SELECT next_action FROM sales_opportunities WHERE id='replied-o'").get().next_action, '견적서 보내기');
+});
