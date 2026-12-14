@@ -2,6 +2,9 @@ import { getCookie, randomToken, sha256 } from './_lib.js';
 
 const DEFAULT_ORIGIN = 'https://megaspot.kr';
 const BASE_URL = 'https://gmail.googleapis.com/gmail/v1/users/me';
+const UPLOAD_URL = 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media';
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const DEFAULT_FROM_NAME = '메가스팟 건대';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const CALLBACK_PATH = '/api/admin/sales-crm/outreach/oauth/callback';
 const COOKIE_NAME = 'ms_sales_gmail_oauth';
@@ -345,42 +348,112 @@ function encodedSubject(subject) {
   return words.join('\r\n ');
 }
 
-function outgoing({ recipient, subject, body, rfcMessageId }) {
+function messageIds(value) {
+  const ids = (Array.isArray(value) ? value : String(value || '').split(/\s+/))
+    .map(item => String(item || '').trim().replace(/^<([^<>]+)>$/, '$1')).filter(Boolean);
+  return ids.every(item => item.length <= 254 && MESSAGE_ID.test(item)) ? ids : null;
+}
+
+// Display name for the From header. A missing or unusable setting falls back to the default name.
+export function fromDisplayName(env) {
+  const value = typeof env?.SALES_OUTREACH_FROM_NAME === 'string' ? env.SALES_OUTREACH_FROM_NAME.trim() : '';
+  return value && value.length <= 60 && !/[\u0000-\u001f\u007f<>"]/.test(value) ? value : DEFAULT_FROM_NAME;
+}
+
+function fromHeader(name, address) {
+  const phrase = /^[A-Za-z0-9 !#$%&'*+\/=?^_`{|}~.-]+$/.test(name) ? `"${name}"` : encodedSubject(name);
+  return `From: ${phrase} <${address}>`;
+}
+
+// RFC 2369 / RFC 8058 unsubscribe target: an https link with no characters that could break the header.
+function unsubscribeUrl(value) {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password && url.href === value &&
+      value.length <= 512 && !/[\s<>"]/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function outgoing({ recipient, subject, body, rfcMessageId, threadId = '', inReplyTo = '', references = [], attachment = null, listUnsubscribe = '' }) {
   const to = mailbox(recipient);
   const subjectText = typeof subject === 'string' ? subject.trim() : '';
   const messageBody = typeof body === 'string' ? body.replace(/\r?\n|\r/g, '\r\n') : '';
   const id = String(rfcMessageId || '').trim().replace(/^<([^<>]+)>$/, '$1');
-  if (!to || !subjectText || subjectText.length > 300 || /[\u0000-\u001f\u007f]/.test(subjectText) ||
+  const parent = messageIds(inReplyTo);
+  const chain = messageIds(references);
+  const unsubscribe = unsubscribeUrl(listUnsubscribe);
+  if (unsubscribe === null || !to || !subjectText || subjectText.length > 300 || /[\u0000-\u001f\u007f]/.test(subjectText) ||
       !messageBody.trim() || messageBody.length > 24000 || messageBody.includes('\0') ||
-      id.length > 254 || !MESSAGE_ID.test(id)) {
+      id.length > 254 || !MESSAGE_ID.test(id) || (threadId && !PROVIDER_ID.test(threadId)) ||
+      !parent || parent.length > 1 || !chain || chain.length > 20 || (threadId && !parent.length) ||
+      (attachment && !validAttachment(attachment)) || (attachment && threadId)) {
     throw new GmailProviderError('수신 주소와 제목, 본문을 확인해 주세요.', 'GMAIL_MESSAGE_INVALID', { status: 400 });
   }
-  return { to, subjectText, messageBody, id };
+  return { to, subjectText, messageBody, id, threadId, inReplyTo: parent[0] || '', references: chain, attachment, listUnsubscribe: unsubscribe };
 }
 
-function encodeMessage(from, { to, subjectText, messageBody, id }) {
-  const bodyLines = base64(utf8.encode(messageBody)).match(/.{1,76}/g).join('\r\n');
-  const mime = [
-    `From: <${from}>`, `To: <${to}>`, `Subject: ${encodedSubject(subjectText)}`,
-    `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, 'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines, ''
-  ].join('\r\n');
-  return base64url(utf8.encode(mime));
+function validAttachment(file) {
+  return file.bytes instanceof Uint8Array && file.bytes.length > 0 && file.bytes.length <= MAX_ATTACHMENT_BYTES &&
+    typeof file.filename === 'string' && /^[^\u0000-\u001f\u007f\/\\"]{1,120}$/.test(file.filename) &&
+    /^[a-z]+\/[a-z0-9.+-]+$/i.test(file.contentType || '');
+}
+
+// 76-character base64 lines (RFC 2045), built without one large regular-expression match.
+function base64Lines(bytes) {
+  const text = base64(bytes);
+  const lines = [];
+  for (let index = 0; index < text.length; index += 76) lines.push(text.slice(index, index + 76));
+  return lines.join('\r\n');
+}
+
+function attachmentHeaders({ filename, contentType }) {
+  const encoded = `=?UTF-8?B?${base64(utf8.encode(filename))}?=`;
+  const extended = Array.from(utf8.encode(filename), byte => /[A-Za-z0-9._-]/.test(String.fromCharCode(byte))
+    ? String.fromCharCode(byte) : `%${byte.toString(16).toUpperCase().padStart(2, '0')}`).join('');
+  return [`Content-Type: ${contentType}; name="${encoded}"`,
+    `Content-Disposition: attachment; filename="${encoded}";\r\n filename*=UTF-8''${extended}`,
+    'Content-Transfer-Encoding: base64'];
+}
+
+export function buildMime(from, { to, subjectText, messageBody, id, inReplyTo, references, attachment, listUnsubscribe = '' }, fromName = DEFAULT_FROM_NAME) {
+  const bodyLines = base64Lines(utf8.encode(messageBody));
+  const thread = inReplyTo ? [`In-Reply-To: <${inReplyTo}>`,
+    `References: ${(references.length ? references : [inReplyTo]).map(item => `<${item}>`).join('\r\n ')}`] : [];
+  const unsubscribe = listUnsubscribe
+    ? [`List-Unsubscribe: <${listUnsubscribe}>`, 'List-Unsubscribe-Post: List-Unsubscribe=One-Click'] : [];
+  const head = [
+    fromHeader(fromName, from), `To: <${to}>`, `Subject: ${encodedSubject(subjectText)}`,
+    `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, ...thread, ...unsubscribe, 'MIME-Version: 1.0'
+  ];
+  const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines];
+  if (!attachment) return [...head, ...text, ''].join('\r\n');
+  const boundary = `megaspot-${Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
+    `--${boundary}`, ...text, `--${boundary}`, ...attachmentHeaders(attachment), '', base64Lines(attachment.bytes),
+    `--${boundary}--`, ''].join('\r\n');
 }
 
 export async function sendGmail(env, account, draft) {
   const content = outgoing(draft);
   const { accessToken, email } = await accessFor(env, account, SEND_SCOPE);
-  const requestBody = JSON.stringify({ raw: encodeMessage(email, content) });
+  const mime = buildMime(email, content, fromDisplayName(env));
+  // A message with an attachment goes through the media upload endpoint as message/rfc822, which avoids
+  // the JSON request size limit and a second base64 pass over the whole message.
+  const upload = Boolean(content.attachment);
+  const requestBody = upload ? mime : JSON.stringify(content.threadId
+    ? { raw: base64url(utf8.encode(mime)), threadId: content.threadId } : { raw: base64url(utf8.encode(mime)) });
   if (draft.beforeDispatch && await draft.beforeDispatch() === false) {
     throw new GmailProviderError('발송 직전 수신 조건이 변경됐습니다.', 'GMAIL_DISPATCH_BLOCKED', { status: 409 });
   }
   let response;
   try {
-    response = await fetch(`${BASE_URL}/messages/send`, {
+    response = await fetch(upload ? UPLOAD_URL : `${BASE_URL}/messages/send`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-      body: requestBody, redirect: 'manual', signal: AbortSignal.timeout(15000)
+      headers: { authorization: `Bearer ${accessToken}`, 'content-type': upload ? 'message/rfc822' : 'application/json' },
+      body: requestBody, redirect: 'manual', signal: AbortSignal.timeout(upload ? 60000 : 15000)
     });
   } catch {
     throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });

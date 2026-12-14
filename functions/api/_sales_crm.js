@@ -1,5 +1,6 @@
 import { err, isDate, json, kstToday, log, readJson } from './_lib.js';
 import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode, getTaxonomyPath } from './_sales_taxonomy.js';
+import { cancelFollowupStatements } from './_sales_outreach.js';
 
 const CUSTOMER_TYPES = ['agency', 'direct'];
 const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
@@ -10,6 +11,8 @@ const LEAD_TYPES = ['신규', '재문의', '재예약'];
 const DIRECTIONS = ['outbound', 'inbound', 'internal'];
 const CHANNELS = ['email', 'phone', 'form', 'meeting', 'note', 'sms', 'kakao', 'other'];
 const CONTACT_CHANNELS = ['email', 'phone', 'form', 'sns', 'messenger', 'fax', 'web', 'other'];
+// Mail follow-ups wait only while the opportunity has had no answer.
+const FOLLOWUP_OPEN = ['미접촉', '연락 완료'];
 const CLOSED_SQL = "('행사 완료','종료')";
 const CRM_ID = /^[a-z0-9-]{1,64}$/i;
 const IMPORT_CUSTOMER_ID = /^(?:MS-\d{3,8}|P-[A-F0-9]{12})$/;
@@ -487,21 +490,39 @@ async function listCustomers(env, url) {
   });
 }
 
+// The follow-up table arrives with a separate migration; until then the detail view simply has none.
+async function followupRows(db, customerId) {
+  try {
+    const result = await db.prepare(`SELECT f.id, f.opportunity_id, f.step, f.delay_days, f.status, f.cancel_reason,
+      j.scheduled_at, j.sent_at FROM sales_outreach_followups f LEFT JOIN sales_outreach_jobs j ON j.id = f.job_id
+      WHERE f.customer_id = ? ORDER BY f.opportunity_id, f.step`).bind(customerId).all();
+    return (result.results || []).map(row => ({
+      id: row.id, opportunityId: row.opportunity_id, step: row.step, delayDays: row.delay_days, status: row.status,
+      cancelReason: row.cancel_reason, scheduledAt: row.scheduled_at || '', sentAt: row.sent_at || ''
+    }));
+  } catch (error) {
+    if (/no such (?:table|column)/i.test(error?.message || '')) return [];
+    throw error;
+  }
+}
+
 async function customerDetail(db, customerId) {
   const customer = customerView(await findRow(db, 'sales_customers', customerId));
-  const [opportunities, activities, events, contacts] = await Promise.all([
+  const [opportunities, activities, events, contacts, followups] = await Promise.all([
     db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
       ORDER BY CASE WHEN status IN ${CLOSED_SQL} THEN 1 ELSE 0 END, updated_at DESC, id`).bind(customerId).all(),
     db.prepare('SELECT * FROM sales_activities WHERE customer_id = ? ORDER BY occurred_at DESC, id').bind(customerId).all(),
     db.prepare('SELECT * FROM sales_event_history WHERE customer_id = ? ORDER BY occurred_on DESC, id').bind(customerId).all(),
-    db.prepare('SELECT * FROM sales_contact_channels WHERE customer_id = ? ORDER BY created_at desc, id').bind(customerId).all()
+    db.prepare('SELECT * FROM sales_contact_channels WHERE customer_id = ? ORDER BY created_at desc, id').bind(customerId).all(),
+    followupRows(db, customerId)
   ]);
   return json({
     ok: true, customer,
     opportunities: (opportunities.results || []).map(opportunityView),
     activities: (activities.results || []).map(activityView),
     events: (events.results || []).map(camelRow),
-    contacts: (contacts.results || []).map(contactView)
+    contacts: (contacts.results || []).map(contactView),
+    followups
   });
 }
 
@@ -560,6 +581,15 @@ async function writeOpportunity(env, payload, time, opportunityId) {
   await checkReservationLinks(db, patch);
   const updated = await updateRow(db, 'sales_opportunities', row, patch, payload.expectedUpdatedAt);
   if (updated !== row) await log(env, 'sales.opportunity.updated', opportunityId, 'admin', { from: row.status, to: updated.status });
+  if (FOLLOWUP_OPEN.includes(row.status) && !FOLLOWUP_OPEN.includes(updated.status)) {
+    try {
+      await db.batch(cancelFollowupStatements(db, { opportunityId, reason: 'OPPORTUNITY_PROGRESSED', time: updated.updated_at }));
+    } catch (error) {
+      if (!/no such (?:table|column)/i.test(error?.message || '')) throw error;
+    }
+    const current = await db.prepare('SELECT * FROM sales_opportunities WHERE id = ?').bind(opportunityId).first();
+    return json({ ok: true, opportunity: opportunityView(current || updated) });
+  }
   return json({ ok: true, opportunity: opportunityView(updated) });
 }
 

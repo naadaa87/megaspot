@@ -1,6 +1,10 @@
 import { err, isDate, json, kstToday, log, readJson, sha256 } from './_lib.js';
 import { disconnectGmail, finishGmailOAuth, GmailProviderError, gmailConfiguration, readGmailThread, sendGmail, startGmailOAuth } from './_sales_outreach_gmail.js';
-import { campaignGmailContent, outreachPublicIdentity } from './_sales_outreach_unsubscribe.js';
+import { campaignGmailContent, outreachPublicIdentity, outreachUnsubscribeLink } from './_sales_outreach_unsubscribe.js';
+import { PROPOSAL, loadProposalSummary, proposalInfo } from './_sales_outreach_proposal.js';
+import { cancelFollowupStatements, FOLLOWUP_MARK, kstDay, stopRecipientFollowups } from './_sales_outreach_stop.js';
+
+export { cancelFollowupStatements };
 
 const ROOT = 'sales-crm/outreach';
 const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
@@ -16,6 +20,16 @@ const CLOSED_OPPORTUNITY_SQL = "('종료','행사 완료','예약 확정','보�
 const FRESH_OPPORTUNITY_SQL = `o.status NOT IN ${CLOSED_OPPORTUNITY_SQL} AND TRIM(o.last_sent_at)=''
   AND LOWER(REPLACE(TRIM(o.send_state),' ','')) NOT IN
   ('발송','발송완료','메일발송완료','발송성공','발송됨','전송완료','전송성공','sent','success','delivered')`;
+const FOLLOWUP_OPEN_SQL = "('미접촉','연락 완료')";
+const REPLY_CHECK_DAYS = 3;
+const FOLLOWUP_RETRY_MS = 30 * 60e3;
+const MAX_BULK = 100;
+const BULK_REASON = '공식 홈페이지 등에 공개된 업무용 이메일';
+const DAY_MS = 864e5;
+const TEMPLATE_FIELDS = {
+  업체명: 'customer_name', 상위기관: 'parent_organization', 담당부서: 'organization_unit',
+  담당자: 'contact_name', 행사명: 'title', 행사유형: 'event_type',
+};
 
 class OutreachError extends Error {
   constructor(message, status = 400, code = 'OUTREACH_INVALID') {
@@ -34,11 +48,12 @@ const email = (value) => {
   return clean.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(clean) ? clean : '';
 };
 const field = (value, max) => typeof value === 'string' && value.length <= max && !value.includes('\0') ? value.trim() : '';
+const raw = (value, max) => typeof value === 'string' && value.length <= max && !value.includes('\0') ? value : null;
 const scopesOf = (account) => String(account?.scopes || '').split(/\s+/);
 const can = (account, scope) => account?.status === 'connected' && scopesOf(account).includes(scope);
 const runnerReady = (env) => typeof env.SALES_OUTREACH_RUNNER_SECRET === 'string' && env.SALES_OUTREACH_RUNNER_SECRET.length >= 32;
 const rows = async (query) => (await query.all()).results || [];
-const jobSelect = 'SELECT j.id, j.mode, j.recipient, j.subject, j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id';
+const jobSelect = 'SELECT j.id, j.mode, j.step, j.recipient, j.subject, j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id';
 const replySelect = 'SELECT r.id, r.job_id AS jobId, r.kind, r.sender, r.subject, r.snippet, r.received_at AS receivedAt, r.handled_at AS handledAt, c.name AS customerName, a.scopes AS accountScopes, a.status AS accountStatus FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id JOIN sales_outreach_accounts a ON a.id=r.account_id LEFT JOIN sales_customers c ON c.id=j.customer_id';
 
 function permissionStatus(row) {
@@ -73,7 +88,8 @@ async function replyRows(db) {
 
 async function draftRows(db, q) {
   let query = `SELECT o.id AS opportunityId, c.id AS customerId, c.name AS customerName, c.email AS mainEmail,
-    o.title, o.subject, o.body, o.updated_at AS updatedAt
+    CASE WHEN TRIM(c.contact_source_url)<>'' THEN c.contact_source_url ELSE c.source_url END AS mainSource,
+    o.title, o.subject, o.body, o.attach_proposal AS attachProposal, o.updated_at AS updatedAt
     FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
     WHERE TRIM(o.subject)<>'' AND TRIM(o.body)<>'' AND ${FRESH_OPPORTUNITY_SQL}`;
   const bindings = [];
@@ -87,7 +103,7 @@ async function draftRows(db, q) {
   const drafts = await rows(bindings.length ? statement.bind(...bindings) : statement);
   if (!drafts.length) return [];
 
-  const contactRows = await rows(db.prepare(`SELECT customer_id, normalized_value, department
+  const contactRows = await rows(db.prepare(`SELECT customer_id, normalized_value, department, source_url
     FROM sales_contact_channels WHERE channel='email' AND customer_id IN (SELECT value FROM json_each(?))
     ORDER BY customer_id,id`).bind(JSON.stringify([...new Set(drafts.map(draft => draft.customerId))])));
   const byCustomer = new Map();
@@ -96,7 +112,7 @@ async function draftRows(db, q) {
     const address = email(contact.normalized_value);
     if (!address) continue;
     if (!byCustomer.has(contact.customer_id)) byCustomer.set(contact.customer_id, []);
-    byCustomer.get(contact.customer_id).push({ email: address, label: contact.department || '추가 이메일' });
+    byCustomer.get(contact.customer_id).push({ email: address, label: contact.department || '추가 이메일', sourceUrl: contact.source_url || '' });
     destinations.add(address);
   }
   destinations.delete('');
@@ -104,14 +120,18 @@ async function draftRows(db, q) {
     'SELECT * FROM sales_outreach_permissions WHERE email IN (SELECT value FROM json_each(?))'
   ).bind(JSON.stringify([...destinations]))) : [];
   const permissions = new Map(permissionRows.map(item => [item.email, item]));
-  return drafts.map(({ mainEmail, ...draft }) => {
+  const plans = await followupPlans(db, drafts.map(draft => draft.opportunityId));
+  return drafts.map(({ mainEmail, mainSource, ...draft }) => {
     const address = email(mainEmail);
-    const unique = new Map(address ? [[address, { email: address, label: '대표 이메일' }]] : []);
+    const unique = new Map(address ? [[address, { email: address, label: '대표 이메일', sourceUrl: mainSource || '' }]] : []);
     for (const extra of byCustomer.get(draft.customerId) || []) {
-      if (!unique.has(extra.email)) unique.set(extra.email, extra);
+      const known = unique.get(extra.email);
+      if (!known) unique.set(extra.email, extra);
+      else if (!known.sourceUrl && extra.sourceUrl) known.sourceUrl = extra.sourceUrl;
     }
+    const plan = plans.get(draft.opportunityId) || [];
     return {
-      ...draft, recipients: [...unique.values()].map(entry => {
+      ...draft, attachProposal: draft.attachProposal === 1, followups: plan.map(followupView), followupVersion: followupVersion(plan), recipients: [...unique.values()].map(entry => {
         const grant = permissions.get(entry.email);
         return { ...entry, permissionStatus: permissionStatus(grant), permissionReason: grant?.reason || '',
           permissionProof: grant?.proof || '', permissionExpiresOn: grant?.expires_on || '' };
@@ -120,20 +140,65 @@ async function draftRows(db, q) {
   });
 }
 
+function followupView(row) {
+  return { id: row.id, step: row.step, delayDays: row.delay_days, body: row.body, status: row.status,
+    cancelReason: row.cancel_reason, jobId: row.job_id, updatedAt: row.updated_at };
+}
+
+function followupVersion(plan) {
+  return plan.map(row => `${row.id}@${row.updated_at}`).sort().join('|');
+}
+
+async function followupPlans(db, opportunityIds) {
+  const plans = new Map();
+  if (!opportunityIds.length) return plans;
+  const planRows = await rows(db.prepare(`SELECT * FROM sales_outreach_followups
+    WHERE opportunity_id IN (SELECT value FROM json_each(?)) ORDER BY opportunity_id, step`).bind(JSON.stringify(opportunityIds)));
+  for (const row of planRows) {
+    if (!plans.has(row.opportunity_id)) plans.set(row.opportunity_id, []);
+    plans.get(row.opportunity_id).push(row);
+  }
+  return plans;
+}
+
+// First mails that were sent, so a later step can be planned in the same Gmail thread.
+async function threadRows(db) {
+  const threads = await rows(db.prepare(`SELECT j.id AS jobId, j.opportunity_id AS opportunityId, j.recipient, j.subject,
+      j.sent_at AS sentAt, c.name AS customerName, o.title, o.status AS opportunityStatus,
+      o.next_contact_date AS nextContactDate, a.email AS accountEmail, a.status AS accountStatus, a.scopes AS accountScopes,
+      (SELECT COUNT(*) FROM sales_outreach_replies r JOIN sales_outreach_jobs x ON x.id=r.job_id
+        WHERE x.opportunity_id=j.opportunity_id AND x.mode='campaign') AS replyCount,
+      (SELECT MAX(x.step) FROM sales_outreach_jobs x WHERE x.opportunity_id=j.opportunity_id AND x.mode='campaign'
+        AND x.status='sent') AS sentStep
+    FROM sales_outreach_jobs j JOIN sales_opportunities o ON o.id=j.opportunity_id AND o.customer_id=j.customer_id
+    JOIN sales_customers c ON c.id=j.customer_id JOIN sales_outreach_accounts a ON a.id=j.account_id
+    WHERE j.mode='campaign' AND j.step=1 AND j.status='sent' ORDER BY j.sent_at DESC, j.id DESC LIMIT 100`));
+  const plans = await followupPlans(db, threads.map(item => item.opportunityId));
+  return threads.map(({ accountStatus, accountScopes, ...item }) => {
+    const plan = plans.get(item.opportunityId) || [];
+    return { ...item, readConnected: can({ status: accountStatus, scopes: accountScopes }, READ_SCOPE),
+      followups: plan.map(followupView), followupVersion: followupVersion(plan) };
+  });
+}
+
 async function overview(env, url) {
   const db = env.DB;
   const gmail = gmailConfiguration(env);
   const identity = outreachPublicIdentity(env);
   const runnerConfigured = runnerReady(env);
-  const [accounts, drafts, jobs, replies] = await Promise.all([
+  const [accounts, drafts, jobs, replies, threads, templates] = await Promise.all([
     rows(db.prepare('SELECT id,email,scopes,status FROM sales_outreach_accounts ORDER BY updated_at DESC,id')),
     draftRows(db, field(url.searchParams.get('q'), 120)),
     rows(db.prepare(jobSelect + ' ORDER BY j.created_at DESC,j.id DESC LIMIT 100')),
     replyRows(db),
+    threadRows(db),
+    rows(db.prepare('SELECT id,name,subject,body,attach_proposal AS attachProposal,updated_at AS updatedAt FROM sales_outreach_templates ORDER BY name,id LIMIT 100')),
   ]);
   return json({ ok: true, configuration: { ...gmail, runnerConfigured,
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity),
-    senderName: identity?.name || '', senderContact: identity?.contact || '' }, accounts, drafts, jobs, replies });
+    senderName: identity?.name || '', senderContact: identity?.contact || '',
+    proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, jobs, replies, threads,
+    templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1 })) });
 }
 
 async function savePermission(env, payload) {
@@ -156,7 +221,10 @@ async function savePermission(env, payload) {
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET status=excluded.status,reason=excluded.reason,
     proof=excluded.proof,expires_on=excluded.expires_on,updated_at=excluded.updated_at`)
     .bind(recipient, status, reason, proof, status === 'blocked' ? '' : expiresOn, time, time)];
-  if (status === 'blocked') statements.push(stopQueued(db, recipient, time, 'PERMISSION_BLOCKED'));
+  if (status === 'blocked') {
+    statements.push(stopQueued(db, recipient, time, 'PERMISSION_BLOCKED'));
+    statements.push(...await stopRecipientFollowups(db, recipient, time, 'PERMISSION_BLOCKED'));
+  }
   await db.batch(statements);
   await log(env, 'outreach.permission', customerId, 'admin', { status });
   return json({ ok: true, permissionStatus: status });
@@ -178,23 +246,26 @@ function scheduledTime(value) {
   return new Date(Math.max(time, now)).toISOString();
 }
 
-function insertJob(db, job, { limitTest = false } = {}) {
+function insertJob(db, job, { limitTest = false, ignore = false } = {}) {
   const guard = limitTest ? `WHERE NOT EXISTS(SELECT 1 FROM sales_outreach_jobs
     WHERE account_id=? AND mode='test' AND (status='uncertain' OR created_at>=?)) RETURNING id` : '';
   const bindings = [job.id, job.batch_id, job.account_id, job.customer_id, job.opportunity_id, job.recipient,
-    job.subject, job.body, job.mode, job.scheduled_at, job.rfc_message_id, job.created_at, job.created_at];
+    job.subject, job.body, job.mode, job.scheduled_at, job.rfc_message_id, job.created_at, job.created_at,
+    job.step, job.thread_id, job.in_reply_to, job.reference_ids, job.attachment];
   if (limitTest) bindings.push(job.account_id, iso(-60e3));
-  return db.prepare(`INSERT INTO sales_outreach_jobs(id,batch_id,account_id,customer_id,opportunity_id,recipient,
-    subject,body,mode,status,scheduled_at,rfc_message_id,created_at,updated_at)
-    SELECT ?,?,?,?,?,?,?,?,?,'scheduled',?,?,?,? ${guard}`).bind(...bindings);
+  return db.prepare(`INSERT ${ignore ? 'OR IGNORE ' : ''}INTO sales_outreach_jobs(id,batch_id,account_id,customer_id,opportunity_id,recipient,
+    subject,body,mode,status,scheduled_at,rfc_message_id,created_at,updated_at,step,thread_id,in_reply_to,reference_ids,attachment)
+    SELECT ?,?,?,?,?,?,?,?,?,'scheduled',?,?,?,?,?,?,?,?,? ${guard}`).bind(...bindings);
 }
 
-function newJob({ batchId, accountId, customerId = null, opportunityId = null, recipient, subject, body, mode, scheduledAt, time }) {
+function newJob({ batchId, accountId, customerId = null, opportunityId = null, recipient, subject, body, mode, scheduledAt, time,
+  step = 1, threadId = '', inReplyTo = '', referenceIds = '', attachment = '' }) {
   const key = crypto.randomUUID();
   return {
     id: key, batch_id: batchId, account_id: accountId, customer_id: customerId, opportunity_id: opportunityId,
     recipient, subject, body, mode, scheduled_at: scheduledAt,
     rfc_message_id: `<outreach-${key}@megaspot.kr>`, created_at: time,
+    step, thread_id: threadId, in_reply_to: inReplyTo, reference_ids: referenceIds, attachment,
   };
 }
 
@@ -219,6 +290,7 @@ async function approve(env, payload) {
   }
   const items = payload.items.map(item => ({
     opportunityId: id(item?.opportunityId), email: email(item?.email), expectedUpdatedAt: field(item?.expectedUpdatedAt, 80),
+    followups: item?.followups === true, followupVersion: typeof item?.followupVersion === 'string' ? item.followupVersion : '',
   }));
   if (items.some(item => !item.opportunityId || !item.email || !item.expectedUpdatedAt)) {
     bad('초안 버전과 수신 이메일을 확인해 주세요.');
@@ -232,13 +304,26 @@ async function approve(env, payload) {
   if (await savedBatch(db, batchId, sender.id, items)) return json({ ok: true, queued: 0, existing: items.length });
   if (!can(sender, SEND_SCOPE)) bad('Gmail 발송 권한이 있는 연결 계정을 선택해 주세요.', 409, 'OUTREACH_SEND_SCOPE');
   const scheduledAt = scheduledTime(payload.scheduledAt);
-  const scheduledDay = new Date(Date.parse(scheduledAt) + 9 * 3600e3).toISOString().slice(0, 10);
+  const scheduledDay = kstDay(scheduledAt);
   const time = iso();
+  const plans = await followupPlans(db, items.filter(item => item.followups).map(item => item.opportunityId));
+  for (const item of items.filter(entry => entry.followups)) {
+    const plan = plans.get(item.opportunityId) || [];
+    if (!plan.some(row => row.status === 'planned') || plan.some(row => ['approved', 'queued'].includes(row.status))) {
+      bad('승인할 후속 메일 계획을 확인해 주세요.', 409, 'OUTREACH_FOLLOWUP_EMPTY');
+    }
+    if (followupVersion(plan) !== item.followupVersion) {
+      bad('수정된 후속 메일이 있습니다. 현재 내용으로 다시 검토해 주세요.', 409, 'OUTREACH_FOLLOWUP_CHANGED');
+    }
+    if (!can(sender, READ_SCOPE)) {
+      bad('후속 메일은 회신 읽기가 연결된 발신 계정에서만 예약할 수 있습니다.', 409, 'OUTREACH_READ_SCOPE');
+    }
+  }
   const candidates = await rows(db.prepare(`WITH selected AS (
     SELECT json_extract(value,'$.opportunityId') AS opportunity_id, json_extract(value,'$.email') AS email
     FROM json_each(?)
   )
-  SELECT o.id AS opportunity_id,o.customer_id,o.subject,o.body,o.updated_at, (${FRESH_OPPORTUNITY_SQL}) AS is_fresh, r.email,
+  SELECT o.id AS opportunity_id,o.customer_id,o.subject,o.body,o.updated_at,o.attach_proposal, (${FRESH_OPPORTUNITY_SQL}) AS is_fresh, r.email,
     p.status AS grant_status,p.reason,p.proof,p.expires_on
   FROM selected r JOIN sales_opportunities o ON o.id=r.opportunity_id
   JOIN sales_customers c ON c.id=o.customer_id
@@ -265,8 +350,9 @@ async function approve(env, payload) {
     const job = newJob({
       batchId, accountId: sender.id, customerId: draft.customer_id, opportunityId: draft.opportunity_id,
       recipient: draft.email, subject: draft.subject, body: draft.body, mode: 'campaign', scheduledAt, time,
+      attachment: draft.attach_proposal ? PROPOSAL.summary.key : '',
     });
-    return { ...job, ...await campaignGmailContent(env, job) };
+    return { ...job, ...await campaignGmailContent(env, job, { proposalLink: draft.attach_proposal === 1 }) };
   }));
   const active = await db.prepare(`SELECT 1 FROM sales_outreach_jobs j JOIN json_each(?) draft
     WHERE j.mode='campaign' AND ((j.status IN ${ACTIVE_JOB_SQL} AND j.recipient=json_extract(draft.value,'$.email'))
@@ -277,13 +363,15 @@ async function approve(env, payload) {
     bad('이미 예약 중이거나 발송 확인이 필요한 주소가 있습니다.', 409, 'OUTREACH_ACTIVE_RECIPIENT');
   }
   try {
-    await db.batch(jobs.map(job => insertJob(db, job)));
+    await db.batch([...jobs.map(job => insertJob(db, job)), ...items.filter(item => item.followups).map(item =>
+      db.prepare(`UPDATE sales_outreach_followups SET status='approved',approved_at=?,cancel_reason='',updated_at=?
+        WHERE opportunity_id=? AND status='planned'`).bind(time, time, item.opportunityId))]);
   } catch (error) {
     if (!/unique constraint/i.test(String(error?.message || ''))) throw error;
     if (await savedBatch(db, batchId, sender.id, items)) return json({ ok: true, queued: 0, existing: items.length });
     bad('이미 예약 중이거나 발송 확인이 필요한 주소가 있습니다.', 409, 'OUTREACH_ACTIVE_RECIPIENT');
   }
-  await log(env, 'outreach.approved', batchId, 'admin', { count: jobs.length });
+  await log(env, 'outreach.approved', batchId, 'admin', { count: jobs.length, followups: items.filter(item => item.followups).length });
   return json({ ok: true, queued: jobs.length }, 201);
 }
 
@@ -321,6 +409,58 @@ async function campaignAllowed(env, job) {
       AND prior.mode='campaign' AND prior.status IN ('sent','uncertain'))`).bind(job.opportunity_id, job.customer_id, job.id).first());
 }
 
+async function followupAllowed(env, job) {
+  if (!runnerReady(env) || !outreachPublicIdentity(env)) return false;
+  const db = env.DB;
+  const grant = await db.prepare('SELECT * FROM sales_outreach_permissions WHERE email=?').bind(job.recipient).first();
+  if (permissionStatus(grant) !== 'allowed' || !await belongsToCustomer(db, job.customer_id, job.recipient)) return false;
+  return !!(await db.prepare(`SELECT 1 FROM sales_opportunities o
+    JOIN sales_outreach_followups f ON f.opportunity_id=o.id AND f.job_id=? AND f.step=? AND f.status='queued'
+    JOIN sales_outreach_jobs prev ON prev.opportunity_id=o.id AND prev.mode='campaign' AND prev.step=?
+      AND prev.status='sent' AND prev.recipient=? AND prev.provider_thread_id=?
+    WHERE o.id=? AND o.customer_id=? AND o.status IN ${FOLLOWUP_OPEN_SQL}
+    AND NOT EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs x ON x.id=r.job_id
+      WHERE x.opportunity_id=o.id AND x.mode='campaign')`).bind(
+    job.id, job.step, job.step - 1, job.recipient, job.thread_id, job.opportunity_id, job.customer_id).first());
+}
+
+async function stopJob(db, job, reason) {
+  await jobOutcome(db, job, 'blocked', reason);
+  if (job.mode === 'campaign' && job.step > 1) {
+    await db.batch(cancelFollowupStatements(db, { opportunityId: job.opportunity_id, reason, time: iso() }));
+  }
+  return 'blocked';
+}
+
+// Reads the Gmail thread right before a follow-up: any message that is not ours (a reply, auto-reply or
+// bounce, even one the periodic sync has not stored yet) stops the follow-up. The thread also gives the
+// Message-ID Gmail actually used, for In-Reply-To and References.
+async function prepareFollowup(env, job, sender) {
+  const db = env.DB;
+  if (!can(sender, READ_SCOPE)) return stopJob(db, job, 'FOLLOWUP_READ_SCOPE');
+  if (!await followupAllowed(env, job)) return stopJob(db, job, 'SEND_PERMISSION_CHANGED');
+  let messages;
+  try {
+    messages = await readGmailThread(env, sender, job.thread_id);
+  } catch {
+    if (job.error_code === 'FOLLOWUP_THREAD_RETRY') return stopJob(db, job, 'FOLLOWUP_THREAD_UNAVAILABLE');
+    await db.prepare(`UPDATE sales_outreach_jobs SET status='scheduled',claimed_at='',scheduled_at=?,
+      error_code='FOLLOWUP_THREAD_RETRY',updated_at=? WHERE id=? AND status='sending'`).bind(iso(FOLLOWUP_RETRY_MS), iso(), job.id).run();
+    return 'retry';
+  }
+  const own = email(sender.email);
+  if (!messages.length || messages.some(message => message.from !== own)) return stopJob(db, job, 'FOLLOWUP_THREAD_ACTIVITY');
+  const previous = await db.prepare(`SELECT provider_message_id FROM sales_outreach_jobs
+    WHERE opportunity_id=? AND mode='campaign' AND step=? AND status='sent'`).bind(job.opportunity_id, job.step - 1).first();
+  const idsOf = value => (String(value || '').match(/<[^<>\s]+>/g) || []).map(item => item.slice(1, -1));
+  const parent = idsOf(messages.find(message => message.id === previous?.provider_message_id)?.rfcMessageId)[0]
+    || idsOf(job.in_reply_to)[0];
+  const sent = messages.flatMap(message => idsOf(message.rfcMessageId));
+  const references = [...new Set(sent.length ? sent : idsOf(job.reference_ids))].slice(-20);
+  if (!parent) return stopJob(db, job, 'FOLLOWUP_THREAD_UNAVAILABLE');
+  return { threadId: job.thread_id, inReplyTo: parent, references: references.includes(parent) ? references : [...references, parent].slice(-20) };
+}
+
 function jobActivity(db, job, { activityId, direction, note, occurredAt, at }) {
   return db.prepare(`INSERT INTO sales_activities(id,customer_id,opportunity_id,direction,channel,note,occurred_at,created_at)
     VALUES(?,?,?,?,'email',?,?,?) ON CONFLICT(id) DO NOTHING`).bind(
@@ -334,7 +474,16 @@ async function recordSent(db, job, response) {
       error_code='',updated_at=? WHERE id=? AND status IN ('sending','uncertain')`).bind(
       time, response.id, response.threadId, iso(POLL_INTERVAL_MS), time, job.id),
   ];
-  if (job.mode === 'campaign') {
+  if (job.mode === 'campaign' && job.step > 1) {
+    statements.push(jobActivity(db, job, {
+      activityId: `SA-OUT-${job.id}`, direction: 'outbound',
+      note: `Gmail에서 후속 메일 ${job.step}차 발송 요청을 확인했습니다. ${job.subject.slice(0, 300)}`, occurredAt: time, at: time,
+    }));
+    statements.push(db.prepare(`UPDATE sales_opportunities SET last_sent_at=?,send_state=?,updated_at=? WHERE id=? AND customer_id=?`)
+      .bind(time, `후속 ${job.step}차 발송 완료`, time, job.opportunity_id, job.customer_id));
+    statements.push(db.prepare(`UPDATE sales_outreach_followups SET status='sent',updated_at=? WHERE job_id=? AND status='queued'`)
+      .bind(time, job.id));
+  } else if (job.mode === 'campaign') {
     statements.push(jobActivity(db, job, {
       activityId: `SA-OUT-${job.id}`, direction: 'outbound',
       note: `Gmail에서 발송 요청을 확인했습니다. ${job.subject.slice(0, 300)}`, occurredAt: time, at: time,
@@ -343,7 +492,23 @@ async function recordSent(db, job, response) {
       last_sent_at=?,send_state='발송 완료',updated_at=? WHERE id=? AND customer_id=?`).bind(
       time, time, job.opportunity_id, job.customer_id));
   }
+  if (job.mode === 'campaign') statements.push(await nextContactAfterSend(db, job, time));
   await db.batch(statements);
+}
+
+// After a campaign mail goes out, the CRM gets a next-contact date: the next approved follow-up, or a reply
+// check a few days later. An operator's own date and action are kept.
+async function nextContactAfterSend(db, job, time) {
+  const next = await db.prepare(`SELECT step, delay_days FROM sales_outreach_followups
+    WHERE opportunity_id=? AND step=? AND status='approved'`).bind(job.opportunity_id, job.step + 1).first();
+  const step = job.step > 1 ? `후속 메일 ${job.step}차` : '메일';
+  const [days, action] = next
+    ? [next.delay_days, `${step} 발송 완료 · 후속 메일 ${next.step}차 발송 예정 ${FOLLOWUP_MARK}`]
+    : [REPLY_CHECK_DAYS, `${step} 발송 완료 · 회신 확인 ${FOLLOWUP_MARK}`];
+  return db.prepare(`UPDATE sales_opportunities SET next_contact_date=?,next_action=?,updated_at=?
+    WHERE id=? AND customer_id=? AND (next_contact_date='' OR next_action='' OR next_action LIKE ?)`).bind(
+    kstDay(new Date(Date.parse(time) + days * DAY_MS).toISOString()), action, time,
+    job.opportunity_id, job.customer_id, `%${FOLLOWUP_MARK}`);
 }
 
 async function sendClaim(env, job) {
@@ -355,18 +520,45 @@ async function sendClaim(env, job) {
   if (job.mode === 'test' && email(sender.email) !== job.recipient) {
     return await jobOutcome(db, job, 'blocked', 'TEST_RECIPIENT_CHANGED');
   }
-  if (job.mode === 'campaign' && !await campaignAllowed(env, job)) {
+  const followup = job.mode === 'campaign' && job.step > 1;
+  let thread = {};
+  if (followup) {
+    thread = await prepareFollowup(env, job, sender);
+    if (typeof thread === 'string') return thread;
+  } else if (job.mode === 'campaign' && !await campaignAllowed(env, job)) {
     return await jobOutcome(db, job, 'blocked', 'SEND_PERMISSION_CHANGED');
+  }
+  let attachment = null;
+  if (job.attachment === PROPOSAL.summary.key) {
+    try {
+      attachment = await loadProposalSummary(env, outreachPublicIdentity(env)?.origin || 'https://megaspot.kr');
+    } catch {
+      return await jobOutcome(db, job, 'failed', 'ATTACHMENT_UNAVAILABLE');
+    }
+  } else if (job.attachment) {
+    return await jobOutcome(db, job, 'failed', 'ATTACHMENT_UNAVAILABLE');
+  }
+  let listUnsubscribe = '';
+  if (job.mode === 'campaign') {
+    try {
+      listUnsubscribe = await outreachUnsubscribeLink(env, job.id);
+    } catch {
+      return await jobOutcome(db, job, 'blocked', 'SENDER_UNCONFIGURED');
+    }
   }
   let response;
   try {
     response = await sendGmail(env, sender, {
-      recipient: job.recipient, subject: job.subject, body: job.body, rfcMessageId: job.rfc_message_id,
-      beforeDispatch: async () => job.mode !== 'campaign' || await campaignAllowed(env, job),
+      recipient: job.recipient, subject: job.subject, body: job.body, rfcMessageId: job.rfc_message_id, ...thread, attachment, listUnsubscribe,
+      beforeDispatch: async () => job.mode !== 'campaign' || await (followup ? followupAllowed(env, job) : campaignAllowed(env, job)),
     });
   } catch (error) {
-    if (error?.code === 'GMAIL_DISPATCH_BLOCKED') return await jobOutcome(db, job, 'blocked', 'SEND_PERMISSION_CHANGED');
-    if (error?.definite) return await jobOutcome(db, job, 'failed', 'GMAIL_REJECTED');
+    if (error?.code === 'GMAIL_DISPATCH_BLOCKED') return await stopJob(db, job, 'SEND_PERMISSION_CHANGED');
+    if (error?.definite) {
+      await jobOutcome(db, job, 'failed', 'GMAIL_REJECTED');
+      if (followup) await db.batch(cancelFollowupStatements(db, { opportunityId: job.opportunity_id, reason: 'GMAIL_REJECTED', time: iso() }));
+      return 'failed';
+    }
     return await jobOutcome(db, job, 'uncertain', 'GMAIL_RESULT_UNKNOWN');
   }
   if (!field(response?.id, 255) || !field(response?.threadId, 255)) {
@@ -475,6 +667,10 @@ async function saveReply(db, message, job, originalRfc) {
   if (job.mode === 'campaign' && (kind === 'bounce' || kind === 'auto_reply')) {
     statements.push(stopQueued(db, job.recipient, time, kind === 'bounce' ? 'RECIPIENT_BOUNCED' : 'RECIPIENT_AUTO_REPLIED'));
   }
+  if (job.mode === 'campaign') {
+    const reason = { reply: 'RECIPIENT_REPLIED', unsubscribe: 'RECIPIENT_UNSUBSCRIBED', bounce: 'RECIPIENT_BOUNCED', auto_reply: 'RECIPIENT_AUTO_REPLIED' }[kind];
+    statements.push(...await stopRecipientFollowups(db, job.recipient, time, reason, job.opportunity_id));
+  }
   await db.batch(statements);
   return true;
 }
@@ -511,12 +707,86 @@ async function syncReplies(env, force) {
   return { received, synced, syncErrors };
 }
 
+function followupStop(item) {
+  if (!can({ status: item.account_status, scopes: item.account_scopes }, READ_SCOPE)) return 'FOLLOWUP_READ_SCOPE';
+  if (item.has_reply) return 'RECIPIENT_REPLIED';
+  if (!['미접촉', '연락 완료'].includes(item.opportunity_status)) return 'OPPORTUNITY_PROGRESSED';
+  const grant = { status: item.grant_status, reason: item.reason, proof: item.proof, expires_on: item.expires_on };
+  const status = permissionStatus(grant);
+  if (status === 'blocked') return 'PERMISSION_BLOCKED';
+  if (status !== 'allowed') return 'PERMISSION_REQUIRED';
+  return '';
+}
+
+// Turns approved follow-up steps into scheduled jobs once the previous step was sent, and closes plans
+// whose previous mail can no longer go out. Each job keeps its own content snapshot and unsubscribe link.
+async function advanceFollowups(env) {
+  if (!runnerReady(env) || !outreachPublicIdentity(env)) return 0;
+  const db = env.DB;
+  const time = iso();
+  const stopped = await rows(db.prepare(`SELECT DISTINCT f.opportunity_id AS opportunityId,
+      CASE WHEN j.error_code<>'' THEN j.error_code ELSE 'FOLLOWUP_' || UPPER(j.status) END AS reason
+    FROM sales_outreach_followups f JOIN sales_outreach_jobs j ON j.id=f.job_id
+    WHERE f.status='queued' AND j.status IN ('blocked','canceled','failed')
+    UNION SELECT DISTINCT f.opportunity_id, 'PREVIOUS_STEP_STOPPED' FROM sales_outreach_followups f
+    WHERE f.status='approved' AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs p WHERE p.opportunity_id=f.opportunity_id
+      AND p.mode='campaign' AND p.step=f.step-1 AND p.status IN ('scheduled','sending','uncertain','sent'))
+    AND NOT EXISTS(SELECT 1 FROM sales_outreach_followups q WHERE q.opportunity_id=f.opportunity_id
+      AND q.step=f.step-1 AND q.status IN ('approved','queued'))
+    LIMIT 20`));
+  for (const item of stopped) {
+    await db.batch(cancelFollowupStatements(db, { opportunityId: item.opportunityId, reason: item.reason, time }));
+  }
+  const due = await rows(db.prepare(`SELECT f.id AS followup_id,f.step,f.delay_days,f.body AS followup_body,
+      f.opportunity_id,f.customer_id,p.account_id,p.recipient,p.subject,p.sent_at,p.provider_thread_id,
+      p.rfc_message_id,p.reference_ids,o.status AS opportunity_status,o.attach_proposal,a.status AS account_status,a.scopes AS account_scopes,
+      g.status AS grant_status,g.reason,g.proof,g.expires_on,
+      EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs x ON x.id=r.job_id
+        WHERE x.opportunity_id=f.opportunity_id AND x.mode='campaign') AS has_reply
+    FROM sales_outreach_followups f
+    JOIN sales_outreach_jobs p ON p.opportunity_id=f.opportunity_id AND p.mode='campaign' AND p.step=f.step-1 AND p.status='sent'
+    JOIN sales_opportunities o ON o.id=f.opportunity_id AND o.customer_id=f.customer_id
+    JOIN sales_outreach_accounts a ON a.id=p.account_id
+    LEFT JOIN sales_outreach_permissions g ON g.email=p.recipient
+    WHERE f.status='approved' AND p.provider_thread_id<>'' ORDER BY p.sent_at LIMIT 10`));
+  let queued = 0;
+  for (const item of due) {
+    const scheduledAt = new Date(Math.max(Date.now(), Date.parse(item.sent_at) + item.delay_days * DAY_MS)).toISOString();
+    let reason = followupStop(item);
+    if (!reason && item.expires_on && item.expires_on < kstDay(scheduledAt)) reason = 'PERMISSION_EXPIRES';
+    if (reason) {
+      await db.batch(cancelFollowupStatements(db, { opportunityId: item.opportunity_id, reason, time, replied: reason === 'RECIPIENT_REPLIED' }));
+      continue;
+    }
+    const job = newJob({
+      batchId: `followup-${item.followup_id}`, accountId: item.account_id, customerId: item.customer_id,
+      opportunityId: item.opportunity_id, recipient: item.recipient, subject: item.subject, body: item.followup_body,
+      mode: 'campaign', scheduledAt, time, step: item.step, threadId: item.provider_thread_id,
+      inReplyTo: item.rfc_message_id, referenceIds: `${item.reference_ids} ${item.rfc_message_id}`.trim(),
+    });
+    // Follow-ups carry only the link to the proposal; the summary was attached to the first mail.
+    const content = { ...job, ...await campaignGmailContent(env, job, { proposalLink: item.attach_proposal === 1 }) };
+    const exists = 'EXISTS(SELECT 1 FROM sales_outreach_jobs WHERE id=?)';
+    await db.batch([
+      insertJob(db, content, { ignore: true }),
+      db.prepare(`UPDATE sales_outreach_followups SET status='queued',job_id=?,updated_at=?
+        WHERE id=? AND status='approved' AND ${exists}`).bind(job.id, time, item.followup_id, job.id),
+      db.prepare(`UPDATE sales_opportunities SET next_contact_date=?,next_action=?,updated_at=?
+        WHERE id=? AND ${exists} AND (next_contact_date='' OR next_action='' OR next_action LIKE ?)`).bind(
+        kstDay(scheduledAt), `후속 메일 ${item.step}차 발송 예정 ${FOLLOWUP_MARK}`, time, item.opportunity_id, job.id, `%${FOLLOWUP_MARK}`),
+    ]);
+    if (await db.prepare("SELECT 1 FROM sales_outreach_followups WHERE id=? AND status='queued'").bind(item.followup_id).first()) queued++;
+  }
+  return queued;
+}
+
 export async function runSalesOutreach(env, { jobId = '', syncOnly = false } = {}) {
   if (!gmailConfiguration(env).configured) return { claimed: 0, sent: 0, received: 0, synced: 0, syncErrors: 0 };
   const db = env.DB;
   await db.prepare(`UPDATE sales_outreach_jobs SET status='uncertain',error_code='GMAIL_RESULT_UNKNOWN',updated_at=?
     WHERE status='sending' AND claimed_at<?`).bind(iso(), iso(-STALE_CLAIM_MS)).run();
   const replySync = jobId ? { received: 0, synced: 0, syncErrors: 0 } : await syncReplies(env, syncOnly);
+  if (!jobId && !syncOnly) await advanceFollowups(env);
   let claimed = 0, sent = 0;
   if (!syncOnly && (jobId || runnerReady(env))) {
     for (let index = 0; index < (jobId ? 1 : SENDS_PER_RUN); index++) {
@@ -554,9 +824,13 @@ async function disconnect(env, payload) {
 }
 
 async function cancel(env, payload) {
+  const time = iso();
   const result = await env.DB.prepare(`UPDATE sales_outreach_jobs SET status='canceled',updated_at=?
-    WHERE id=? AND status='scheduled' RETURNING id`).bind(iso(), id(payload.jobId)).first();
+    WHERE id=? AND status='scheduled' RETURNING id,mode,opportunity_id`).bind(time, id(payload.jobId)).first();
   if (!result) bad('발송 예약 중인 메일만 취소할 수 있습니다.', 409, 'OUTREACH_CANCEL_STATE');
+  if (result.mode === 'campaign') {
+    await env.DB.batch(cancelFollowupStatements(env.DB, { opportunityId: result.opportunity_id, reason: 'ADMIN_CANCELED', time }));
+  }
   await log(env, 'outreach.cancelled', result.id, 'admin');
   return json({ ok: true });
 }
@@ -566,6 +840,311 @@ async function markHandled(env, payload) {
     WHERE id=? RETURNING id,handled_at`).bind(iso(), id(payload.replyId)).first();
   if (!result) bad('회신을 찾을 수 없습니다.', 404, 'OUTREACH_REPLY');
   return json({ ok: true, handledAt: result.handled_at });
+}
+
+function requireCampaignSetup(env) {
+  if (!gmailConfiguration(env).configured || !runnerReady(env) || !outreachPublicIdentity(env)) {
+    bad('Gmail 발신 계정, 예약 실행 및 광고 발신 정보를 먼저 확인해 주세요.', 503, 'OUTREACH_UNCONFIGURED');
+  }
+}
+
+async function opportunityRow(db, value) {
+  const opportunityId = id(value);
+  const row = opportunityId ? await db.prepare('SELECT * FROM sales_opportunities WHERE id=?').bind(opportunityId).first() : null;
+  if (!row) bad('대관 기회를 찾을 수 없습니다.', 404, 'OUTREACH_OPPORTUNITY');
+  return row;
+}
+
+async function saveFollowups(env, payload) {
+  const db = env.DB;
+  const opportunity = await opportunityRow(db, payload.opportunityId);
+  const current = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  if (current.some(row => ['approved', 'queued'].includes(row.status))) {
+    bad('승인된 후속 메일이 있습니다. 바꾸려면 먼저 남은 후속 메일을 취소해 주세요.', 409, 'OUTREACH_FOLLOWUP_LOCKED');
+  }
+  if (typeof payload.expectedVersion !== 'string' || payload.expectedVersion !== followupVersion(current)) {
+    bad('다른 화면에서 바뀐 후속 메일입니다. 새로 불러온 뒤 다시 저장해 주세요.', 409, 'OUTREACH_FOLLOWUP_CHANGED');
+  }
+  if (!Array.isArray(payload.steps) || payload.steps.length > 2) bad('후속 메일은 2차와 3차까지 저장할 수 있습니다.');
+  const sent = new Set(current.filter(row => row.status === 'sent').map(row => row.step));
+  const steps = payload.steps.map(item => ({ step: item?.step, delayDays: item?.delayDays, body: field(item?.body, 20000) }));
+  for (const item of steps) {
+    if (![2, 3].includes(item.step) || !Number.isInteger(item.delayDays) || item.delayDays < 1 || item.delayDays > 30 || !item.body) {
+      bad('후속 메일의 단계, 앞 메일 뒤 일수(1~30일)와 본문을 확인해 주세요.');
+    }
+    if (sent.has(item.step)) bad('이미 보낸 후속 메일은 바꿀 수 없습니다.', 409, 'OUTREACH_FOLLOWUP_SENT');
+  }
+  const numbers = steps.map(item => item.step);
+  if (new Set(numbers).size !== numbers.length || (numbers.includes(3) && !numbers.includes(2) && !sent.has(2))) {
+    bad('3차 후속 메일은 2차 후속 메일이 있어야 저장할 수 있습니다.');
+  }
+  const time = iso();
+  await db.batch([
+    db.prepare("DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled')").bind(opportunity.id),
+    ...steps.map(item => db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,'planned',?,?)`).bind(`SF-${crypto.randomUUID()}`, opportunity.id, opportunity.customer_id,
+      item.step, item.delayDays, item.body, time, time)),
+  ]);
+  await log(env, 'outreach.followups.saved', opportunity.id, 'admin', { steps: numbers.length });
+  const plan = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  return json({ ok: true, followups: plan.map(followupView), followupVersion: followupVersion(plan) });
+}
+
+// Follow-ups for a first mail that was already sent. A first mail that is still a draft approves its
+// follow-ups together with the first mail in the normal review.
+async function approveFollowups(env, payload) {
+  const db = env.DB;
+  requireCampaignSetup(env);
+  const opportunity = await opportunityRow(db, payload.opportunityId);
+  const plan = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  if (!plan.some(row => row.status === 'planned') || plan.some(row => ['approved', 'queued'].includes(row.status))) {
+    bad('승인할 후속 메일 계획을 확인해 주세요.', 409, 'OUTREACH_FOLLOWUP_EMPTY');
+  }
+  if (payload.expectedVersion !== followupVersion(plan)) {
+    bad('수정된 후속 메일이 있습니다. 현재 내용으로 다시 검토해 주세요.', 409, 'OUTREACH_FOLLOWUP_CHANGED');
+  }
+  const first = await db.prepare(`SELECT j.recipient,a.status,a.scopes,
+      EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs x ON x.id=r.job_id
+        WHERE x.opportunity_id=j.opportunity_id AND x.mode='campaign') AS has_reply
+    FROM sales_outreach_jobs j JOIN sales_outreach_accounts a ON a.id=j.account_id
+    WHERE j.opportunity_id=? AND j.mode='campaign' AND j.step=1 AND j.status='sent'`).bind(opportunity.id).first();
+  if (!first) bad('1차 메일 발송이 확인된 대관 기회만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_NO_FIRST');
+  if (!can(first, READ_SCOPE)) bad('후속 메일은 회신 읽기가 연결된 발신 계정에서만 예약할 수 있습니다.', 409, 'OUTREACH_READ_SCOPE');
+  if (first.has_reply) bad('회신·반송이 확인된 메일에는 후속 메일을 예약하지 않습니다.', 409, 'OUTREACH_FOLLOWUP_REPLIED');
+  if (!['미접촉', '연락 완료'].includes(opportunity.status)) {
+    bad('연락 완료 상태의 대관 기회만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_PROGRESSED');
+  }
+  const grant = await db.prepare('SELECT * FROM sales_outreach_permissions WHERE email=?').bind(first.recipient).first();
+  if (permissionStatus(grant) !== 'allowed') bad('발송 근거를 확인할 수 없는 수신 주소입니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
+  const time = iso();
+  await db.prepare(`UPDATE sales_outreach_followups SET status='approved',approved_at=?,cancel_reason='',updated_at=?
+    WHERE opportunity_id=? AND status='planned'`).bind(time, time, opportunity.id).run();
+  await log(env, 'outreach.followups.approved', opportunity.id, 'admin');
+  return json({ ok: true, queued: await advanceFollowups(env) });
+}
+
+async function cancelFollowups(env, payload) {
+  const db = env.DB;
+  const opportunity = await opportunityRow(db, payload.opportunityId);
+  await db.batch(cancelFollowupStatements(db, { opportunityId: opportunity.id, reason: 'ADMIN_CANCELED', time: iso() }));
+  await log(env, 'outreach.followups.canceled', opportunity.id, 'admin');
+  return json({ ok: true });
+}
+
+// Turns the proposal (summary attached, detailed version linked) on or off for one first-touch draft.
+async function setAttachment(env, payload) {
+  const db = env.DB;
+  const opportunity = await opportunityRow(db, payload.opportunityId);
+  if (typeof payload.attach !== 'boolean') bad('제안서 첨부 여부를 확인해 주세요.');
+  const stamp = new Date(Math.max(Date.now(), Date.parse(opportunity.updated_at) + 1)).toISOString();
+  const updated = await db.prepare(`UPDATE sales_opportunities AS o SET attach_proposal=?,updated_at=?
+    WHERE o.id=? AND o.updated_at=? AND ${FRESH_OPPORTUNITY_SQL} AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j
+      WHERE j.opportunity_id=o.id AND j.mode='campaign' AND j.status IN ('scheduled','sending','uncertain','sent'))
+    RETURNING updated_at`).bind(payload.attach ? 1 : 0, stamp, opportunity.id, String(payload.expectedUpdatedAt || '')).first();
+  if (!updated) bad('예약·발송됐거나 다른 화면에서 바뀐 초안입니다. 새로 불러온 뒤 다시 바꿔 주세요.', 409, 'OUTREACH_DRAFT_CHANGED');
+  return json({ ok: true, attachProposal: payload.attach, updatedAt: updated.updated_at });
+}
+
+async function saveTemplate(env, payload) {
+  const db = env.DB;
+  const name = field(payload.name, 100);
+  const subject = field(payload.subject, 300);
+  const body = field(payload.body, 20000);
+  if (!name || !subject || !body || /[\r\n]/.test(subject)) bad('템플릿 이름, 한 줄 제목과 본문을 입력해 주세요.');
+  const attach = payload.attachProposal === false ? 0 : 1;
+  const time = iso();
+  if (payload.id) {
+    const updated = await db.prepare(`UPDATE sales_outreach_templates SET name=?,subject=?,body=?,attach_proposal=?,updated_at=?
+      WHERE id=? AND updated_at=? RETURNING id`).bind(name, subject, body, attach, time, id(payload.id), String(payload.expectedUpdatedAt || '')).first();
+    if (!updated) bad('다른 화면에서 바뀐 템플릿입니다. 새로 불러온 뒤 다시 저장해 주세요.', 409, 'OUTREACH_TEMPLATE_CHANGED');
+    return json({ ok: true, id: updated.id });
+  }
+  const templateId = `ST-${crypto.randomUUID()}`;
+  await db.prepare(`INSERT INTO sales_outreach_templates(id,name,subject,body,attach_proposal,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`)
+    .bind(templateId, name, subject, body, attach, time, time).run();
+  return json({ ok: true, id: templateId }, 201);
+}
+
+async function deleteTemplate(env, payload) {
+  const removed = await env.DB.prepare('DELETE FROM sales_outreach_templates WHERE id=? RETURNING id').bind(id(payload.id)).first();
+  if (!removed) bad('템플릿을 찾을 수 없습니다.', 404, 'OUTREACH_TEMPLATE');
+  return json({ ok: true });
+}
+
+// {업체명}, {담당부서|담당자님}: a value from the CRM, or the text after | when the CRM field is empty.
+function fillTemplate(text, values, problems) {
+  return text.replace(/\{([^{}|\n]{1,20})(?:\|([^{}\n]{0,80}))?\}/g, (whole, name, fallback) => {
+    const key = name.trim();
+    if (!Object.hasOwn(TEMPLATE_FIELDS, key)) {
+      problems.add(`알 수 없는 변수 {${key}}`);
+      return whole;
+    }
+    const value = String(values[TEMPLATE_FIELDS[key]] || '').trim();
+    if (value) return value;
+    if (fallback !== undefined) return fallback;
+    problems.add(`{${key}} 값이 비어 있음`);
+    return whole;
+  });
+}
+
+function countOf(text, find) {
+  return find ? text.split(find).length - 1 : 0;
+}
+
+async function draftChangeRequest(db, payload) {
+  const ids = Array.isArray(payload.opportunityIds) ? [...new Set(payload.opportunityIds.map(id))] : [];
+  if (!ids.length || ids.length > MAX_BULK || ids.includes('')) bad(`대관 기회를 1~${MAX_BULK}개 선택해 주세요.`);
+  if (payload.mode === 'template') {
+    const template = await db.prepare('SELECT * FROM sales_outreach_templates WHERE id=?').bind(id(payload.templateId)).first();
+    if (!template) bad('템플릿을 찾을 수 없습니다.', 404, 'OUTREACH_TEMPLATE');
+    return { mode: 'template', ids, template };
+  }
+  if (payload.mode === 'replace') {
+    const find = raw(payload.find, 2000);
+    const replacement = raw(payload.replace, 2000);
+    const fields = Array.isArray(payload.fields) ? payload.fields : ['subject', 'body'];
+    if (!find || replacement === null || !fields.length || fields.some(item => !['subject', 'body'].includes(item))) {
+      bad('찾을 문구와 바꿀 문구, 적용할 위치를 확인해 주세요.');
+    }
+    return { mode: 'replace', ids, find, replacement, fields, followups: payload.includeFollowups === true && fields.includes('body') };
+  }
+  bad('템플릿 적용 또는 찾아 바꾸기를 선택해 주세요.');
+}
+
+// Draft changes touch only first-touch drafts that have no approved job, and follow-up text that is
+// still a plan. Approved jobs keep the content that was reviewed.
+async function draftChanges(db, request) {
+  const targets = await rows(db.prepare(`SELECT o.id,o.customer_id,o.title,o.event_type,o.subject,o.body,o.attach_proposal,o.updated_at,
+      c.name AS customer_name,c.parent_organization,c.organization_unit,c.contact_name,(${FRESH_OPPORTUNITY_SQL}) AS is_fresh,
+      EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign'
+        AND j.status IN ('scheduled','sending','uncertain','sent')) AS has_job
+    FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
+    WHERE o.id IN (SELECT value FROM json_each(?)) ORDER BY c.name, o.id`).bind(JSON.stringify(request.ids)));
+  const plans = request.followups ? await followupPlans(db, targets.map(row => row.id)) : new Map();
+  return Promise.all(targets.map(async row => {
+    const problems = new Set();
+    const planned = (plans.get(row.id) || []).filter(item => item.status === 'planned');
+    let subject = row.subject, body = row.body, attach = row.attach_proposal, matches = 0;
+    const followups = [];
+    if (request.mode === 'template') {
+      subject = fillTemplate(request.template.subject, row, problems);
+      body = fillTemplate(request.template.body, row, problems);
+      attach = request.template.attach_proposal;
+    } else {
+      if (request.fields.includes('subject')) {
+        matches += countOf(subject, request.find);
+        subject = subject.split(request.find).join(request.replacement);
+        if (/[\r\n]/.test(subject)) problems.add('제목에 줄바꿈이 들어갑니다');
+      }
+      if (request.fields.includes('body')) {
+        matches += countOf(body, request.find);
+        body = body.split(request.find).join(request.replacement);
+      }
+      for (const item of planned) {
+        const count = countOf(item.body, request.find);
+        if (!count) continue;
+        matches += count;
+        followups.push({ id: item.id, step: item.step, before: item.body, after: item.body.split(request.find).join(request.replacement) });
+      }
+    }
+    if (subject.length > 400 || body.length > 20000 || followups.some(item => item.after.length > 20000)) problems.add('문안이 너무 깁니다');
+    if (!subject.trim() || !body.trim()) problems.add('제목 또는 본문이 비게 됩니다');
+    const locked = !row.is_fresh || !!row.has_job;
+    const changed = subject !== row.subject || body !== row.body || attach !== row.attach_proposal || followups.length > 0;
+    const hash = (await sha256(JSON.stringify([row.updated_at, row.subject, row.body, row.attach_proposal, planned.map(item => [item.id, item.updated_at, item.body])]))).slice(0, 32);
+    return {
+      opportunityId: row.id, customerName: row.customer_name, title: row.title, locked, problems: [...problems], changed, matches,
+      before: { subject: row.subject, body: row.body, attachProposal: row.attach_proposal === 1 },
+      after: { subject, body, attachProposal: attach === 1 }, followups, hash, updatedAt: row.updated_at,
+    };
+  }));
+}
+
+async function previewDrafts(env, payload) {
+  const items = await draftChanges(env.DB, await draftChangeRequest(env.DB, payload));
+  return json({ ok: true, items });
+}
+
+async function applyDrafts(env, payload) {
+  const db = env.DB;
+  const request = await draftChangeRequest(db, payload);
+  const confirmed = Array.isArray(payload.items) ? payload.items : [];
+  const hashes = new Map(confirmed.map(item => [id(item?.opportunityId), String(item?.hash || '')]));
+  if (!hashes.size || hashes.has('') || hashes.size !== confirmed.length) bad('미리보기에서 확인한 대관 기회를 선택해 주세요.');
+  const items = (await draftChanges(db, request)).filter(item => hashes.has(item.opportunityId));
+  if (items.length !== hashes.size || items.some(item => item.hash !== hashes.get(item.opportunityId))) {
+    bad('미리보기 뒤에 바뀐 초안이 있습니다. 미리보기를 다시 열어 주세요.', 409, 'OUTREACH_DRAFT_CHANGED');
+  }
+  if (items.some(item => item.locked || item.problems.length || !item.changed)) {
+    bad('예약·발송된 기회나 확인이 필요한 초안은 바꿀 수 없습니다. 미리보기를 다시 확인해 주세요.', 409, 'OUTREACH_DRAFT_LOCKED');
+  }
+  const now = Date.now();
+  const statements = [];
+  for (const item of items) {
+    const stamp = new Date(Math.max(now, Date.parse(item.updatedAt) + 1)).toISOString();
+    statements.push(db.prepare(`UPDATE sales_opportunities AS o SET subject=?,body=?,attach_proposal=?,updated_at=?
+      WHERE o.id=? AND o.updated_at=? AND ${FRESH_OPPORTUNITY_SQL} AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j
+        WHERE j.opportunity_id=o.id AND j.mode='campaign' AND j.status IN ('scheduled','sending','uncertain','sent'))`).bind(
+      item.after.subject, item.after.body, item.after.attachProposal ? 1 : 0, stamp, item.opportunityId, item.updatedAt));
+    for (const followup of item.followups) {
+      statements.push(db.prepare(`UPDATE sales_outreach_followups SET body=?,updated_at=? WHERE id=? AND status='planned'`)
+        .bind(followup.after, stamp, followup.id));
+    }
+  }
+  await db.batch(statements);
+  await log(env, 'outreach.drafts.bulk', request.mode, 'admin', { count: items.length });
+  return json({ ok: true, updated: items.length });
+}
+
+// Fills the "public business address" basis for many addresses at once. The proof is the page where each
+// address was published. Blocked addresses (opt-outs, sites that refuse collection) are never changed.
+async function bulkPermissions(env, payload) {
+  const db = env.DB;
+  if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > MAX_BULK) {
+    bad(`한 번에 1~${MAX_BULK}개의 주소를 선택해 주세요.`);
+  }
+  const expiresOn = field(payload.expiresOn, 10);
+  if (payload.expiresOn && (!isDate(expiresOn) || expiresOn < kstToday())) bad('발송 근거 유효일을 확인해 주세요.');
+  const items = payload.items.map(item => ({ customerId: id(item?.customerId), email: email(item?.email) }));
+  if (items.some(item => !item.customerId || !item.email) || new Set(items.map(item => item.email)).size !== items.length) {
+    bad('고객과 이메일 주소를 확인해 주세요.');
+  }
+  const found = await rows(db.prepare(`WITH selected AS (
+      SELECT json_extract(value,'$.customerId') AS customer_id, json_extract(value,'$.email') AS email FROM json_each(?)
+    ) SELECT s.customer_id, s.email, p.status, p.reason, p.proof, p.expires_on,
+      (SELECT ch.source_url FROM sales_contact_channels ch WHERE ch.customer_id=c.id AND ch.channel='email'
+        AND LOWER(TRIM(ch.normalized_value))=s.email AND TRIM(ch.source_url)<>'' ORDER BY ch.id LIMIT 1) AS channel_source,
+      (SELECT ch.verified_on FROM sales_contact_channels ch WHERE ch.customer_id=c.id AND ch.channel='email'
+        AND LOWER(TRIM(ch.normalized_value))=s.email AND TRIM(ch.source_url)<>'' ORDER BY ch.id LIMIT 1) AS channel_verified,
+      CASE WHEN LOWER(TRIM(c.email))=s.email THEN CASE WHEN TRIM(c.contact_source_url)<>'' THEN c.contact_source_url ELSE c.source_url END ELSE '' END AS main_source,
+      CASE WHEN LOWER(TRIM(c.email))=s.email THEN c.verified_at ELSE '' END AS main_verified,
+      (LOWER(TRIM(c.email))=s.email OR EXISTS(SELECT 1 FROM sales_contact_channels ch WHERE ch.customer_id=c.id
+        AND ch.channel='email' AND LOWER(TRIM(ch.normalized_value))=s.email)) AS belongs
+    FROM selected s JOIN sales_customers c ON c.id=s.customer_id
+    LEFT JOIN sales_outreach_permissions p ON p.email=s.email`).bind(JSON.stringify(items)));
+  const time = iso();
+  const today = kstToday();
+  const saved = [], skipped = [];
+  const statements = [];
+  for (const item of items) {
+    const row = found.find(entry => entry.customer_id === item.customerId && entry.email === item.email);
+    if (!row?.belongs) { skipped.push({ email: item.email, reason: 'not_customer' }); continue; }
+    const status = row.status ? permissionStatus(row) : 'unverified';
+    if (status === 'blocked') { skipped.push({ email: item.email, reason: 'blocked' }); continue; }
+    if (status === 'allowed') { skipped.push({ email: item.email, reason: 'allowed' }); continue; }
+    const source = [row.channel_source, row.main_source].map(value => String(value || '').trim()).find(value => /^https?:\/\/\S+$/i.test(value) && value.length <= 1000);
+    if (!source) { skipped.push({ email: item.email, reason: 'no_source' }); continue; }
+    const verified = String((row.channel_source ? row.channel_verified : row.main_verified) || '').slice(0, 10);
+    const proof = `출처 ${source}${isDate(verified) ? ` (확인일 ${verified})` : ''} · 관리자 일괄 입력 ${today}`;
+    statements.push(db.prepare(`INSERT INTO sales_outreach_permissions(email,status,reason,proof,expires_on,created_at,updated_at)
+      VALUES(?,'allowed',?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET status='allowed',reason=excluded.reason,proof=excluded.proof,
+      expires_on=excluded.expires_on,updated_at=excluded.updated_at WHERE sales_outreach_permissions.status<>'blocked'`)
+      .bind(item.email, BULK_REASON, proof, expiresOn, time, time));
+    saved.push(item.email);
+  }
+  if (statements.length) await db.batch(statements);
+  await log(env, 'outreach.permission.bulk', 'bulk', 'admin', { saved: saved.length, skipped: skipped.length });
+  return json({ ok: true, saved: saved.length, skipped });
 }
 
 export async function salesOutreachAdmin({ env, request, url, path, method }) {
@@ -580,7 +1159,7 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
       const contentType = request.headers.get('content-type') || '';
       if (!/^application\/json(?:\s*;|\s*$)/i.test(contentType)) bad('JSON 요청 형식을 확인해 주세요.', 415);
       let payload;
-      try { payload = await readJson(request, 32000); }
+      try { payload = await readJson(request, 128 * 1024); }
       catch { bad('요청 형식 또는 크기를 확인해 주세요.'); }
       if (!payload || Array.isArray(payload) || typeof payload !== 'object') bad('요청 형식을 확인해 주세요.');
 
@@ -598,12 +1177,21 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         case `${ROOT}/cancel`: return await cancel(env, payload);
         case `${ROOT}/sync`: return json({ ok: true, ...await runSalesOutreach(env, { syncOnly: true }) });
         case `${ROOT}/replies/handled`: return await markHandled(env, payload);
+        case `${ROOT}/followups/save`: return await saveFollowups(env, payload);
+        case `${ROOT}/followups/approve`: return await approveFollowups(env, payload);
+        case `${ROOT}/followups/cancel`: return await cancelFollowups(env, payload);
+        case `${ROOT}/attachment`: return await setAttachment(env, payload);
+        case `${ROOT}/templates/save`: return await saveTemplate(env, payload);
+        case `${ROOT}/templates/delete`: return await deleteTemplate(env, payload);
+        case `${ROOT}/drafts/preview`: return await previewDrafts(env, payload);
+        case `${ROOT}/drafts/apply`: return await applyDrafts(env, payload);
+        case `${ROOT}/permissions/bulk`: return await bulkPermissions(env, payload);
       }
     }
     return err('영업 자동화 기능을 찾을 수 없습니다.', 404, 'OUTREACH_ROUTE');
   } catch (error) {
     if (error instanceof OutreachError || error instanceof GmailProviderError) return err(error.message, error.status, error.code);
-    if (/no such table/i.test(String(error?.message))) return err('영업 자동화 데이터베이스 설정이 필요합니다.', 503, 'OUTREACH_DATABASE');
+    if (/no such (?:table|column)|has no column named/i.test(String(error?.message))) return err('영업 자동화 데이터베이스 설정이 필요합니다.', 503, 'OUTREACH_DATABASE');
     console.error('Sales outreach operation failed');
     return err('영업 자동화 작업을 완료하지 못했습니다.', 500, 'OUTREACH_ERROR');
   }

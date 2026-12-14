@@ -200,7 +200,9 @@ test('sending rejects injected headers, preserves UTF-8, and marks an ambiguous 
   } }), { code: 'GMAIL_DISPATCH_BLOCKED', definite: true });
   assert.equal(f.state.requests.length, 3);
   assert.deepEqual(await sendGmail(f.env, saved, draft), { id: 'test-message', threadId: 'test-thread' });
-  assert.match(f.state.mime, /From: <team@example\.test>\r\nTo: <team@example\.test>/);
+  // The default display name "메가스팟 건대", RFC 2047 encoded.
+  assert.match(f.state.mime, /From: =\?UTF-8\?B\?66mU6rCA7Iqk7YyfIOqxtOuMgA==\?= <team@example\.test>\r\nTo: <team@example\.test>/);
+  assert.doesNotMatch(f.state.mime, /List-Unsubscribe/);
   assert.match(f.state.mime, /Message-ID: <outreach\.123@megaspot\.kr>/);
   const [headerBlock, body] = f.state.mime.split('\r\n\r\n');
   const subject = headerBlock.match(/Subject: =\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/)?.[1];

@@ -74,6 +74,13 @@
 }
 .so-reply-body { grid-column: 1 / -1; }
 .so-mail-footer { color: var(--ink-2); }
+.so-draft-head > span > .sc-meta { display: block; }
+.so-form .so-check { display: flex; font-weight: 400; color: inherit; }
+.so-preview summary .so-check { display: inline-flex; vertical-align: top; }
+.so-attachment { font-size: 14px; color: var(--ink-2); overflow-wrap: anywhere; }
+.so-draft > .so-check .sc-meta { display: block; }
+.so-steps { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
+.so-draft .so-form { margin-top: 8px; }
 
 @media (max-width: 639px) {
   .so-dialog { width: 100%; }
