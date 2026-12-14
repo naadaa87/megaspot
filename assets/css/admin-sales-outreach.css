@@ -168,7 +168,15 @@
   .so-reply-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
-  .so-toolbar, .so-reply-form { grid-template-columns: minmax(0, 1fr); }
+  .so-reply-form { grid-template-columns: minmax(0, 1fr); }
+  /* Sender and the template menu share one row; the schedule takes the next. Fields stay 16px so iOS does not zoom. */
+  .so-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+  .so-toolbar > label:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  .so-toolbar .so-menu { grid-column: 2; grid-row: 1; }
+  .so-toolbar .so-menu > summary { min-height: 44px; }
+  .so-toolbar .so-menu-list { right: 0; left: auto; }
+  .so-toolbar .select, .so-toolbar .input { min-height: 44px; padding-block: 8px; }
+  .so-toolbar .select { text-overflow: ellipsis; }
   .so-menu-list { right: auto; left: 0; max-width: calc(100vw - 32px); }
   .so-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .so-row-to, .so-row-flags { display: none; }
