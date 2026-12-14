@@ -541,6 +541,7 @@
         ? `<label class="sc-pick-template">템플릿<select class="select" name="composeTemplate">${options(list.map((item) => [item.id, `${item.name} (${templateSteps(item)})`]), '')}</select></label>
           <button type="button" class="btn btn-primary btn-sm" data-crm-action="compose"${composing ? ' disabled' : ''}>제안서 메일 초안 만들기</button>`
         : '<span class="sc-meta">저장된 템플릿이 없습니다.</span> <button type="button" class="linkish" data-crm-action="open-templates">템플릿 만들기</button>';
+    bar.classList.toggle('sc-pickbar-active', picked.size > 0 || Boolean(composeResult));
     bar.innerHTML = `<div class="sc-pickbar-row">
         <button type="button" class="btn btn-light btn-sm" data-crm-action="pick-page"${pageItems.length ? '' : ' disabled'}>${allOnPage ? '이 페이지 선택 해제' : '이 페이지 모두 선택'}</button>
         <strong class="sc-pick-count" role="status">${picked.size ? `${picked.size}곳 선택` : '제안서를 보낼 고객을 체크하세요'}</strong>
