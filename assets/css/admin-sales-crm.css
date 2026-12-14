@@ -252,6 +252,8 @@
 .sc-timeline{display:grid;gap:0;list-style:none;margin:0;padding:0}
 .sc-timeline>li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--concrete-2)}
 .sc-timeline>li:first-child{border-top:0}
+/* 기록이 없을 때 안내 문구는 아이콘 칸 없이 전체 폭으로 보여 줍니다. */
+.sc-timeline>li.sc-empty{display:block;padding:18px 12px}
 .sc-timeline-mark{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--concrete-3);color:var(--ink-2);font-size:13px}
 .sc-timeline-in .sc-timeline-mark{background:var(--ok-soft);color:#206640}
 .sc-timeline-out .sc-timeline-mark,.sc-timeline-plan .sc-timeline-mark{background:var(--cobalt-soft);color:var(--cobalt-2)}
