@@ -1222,6 +1222,100 @@ async function draftChanges(db, request) {
   }));
 }
 
+// Proposal drafts for customers picked in the list. Each customer gets its open, never-sent sales record
+// (or a new "제안서 발송" record) filled from the template, with the template's 2nd/3rd mail as a plan.
+// Customers that cannot get a new first mail are skipped with the reason, and nothing is written for them.
+const COMPOSE_TITLE = '제안서 발송';
+
+async function composeDrafts(env, payload) {
+  const db = env.DB;
+  const customerIds = Array.isArray(payload.customerIds) ? [...new Set(payload.customerIds.map(id))] : [];
+  if (!customerIds.length || customerIds.length > MAX_BULK || customerIds.includes('')) bad(`고객을 1~${MAX_BULK}곳 선택해 주세요.`);
+  const template = await db.prepare('SELECT * FROM sales_outreach_templates WHERE id=?').bind(id(payload.templateId)).first();
+  if (!template) bad('템플릿을 찾을 수 없습니다.', 404, 'OUTREACH_TEMPLATE');
+  const steps = templateSteps(template.followups);
+  const list = JSON.stringify(customerIds);
+  const [customers, records, addresses] = await Promise.all([
+    rows(db.prepare(`SELECT id,name,parent_organization,organization_unit,contact_name FROM sales_customers
+      WHERE id IN (SELECT value FROM json_each(?))`).bind(list)),
+    // The newest record of each customer that has never sent mail and is still open.
+    rows(db.prepare(`SELECT o.id,o.customer_id,o.title,o.event_type,o.subject,o.body,o.updated_at,
+        EXISTS(SELECT 1 FROM sales_outreach_followups f WHERE f.opportunity_id=o.id AND f.status IN ('approved','queued','sent')) AS locked_plan
+      FROM sales_opportunities o WHERE o.customer_id IN (SELECT value FROM json_each(?)) AND ${FRESH_OPPORTUNITY_SQL}
+        AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign'
+          AND j.status IN ('scheduled','sending','uncertain','sent'))
+      ORDER BY o.updated_at DESC, o.id`).bind(list)),
+    rows(db.prepare(`SELECT c.id AS customer_id, LOWER(TRIM(c.email)) AS address FROM sales_customers c
+        WHERE c.id IN (SELECT value FROM json_each(?1)) AND TRIM(c.email)<>''
+      UNION SELECT ch.customer_id, LOWER(ch.normalized_value) FROM sales_contact_channels ch
+        WHERE ch.customer_id IN (SELECT value FROM json_each(?1)) AND ch.channel='email'`).bind(list))
+  ]);
+  const blockedRows = addresses.length ? await rows(db.prepare(`SELECT email FROM sales_outreach_permissions
+    WHERE status='blocked' AND email IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(addresses.map(row => row.address)))) : [];
+  const blocked = new Set(blockedRows.map(row => row.email));
+  const sent = new Set((await rows(db.prepare(`SELECT DISTINCT customer_id FROM sales_outreach_jobs WHERE mode='campaign'
+    AND status IN ('scheduled','sending','uncertain','sent') AND customer_id IN (SELECT value FROM json_each(?))`).bind(list))).map(row => row.customer_id));
+  const recordOf = new Map();
+  for (const record of records) if (!recordOf.has(record.customer_id)) recordOf.set(record.customer_id, record);
+  const reachable = new Map();
+  for (const row of addresses) {
+    if (!blocked.has(row.address)) reachable.set(row.customer_id, true);
+    else if (!reachable.has(row.customer_id)) reachable.set(row.customer_id, false);
+  }
+
+  const time = new Date().toISOString();
+  const statements = [];
+  const skipped = [];
+  let created = 0;
+  let filled = 0;
+  const byId = new Map(customers.map(row => [row.id, row]));
+  for (const customerId of customerIds) {
+    const customer = byId.get(customerId);
+    if (!customer) { skipped.push({ customerId, name: '', reason: '고객을 찾을 수 없음' }); continue; }
+    const skip = (reason) => skipped.push({ customerId, name: customer.name, reason });
+    if (!reachable.has(customerId)) { skip('이메일 없음'); continue; }
+    if (!reachable.get(customerId)) { skip('수신거부·발송 차단'); continue; }
+    const record = recordOf.get(customerId);
+    if (!record && sent.has(customerId)) { skip('이미 제안서를 보냄'); continue; }
+    if (record && (record.subject.trim() || record.body.trim())) { skip('이미 메일 초안이 있음'); continue; }
+    if (record?.locked_plan) { skip('승인된 후속 메일이 있음'); continue; }
+    const values = { ...customer, customer_name: customer.name, title: record?.title || COMPOSE_TITLE, event_type: record?.event_type || '' };
+    const problems = new Set();
+    const subject = fillTemplate(template.subject, values, problems);
+    const body = fillTemplate(template.body, values, problems);
+    const plan = steps.map(step => ({ ...step, body: fillTemplate(step.body, values, problems) }));
+    if (problems.size) { skip([...problems].join(', ')); continue; }
+    const recordId = record?.id || `SO-${crypto.randomUUID()}`;
+    if (record) {
+      const stamp = new Date(Math.max(Date.now(), Date.parse(record.updated_at) + 1)).toISOString();
+      statements.push(db.prepare(`UPDATE sales_opportunities SET subject=?,body=?,attach_proposal=?,updated_at=?
+        WHERE id=? AND updated_at=? AND TRIM(subject)='' AND TRIM(body)=''`).bind(subject, body, template.attach_proposal, stamp, record.id, record.updated_at));
+      if (plan.length) {
+        const applied = 'EXISTS(SELECT 1 FROM sales_opportunities WHERE id=? AND updated_at=?)';
+        statements.push(db.prepare(`DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled') AND ${applied}`)
+          .bind(record.id, record.id, stamp));
+        for (const step of plan) {
+          statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+            SELECT ?,?,?,?,?,?,'planned',?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, record.id, customerId,
+            step.step, step.delayDays, step.body, stamp, stamp, record.id, stamp));
+        }
+      }
+      filled++;
+    } else {
+      statements.push(db.prepare(`INSERT INTO sales_opportunities(id,customer_id,title,subject,body,attach_proposal,created_at,updated_at)
+        VALUES(?,?,?,?,?,?,?,?)`).bind(recordId, customerId, COMPOSE_TITLE, subject, body, template.attach_proposal, time, time));
+      for (const step of plan) {
+        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,'planned',?,?)`).bind(`SF-${crypto.randomUUID()}`, recordId, customerId, step.step, step.delayDays, step.body, time, time));
+      }
+      created++;
+    }
+  }
+  if (statements.length) await db.batch(statements);
+  await log(env, 'outreach.drafts.compose', template.id, 'admin', { created, filled, skipped: skipped.length });
+  return json({ ok: true, created, filled, skipped });
+}
+
 async function previewDrafts(env, payload) {
   const items = await draftChanges(env.DB, await draftChangeRequest(env.DB, payload));
   return json({ ok: true, items });
@@ -1359,6 +1453,7 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         case `${ROOT}/templates/delete`: return await deleteTemplate(env, payload);
         case `${ROOT}/drafts/preview`: return await previewDrafts(env, payload);
         case `${ROOT}/drafts/apply`: return await applyDrafts(env, payload);
+        case `${ROOT}/drafts/compose`: return await composeDrafts(env, payload);
         case `${ROOT}/permissions/bulk`: return await bulkPermissions(env, payload);
       }
     }
