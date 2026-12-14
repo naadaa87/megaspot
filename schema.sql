@@ -1848,6 +1848,10 @@ CREATE TABLE IF NOT EXISTS sales_outreach_jobs (
   next_sync_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
+  step INTEGER NOT NULL DEFAULT 1 CHECK (step BETWEEN 1 AND 3),
+  thread_id TEXT NOT NULL DEFAULT '',
+  in_reply_to TEXT NOT NULL DEFAULT '',
+  reference_ids TEXT NOT NULL DEFAULT '',
   UNIQUE (batch_id, recipient),
   FOREIGN KEY (opportunity_id, customer_id) REFERENCES sales_opportunities(id, customer_id),
   CHECK ((mode = 'test' AND customer_id IS NULL AND opportunity_id IS NULL) OR
@@ -1856,7 +1860,7 @@ CREATE TABLE IF NOT EXISTS sales_outreach_jobs (
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_outreach_current_recipient ON sales_outreach_jobs(recipient)
   WHERE mode = 'campaign' AND status IN ('scheduled', 'sending', 'uncertain');
-CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_outreach_first_touch ON sales_outreach_jobs(opportunity_id, recipient)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sales_outreach_touch_step ON sales_outreach_jobs(opportunity_id, recipient, step)
   WHERE mode = 'campaign' AND status IN ('scheduled', 'sending', 'uncertain', 'sent');
 CREATE INDEX IF NOT EXISTS idx_sales_outreach_schedule ON sales_outreach_jobs(status, scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_sales_outreach_sync ON sales_outreach_jobs(next_sync_at) WHERE next_sync_at <> '';
@@ -1878,6 +1882,35 @@ CREATE TABLE IF NOT EXISTS sales_outreach_replies (
 );
 
 CREATE INDEX IF NOT EXISTS idx_sales_outreach_pending_replies ON sales_outreach_replies(handled_at, received_at);
+
+-- 고객·영업 메일 후속 컨택과 문안 템플릿
+CREATE TABLE IF NOT EXISTS sales_outreach_followups (
+  id TEXT PRIMARY KEY NOT NULL,
+  opportunity_id TEXT NOT NULL,
+  customer_id TEXT NOT NULL,
+  step INTEGER NOT NULL CHECK (step BETWEEN 2 AND 3),
+  delay_days INTEGER NOT NULL CHECK (delay_days BETWEEN 1 AND 30),
+  body TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('planned', 'approved', 'queued', 'sent', 'canceled')),
+  job_id TEXT NOT NULL DEFAULT '',
+  cancel_reason TEXT NOT NULL DEFAULT '',
+  approved_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  UNIQUE (opportunity_id, step),
+  FOREIGN KEY (opportunity_id, customer_id) REFERENCES sales_opportunities(id, customer_id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_sales_outreach_followups_status ON sales_outreach_followups(status, opportunity_id);
+
+CREATE TABLE IF NOT EXISTS sales_outreach_templates (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 
 -- 홍보 DB 대조
 CREATE TABLE IF NOT EXISTS sales_promo_reviews (

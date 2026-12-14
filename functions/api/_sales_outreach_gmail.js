@@ -345,24 +345,35 @@ function encodedSubject(subject) {
   return words.join('\r\n ');
 }
 
-function outgoing({ recipient, subject, body, rfcMessageId }) {
+function messageIds(value) {
+  const ids = (Array.isArray(value) ? value : String(value || '').split(/\s+/))
+    .map(item => String(item || '').trim().replace(/^<([^<>]+)>$/, '$1')).filter(Boolean);
+  return ids.every(item => item.length <= 254 && MESSAGE_ID.test(item)) ? ids : null;
+}
+
+function outgoing({ recipient, subject, body, rfcMessageId, threadId = '', inReplyTo = '', references = [] }) {
   const to = mailbox(recipient);
   const subjectText = typeof subject === 'string' ? subject.trim() : '';
   const messageBody = typeof body === 'string' ? body.replace(/\r?\n|\r/g, '\r\n') : '';
   const id = String(rfcMessageId || '').trim().replace(/^<([^<>]+)>$/, '$1');
+  const parent = messageIds(inReplyTo);
+  const chain = messageIds(references);
   if (!to || !subjectText || subjectText.length > 300 || /[\u0000-\u001f\u007f]/.test(subjectText) ||
       !messageBody.trim() || messageBody.length > 24000 || messageBody.includes('\0') ||
-      id.length > 254 || !MESSAGE_ID.test(id)) {
+      id.length > 254 || !MESSAGE_ID.test(id) || (threadId && !PROVIDER_ID.test(threadId)) ||
+      !parent || parent.length > 1 || !chain || chain.length > 20 || (threadId && !parent.length)) {
     throw new GmailProviderError('수신 주소와 제목, 본문을 확인해 주세요.', 'GMAIL_MESSAGE_INVALID', { status: 400 });
   }
-  return { to, subjectText, messageBody, id };
+  return { to, subjectText, messageBody, id, threadId, inReplyTo: parent[0] || '', references: chain };
 }
 
-function encodeMessage(from, { to, subjectText, messageBody, id }) {
+function encodeMessage(from, { to, subjectText, messageBody, id, inReplyTo, references }) {
   const bodyLines = base64(utf8.encode(messageBody)).match(/.{1,76}/g).join('\r\n');
+  const thread = inReplyTo ? [`In-Reply-To: <${inReplyTo}>`,
+    `References: ${(references.length ? references : [inReplyTo]).map(item => `<${item}>`).join('\r\n ')}`] : [];
   const mime = [
     `From: <${from}>`, `To: <${to}>`, `Subject: ${encodedSubject(subjectText)}`,
-    `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, 'MIME-Version: 1.0',
+    `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, ...thread, 'MIME-Version: 1.0',
     'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines, ''
   ].join('\r\n');
   return base64url(utf8.encode(mime));
@@ -371,7 +382,7 @@ function encodeMessage(from, { to, subjectText, messageBody, id }) {
 export async function sendGmail(env, account, draft) {
   const content = outgoing(draft);
   const { accessToken, email } = await accessFor(env, account, SEND_SCOPE);
-  const requestBody = JSON.stringify({ raw: encodeMessage(email, content) });
+  const requestBody = JSON.stringify(content.threadId ? { raw: encodeMessage(email, content), threadId: content.threadId } : { raw: encodeMessage(email, content) });
   if (draft.beforeDispatch && await draft.beforeDispatch() === false) {
     throw new GmailProviderError('발송 직전 수신 조건이 변경됐습니다.', 'GMAIL_DISPATCH_BLOCKED', { status: 409 });
   }
