@@ -61,6 +61,8 @@
   let permissionFor = '';
   let review = null;
   let draftGroup = '';
+  // Server-side filters of the draft list; the list itself comes one page at a time.
+  const filters = { type: '', organizer: '', subject: '', page: 1 };
   let focusId = '';
   let replyGroup = 'open';
   let loadedAt = '';
@@ -285,19 +287,16 @@
     sent: ['예약·발송됨', '예약한 메일과 1차를 보낸 메일입니다. 후속 메일은 회신·수신거부·반송이 생기면 자동으로 멈춥니다.'],
   };
 
-  function groupOf(draft) {
-    if (!draft.recipients.length) return 'noemail';
-    return draft.recipients.some((item) => item.permissionStatus === 'allowed') ? 'ready' : 'blocked';
+  function currentGroup() {
+    return draftGroup || 'ready';
   }
 
-  function currentGroup() {
-    if (draftGroup) return draftGroup;
-    return Object.keys(draftGroups).find((key) => data.drafts.some((draft) => groupOf(draft) === key)) || 'ready';
+  function pageInfo() {
+    return data.draftPage || { group: 'ready', page: 1, size: 100, total: data.drafts.length, groups: {}, subjects: [] };
   }
 
   function groupTabs() {
-    const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, 0]));
-    for (const draft of data.drafts) counts[groupOf(draft)]++;
+    const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, Number(pageInfo().groups[key]) || 0]));
     counts.sent = scheduledJobs().length + data.threads.length;
     const active = currentGroup();
     return Object.entries(draftGroups).filter(([key]) => counts[key] || ['ready', 'sent'].includes(key) || key === active)
@@ -306,21 +305,50 @@
 
   function groupDrafts() {
     const group = currentGroup();
-    return group === 'sent' ? [] : data.drafts.filter((draft) => groupOf(draft) === group);
+    return group === 'sent' ? [] : data.drafts;
   }
 
   function draftRows() {
     const group = currentGroup();
     const note = `<p class="sc-meta so-group-note">${esc(draftGroups[group][1])}</p>`;
     if (group === 'sent') return note + renderSent();
-    if (!data.drafts.length) return empty(search ? '검색 결과가 없습니다.' : '저장된 메일 초안이 없습니다. 고객 상세의 메일 탭에서 문안을 쓰면 여기에 나옵니다.');
     const rows = groupDrafts();
     if (!rows.some((draft) => draft.opportunityId === focusId)) focusId = rows[0]?.opportunityId || '';
-    const head = note;
-    if (!rows.length) return head + empty('이 묶음에 해당하는 초안이 없습니다.');
+    const head = note + pager();
+    const filtered = search || filters.type || filters.organizer || filters.subject;
+    if (!rows.length) return head + empty(filtered ? '조건에 맞는 초안이 없습니다.' : '이 묶음에 해당하는 초안이 없습니다. 초안은 고객 탭에서 고객을 골라 템플릿으로 만듭니다.');
     return `${head}<div class="so-split">
       <div class="so-table" role="table" aria-label="메일 초안"><div class="so-row so-row-head" role="row" aria-hidden="true"><span></span><span>고객·대관</span><span>수신 주소</span><span>첨부·후속</span><span>상태</span></div>${rows.map(renderDraftRow).join('')}</div>
       <aside class="so-side" aria-label="받는 사람이 보는 메일" data-so-side>${renderSide()}</aside>
+    </div>`;
+  }
+
+  // Totals of the filtered list and page moves; selection is kept across pages and filters.
+  function pager() {
+    const info = pageInfo();
+    const pages = Math.max(1, Math.ceil(info.total / info.size));
+    const from = info.total ? (info.page - 1) * info.size + 1 : 0;
+    const to = Math.min(info.total, info.page * info.size);
+    const sendable = currentGroup() === 'ready' && data.drafts.length;
+    return `<div class="so-pager"><span><strong>총 ${esc(info.total.toLocaleString('ko-KR'))}건</strong>${info.total ? ` · ${esc(from)}–${esc(to)}번째` : ''}</span>
+      ${sendable ? button('이 페이지에서 채워 선택', 'pick-page', '', selected.size >= maxApproval) : ''}
+      <span class="so-pager-moves">${button('← 이전', 'page', String(info.page - 1), info.page <= 1)}<span class="sc-meta">${esc(info.page)} / ${esc(pages)}쪽</span>${button('다음 →', 'page', String(info.page + 1), info.page >= pages)}</span></div>`;
+  }
+
+  function filterBar() {
+    const organizers = (data.organizerOptions || []).map((item) => [item.id, `${item.depth ? '　· ' : ''}${item.label}`]);
+    const subjects = pageInfo().subjects.map((item) => [item.subject, `${item.subject} (${item.count})`]);
+    if (filters.subject && !subjects.some(([value]) => value === filters.subject)) subjects.unshift([filters.subject, filters.subject]);
+    const pick = (label, name, list) => `<label>${label}<select class="select" data-so-filter="${name}"><option value="">전체</option>${list.map(([value, text]) => `<option value="${esc(value)}"${filters[name] === value ? ' selected' : ''}>${esc(text)}</option>`).join('')}</select></label>`;
+    return `<div class="so-filters" role="group" aria-label="초안 필터">
+      <form data-so-form="search" class="so-search">
+        <label>고객 검색<input class="input" type="search" name="query" maxlength="120" value="${esc(search)}" placeholder="고객명·기관·부서·이메일·제목"></label>
+        <button class="btn btn-light btn-sm" type="submit">조회</button>
+      </form>
+      ${pick('고객 유형', 'type', [['agency', '대행사'], ['direct', '직접 고객']])}
+      ${pick('주최자 분류', 'organizer', [...organizers, ['unclassified', '주최자 미분류']])}
+      ${pick('제목(템플릿)', 'subject', subjects)}
+      ${filters.type || filters.organizer || filters.subject || search ? button('필터 지우기', 'filters-clear') : ''}
     </div>`;
   }
 
@@ -418,12 +446,9 @@
       <div class="so-toolbar">
         <label>발신 계정<select class="select" data-so-account>${accountOptions() || '<option value="">연결된 계정 없음</option>'}</select></label>
         <label>예약 시간 (한국 시간)<input class="input" type="datetime-local" data-so-scheduled step="60" min="${localSchedule(0)}" max="${localSchedule(scheduleDays * 24 * 60)}" value="${esc(scheduled)}"></label>
-        <form data-so-form="search" class="so-search">
-          <label>고객·제목 검색<input class="input" type="search" name="query" maxlength="120" value="${esc(search)}"></label>
-          <button class="btn btn-light btn-sm" type="submit">검색</button>
-        </form>
         ${templateMenu()}
       </div>
+      ${filterBar()}
       <div class="so-groups" role="group" aria-label="초안 묶음" data-so-groups>${groupTabs()}</div>
       <div class="so-drafts" data-so-drafts>${draftRows()}</div>
       <div class="so-actions so-draft-foot"${currentGroup() === 'sent' ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</div>
@@ -488,7 +513,7 @@
     const read = hasScope(sender, readScope);
     return `<div class="so-status${read ? '' : ' so-status-warn'}" role="status">
       <span><strong>${esc(sender.email)}</strong> · ${read ? '회신 읽기 연결됨' : '회신 읽기 미연결(후속 메일·회신함을 쓰려면 연결)'}</span>
-      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 날 이어서 나갑니다."><strong>오늘 ${esc(used)}/${esc(limit)}통</strong>${queued ? ` · 오늘 남은 예약 ${esc(queued)}건` : ''}</span>
+      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 날 이어서 나갑니다."><strong>오늘 발송 ${esc(used)} / ${esc(limit)}</strong> · 오늘 예약 ${esc(queued)} · 오늘 더 보낼 수 있는 수 ${esc(Math.max(0, limit - used - queued))}</span>
       ${read ? '' : button('회신 읽기 연결', 'connect-read', sender.id, !configuration.configured)}
     </div>`;
   }
@@ -556,11 +581,25 @@
     }
   }
 
+  function reloadDrafts(focusSelector) {
+    permissionFor = '';
+    run(async () => {
+      await refresh();
+      main.querySelector(focusSelector)?.focus();
+    });
+  }
+
   async function refresh() {
-    const response = await admin.A(search ? `${endpoint}?q=${encodeURIComponent(search)}` : endpoint);
+    const query = new URLSearchParams();
+    if (search) query.set('q', search);
+    for (const name of ['type', 'organizer', 'subject']) if (filters[name]) query.set(name, filters[name]);
+    if (currentGroup() !== 'sent' && currentGroup() !== 'ready') query.set('group', currentGroup());
+    if (filters.page > 1) query.set('page', String(filters.page));
+    const response = await admin.A(query.toString() ? `${endpoint}?${query}` : endpoint);
     data = {
       configuration: response.configuration || {},
       accounts: response.accounts || [], drafts: response.drafts || [],
+      draftPage: response.draftPage || null, organizerOptions: response.organizerOptions || [],
       jobs: response.jobs || [], replies: response.replies || [],
       threads: response.threads || [], templates: response.templates || []
     };
@@ -716,6 +755,12 @@
   }
 
   dialog.addEventListener('click', (event) => {
+    // A click anywhere on a draft row opens its preview; the row's own controls keep their meaning.
+    const row = event.target.closest('.so-row:not(.so-row-head)');
+    if (row && !event.target.closest('input, select, label, a, button')) {
+      row.querySelector('.so-row-main')?.click();
+      return;
+    }
     const control = event.target.closest('[data-so-action]');
     if (!control) return;
     const { soAction: action, soId: id } = control.dataset;
@@ -746,10 +791,34 @@
       render();
       main.querySelector(`[data-so-action="reply-group"][data-so-id="${id}"]`)?.focus();
     } else if (action === 'draft-group') {
+      const reload = id !== 'sent' && id !== (draftGroup || 'ready');
       draftGroup = id;
       permissionFor = '';
+      if (!reload) {
+        refreshDraftRows();
+        main.querySelector(`[data-so-action="draft-group"][data-so-id="${id}"]`)?.focus();
+        return;
+      }
+      filters.page = 1;
+      reloadDrafts(`[data-so-action="draft-group"][data-so-id="${id}"]`);
+    } else if (action === 'page') {
+      filters.page = Number(id);
+      reloadDrafts(`[data-so-action="page"]:not([disabled])`);
+    } else if (action === 'filters-clear') {
+      Object.assign(filters, { type: '', organizer: '', subject: '', page: 1 });
+      search = '';
+      reloadDrafts('[data-so-filter="type"]');
+    } else if (action === 'pick-page') {
+      let added = 0;
+      for (const draft of data.drafts) {
+        if (selected.size >= maxApproval) break;
+        const address = recipient(draft);
+        if (selected.has(draft.opportunityId) || address?.permissionStatus !== 'allowed') continue;
+        selected.set(draft.opportunityId, { draft, email: address.email });
+        added++;
+      }
       refreshDraftRows();
-      main.querySelector(`[data-so-action="draft-group"][data-so-id="${id}"]`)?.focus();
+      notice(added ? `${added}건을 더 골랐습니다. 한 번에 ${maxApproval}건까지 검토합니다.` : `이미 ${maxApproval}건을 골랐습니다.`, added ? 'success' : 'info');
     } else if (action === 'permission' || action === 'close-permission') {
       const closing = action === 'close-permission' || permissionFor === id;
       permissionFor = closing ? '' : id;
@@ -781,6 +850,13 @@
 
   dialog.addEventListener('change', (event) => {
     const control = event.target;
+    if (control.hasAttribute('data-so-filter')) {
+      const name = control.dataset.soFilter;
+      filters[name] = control.value;
+      if (name !== 'subject') filters.subject = '';
+      filters.page = 1;
+      return reloadDrafts(`[data-so-filter="${name}"]`);
+    }
     if (control.hasAttribute('data-so-select')) {
       if (control.checked) {
         if (selected.size >= maxApproval) {
@@ -863,6 +939,7 @@
       const previous = search;
       run(async () => {
         search = query;
+        filters.page = 1;
         permissionFor = '';
         try { await refresh(); }
         catch (error) {

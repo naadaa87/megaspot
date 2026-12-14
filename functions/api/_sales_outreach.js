@@ -2,6 +2,7 @@ import { err, isDate, json, kstToday, log, readJson, sha256 } from './_lib.js';
 import { disconnectGmail, finishGmailOAuth, GmailProviderError, gmailConfiguration, readGmailThread, sendGmail, startGmailOAuth } from './_sales_outreach_gmail.js';
 import { campaignGmailContent, outreachPublicIdentity, outreachUnsubscribeLink } from './_sales_outreach_unsubscribe.js';
 import { PROPOSAL, loadProposalSummary, proposalInfo } from './_sales_outreach_proposal.js';
+import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode } from './_sales_taxonomy.js';
 import { cancelFollowupStatements, FOLLOWUP_MARK, kstDay, stopRecipientFollowups } from './_sales_outreach_stop.js';
 
 export { cancelFollowupStatements };
@@ -98,21 +99,84 @@ async function replyRows(db) {
   }));
 }
 
-async function draftRows(db, q) {
-  let query = `SELECT o.id AS opportunityId, c.id AS customerId, c.name AS customerName, c.email AS mainEmail,
+// Every address of the customer row `c`: its main email and its saved email channels.
+const DRAFT_ADDRESSES = `SELECT LOWER(TRIM(c.email)) AS address WHERE TRIM(c.email)<>''
+  UNION SELECT LOWER(TRIM(ch.normalized_value)) FROM sales_contact_channels ch
+  WHERE ch.customer_id=c.id AND ch.channel='email' AND TRIM(ch.normalized_value)<>''`;
+// The mail tab's draft groups: no address, at least one address that is not blocked, or all blocked.
+const DRAFT_GROUP_SQL = `CASE WHEN NOT EXISTS(${DRAFT_ADDRESSES}) THEN 'noemail'
+  WHEN EXISTS(SELECT 1 FROM (${DRAFT_ADDRESSES}) e WHERE e.address NOT IN
+    (SELECT g.email FROM sales_outreach_permissions g WHERE g.status='blocked')) THEN 'ready'
+  ELSE 'blocked' END`;
+const DRAFT_FROM = `FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
+  WHERE TRIM(o.subject)<>'' AND TRIM(o.body)<>'' AND ${FRESH_OPPORTUNITY_SQL}`;
+const DRAFT_GROUPS = ['ready', 'noemail', 'blocked'];
+const DRAFT_PAGE = 100;
+
+function draftFilters(params = {}) {
+  const value = (name, max) => field(params instanceof URLSearchParams ? params.get(name) : params[name], max);
+  const type = value('type', 20);
+  const organizer = value('organizer', 160);
+  const group = value('group', 20) || 'ready';
+  const page = Number(value('page', 6) || 1);
+  if (type && !['agency', 'direct'].includes(type)) bad('고객 유형을 확인해 주세요.');
+  if (organizer && organizer !== 'unclassified' && !getTaxonomyNode('organizer', organizer)) bad('주최자 분류를 확인해 주세요.');
+  if (!DRAFT_GROUPS.includes(group)) bad('초안 묶음을 확인해 주세요.');
+  if (!Number.isInteger(page) || page < 1) bad('페이지를 확인해 주세요.');
+  return { q: value('q', 120), type, organizer, subject: value('subject', 250), group, page };
+}
+
+// Filters other than the group and subject, which are counted per value.
+function draftWhere(filters, { subject = true } = {}) {
+  const parts = [];
+  const bindings = [];
+  if (filters.q) {
+    const like = `%${filters.q.replace(/[\\%_]/g, '\\$&')}%`;
+    parts.push("(c.name LIKE ? ESCAPE '\\' OR c.parent_organization LIKE ? ESCAPE '\\' OR c.organization_unit LIKE ? ESCAPE '\\' OR c.email LIKE ? ESCAPE '\\' OR o.subject LIKE ? ESCAPE '\\')");
+    bindings.push(like, like, like, like, like);
+  }
+  if (filters.type) { parts.push('c.type=?'); bindings.push(filters.type); }
+  if (filters.organizer === 'unclassified') parts.push("c.organizer_category_id=''");
+  else if (filters.organizer) {
+    parts.push('c.organizer_category_id IN (SELECT value FROM json_each(?))');
+    bindings.push(JSON.stringify(getTaxonomyDescendantIds('organizer', filters.organizer)));
+  }
+  if (subject && filters.subject) { parts.push('o.subject=?'); bindings.push(filters.subject); }
+  return { sql: parts.map(part => ` AND ${part}`).join(''), bindings };
+}
+
+// One page of the filtered drafts in a group, with the real totals per group and per subject.
+async function draftPage(db, filters) {
+  const where = draftWhere(filters);
+  const bySubject = draftWhere(filters, { subject: false });
+  const [groupRows, subjectRows, drafts] = await Promise.all([
+    rows(db.prepare(`SELECT grp, COUNT(*) AS n FROM (SELECT ${DRAFT_GROUP_SQL} AS grp ${DRAFT_FROM}${where.sql}) GROUP BY grp`).bind(...where.bindings)),
+    rows(db.prepare(`SELECT o.subject, COUNT(*) AS n ${DRAFT_FROM}${bySubject.sql} AND ${DRAFT_GROUP_SQL}=?
+      GROUP BY o.subject ORDER BY n DESC, o.subject LIMIT 30`).bind(...bySubject.bindings, filters.group)),
+    draftRows(db, `${where.sql} AND ${DRAFT_GROUP_SQL}=?`, [...where.bindings, filters.group], DRAFT_PAGE, (filters.page - 1) * DRAFT_PAGE),
+  ]);
+  const groups = Object.fromEntries(DRAFT_GROUPS.map(key => [key, 0]));
+  for (const row of groupRows) groups[row.grp] = row.n;
+  return { drafts, draftPage: { group: filters.group, page: filters.page, size: DRAFT_PAGE, total: groups[filters.group], groups,
+    subjects: subjectRows.map(row => ({ subject: row.subject, count: row.n })) } };
+}
+
+function organizerOptions() {
+  const list = [];
+  for (const top of TAXONOMIES.organizer) {
+    list.push({ id: top.id, label: top.label, depth: 0 });
+    for (const child of top.children || []) list.push({ id: child.id, label: child.label, depth: 1 });
+  }
+  return list;
+}
+
+async function draftRows(db, where = '', bindings = [], limit = DRAFT_PAGE, offset = 0) {
+  const statement = db.prepare(`SELECT o.id AS opportunityId, c.id AS customerId, c.name AS customerName, c.email AS mainEmail,
     CASE WHEN TRIM(c.contact_source_url)<>'' THEN c.contact_source_url ELSE c.source_url END AS mainSource,
     o.title, o.subject, o.body, o.attach_proposal AS attachProposal, o.updated_at AS updatedAt
-    FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
-    WHERE TRIM(o.subject)<>'' AND TRIM(o.body)<>'' AND ${FRESH_OPPORTUNITY_SQL}`;
-  const bindings = [];
-  if (q) {
-    const like = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
-    query += " AND (c.name LIKE ? ESCAPE '\\' OR c.parent_organization LIKE ? ESCAPE '\\' OR o.title LIKE ? ESCAPE '\\' OR o.subject LIKE ? ESCAPE '\\')";
-    bindings.push(like, like, like, like);
-  }
-  query += " ORDER BY CASE WHEN o.priority='높음' THEN 0 ELSE 1 END, o.updated_at DESC, o.id DESC LIMIT 100";
-  const statement = db.prepare(query);
-  const drafts = await rows(bindings.length ? statement.bind(...bindings) : statement);
+    ${DRAFT_FROM}${where}
+    ORDER BY CASE WHEN o.priority='높음' THEN 0 ELSE 1 END, o.updated_at DESC, o.id DESC LIMIT ? OFFSET ?`);
+  const drafts = await rows(statement.bind(...bindings, limit, offset));
   if (!drafts.length) return [];
 
   const contactRows = await rows(db.prepare(`SELECT customer_id, normalized_value, department, source_url
@@ -234,13 +298,13 @@ async function overview(env, url) {
   const identity = outreachPublicIdentity(env);
   const runnerConfigured = runnerReady(env);
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
-  const [accounts, drafts, jobs, replies, threads, templates] = await Promise.all([
+  const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates] = await Promise.all([
     // usedToday counts what the daily limit counts (claimed today); queuedToday is what is still due before midnight.
     rows(db.prepare(`SELECT a.id,a.email,a.scopes,a.status,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status='scheduled' AND j.scheduled_at<?) AS queuedToday
       FROM sales_outreach_accounts a ORDER BY a.updated_at DESC,a.id`).bind(dayStart.toISOString(), new Date(dayStart.getTime() + DAY_MS).toISOString())),
-    draftRows(db, field(url.searchParams.get('q'), 120)),
+    draftPage(db, draftFilters(url.searchParams)),
     rows(db.prepare(jobSelect + ' ORDER BY j.created_at DESC,j.id DESC LIMIT 100')),
     replyRows(db),
     threadRows(db),
@@ -249,7 +313,8 @@ async function overview(env, url) {
   return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: dailyLimit(env),
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity),
     senderName: identity?.name || '', senderContact: identity?.contact || '',
-    proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, jobs, replies, threads,
+    proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, draftPage: page,
+    organizerOptions: organizerOptions(), jobs, replies, threads,
     templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1, followups: templateSteps(item.followups) })) });
 }
 
@@ -906,17 +971,12 @@ async function markHandled(env, payload) {
   return json({ ok: true, handledAt: result.handled_at, clearedNextContact: Boolean(cleared) });
 }
 
-function draftGroup(draft) {
-  if (!draft.recipients.length) return 'noemail';
-  return draft.recipients.some(item => item.permissionStatus === 'allowed') ? 'ready' : 'blocked';
-}
-
 // The numbers on the CRM's "오늘 할 일" line.
 export async function outreachToday(env) {
   const db = env.DB;
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
   const dayEnd = new Date(dayStart.getTime() + DAY_MS).toISOString();
-  const [counts, drafts] = await Promise.all([
+  const [counts, ready] = await Promise.all([
     db.prepare(`SELECT
       (SELECT COUNT(*) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id WHERE j.mode='campaign' AND r.kind='reply' AND r.handled_at='') AS openReplies,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('scheduled','sending') AND j.scheduled_at<?) AS scheduledToday,
@@ -925,10 +985,10 @@ export async function outreachToday(env) {
       (SELECT COUNT(DISTINCT j.opportunity_id) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND ${OUTREACH_ATTENTION_SQL}) AS attention,
       (SELECT COUNT(*) FROM sales_outreach_accounts a WHERE a.status='connected') AS accounts`)
       .bind(dayEnd, dayStart.toISOString()).first(),
-    draftRows(db, ''),
+    db.prepare(`SELECT COUNT(*) AS n ${DRAFT_FROM} AND ${DRAFT_GROUP_SQL}='ready'`).first(),
   ]);
   return { ...counts, dailyLimit: dailyLimit(env) * Math.max(1, counts.accounts || 0),
-    readyToSend: drafts.filter(draft => draftGroup(draft) === 'ready').length };
+    readyToSend: ready.n };
 }
 
 function requireCampaignSetup(env) {
