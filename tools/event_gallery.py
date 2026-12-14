@@ -38,6 +38,8 @@ TABLE_LIGHTING_PHOTOS = [
     (9, '대형 스크린과 기본 가구', '기둥 사이로 보이는 대형 스크린과 흰색 기본 가구'),
     (10, '연단 옆 홀 전경', '연단과 보라색 연출 조명 옆으로 이어지는 기본 가구 배치'),
     (11, '강연 공간과 전체 좌석', '연단과 넓은 통로, 창가까지 이어지는 테이블 배치'),
+    (12, '홀 끝에서 본 전체 배치', '홀 끝에서 본 스크린과 거울 벽, 기둥 열과 기본 테이블 배치'),
+    (13, '발표자 자리에서 본 객석', '강연대 너머로 보이는 원형·사각 테이블과 창가'),
 ]
 FAN_MEETING_SOURCES = [
     ('Kelly · 현장 사진', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'),
@@ -45,11 +47,25 @@ FAN_MEETING_SOURCES = [
     ('Tweety · 현장 사진', 'https://x.com/tweety_R_/status/2126668868458615146'),
 ]
 NAVY_LINEN_ASSET_DIR = '/assets/img/events/20261202-navy-linen-daylight'
+# 테이블보·의자 커버 세팅 예시 (2026-12-14: 사진을 늘리고 묶음을 맨 앞으로 옮김 — 2호 상세에서 가장 먼저 보이게)
 NAVY_LINEN_PHOTOS = [
-    (1, '네이비 세팅 정면 시안', '낮의 자연광이 들어오는 홀 정면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
-    (2, '네이비 세팅 측면 시안', '낮의 자연광이 들어오는 홀 측면에 네이비 테이블보·의자보와 아이보리 레이스 러너를 적용한 시안'),
+    (3, '창가에서 본 네이비 의자 커버', '창가 쪽에서 본 네이비 테이블보와 의자 커버, 아이보리 리본을 적용한 연회 세팅 예시'),
+    (1, '네이비 연회석과 중앙 통로', '스크린을 향해 놓은 네이비 연회석과 가운데 통로, 아이보리 레이스 러너를 적용한 세팅 예시'),
+    (4, '아이보리 리본과 레이스 러너', '네이비 의자 커버에 묶은 아이보리 리본과 테이블 위 레이스 러너를 가까이에서 본 세팅 예시'),
+    (5, '테이블 조명을 켠 저녁 연회', '원형 테이블마다 조명을 올리고 홀 조명을 낮춘 저녁 연회 세팅 예시'),
+    (6, '크리스마스 송년 만찬', '네이비 테이블보와 의자 커버에 초와 장식을 더한 크리스마스 송년 만찬 세팅 예시'),
+    (2, '측면에서 본 네이비 세팅', '홀 측면에서 본 네이비 테이블보·의자 커버와 아이보리 레이스 러너 세팅 예시'),
 ]
-NAVY_LINEN_NOTE = '테이블보·의자보·레이스 러너는 별도 대여 품목입니다.'
+NAVY_LINEN_NOTE = '테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.'
+# 모임별 활용 예시 (2026-12-14) — 행사 모습을 미리 그려 보는 예시 이미지이고 실제 행사 사진이 아닙니다
+USE_CASE_ASSET_DIR = '/assets/img/events/20261214-use-cases'
+USE_CASE_PHOTOS = [
+    (1, '기업 교육용 책상 배치', '사각 테이블을 강연대 쪽으로 줄지어 놓고 자리마다 필기구와 물을 둔 교육 배치 예시'),
+    (2, '노트북 실습 세미나', '책상형 배치에서 노트북을 펴고 강의를 듣는 실습 세미나 예시 이미지'),
+    (3, '긴 테이블에서 즐기는 팀 회식', '네이비 테이블보를 깐 긴 테이블에 마주 앉아 식사하는 저녁 모임 예시 이미지'),
+    (4, '동문회와 기수별 오찬', '원형 테이블에 둘러앉아 식사하고 서서 인사를 나누는 오찬 모임 예시 이미지'),
+]
+USE_CASE_NOTE = '행사 모습을 미리 그려 보는 예시 이미지입니다. 실제 행사 사진이 아닙니다.'
 JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end-mosaic'
 JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 송년의밤'
 JCI_YEAR_END_PHOTOS = [
@@ -171,15 +187,22 @@ def fan_meeting_gallery():
 
 def table_lighting_gallery():
     return venue_album(
-        'TABLE_LIGHTING', 'table-lighting-gallery', '기본 가구와 조명 배치', '공간과 가구 배치 예시',
+        'TABLE_LIGHTING', 'table-lighting-gallery', '기본 가구와 조명 배치', '현장 사진 · 기본 제공 테이블·의자',
         '메가스팟 건대 2호 · 기본 가구와 조명 배치', TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, (11, 1, 5),
     )
 
 
 def navy_linen_gallery():
     return venue_album(
-        'NAVY_LINEN', 'navy-linen-gallery', '네이비 연회 세팅 시안', '테이블보·의자보·레이스 러너 별도 대여',
-        f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (1, 2),
+        'NAVY_LINEN', 'navy-linen-gallery', '테이블보·의자 커버 세팅 예시', '세팅 예시 이미지 · 테이블보·의자 커버·레이스 러너 별도 대여',
+        f'세팅 예시 이미지 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (3, 1, 4, 5),
+    )
+
+
+def use_case_gallery():
+    return venue_album(
+        'USE_CASE', 'use-case-gallery', '모임별 활용 예시', '예시 이미지 · 실제 행사 사진이 아닙니다',
+        f'모임별 활용 예시 · {USE_CASE_NOTE}', USE_CASE_ASSET_DIR, USE_CASE_PHOTOS, (1, 2, 3, 4),
     )
 
 
@@ -385,6 +408,12 @@ def build_second_venue():
     else:
         marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
         page = page.replace(marker, marker + '\n\n' + navy_linen_gallery(), 1)
+    if '<!-- USE_CASE_GALLERY_START -->' in page:
+        page = re.sub(r'<!-- USE_CASE_GALLERY_START -->.*?<!-- USE_CASE_GALLERY_END -->',
+                      lambda _: use_case_gallery(), page, flags=re.S)
+    else:
+        marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
+        page = page.replace(marker, marker + '\n\n' + use_case_gallery(), 1)
     if '<!-- BUFFET_RECEPTION_GALLERY_START -->' in page:
         page = re.sub(r'<!-- BUFFET_RECEPTION_GALLERY_START -->.*?<!-- BUFFET_RECEPTION_GALLERY_END -->',
                       lambda _: buffet_reception_gallery(), page, flags=re.S)

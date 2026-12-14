@@ -335,7 +335,8 @@
   font-size: 14px;
 }
 .venue-event-album-toggle:hover { background: var(--concrete-3); color: var(--cobalt-2); }
-#navy-linen-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#navy-linen-gallery .venue-event-preview,
+#use-case-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .venue-event-media {
   display: grid;
   gap: clamp(12px, 2vw, 20px);

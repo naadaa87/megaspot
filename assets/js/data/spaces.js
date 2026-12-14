@@ -203,25 +203,44 @@ window.MEGASPOT_SPACES = [
       { k:'1호와 같은 층', v:'한아름건물 2층', d:'건대입구역 인근, 엘리베이터·건물 주차장을 1호와 함께 씁니다. 두 공간을 동시에 쓰는 행사도 상담' },
       { k:'주차 120여 대', v:'건물 주차장 · 엘리베이터', d:'주차권은 1시간 4,000원, 일일권 30,000원' }
     ],
+    // 사진 순서 = 상세 화면 위쪽 갤러리 순서 (2026-12-14: 테이블보·의자 커버 세팅을 앞에, 이어서 현장 사진·3D 조감도·모임별 활용 예시)
+    //  · isIllustration: 예시 이미지(세팅 예시·활용 예시·3D 조감도) — 설명 글만 보여 주고 '현장 사진'과 구분합니다
     photos: [
-      { id:'r34-navy-banquet-daylight', title:'네이비 연회 세팅 시안', cap:'2호점 홀 측면 사진을 바탕으로 낮 분위기와 연회 세팅을 표현한 AI 시안입니다. 테이블보·의자보·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'네이비 세팅 시안', isIllustration:true },
-      { id:'r24', title:'비워 둔 메인 홀 전체', cap:'가구를 배치하지 않은 메인 홀의 공간 전경입니다. 기둥과 창, 바닥 구획을 살펴볼 수 있습니다.', zone:'hall', tag:'공간 전경' },
-      { id:'r25', title:'창가에서 본 메인 홀', cap:'연속창 쪽에서 홀 안쪽을 바라본 공간 전경입니다. 행사에 필요한 활동 면적과 동선을 확인해보세요.', zone:'windows', tag:'공간 전경' },
-      { id:'r26', title:'입구 쪽에서 본 홀', cap:'입구 쪽에서 바라본 메인 홀과 벽면의 공간 전경입니다. 장비 설치 위치와 배치는 예약 전 상담으로 확인해주세요.', zone:'hall', tag:'공간 전경' },
-      { id:'r27', title:'출입구와 리셉션 동선', cap:'홀로 이어지는 출입구와 리셉션 구역입니다. 행사 접수와 참석자 이동 동선을 계획할 때 참고해주세요.', zone:'entrance', tag:'공간 전경' }
+      { id:'r34-navy-banquet-daylight', title:'창가에서 본 네이비 의자 커버 세팅', cap:'네이비 테이블보와 의자 커버, 아이보리 리본을 적용한 연회 세팅 예시 이미지입니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'세팅 예시 · 별도 대여', isIllustration:true },
+      { id:'r35-navy-aisle', title:'네이비 연회석과 중앙 통로', cap:'스크린을 향해 긴 테이블을 놓고 가운데 통로를 낸 연회 세팅 예시 이미지입니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'세팅 예시 · 별도 대여', isIllustration:true },
+      { id:'r37-evening-table-lamps', title:'테이블 조명을 켠 저녁 연회', cap:'원형·사각 테이블에 테이블 조명을 올리고 홀 조명을 낮춘 저녁 연회 세팅 예시 이미지입니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'세팅 예시 · 별도 대여', isIllustration:true },
+      { id:'r36-ivory-ribbon-lace', title:'아이보리 리본과 레이스 러너', cap:'의자 커버에 묶은 아이보리 리본과 테이블 위 레이스 러너를 가까이에서 본 세팅 예시 이미지입니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'세팅 예시 · 별도 대여', isIllustration:true },
+      { id:'r24', title:'통창에서 본 빈 메인홀', cap:'가구를 놓지 않은 메인 홀입니다. 가운데 기둥 열과 거울 벽, 바닥 구획을 볼 수 있습니다.', zone:'hall', tag:'현장 사진' },
+      { id:'r47-plan-3d-entrance', title:'3D 조감도 · 입구 쪽에서 본 전체 구조', cap:'긴 창과 가운데 기둥 열, 출입 통로와 준비 공간의 위치를 보여 주는 3D 조감도입니다. 그림 속 테이블은 배치 예시이고, 기둥·출입구 위치와 치수는 답사에서 확인해 주세요.', zone:'hall', tag:'3D 조감도', isIllustration:true },
+      { id:'r41-lectern-front-row', title:'강연대와 기본 테이블·의자', cap:'강연대 앞으로 기본 제공 사각 테이블과 의자를 놓은 모습입니다.', zone:'hall', tag:'현장 사진', isBasicFurniture:true },
+      { id:'r38-christmas-dinner', title:'크리스마스 송년 만찬 세팅', cap:'네이비 테이블보와 의자 커버에 초와 장식을 더한 송년 만찬 세팅 예시 이미지입니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다. 식기와 장식은 따로 준비합니다.', zone:'hall', tag:'세팅 예시 · 별도 대여', isIllustration:true },
+      { id:'r39-twin-screens-mirror', title:'두 스크린과 전면 거울', cap:'거울 벽에 200인치 스크린 두 개를 내린 모습을 보여 주는 예시 이미지입니다. 발표와 영상의 정면으로 쓰는 쪽입니다.', zone:'screen', tag:'활용 예시', isIllustration:true },
+      { id:'r40-full-layout-from-end', title:'홀 끝에서 본 전체 배치', cap:'홀 끝에서 스크린과 거울 벽, 기둥 열, 창가 쪽 테이블까지 한눈에 본 모습입니다.', zone:'hall', tag:'현장 사진', isBasicFurniture:true },
+      { id:'r26', title:'입구에서 본 메인홀', cap:'입구 쪽에서 바라본 메인 홀입니다. 왼쪽은 창가, 오른쪽은 거울 벽입니다.', zone:'hall', tag:'현장 사진' },
+      { id:'r25', title:'창가에서 본 메인 홀', cap:'연속창 쪽에서 홀 안쪽을 바라본 모습입니다. 행사에 필요한 활동 면적과 동선을 확인해보세요.', zone:'windows', tag:'현장 사진' },
+      { id:'r27', title:'출입구와 리셉션 동선', cap:'홀로 이어지는 출입구와 리셉션 구역입니다. 행사 접수와 참석자 이동 동선을 계획할 때 참고해주세요.', zone:'entrance', tag:'현장 사진' },
+      { id:'r42-lectern-view-seats', title:'발표자 자리에서 본 객석', cap:'강연대에서 객석 쪽을 바라본 모습입니다. 기본 제공 원형·사각 테이블과 의자가 놓여 있습니다.', zone:'hall', tag:'현장 사진', isBasicFurniture:true },
+      { id:'r49-plan-top', title:'3D 조감도 · 위에서 본 평면', cap:'홀과 출입 통로, 준비 공간을 위에서 본 3D 조감도입니다. 그림 속 테이블은 배치 예시이고, 기둥·출입구 위치와 치수는 답사에서 확인해 주세요.', zone:'hall', tag:'3D 조감도', isIllustration:true },
+      { id:'r48-plan-3d-annex', title:'3D 조감도 · 스크린 벽 쪽에서 본 전체 구조', cap:'스크린 두 개가 걸린 벽과 긴 창가, 리셉션 통로의 위치를 보여 주는 3D 조감도입니다. 그림 속 테이블은 배치 예시입니다.', zone:'screen', tag:'3D 조감도', isIllustration:true },
+      { id:'r43-classroom-training', title:'기업 교육용 책상 배치', cap:'사각 테이블을 강연대 쪽으로 줄지어 놓은 교육·세미나 배치 예시 이미지입니다.', zone:'hall', tag:'활용 예시', isIllustration:true },
+      { id:'r44-laptop-seminar', title:'노트북 실습 세미나', cap:'책상형 배치에서 진행하는 실습 세미나 모습을 그린 예시 이미지입니다. 실제 행사 사진이 아닙니다.', zone:'hall', tag:'활용 예시', isIllustration:true },
+      { id:'r45-team-dinner', title:'긴 테이블에서 즐기는 팀 회식', cap:'긴 테이블에 마주 앉은 저녁 식사 모습을 그린 예시 이미지입니다. 실제 행사 사진이 아닙니다. 테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.', zone:'hall', tag:'활용 예시', isIllustration:true },
+      { id:'r46-alumni-lunch', title:'동문회와 기수별 오찬', cap:'원형 테이블에 둘러앉아 식사하고 인사를 나누는 모습을 그린 예시 이미지입니다. 실제 행사 사진이 아닙니다. 테이블보·의자 커버는 별도 대여 품목입니다.', zone:'hall', tag:'활용 예시', isIllustration:true }
     ],
-    photoNote: '홀과 창가, 출입구의 공간 전경입니다. 가구·장식 구성과 제공 조건은 예약 전 상담으로 확인해 주세요.',
+    photoNote: '가구·장식 구성과 제공 조건은 예약 전 상담으로 확인해 주세요.',
     zones: [
       { id:'hall',    n:'01', label:'메인 홀',            en:'MAIN HALL',   desc:'400평 개방형 홀. 발표·식사·교류를 한 자리에서 진행하고, 인원에 따라 일부만 나눠 쓸 수도 있습니다.', photo:'r24' },
-      { id:'screen',  n:'02', label:'홀 안쪽',            en:'INNER HALL',  desc:'홀 안쪽의 공간 전경입니다. 화면·음향 장비의 설치 위치와 행사 배치는 상담에서 함께 확인합니다.', photo:'r26' },
+      { id:'screen',  n:'02', label:'스크린·거울 벽',     en:'SCREEN WALL', desc:'200인치 스크린 두 개가 걸린 거울 벽 쪽입니다. 발표와 영상, 공연의 정면으로 씁니다.', photo:'r39-twin-screens-mirror' },
       { id:'windows', n:'03', label:'창가',               en:'WINDOW SIDE', desc:'자연광이 들어오는 창가. 휴식·대화·접수 자리로 분리해 쓸 수 있습니다.', photo:'r25' },
-      { id:'entrance',n:'04', label:'출입구·동선',        en:'ENTRANCE',    desc:'리셉션 구역에서 홀로 이어지는 진입 동선입니다. 접수대 운영과 장비 반입 조건을 상담합니다.', photo:'r27' }
+      { id:'furniture',n:'04', label:'기본 테이블·의자',  en:'FURNITURE',   desc:'기본 제공 사각·원형 테이블과 의자입니다. 350명분이 있고 행사에 맞춰 배치를 바꿉니다.', photo:'r40-full-layout-from-end' },
+      { id:'entrance',n:'05', label:'출입구·동선',        en:'ENTRANCE',    desc:'리셉션 구역에서 홀로 이어지는 진입 동선입니다. 접수대 운영과 장비 반입 조건을 상담합니다.', photo:'r27' },
+      { id:'plan',    n:'06', label:'전체 구조 (3D)',     en:'3D PLAN',     desc:'긴 창과 가운데 기둥 열, 스크린 벽, 출입 통로와 준비 공간의 위치를 3D 조감도로 볼 수 있습니다.', photo:'r49-plan-top' }
     ],
     layouts: [
-      { id:'lecture',  label:'강연형',   en:'THEATER',  photo:'r24', photoLabel:'배치 상담용 공간 전경', fit:'총회·강연·대규모 세미나', desc:'스크린을 향해 좌석을 열로 배치합니다. 350명 규모 발표형 행사에 맞춰 통로와 무대 폭을 넓게 잡습니다.', check:'좌석 수·시야·마이크 수량·무대 설치', capacityNote:'실제 배치로 확인해 안내' },
-      { id:'classroom',label:'책상형',   en:'CLASSROOM',photo:'r25', photoLabel:'배치 상담용 공간 전경', fit:'워크숍·교육·클래스', desc:'긴 테이블을 스크린 방향으로 두고 팀별로 앉습니다. 팀 수가 많은 기업 교육에 맞습니다.', check:'테이블 수·전원 위치·다과 동선', capacityNote:'실제 배치로 확인해 안내' },
-      { id:'banquet',  label:'연회형',   en:'BANQUET',  photo:'r32-bright-furniture-layout', photoLabel:'기본 가구 배치 예시', fit:'송년회·시상식·동문회·만찬', desc:'원형 테이블을 중심으로 식사와 프로그램을 함께 진행할 수 있습니다. 가구·장식 구성과 출장뷔페 동선을 함께 상담합니다.', check:'음식 반입 범위·출장뷔페·정리 기준', capacityNote:'실제 배치로 확인해 안내' },
-      { id:'standing', label:'교류형',   en:'STANDING', photo:'r26', photoLabel:'배치 상담용 공간 전경', fit:'네트워킹·리셉션·마켓·전시', desc:'홀을 비우고 바 테이블과 부스를 두는 배치입니다. 400평 전체를 활동 면적으로 씁니다.', check:'부스 수·전력·설치·철수 시간', capacityNote:'실제 배치로 확인해 안내' }
+      { id:'lecture',  label:'강연형',   en:'THEATER',  photo:'r41-lectern-front-row', photoLabel:'현장 사진 · 기본 가구', fit:'총회·강연·대규모 세미나', desc:'스크린을 향해 좌석을 열로 배치합니다. 350명 규모 발표형 행사에 맞춰 통로와 무대 폭을 넓게 잡습니다.', check:'좌석 수·시야·마이크 수량·무대 설치', capacityNote:'실제 배치로 확인해 안내' },
+      { id:'classroom',label:'책상형',   en:'CLASSROOM',photo:'r43-classroom-training', photoLabel:'활용 예시', fit:'워크숍·교육·클래스', desc:'긴 테이블을 스크린 방향으로 두고 팀별로 앉습니다. 팀 수가 많은 기업 교육에 맞습니다.', check:'테이블 수·전원 위치·다과 동선', capacityNote:'실제 배치로 확인해 안내' },
+      { id:'banquet',  label:'연회형',   en:'BANQUET',  photo:'r35-navy-aisle', photoLabel:'세팅 예시 · 별도 대여', fit:'송년회·시상식·동문회·만찬', desc:'테이블에 마주 앉아 식사와 프로그램을 함께 진행합니다. 테이블보·의자 커버 같은 장식과 출장뷔페 동선을 함께 상담합니다.', check:'음식 반입 범위·출장뷔페·장식 대여·정리 기준', capacityNote:'실제 배치로 확인해 안내' },
+      { id:'standing', label:'교류형',   en:'STANDING', photo:'r46-alumni-lunch', photoLabel:'활용 예시', fit:'네트워킹·리셉션·동문회·마켓', desc:'원형 테이블 사이를 넓게 띄워 오가며 인사하는 배치입니다. 홀을 비우고 바 테이블과 부스를 둘 수도 있습니다.', check:'테이블 간격·부스 수·전력·설치·철수 시간', capacityNote:'실제 배치로 확인해 안내' }
     ],
     hours: { note:'1호와 같이 새벽 05시부터 다음 날 07시까지 1시간 단위로 이용 시간을 잡습니다. 시간당 요금 × 이용 시간에 1건당 기본 인원 가산액을 더하고, 낮(10–17시)·올데이(10–24시)·올나잇(18시–다음 날 07시) 패키지로 묶으면 더 저렴합니다. 12월·1월은 성수기 요금이 적용됩니다.' },
     booking: {
