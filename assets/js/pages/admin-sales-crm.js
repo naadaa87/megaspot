@@ -25,6 +25,8 @@
   const permissionLabels = { allowed: '발송 근거 확인', unverified: '발송 근거 없음', expired: '근거 기한 만료', blocked: '발송 차단' };
   const publicEmailReason = '공식 홈페이지 등에 공개된 업무용 이메일';
   const contactCoverageLabels = { present: '연락 채널 있음', missing: '연락 채널 미등록' };
+  const mailFilterLabels = { reply: '회신 미처리', scheduled: '메일 발송 예약', attention: '메일 확인 필요' };
+  const panes = { customers: '고객', mail: '메일 발송', replies: '회신함' };
   const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '대관 기회', activities: '연락 이력' };
   const contactFieldTypes = {
     email: { type: 'email', max: 254 },
@@ -65,6 +67,8 @@
   let permissionEditor = '';
   const replyBodies = new Map();
   let dirty = false;
+  let pane = 'customers';
+  let mailToday = null;
   let saving = false;
   let importFileVersion = 0;
   let importBatches = [];
@@ -80,11 +84,15 @@
             <button type="button" class="btn btn-light" data-crm-action="refresh">목록 새로고침</button>
             <button type="button" class="btn btn-light" data-crm-action="taxonomy">분류 기준</button>
             <button type="button" class="btn btn-light sc-import-toggle" aria-controls="sc-import-panel" aria-expanded="false">기존 목록 가져오기</button>
+            <button type="button" class="btn btn-light" data-crm-action="mail-settings">메일 발신 설정</button>
           </div>
         </details>
         <button type="button" class="btn btn-primary" data-crm-action="new-customer">고객 추가</button>
       </div>
     </header>
+    <div class="sc-today" data-crm-today role="group" aria-label="오늘 할 일" hidden></div>
+    <nav class="sc-page-tabs" aria-label="고객·영업 화면" data-crm-panes></nav>
+    <div data-crm-pane="customers">
     <div class="sc-summary" data-crm-summary role="group" aria-label="영업 현황 필터"></div>
     <section class="adm-card sc-board" aria-labelledby="sc-list-heading">
       <div class="sc-board-head">
@@ -107,6 +115,7 @@
             <label>진행 상태<select class="select" name="status"></select></label>
             ${picker('행사 형식 적용 대상', 'eventScope', Object.entries(eventScopes), 'opportunity')}
             ${picker('연락 채널', 'contactCoverage', [['', '전체'], ...Object.entries(contactCoverageLabels)], '')}
+            ${picker('메일 상태', 'mail', [['', '전체'], ...Object.entries(mailFilterLabels)], '')}
             <label class="sc-check"><input type="checkbox" name="due"> 오늘까지 연락</label>
             <label class="sc-check"><input type="checkbox" name="priority"> 우선 연락만</label>
           </div>
@@ -127,6 +136,8 @@
         <button type="button" class="btn btn-light btn-sm" data-crm-action="next" disabled>다음</button>
       </nav>
     </section>
+    </div>
+    <section class="sc-mail-pane" data-crm-pane="mail" aria-label="메일 발송·회신함" hidden></section>
     <dialog class="sc-dialog sc-customer-dialog" aria-labelledby="sc-dialog-title">
       <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div>
       <div class="sc-dialog-main" data-crm-dialog-main></div>
@@ -142,6 +153,7 @@
   const taxonomyDialog = select('.sc-taxonomy-dialog');
   const importPanel = select('#sc-import-panel');
   const importToggle = select('.sc-import-toggle');
+  renderPaneTabs();
 
   importToggle.addEventListener('click', () => {
     const opening = importPanel.hidden;
@@ -236,6 +248,7 @@
     if (controls.status.value) chips.push(['status', controls.status.value]);
     if (controls.contactCoverage.value) chips.push(['contactCoverage', contactCoverageLabels[controls.contactCoverage.value]]);
     if (controls.due.checked) chips.push(['due', '오늘까지 연락']);
+    if (controls.mail.value) chips.push(['mail', mailFilterLabels[controls.mail.value]]);
     if (controls.priority.checked) chips.push(['priority', '우선 연락만']);
     for (const [axis, field] of Object.entries(taxonomyFields)) {
       const value = controls[field.name].value;
@@ -404,6 +417,54 @@
     if (focused) Array.from(summary.children).find((button) => button.dataset.crmSummaryFilter === focused)?.focus();
   }
 
+  // The "오늘 할 일" line: each number opens the list or mail screen where that work is done.
+  function renderToday(counts) {
+    const today = select('[data-crm-today]');
+    const focused = today.contains(document.activeElement) ? document.activeElement.dataset.crmToday : '';
+    const mail = mailToday;
+    const items = [['due', '연락할 고객', counts.due || 0, '']];
+    if (mail) {
+      items.push(
+        ['replies', '미처리 회신', mail.openReplies, mail.openReplies ? 'reply' : ''],
+        ['scheduled', '오늘 예약 메일', mail.scheduledToday, '', `오늘 ${mail.usedToday}/${mail.dailyLimit}통`],
+        ['needed', '발송 근거 필요', mail.permissionNeeded, ''],
+        ['attention', '메일 확인 필요', mail.attention, mail.attention ? 'warn' : '']
+      );
+    }
+    today.hidden = false;
+    today.innerHTML = `<strong class="sc-today-title">오늘 할 일</strong>${items.map(([key, label, count, tone, note]) =>
+      `<button type="button" class="sc-today-item${tone ? ` sc-today-${tone}` : ''}" data-crm-today="${key}"><span>${esc(label)}</span> <strong>${esc(count)}</strong>${note ? ` <span class="sc-meta">${esc(note)}</span>` : ''}</button>`).join('')}`;
+    if (focused) Array.from(today.querySelectorAll('[data-crm-today]')).find((item) => item.dataset.crmToday === focused)?.focus();
+    renderPaneTabs();
+  }
+
+  function renderPaneTabs() {
+    const replies = mailToday?.openReplies || 0;
+    select('[data-crm-panes]').innerHTML = Object.entries(panes).map(([key, label]) =>
+      `<button type="button" class="sc-page-tab" data-crm-pane-tab="${key}" aria-pressed="${pane === key}">${esc(label)}${key === 'replies' && replies ? ` <span class="sc-tab-count" aria-label="미처리 ${replies}건">${replies}</span>` : ''}</button>`).join('');
+  }
+
+  // Customers stay one pane; the mail and reply screens share the second, which the outreach script fills.
+  function showPane(name, options = {}) {
+    pane = panes[name] ? name : 'customers';
+    select('[data-crm-pane="customers"]').hidden = pane !== 'customers';
+    select('[data-crm-pane="mail"]').hidden = pane === 'customers';
+    renderPaneTabs();
+    window.dispatchEvent(new CustomEvent('megaspot:sales-pane', { detail: { pane, ...options } }));
+  }
+
+  function todayAction(key) {
+    const controls = filterForm.elements;
+    if (key === 'due' || key === 'attention') {
+      controls.status.value = '';
+      controls.due.checked = key === 'due';
+      controls.mail.value = key === 'attention' ? 'attention' : '';
+      showPane('customers');
+      refreshFilters();
+    } else if (key === 'replies') showPane('replies');
+    else showPane('mail', { group: key === 'scheduled' ? 'sent' : key });
+  }
+
   // Month/day in Korean time, e.g. 12/17.
   function monthDay(value) {
     const time = Date.parse(value || '');
@@ -477,7 +538,7 @@
     const query = new URLSearchParams({
       q: controls.q.value.trim(), type: controls.type.value,
       status: controls.status.value, due: controls.due.checked ? '1' : '',
-      contactCoverage: controls.contactCoverage.value, priority: controls.priority.checked ? 'high' : '',
+      contactCoverage: controls.contactCoverage.value, priority: controls.priority.checked ? 'high' : '', mail: controls.mail.value,
       organizerCategoryId: controls.organizerCategoryId.value,
       eventCategoryId: controls.eventCategoryId.value, eventScope: controls.eventScope.value,
       page: String(page), limit: '20'
@@ -495,6 +556,8 @@
       catalog = Object.fromEntries(Object.keys(defaults).map((key) => [key, Array.isArray(data[key]) && data[key].length ? data[key] : defaults[key]]));
       refreshStatusOptions();
       summaryButtons(data.counts || {});
+      mailToday = data.mailToday || null;
+      renderToday(data.counts || {});
       const total = Number(data.total) || 0;
       lastPage = Math.max(0, Math.ceil(total / (Number(data.limit) || 20)) - 1);
       if (page > lastPage) {
@@ -1280,11 +1343,18 @@
     }
   }
 
-  // The mail contact window tells us when it closes, so an open customer shows what it just scheduled or sent.
-  window.addEventListener('megaspot:sales-outreach-closed', () => {
+  // The mail screens tell us when they change something, so counts and an open customer stay current.
+  window.addEventListener('megaspot:sales-outreach-changed', () => {
     if (dialog.open && detail?.customer?.id && !dirty && !saving) loadDetail(detail.customer.id);
     if (admin.visible()) loadList();
   });
+  window.addEventListener('megaspot:sales-open-customer', (event) => {
+    const { customerId, opportunityId: chosen, tab: wanted } = event.detail || {};
+    if (!customerId || (dialog.open && !canLeave())) return;
+    openCustomer(customerId, chosen);
+    if (wanted) tab = wanted;
+  });
+  window.addEventListener('megaspot:sales-show-pane', (event) => showPane(event.detail?.pane, event.detail || {}));
 
   view.addEventListener('submit', (event) => {
     const form = event.target.closest('form[data-crm-form]');
@@ -1336,19 +1406,26 @@
 
   dialog.addEventListener('close', () => {
     detailRequest++;
+    const changed = Boolean(detail?.customer?.id);
     detail = null;
     dirty = false;
     dialogMain.replaceChildren();
+    if (changed) window.dispatchEvent(new CustomEvent('megaspot:sales-customer-closed'));
   });
 
   view.addEventListener('click', (event) => {
     const chip = event.target.closest('[data-crm-clear-filter]');
     if (chip) return clearFilter(chip.dataset.crmClearFilter);
+    const paneTab = event.target.closest('[data-crm-pane-tab]');
+    if (paneTab) return showPane(paneTab.dataset.crmPaneTab);
+    const todayButton = event.target.closest('[data-crm-today]');
+    if (todayButton) return todayAction(todayButton.dataset.crmToday);
     const summary = event.target.closest('[data-crm-summary-filter]');
     if (summary) {
       const filter = summary.dataset.crmSummaryFilter;
       filterForm.elements.status.value = ['all', 'due'].includes(filter) ? '' : filter;
       filterForm.elements.due.checked = filter === 'due';
+      filterForm.elements.mail.value = '';
       refreshFilters();
       return;
     }
@@ -1398,7 +1475,14 @@
     if (action === 'close' && canLeave()) dialog.close();
     const target = event.target.closest('[data-crm-action]');
     if (action === 'open-outreach' && canLeave()) {
-      window.dispatchEvent(new CustomEvent('megaspot:sales-outreach', { detail: { query: detail?.customer?.name || '' } }));
+      const query = detail?.customer?.name || '';
+      dirty = false;
+      dialog.close();
+      showPane('mail', { query });
+    }
+    if (action === 'mail-settings') {
+      target.closest('details')?.removeAttribute('open');
+      showPane('mail', { tab: 'accounts' });
     }
     if (action === 'edit-permission' && canLeave()) {
       permissionEditor = permissionEditor === target.dataset.crmId ? '' : target.dataset.crmId;
