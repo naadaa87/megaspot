@@ -542,6 +542,12 @@
           <button type="button" class="btn btn-primary btn-sm" data-crm-action="compose"${composing ? ' disabled' : ''}>제안서 메일 초안 만들기</button>`
         : '<span class="sc-meta">저장된 템플릿이 없습니다.</span> <button type="button" class="linkish" data-crm-action="open-templates">템플릿 만들기</button>';
     bar.classList.toggle('sc-pickbar-active', picked.size > 0 || Boolean(composeResult));
+    // The list header's box mirrors this page: checked when all are picked, mixed when some are.
+    const pageBox = view.querySelector('[data-crm-pick-all]');
+    if (pageBox) {
+      pageBox.checked = allOnPage;
+      pageBox.indeterminate = onPage > 0 && !allOnPage;
+    }
     bar.innerHTML = `<div class="sc-pickbar-row">
         <button type="button" class="btn btn-light btn-sm" data-crm-action="pick-page"${pageItems.length ? '' : ' disabled'}>${allOnPage ? '이 페이지 선택 해제' : '이 페이지 모두 선택'}</button>
         <strong class="sc-pick-count" role="status">${picked.size ? `${picked.size}곳 선택` : '제안서를 보낼 고객을 체크하세요'}</strong>
@@ -647,10 +653,10 @@
       previous.disabled = page === 0;
       next.disabled = page >= lastPage;
       pageItems = data.items || [];
-      renderPickbar();
       list.innerHTML = data.items?.length ? `
-        <div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대표 행사</span><span>진행 상태</span><span>다음 연락</span></div>
+        <div class="sc-customer-head"><label class="sc-pick"><input type="checkbox" data-crm-pick-all aria-label="이 페이지 고객 모두 선택"></label><div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대표 행사</span><span>진행 상태</span><span>다음 연락</span></div></div>
         <ul class="sc-customer-rows" role="list">${data.items.map(customerRow).join('')}</ul>` : '<p class="sc-empty small">조건에 맞는 고객이 없습니다.</p>';
+      renderPickbar();
     } catch (err) {
       if (request !== listRequest || admin.guard(err)) return;
       list.replaceChildren();
@@ -1479,6 +1485,12 @@
     if (control.matches('[data-crm-import-file]')) return readImport(control.files[0]);
     if (control.matches('[data-crm-attach]')) return setAttachment(control);
     if (control.matches('[data-crm-pick]')) return pick(control.value, control.checked);
+    if (control.matches('[data-crm-pick-all]')) {
+      for (const item of pageItems) control.checked ? picked.set(item.id, item.name) : picked.delete(item.id);
+      composeResult = '';
+      view.querySelectorAll('[data-crm-pick]').forEach((box) => { box.checked = picked.has(box.value); });
+      return renderPickbar();
+    }
     if (control.matches('[data-crm-taxonomy-level]')) {
       updateTaxonomyField(control.closest('[data-crm-taxonomy]'), control);
       if (control.form === filterForm) refreshFilters();
