@@ -24,7 +24,7 @@
   };
   const permissionLabels = { allowed: '발송 근거 확인', unverified: '발송 근거 없음', expired: '근거 기한 만료', blocked: '발송 차단' };
   const publicEmailReason = '공식 홈페이지 등에 공개된 업무용 이메일';
-  const contactCoverageLabels = { present: '연락 채널 있음', missing: '연락 채널 미등록' };
+  const contactCoverageLabels = { email: '메일 있음', present: '연락 채널 있음', missing: '연락 채널 미등록' };
   const mailFilterLabels = { reply: '회신 미처리', scheduled: '메일 발송 예약', attention: '메일 확인 필요' };
   const panes = { customers: '고객', mail: '메일 발송', replies: '회신함' };
   const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '영업 기록', activities: '연락 이력' };
