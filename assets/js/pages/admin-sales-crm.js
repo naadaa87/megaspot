@@ -103,6 +103,7 @@
         <button type="button" class="btn btn-primary" data-crm-action="new-customer">고객 추가</button>
       </div>
     </header>
+    <div class="sc-alerts" data-crm-alerts role="alert" tabindex="-1" hidden></div>
     <div class="sc-today" data-crm-today role="group" aria-label="오늘 할 일" hidden></div>
     <nav class="sc-page-tabs" aria-label="고객·영업 화면" data-crm-panes></nav>
     <div data-crm-pane="customers">
@@ -439,12 +440,23 @@
         ['scheduled', '오늘 예약 메일', mail.scheduledToday, '', `오늘 ${mail.usedToday}/${mail.dailyLimit}통`],
         ['attention', '메일 확인 필요', mail.attention, mail.attention ? 'warn' : '']
       );
+      if (mail.alerts?.length) items.unshift(['alerts', '메일 자동 발송 경고', mail.alerts.length, 'danger']);
     }
+    renderAlerts(mail?.alerts || []);
     today.hidden = false;
     today.innerHTML = `<strong class="sc-today-title">오늘 할 일</strong>${items.map(([key, label, count, tone, note]) =>
       `<button type="button" class="sc-today-item${tone ? ` sc-today-${tone}` : ''}" data-crm-today="${key}"><span>${esc(label)}</span> <strong>${esc(count)}</strong>${note ? ` <span class="sc-meta">${esc(note)}</span>` : ''}</button>`).join('')}`;
     if (focused) Array.from(today.querySelectorAll('[data-crm-today]')).find((item) => item.dataset.crmToday === focused)?.focus();
     renderPaneTabs();
+  }
+
+  // Problems that stop automatic mail (Gmail connection, the scheduled runner, unknown send results,
+  // bounces) stay at the top of the screen until they are fixed.
+  function renderAlerts(alerts) {
+    const box = select('[data-crm-alerts]');
+    box.hidden = !alerts.length;
+    box.innerHTML = alerts.length ? `<strong>메일 자동 발송 확인 필요</strong><ul>${alerts.map((item) => `<li>${esc(item.text)}</li>`).join('')}</ul>
+      <button type="button" class="btn btn-light btn-sm" data-crm-action="mail-settings">메일 발신 설정 열기</button>` : '';
   }
 
   function renderPaneTabs() {
@@ -463,6 +475,11 @@
   }
 
   function todayAction(key) {
+    if (key === 'alerts') {
+      const box = select('[data-crm-alerts]');
+      box.scrollIntoView({ block: 'nearest' });
+      return box.focus({ preventScroll: true });
+    }
     const controls = filterForm.elements;
     if (key === 'due' || key === 'attention') {
       controls.status.value = '';
