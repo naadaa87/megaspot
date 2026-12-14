@@ -162,7 +162,7 @@
     const allowed = address?.permissionStatus === 'allowed';
     const planned = plannedSteps(draft).map((item) => item.step);
     return `<div class="so-row${draft.opportunityId === focusId ? ' so-row-focus' : ''}" role="row">
-      <span role="cell"><input type="checkbox" value="${id}" data-so-select aria-label="${esc(draft.customerName)} 선택"${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}></span>
+      <label class="so-row-pick" role="cell"><input type="checkbox" value="${id}" data-so-select aria-label="${esc(draft.customerName)} 선택"${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}></label>
       <button type="button" class="so-row-main" role="cell" data-so-action="focus" data-so-id="${id}" aria-pressed="${draft.opportunityId === focusId}"><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.subject)}</span></button>
       <span class="so-row-to" role="cell">${address ? esc(address.email) : '<span class="sc-meta">이메일 없음</span>'}${draft.recipients.length > 1 ? ` <span class="sc-meta">외 ${draft.recipients.length - 1}</span>` : ''}</span>
       <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 링크">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}</span>

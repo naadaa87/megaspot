@@ -162,6 +162,11 @@
 
   const filterForm = select('[data-crm-form="filters"]');
   const dialog = select('.sc-customer-dialog');
+  // The mail preview pins itself just below the dialog's sticky header, whatever height the title wraps to.
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(([entry]) => dialog.style.setProperty('--sc-head-h', `${Math.ceil(entry.target.offsetHeight)}px`))
+      .observe(dialog.querySelector('.sc-dialog-head'));
+  }
   const dialogMain = select('[data-crm-dialog-main]');
   const taxonomyDialog = select('.sc-taxonomy-dialog');
   const importPanel = select('#sc-import-panel');
