@@ -225,8 +225,14 @@
     return `<form class="so-form so-info" data-so-form="template" data-id="${esc(current.id || '')}" data-updated="${esc(current.updatedAt || '')}">
       <label>템플릿 이름<input class="input" name="name" maxlength="100" value="${esc(current.name || '')}" required></label>
       <label>제목<input class="input" name="subject" maxlength="300" value="${esc(current.subject || '')}" required></label>
-      <label>본문<textarea class="input" name="body" rows="8" maxlength="20000" required>${esc(current.body || '')}</textarea></label>
+      <label>1차 본문<textarea class="input" name="body" rows="8" maxlength="20000" required>${esc(current.body || '')}</textarea></label>
       <label class="so-check"><input type="checkbox" name="attachProposal"${current.attachProposal === false ? '' : ' checked'}><span>공간 제안서 넣기 (요약본 첨부·상세본 링크)</span></label>
+      ${[2, 3].map((number) => {
+        const step = (current.followups || []).find((item) => item.step === number);
+        return `<label>${number}차 · 앞 메일 며칠 뒤<input class="input" type="number" name="delay${number}" min="1" max="30" value="${esc(step?.delayDays || '')}" placeholder="${number === 2 ? '3' : '7'}"></label>
+        <label>${number}차 본문 (비워 두면 ${number === 2 ? '1차만 있는' : '2차까지 있는'} 템플릿)<textarea class="input" name="body${number}" rows="4" maxlength="20000">${esc(step?.body || '')}</textarea></label>`;
+      }).join('')}
+      <p class="sc-meta">2·3차가 있는 템플릿을 적용하면 초안의 후속 메일 계획도 이 문안으로 바뀝니다. 2·3차를 비운 템플릿은 기존 후속 메일 계획을 그대로 둡니다.</p>
       <p class="sc-meta">쓸 수 있는 변수: ${esc(templateVariables)}. 값이 빈 고객에 대비해 <code>{담당부서|담당자}</code>처럼 | 뒤에 대신 쓸 말을 적을 수 있습니다.</p>
       <div class="so-actions"><button class="btn btn-primary btn-sm" type="submit">템플릿 저장</button>${button('닫기', 'template-close')}</div>
     </form>`;
@@ -245,11 +251,22 @@
     const rows = items.map((item) => {
       const status = item.locked ? '예약·발송됨 · 바꾸지 않음' : item.problems.length ? `확인 필요 · ${item.problems.join(', ')}` : item.changed ? `${item.matches ? `${item.matches}곳 · ` : ''}변경` : '변경 없음';
       return `<details class="so-preview"><summary><label class="so-check"><input type="checkbox" data-so-apply value="${esc(item.opportunityId)}"${tool.picked.has(item.opportunityId) ? ' checked' : ''}${previewReady(item) ? '' : ' disabled'}><span>${esc(item.customerName)} · ${esc(item.title)} <span class="sc-meta">${esc(status)}</span></span></label></summary>
-        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map((step) => `<p class="sc-meta">${esc(step.step)}차 후속 메일</p><div class="so-message-text">${esc(step.after)}</div>`).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
+        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map(previewFollowup).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
       </details>`;
     }).join('');
     return `<section class="so-stack" aria-labelledby="so-preview-heading"><h3 id="so-preview-heading">미리보기 · 바꿀 수 있는 초안 ${ready.length}건</h3>${rows || empty('대상이 없습니다.')}
       <div class="so-actions so-draft-foot"><span class="sc-meta">${tool.picked.size}건 선택 · 승인된 발송본은 바뀌지 않습니다.</span>${button(`${tool.picked.size}건 적용`, 'draft-apply', '', !tool.picked.size, true)}</div></section>`;
+  }
+
+  function stepsLabel(template) {
+    return ['1', ...(template.followups || []).map((item) => String(item.step))].join('·') + '차';
+  }
+
+  function previewFollowup(step) {
+    if (step.id) return `<p class="sc-meta">${esc(step.step)}차 후속 메일</p><div class="so-message-text">${esc(step.after)}</div>`;
+    if (!step.after) return `<p class="sc-meta">${esc(step.step)}차 후속 메일 · 지움 (템플릿에 없음)</p>`;
+    const delay = step.beforeDelayDays && step.beforeDelayDays !== step.delayDays ? `앞 메일 ${step.beforeDelayDays}일 → ${step.delayDays}일 뒤` : `앞 메일 ${step.delayDays}일 뒤`;
+    return `<p class="sc-meta">${esc(step.step)}차 후속 메일 · ${esc(delay)}${step.before ? '' : ' · 새로 추가'}</p><div class="so-message-text">${esc(step.after)}</div>`;
   }
 
   function previewReady(item) {
@@ -258,13 +275,14 @@
 
   function renderDraftsTool() {
     const targets = toolTargets();
-    const templates = data.templates.map((item) => `<article class="so-record"><div><strong>${esc(item.name)}</strong><p class="sc-meta">${esc(item.subject)}</p></div><div class="so-actions">${button('편집', 'template-edit', item.id)}${button('삭제', 'template-delete', item.id)}</div></article>`).join('');
-    const templateOptions = data.templates.map((item) => `<option value="${esc(item.id)}"${item.id === tool.templateId ? ' selected' : ''}>${esc(item.name)}</option>`).join('');
+    const templates = data.templates.map((item) => `<article class="so-record"><div><strong>${esc(item.name)}</strong> <span class="sc-badge">${esc(stepsLabel(item))}</span><p class="sc-meta">${esc(item.subject)}</p></div><div class="so-actions">${button('편집', 'template-edit', item.id)}${button('삭제', 'template-delete', item.id)}</div></article>`).join('');
+    const templateOptions = data.templates.map((item) => `<option value="${esc(item.id)}"${item.id === tool.templateId ? ' selected' : ''}>${esc(item.name)} (${esc(stepsLabel(item))})</option>`).join('');
     const targetRows = data.drafts.map((item) => `<label class="so-check"><input type="checkbox" data-so-target value="${esc(item.opportunityId)}"${targets.has(item.opportunityId) ? ' checked' : ''}><span>${esc(item.customerName)} <span class="sc-meta">${esc(item.title || item.subject)}</span></span></label>`).join('');
     return `<div class="so-stack">
       <div class="so-back">${button('← 메일 발송으로', 'tab', 'send')}</div>
       <section class="so-stack" aria-labelledby="so-template-heading">
-        <div class="sc-section-head"><h3 id="so-template-heading">문안 템플릿</h3>${button('새 템플릿', 'template-new')}</div>
+        <div class="sc-section-head"><h3 id="so-template-heading">시퀀스 템플릿</h3>${button('새 템플릿', 'template-new')}</div>
+        <p class="sc-meta">1차 제목·본문과 2·3차 후속 메일 문안을 한 세트로 저장해 여러 초안에 한 번에 적용합니다.</p>
         ${templateEdit !== null ? templateForm() : ''}
         ${templates || empty('저장된 템플릿이 없습니다.')}
       </section>
@@ -416,7 +434,7 @@
 
   function templateMenu() {
     return `<details class="so-menu"><summary class="btn btn-light btn-sm">템플릿·일괄 수정 ▾</summary><div class="so-menu-list">
-      ${button(selected.size ? `선택한 ${selected.size}건에 템플릿 적용` : '초안에 템플릿 적용', 'tool', 'template')}
+      ${button(selected.size ? `선택한 ${selected.size}건에 시퀀스 템플릿 적용` : '초안에 시퀀스 템플릿 적용', 'tool', 'template')}
       ${button('문구 찾아 바꾸기', 'tool', 'replace')}
       ${button('템플릿 관리', 'tool', 'manage')}
     </div></details>`;
@@ -540,7 +558,7 @@
     count.textContent = selectionLabel();
     main.querySelector('[data-so-action="review"]').disabled = !canReview();
     const menu = main.querySelector('[data-so-action="tool"][data-so-id="template"]');
-    if (menu) menu.textContent = selected.size ? `선택한 ${selected.size}건에 템플릿 적용` : '초안에 템플릿 적용';
+    if (menu) menu.textContent = selected.size ? `선택한 ${selected.size}건에 시퀀스 템플릿 적용` : '초안에 시퀀스 템플릿 적용';
   }
 
   function refreshDraftRows() {
@@ -945,7 +963,9 @@
   function submitTool(form, kind, values) {
     if (kind === 'template') {
       return run(async () => {
-        const body = { name: values.name.trim(), subject: values.subject.trim(), body: values.body.trim(), attachProposal: 'attachProposal' in values };
+        const followups = [2, 3].filter((step) => values[`body${step}`].trim())
+          .map((step) => ({ step, delayDays: Number(values[`delay${step}`]) || (step === 2 ? 3 : 7), body: values[`body${step}`].trim() }));
+        const body = { name: values.name.trim(), subject: values.subject.trim(), body: values.body.trim(), attachProposal: 'attachProposal' in values, followups };
         if (form.dataset.id) Object.assign(body, { id: form.dataset.id, expectedUpdatedAt: form.dataset.updated });
         await post('/templates/save', body);
         templateEdit = null;
