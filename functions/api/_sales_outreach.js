@@ -938,7 +938,7 @@ export async function outreachToday(env) {
       .bind(dayEnd, dayStart.toISOString()).first(),
     draftRows(db, ''),
   ]);
-  return { ...counts, dailyLimit: PER_ACCOUNT_DAY * Math.max(1, counts.accounts || 0),
+  return { ...counts, dailyLimit: dailyLimit(env) * Math.max(1, counts.accounts || 0),
     permissionNeeded: drafts.filter(draft => draftGroup(draft) === 'needed').length,
     readyToSend: drafts.filter(draft => draftGroup(draft) === 'ready').length };
 }

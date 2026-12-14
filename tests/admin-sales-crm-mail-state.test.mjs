@@ -90,7 +90,7 @@ test('the customer detail carries the customer\'s mail jobs, replies, follow-up 
   assert.deepEqual(sequence.plans['sequence-o'].steps.map(step => [step.step, step.status, step.body]), [[2, 'queued', '후속 본문']]);
   assert.match(sequence.plans['sequence-o'].version, /^plan-2@/);
   assert.deepEqual(sequence.permissions, [{ email: 'seq@example.test', status: 'unverified', reason: '', proof: '', expiresOn: '', updatedAt: '' }]);
-  assert.equal(sequence.settings.proposal.attachmentName, '메가스팟_공간제안서_요약본.pdf');
+  assert.equal(sequence.settings.proposal.summaryUrl, 'https://megaspot.kr/proposal/megaspot-space-proposal-summary.pdf');
 
   const replied = (await f.api('sales-crm/customers/replied')).outreach;
   assert.deepEqual(replied.replies.map(reply => [reply.kind, reply.opportunityId, reply.snippet, reply.handledAt]), [['reply', 'replied-o', '견적 문의', '']]);
