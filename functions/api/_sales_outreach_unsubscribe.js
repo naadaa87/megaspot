@@ -1,12 +1,34 @@
-import { proposalLinkLine } from './_sales_outreach_proposal.js';
+import { PROPOSAL, proposalLinkLine } from './_sales_outreach_proposal.js';
 import { stopRecipientFollowups } from './_sales_outreach_stop.js';
 const path = '/api/sales-outreach-unsubscribe';
+const shortPath = '/u/';
 const tokenPattern = /^([a-z0-9-]{1,64})\.([A-Za-z0-9_-]{43})$/i;
+// Short form used in new mails: base64url(job UUID bytes) + base64url(first 16 bytes of the HMAC). 22 + 22 characters.
+const shortPattern = /^([A-Za-z0-9_-]{22})([A-Za-z0-9_-]{22})$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const text = new TextEncoder();
 
 function setting(value, max) {
   const result = typeof value === 'string' ? value.trim() : '';
   return result.length <= max && !/[\u0000-\u001f\u007f]/.test(result) ? result : '';
+}
+
+function base64url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64url(value) {
+  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(base64 + '='.repeat((4 - base64.length % 4) % 4)), byte => byte.charCodeAt(0));
+}
+
+function uuidBytes(id) {
+  return Uint8Array.from(id.replace(/-/g, '').match(/../g), pair => parseInt(pair, 16));
+}
+
+function uuidText(bytes) {
+  const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 function decodeKey(value) {
@@ -46,19 +68,34 @@ export async function outreachUnsubscribeLink(env, id) {
   const key = await signKey(env);
   if (!identity || !key || !/^[a-z0-9-]{1,64}$/i.test(id || '')) throw new Error('OUTREACH_SENDER_UNCONFIGURED');
   const signature = new Uint8Array(await crypto.subtle.sign('HMAC', key, signedText(id)));
-  const encoded = btoa(String.fromCharCode(...signature)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  return `${identity.origin}${path}?t=${id}.${encoded}`;
+  if (UUID.test(id)) return `${identity.origin}${shortPath}${base64url(uuidBytes(id))}${base64url(signature.slice(0, 16))}`;
+  return `${identity.origin}${path}?t=${id}.${base64url(signature)}`;
 }
 
 export async function campaignGmailContent(env, { id, subject, body }, { proposalLink = false } = {}) {
   const identity = outreachPublicIdentity(env);
   const link = await outreachUnsubscribeLink(env, id);
   const advertised = subject.startsWith('(광고)') ? subject : `(광고) ${subject}`;
-  const proposal = proposalLink ? `\n\n${proposalLinkLine(identity.origin)}` : '';
-  return { subject: advertised, body: `${body.trimEnd()}${proposal}\n\n${identity.name}\n${identity.contact}\n무료 수신거부 및 수신동의 철회: ${link}` };
+  // A body that already carries the detailed proposal link (most follow-up copy does) gets no second one.
+  const linked = body.includes(`${identity.origin}${PROPOSAL.detail.path}`);
+  const proposal = proposalLink && !(linked && proposalLink !== 'first')
+    ? `\n\n${proposalLinkLine(identity.origin, proposalLink === 'first' ? 'first' : 'followup')}` : '';
+  const footer = `${identity.name}\n${identity.contact}\n\n무료 수신거부 및 수신동의 철회\n${link}`;
+  return { subject: advertised, body: `${body.trimEnd()}${proposal}\n\n\n${footer}` };
 }
 
 async function verifiedJobId(env, token) {
+  const short = shortPattern.exec(token || '');
+  if (short) {
+    const key = await signKey(env);
+    if (!key) return '';
+    const id = uuidText(fromBase64url(short[1]));
+    const expected = new Uint8Array(await crypto.subtle.sign('HMAC', key, signedText(id))).slice(0, 16);
+    const given = fromBase64url(short[2]);
+    let diff = given.length ^ expected.length;
+    for (let i = 0; i < expected.length; i++) diff |= expected[i] ^ given[i];
+    return diff === 0 ? id : '';
+  }
   const match = tokenPattern.exec(token || '');
   if (!match) return '';
   const key = await signKey(env);
@@ -98,6 +135,11 @@ async function postedForm(request) {
   return null;
 }
 
+function linkToken(request) {
+  const url = new URL(request.url);
+  return url.pathname.startsWith(shortPath) ? url.pathname.slice(shortPath.length) : url.searchParams.get('t');
+}
+
 export async function unsubscribeOutreach({ request, env }) {
   if (!['GET', 'POST'].includes(request.method)) return page(405, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
   try {
@@ -108,8 +150,8 @@ export async function unsubscribeOutreach({ request, env }) {
       if (!params) return page(400, '처리할 수 없습니다', '메일에 있는 링크에서 다시 열어 주세요.');
       // RFC 8058 one-click: the mail client posts List-Unsubscribe=One-Click to the signed link from the header.
       oneClick = params.get('List-Unsubscribe') === 'One-Click';
-      token = oneClick ? new URL(request.url).searchParams.get('t') : params.get('t');
-    } else token = new URL(request.url).searchParams.get('t');
+      token = oneClick ? linkToken(request) : params.get('t');
+    } else token = linkToken(request);
     const id = await verifiedJobId(env, token);
     if (!id) return page(404, '유효하지 않은 링크', '최근에 받은 메일에 있는 수신거부 링크를 확인해 주세요.');
     const job = await env.DB.prepare("SELECT recipient, customer_id, opportunity_id FROM sales_outreach_jobs WHERE id = ? AND mode = 'campaign'").bind(id).first();

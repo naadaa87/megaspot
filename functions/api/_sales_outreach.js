@@ -9,8 +9,11 @@ export { cancelFollowupStatements };
 const ROOT = 'sales-crm/outreach';
 const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-const MAX_APPROVAL = 20;
-const PER_ACCOUNT_DAY = 20;
+const MAX_APPROVAL = 50;
+// Mails one Gmail account may start per KST day. SALES_OUTREACH_DAILY_LIMIT overrides the default;
+// a consumer Gmail account stops sending at about 500 a day, so the setting is capped well below that.
+const DEFAULT_PER_ACCOUNT_DAY = 20;
+const MAX_PER_ACCOUNT_DAY = 300;
 const SENDS_PER_RUN = 4;
 const THREADS_PER_RUN = 6;
 const POLL_INTERVAL_MS = 5 * 60e3;
@@ -244,7 +247,7 @@ async function overview(env, url) {
     threadRows(db),
     rows(db.prepare('SELECT id,name,subject,body,attach_proposal AS attachProposal,followups,updated_at AS updatedAt FROM sales_outreach_templates ORDER BY name,id LIMIT 100')),
   ]);
-  return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: PER_ACCOUNT_DAY,
+  return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: dailyLimit(env),
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity),
     senderName: identity?.name || '', senderContact: identity?.contact || '',
     proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, jobs, replies, threads,
@@ -400,9 +403,9 @@ async function approve(env, payload) {
     const job = newJob({
       batchId, accountId: sender.id, customerId: draft.customer_id, opportunityId: draft.opportunity_id,
       recipient: draft.email, subject: draft.subject, body: draft.body, mode: 'campaign', scheduledAt, time,
-      attachment: draft.attach_proposal ? PROPOSAL.summary.key : '',
     });
-    return { ...job, ...await campaignGmailContent(env, job, { proposalLink: draft.attach_proposal === 1 }) };
+    // The proposal goes as links, not as an attachment: a PDF on a first contact hurts delivery.
+    return { ...job, ...await campaignGmailContent(env, job, { proposalLink: draft.attach_proposal === 1 && 'first' }) };
   }));
   const active = await db.prepare(`SELECT 1 FROM sales_outreach_jobs j JOIN json_each(?) draft
     WHERE j.mode='campaign' AND ((j.status IN ${ACTIVE_JOB_SQL} AND j.recipient=json_extract(draft.value,'$.email'))
@@ -425,11 +428,16 @@ async function approve(env, payload) {
   return json({ ok: true, queued: jobs.length }, 201);
 }
 
-async function claim(db, jobId) {
+export function dailyLimit(env) {
+  const value = Number(env?.SALES_OUTREACH_DAILY_LIMIT);
+  return Number.isInteger(value) && value >= 1 ? Math.min(value, MAX_PER_ACCOUNT_DAY) : DEFAULT_PER_ACCOUNT_DAY;
+}
+
+async function claim(db, jobId, limit = DEFAULT_PER_ACCOUNT_DAY) {
   const time = iso();
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`).toISOString();
   const eligible = jobId ? "AND pending.id=? AND pending.mode='test'" : '';
-  const bindings = [time, time, time, dayStart, PER_ACCOUNT_DAY];
+  const bindings = [time, time, time, dayStart, limit];
   if (jobId) bindings.push(jobId);
   return await db.prepare(`UPDATE sales_outreach_jobs SET status='sending',claimed_at=?,updated_at=?
     WHERE id=(SELECT pending.id FROM sales_outreach_jobs pending
@@ -789,20 +797,26 @@ async function advanceFollowups(env) {
   }
   const due = await rows(db.prepare(`SELECT f.id AS followup_id,f.step,f.delay_days,f.body AS followup_body,
       f.opportunity_id,f.customer_id,p.account_id,p.recipient,p.subject,p.sent_at,p.provider_thread_id,
-      p.rfc_message_id,p.reference_ids,o.status AS opportunity_status,o.attach_proposal,a.status AS account_status,a.scopes AS account_scopes,
+      p.rfc_message_id,p.reference_ids,o.status AS opportunity_status,o.attach_proposal,o.title,o.event_type,
+      c.name AS customer_name,c.parent_organization,c.organization_unit,c.contact_name,a.status AS account_status,a.scopes AS account_scopes,
       g.status AS grant_status,g.reason,g.proof,g.expires_on,
       EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs x ON x.id=r.job_id
         WHERE x.opportunity_id=f.opportunity_id AND x.mode='campaign') AS has_reply
     FROM sales_outreach_followups f
     JOIN sales_outreach_jobs p ON p.opportunity_id=f.opportunity_id AND p.mode='campaign' AND p.step=f.step-1 AND p.status='sent'
     JOIN sales_opportunities o ON o.id=f.opportunity_id AND o.customer_id=f.customer_id
+    JOIN sales_customers c ON c.id=o.customer_id
     JOIN sales_outreach_accounts a ON a.id=p.account_id
     LEFT JOIN sales_outreach_permissions g ON g.email=p.recipient
     WHERE f.status='approved' AND p.provider_thread_id<>'' ORDER BY p.sent_at LIMIT 10`));
   let queued = 0;
   for (const item of due) {
     const scheduledAt = new Date(Math.max(Date.now(), Date.parse(item.sent_at) + item.delay_days * DAY_MS)).toISOString();
-    let reason = followupStop(item);
+    // A plan saved before variables were filled, or changed by find-and-replace, is filled here.
+    // A variable that still has no value stops the plan instead of sending the braces.
+    const problems = new Set();
+    const body = fillTemplate(item.followup_body, item, problems);
+    let reason = followupStop(item) || (problems.size ? 'FOLLOWUP_VARIABLE' : '');
     if (!reason && item.expires_on && item.expires_on < kstDay(scheduledAt)) reason = 'PERMISSION_EXPIRES';
     if (reason) {
       await db.batch(cancelFollowupStatements(db, { opportunityId: item.opportunity_id, reason, time, replied: reason === 'RECIPIENT_REPLIED' }));
@@ -810,12 +824,12 @@ async function advanceFollowups(env) {
     }
     const job = newJob({
       batchId: `followup-${item.followup_id}`, accountId: item.account_id, customerId: item.customer_id,
-      opportunityId: item.opportunity_id, recipient: item.recipient, subject: item.subject, body: item.followup_body,
+      opportunityId: item.opportunity_id, recipient: item.recipient, subject: item.subject, body,
       mode: 'campaign', scheduledAt, time, step: item.step, threadId: item.provider_thread_id,
       inReplyTo: item.rfc_message_id, referenceIds: `${item.reference_ids} ${item.rfc_message_id}`.trim(),
     });
-    // Follow-ups carry only the link to the proposal; the summary was attached to the first mail.
-    const content = { ...job, ...await campaignGmailContent(env, job, { proposalLink: item.attach_proposal === 1 }) };
+    // Follow-ups link the detailed proposal only; the first mail linked both files.
+    const content = { ...job, ...await campaignGmailContent(env, job, { proposalLink: item.attach_proposal === 1 && 'followup' }) };
     const exists = 'EXISTS(SELECT 1 FROM sales_outreach_jobs WHERE id=?)';
     await db.batch([
       insertJob(db, content, { ignore: true }),
@@ -840,7 +854,7 @@ export async function runSalesOutreach(env, { jobId = '', syncOnly = false } = {
   let claimed = 0, sent = 0;
   if (!syncOnly && (jobId || runnerReady(env))) {
     for (let index = 0; index < (jobId ? 1 : SENDS_PER_RUN); index++) {
-      const job = await claim(db, jobId);
+      const job = await claim(db, jobId, dailyLimit(env));
       if (!job) break;
       claimed++;
       if (await sendClaim(env, job) === 'sent') sent++;
@@ -924,7 +938,7 @@ export async function outreachToday(env) {
       .bind(dayEnd, dayStart.toISOString()).first(),
     draftRows(db, ''),
   ]);
-  return { ...counts, dailyLimit: PER_ACCOUNT_DAY * Math.max(1, counts.accounts || 0),
+  return { ...counts, dailyLimit: dailyLimit(env) * Math.max(1, counts.accounts || 0),
     permissionNeeded: drafts.filter(draft => draftGroup(draft) === 'needed').length,
     readyToSend: drafts.filter(draft => draftGroup(draft) === 'ready').length };
 }
@@ -940,6 +954,12 @@ async function opportunityRow(db, value) {
   const row = opportunityId ? await db.prepare('SELECT * FROM sales_opportunities WHERE id=?').bind(opportunityId).first() : null;
   if (!row) bad('대관 기회를 찾을 수 없습니다.', 404, 'OUTREACH_OPPORTUNITY');
   return row;
+}
+
+// The CRM values that template variables read, for one opportunity.
+async function templateValues(db, opportunityId) {
+  return await db.prepare(`SELECT o.title,o.event_type,c.name AS customer_name,c.parent_organization,c.organization_unit,c.contact_name
+    FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id WHERE o.id=?`).bind(opportunityId).first() || {};
 }
 
 async function saveFollowups(env, payload) {
@@ -965,6 +985,12 @@ async function saveFollowups(env, payload) {
   if (new Set(numbers).size !== numbers.length || (numbers.includes(3) && !numbers.includes(2) && !sent.has(2))) {
     bad('3차 후속 메일은 2차 후속 메일이 있어야 저장할 수 있습니다.');
   }
+  // Variables are filled when the plan is saved, so the plan shows the text that will be sent.
+  const values = await templateValues(db, opportunity.id);
+  const problems = new Set();
+  for (const item of steps) item.body = fillTemplate(item.body, values, problems);
+  if (problems.size) bad(`후속 메일 변수를 확인해 주세요: ${[...problems].join(', ')}`, 400, 'OUTREACH_FOLLOWUP_VARIABLE');
+  if (steps.some(item => item.body.length > 20000)) bad('후속 메일 문안이 너무 깁니다.');
   const time = iso();
   await db.batch([
     db.prepare("DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled')").bind(opportunity.id),

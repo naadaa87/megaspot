@@ -111,7 +111,7 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   await f.plan([{ step: 2, delayDays: 1, body: '변경' }], 409);
 
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
-  assert.equal(f.mail.sent[0].upload, true, 'the first mail attaches the proposal summary');
+  assert.equal(f.mail.sent[0].upload, false, 'the first mail links the proposal instead of attaching it');
   assert.doesNotMatch(f.mail.sent[0].mime, /In-Reply-To/);
   assert.equal(f.mail.sent[0].request.threadId, undefined);
   f.ageFirstMail(4);
@@ -123,7 +123,8 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   assert.match(second.mime, /References: <CAgmail-first@mail\.gmail\.com>/);
   const secondJob = f.db.prepare('SELECT * FROM sales_outreach_jobs WHERE step=2').get();
   assert.equal(secondJob.subject, '(광고) 첫 메일 제목');
-  assert.match(secondJob.body, /^두 번째 안내\n\n상세 제안서 \(PDF 13\.7MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\n\n[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
+  assert.match(secondJob.body, /^두 번째 안내\n\n공간 소개 자료 \(PDF 13\.7MB\)\nhttps:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\n\n[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
+  assert.doesNotMatch(secondJob.body, /요약본/, 'follow-ups link only the detailed proposal');
   assert.equal(secondJob.attachment, '', 'follow-ups link the proposal and do not attach it');
   assert.equal(second.upload, false);
   assert.doesNotMatch(second.mime, /multipart/);
@@ -353,4 +354,45 @@ test('bulk proof uses each published source and never touches blocked addresses'
     ['nosource@example.test', 'unverified', ''],
     ['done@example.test', 'allowed', 'https://example.test/done'],
   ]);
+});
+
+test('follow-up copy fills CRM variables when saved and again right before it is queued', async t => {
+  const f = setup(t);
+  const accountId = await f.connect();
+  await f.allow();
+  const missing = await f.plan([{ step: 2, delayDays: 1, body: '{담당자}님께 다시 안내드립니다.' }], 400);
+  assert.equal(missing.code, 'OUTREACH_FOLLOWUP_VARIABLE');
+  assert.match(missing.error || missing.message || '', /\{담당자\} 값이 비어 있음/);
+  const saved = await f.plan([
+    { step: 2, delayDays: 1, body: '안녕하세요, {업체명} {담당부서|담당자님}.\n{행사명|행사} 관련 안내입니다.\nhttps://megaspot.kr/proposal/megaspot-space-proposal-detail.pdf' },
+    { step: 3, delayDays: 1, body: '{업체명} {담당자|담당자님}께 마지막 안내' },
+  ]);
+  assert.deepEqual(saved.followups.map(item => item.body), [
+    '안녕하세요, 테스트 고객 행사팀.\n연말 워크숍 관련 안내입니다.\nhttps://megaspot.kr/proposal/megaspot-space-proposal-detail.pdf',
+    '테스트 고객 담당자님께 마지막 안내',
+  ]);
+  await f.approveFirst(accountId);
+  await runSalesOutreach(f.env);
+  // A plan written before variables were filled on save is filled when it is queued.
+  f.db.prepare("UPDATE sales_outreach_followups SET body='{업체명} 담당자님, 두 번째 안내' WHERE step=2").run();
+  f.ageFirstMail(2);
+  await runSalesOutreach(f.env);
+  const second = f.db.prepare('SELECT body FROM sales_outreach_jobs WHERE step=2').get();
+  assert.match(second.body, /^테스트 고객 담당자님, 두 번째 안내\n/);
+  assert.equal((second.body.match(/megaspot-space-proposal-detail\.pdf/g) || []).length, 1, 'no second proposal link');
+});
+
+test('a follow-up whose variable has no value stops instead of sending the braces', async t => {
+  const f = setup(t);
+  const accountId = await f.connect();
+  await f.allow();
+  await f.plan([{ step: 2, delayDays: 1, body: '두 번째 안내' }]);
+  await f.approveFirst(accountId);
+  await runSalesOutreach(f.env);
+  f.db.prepare("UPDATE sales_outreach_followups SET body='{담당자}님께 두 번째 안내' WHERE step=2").run();
+  f.ageFirstMail(2);
+  await runSalesOutreach(f.env);
+  assert.equal(f.db.prepare('SELECT count(*) AS n FROM sales_outreach_jobs WHERE step=2').get().n, 0);
+  assert.deepEqual(f.followupRows().map(row => [row.status, row.cancel_reason]), [['canceled', 'FOLLOWUP_VARIABLE']]);
+  assert.equal(f.mail.sent.length, 1);
 });

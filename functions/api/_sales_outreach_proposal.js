@@ -1,5 +1,7 @@
-// Space proposal PDFs sent with sales mail: the summary is attached to the first mail, the detailed
-// version is linked. Both are public files under /proposal/. Update the byte counts when a file changes.
+// Space proposal PDFs for sales mail. Both are public files under /proposal/ and are sent as links only:
+// the first mail links the summary and the detailed version, follow-ups link the detailed version.
+// The summary attachment code stays for jobs approved before links replaced it. Update the byte counts
+// when a file changes.
 export const PROPOSAL = {
   summary: { key: 'proposal-summary', path: '/proposal/megaspot-space-proposal-summary.pdf', filename: '메가스팟_공간제안서_요약본.pdf', bytes: 3205819 },
   detail: { path: '/proposal/megaspot-space-proposal-detail.pdf', filename: '메가스팟_공간제안서_상세본.pdf', bytes: 13744459 },
@@ -9,13 +11,17 @@ const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1)}MB`;
 
 export function proposalInfo(origin) {
   return {
-    attachmentName: PROPOSAL.summary.filename, attachmentSize: megabytes(PROPOSAL.summary.bytes),
+    summaryUrl: origin + PROPOSAL.summary.path, summarySize: megabytes(PROPOSAL.summary.bytes),
     detailUrl: origin + PROPOSAL.detail.path, detailSize: megabytes(PROPOSAL.detail.bytes),
   };
 }
 
-export function proposalLinkLine(origin) {
-  return `상세 제안서 (PDF ${megabytes(PROPOSAL.detail.bytes)}): ${origin}${PROPOSAL.detail.path}`;
+// 'first' links both files under one heading; 'followup' links the detailed version only.
+export function proposalLinkLine(origin, kind = 'followup') {
+  const detail = `${origin}${PROPOSAL.detail.path}`;
+  if (kind !== 'first') return `공간 소개 자료 (PDF ${megabytes(PROPOSAL.detail.bytes)})\n${detail}`;
+  return `공간 소개 자료\n요약본 (PDF ${megabytes(PROPOSAL.summary.bytes)}): ${origin}${PROPOSAL.summary.path}`
+    + `\n상세본 (PDF ${megabytes(PROPOSAL.detail.bytes)}): ${detail}`;
 }
 
 // Reads the summary from the site's own static assets. A file that is missing or changed is never sent.

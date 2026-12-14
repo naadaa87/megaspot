@@ -19,7 +19,7 @@
     RECIPIENT_REPLIED: '회신이 와서 멈춤', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈춤', recipient_opted_out: '수신거부로 멈춤',
     RECIPIENT_BOUNCED: '반송으로 멈춤', RECIPIENT_AUTO_REPLIED: '자동 응답으로 멈춤', PERMISSION_BLOCKED: '발송 차단으로 멈춤',
     ADMIN_CANCELED: '관리자 취소', OPPORTUNITY_PROGRESSED: '진행 상태가 바뀌어 멈춤', FOLLOWUP_THREAD_ACTIVITY: '대화에 새 메일이 있어 멈춤',
-    PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패',
+    PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈춤',
     SEND_PERMISSION_CHANGED: '발송 근거가 바뀌어 멈춤', SENDER_DISCONNECTED: '발신 계정 연결 해제', SENDER_UNCONFIGURED: '발신자 정보 설정 필요'
   };
   const permissionLabels = { allowed: '발송 근거 확인', unverified: '발송 근거 없음', expired: '근거 기한 만료', blocked: '발송 차단' };
@@ -884,9 +884,11 @@
   function mailFooter(attach) {
     const settings = outreach().settings || {};
     const proposal = settings.proposal || {};
-    const link = attach && proposal.detailUrl ? `\n\n상세 제안서 (PDF ${proposal.detailSize || ''}): ${proposal.detailUrl}` : '';
-    const sender = settings.senderName ? `\n\n${settings.senderName}\n${settings.senderContact}` : '\n\n(발신자 정보 설정 필요)';
-    return `${link}${sender}\n무료 수신거부 및 수신동의 철회: (발송할 때 주소별 링크가 들어갑니다)`;
+    // Mirrors campaignGmailContent for a first mail: proposal links, business card, then the unsubscribe section.
+    const link = attach && proposal.detailUrl
+      ? `\n\n공간 소개 자료\n요약본 (PDF ${proposal.summarySize || ''}): ${proposal.summaryUrl}\n상세본 (PDF ${proposal.detailSize || ''}): ${proposal.detailUrl}` : '';
+    const sender = settings.senderName ? `\n\n\n${settings.senderName}\n${settings.senderContact}` : '\n\n\n(발신자 정보 설정 필요)';
+    return `${link}${sender}\n\n무료 수신거부 및 수신동의 철회\n(발송할 때 주소별 링크가 들어갑니다)`;
   }
 
   function updateMailPreview() {
@@ -897,7 +899,7 @@
     const attach = select('[data-crm-attach]')?.checked ?? true;
     const proposal = outreach().settings?.proposal || {};
     preview.querySelector('[data-crm-preview-subject]').textContent = subject ? (subject.startsWith('(광고)') ? subject : `(광고) ${subject}`) : '(제목 없음)';
-    preview.querySelector('[data-crm-preview-attachment]').textContent = attach && proposal.attachmentName ? `첨부: ${proposal.attachmentName} (${proposal.attachmentSize})` : '첨부 없음';
+    preview.querySelector('[data-crm-preview-attachment]').textContent = attach && proposal.detailUrl ? '첨부 없음 · 공간 제안서 링크 포함' : '첨부 없음 · 제안서 링크 없음';
     preview.querySelector('[data-crm-preview-body]').textContent = `${form.elements.body.value.trimEnd()}${mailFooter(attach)}`;
     select('[data-crm-action="copy-body"]').hidden = !form.elements.body.value.trim();
   }
@@ -929,7 +931,7 @@
             ${textarea('메일 본문', 'body', opp.body, 10, 20000)}
             ${formFooter('문안 저장')}
           </form>
-          <label class="sc-check sc-attach"><input type="checkbox" data-crm-attach${opp.attachProposal === 0 ? '' : ' checked'}${started ? ' disabled' : ''}> 공간 제안서 넣기 <span class="sc-meta">요약본 첨부 · 상세본 링크 · 후속 메일에는 링크만${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ''}</span></label>
+          <label class="sc-check sc-attach"><input type="checkbox" data-crm-attach${opp.attachProposal === 0 ? '' : ' checked'}${started ? ' disabled' : ''}> 공간 제안서 링크 넣기 <span class="sc-meta">1차: 요약본·상세본 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ''}</span></label>
           <form class="sc-form" data-crm-form="followups">
             <div class="sc-section-head sc-wide"><h3>후속 메일</h3>${locked ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}</div>
             <p class="sc-meta sc-wide">회신·수신거부·반송이 없으면 앞 메일 며칠 뒤 같은 대화에 답장으로 보냅니다. 승인은 메일 발송 검토에서 1차와 함께, 또는 후속 메일 탭에서 합니다. 비워 둔 단계는 저장하지 않습니다.</p>
