@@ -5,6 +5,15 @@ import { OUTREACH_ATTENTION_SQL, cancelFollowupStatements, customerOutreach, out
 const CUSTOMER_TYPES = ['agency', 'direct'];
 const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
 const IN_PROGRESS = ['연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송'];
+// The screen shows one simple stage per customer. Each stage covers these stored statuses; the first one
+// is what a stage change writes.
+export const STATUS_GROUPS = {
+  '미발송': ['미접촉'],
+  '발송함': ['연락 완료'],
+  '회신': ['회신'],
+  '상담 중': ['답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의'],
+  '종료': ['종료', '보류']
+};
 const PRIORITIES = ['높음', '보통', '낮음'];
 const VENUES = ['미정', '건대 1호점', '건대 2호점', '건대 1·2호점'];
 const LEAD_TYPES = ['신규', '재문의', '재예약'];
@@ -196,7 +205,7 @@ function opportunityInput(input) {
   const subject = text(d.subject, '메일 제목', 400, { preserve: true });
   if (/[\r\n]/.test(subject)) invalid('메일 제목');
   return {
-    title: text(d.title, '기회 이름', 300, { required: true }),
+    title: text(d.title, '영업 건 이름', 300, { required: true }),
     event_type: text(d.eventType, '행사 유형', 200),
     event_category_id: categoryId(d.eventCategoryId, 'event'),
     status: enumValue(d.status, '진행 상태', STATUSES, '미접촉'),
@@ -210,7 +219,7 @@ function opportunityInput(input) {
     owner: text(d.owner, '내부 담당자', 160),
     subject,
     body: text(d.body, '메일 본문', 20000, { preserve: true }),
-    notes: text(d.notes, '대관 기회 메모', 6000, { preserve: true }),
+    notes: text(d.notes, '영업 메모', 6000, { preserve: true }),
     inquiry_ref: optionalId(d.inquiryRef, '문의번호'),
     booking_code: optionalId(d.bookingCode, '예약번호')
   };
@@ -389,14 +398,13 @@ async function listCustomers(env, url) {
   const type = p.get('type') || '';
   if (type && !CUSTOMER_TYPES.includes(type)) invalid('고객 유형');
   const status = p.get('status') || '';
-  if (status && ![...STATUSES, '진행 중'].includes(status)) invalid('진행 상태');
+  if (status && ![...STATUSES, ...Object.keys(STATUS_GROUPS), '진행 중'].includes(status)) invalid('진행 상태');
   const contactCoverage = enumValue(p.get('contactCoverage'), '연락 채널', ['', 'present', 'missing'], '');
   const priority = enumValue(p.get('priority'), '우선 연락', ['', 'high'], '');
   const organizerCategory = categoryId(p.get('organizerCategoryId'), 'organizer', true);
   const eventCategory = categoryId(p.get('eventCategoryId'), 'event', true);
-  const eventScope = enumValue(p.get('eventScope'), '행사 검색 범위', ['opportunity', 'history'], 'opportunity');
-  const filterOpportunityType = Boolean(eventCategory) && eventScope === 'opportunity';
-  const filterHistoryType = Boolean(eventCategory) && eventScope === 'history';
+  // An event format matches a customer through its sales record or its past events alike.
+  const filterHistoryType = Boolean(eventCategory);
   const due = p.get('due') === '1';
   const mail = enumValue(p.get('mail'), '메일 상태', ['', 'reply', 'scheduled', 'attention'], '');
   const page = Math.max(0, Math.min(10000, Number.parseInt(p.get('page'), 10) || 0));
@@ -409,6 +417,9 @@ async function listCustomers(env, url) {
   if (status === '진행 중') {
     opportunities.push(`o.status IN (${placeholders(IN_PROGRESS.length)})`);
     params.push(...IN_PROGRESS);
+  } else if (STATUS_GROUPS[status] && !STATUSES.includes(status)) {
+    opportunities.push(`o.status IN (${placeholders(STATUS_GROUPS[status].length)})`);
+    params.push(...STATUS_GROUPS[status]);
   } else if (status === '재문의') {
     opportunities.push("(o.status = '재문의' OR o.lead_type = '재문의')");
   } else if (status) {
@@ -418,9 +429,6 @@ async function listCustomers(env, url) {
   if (due) {
     opportunities.push(`o.next_contact_date <> '' AND o.next_contact_date <= ? AND o.status NOT IN ${CLOSED_SQL}`);
     params.push(today);
-  }
-  if (filterOpportunityType) {
-    opportunities.push(categoryCondition('o.event_category_id', 'event', eventCategory, params));
   }
   if (priority) opportunities.push("o.priority = '높음'");
   if (mail === 'reply') {
@@ -440,7 +448,8 @@ async function listCustomers(env, url) {
       SELECT past.id FROM sales_event_history past WHERE past.customer_id = c.id AND ${match}
       ORDER BY past.occurred_on DESC, past.id LIMIT 1
     )`;
-    filters.push('history.id IS NOT NULL');
+    const planned = categoryCondition('typed.event_category_id', 'event', eventCategory, params);
+    filters.push(`(history.id IS NOT NULL OR EXISTS (SELECT 1 FROM sales_opportunities typed WHERE typed.customer_id = c.id AND ${planned}))`);
   }
   if (type) {
     filters.push('c.type = ?');
@@ -455,9 +464,9 @@ async function listCustomers(env, url) {
   if (organizerCategory) {
     filters.push(categoryCondition('c.organizer_category_id', 'organizer', organizerCategory, params));
   }
-  if (status === '미접촉' && !due && !filterOpportunityType && !priority && !mail) {
+  if (['미접촉', '미발송'].includes(status) && !due && !priority && !mail) {
     filters.push('(op.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM sales_opportunities other WHERE other.customer_id = c.id))');
-  } else if (status || due || filterOpportunityType || priority || mail) {
+  } else if (status || due || priority || mail) {
     filters.push('op.id IS NOT NULL');
   }
   if (find) {
@@ -488,7 +497,9 @@ async function listCustomers(env, url) {
     ) ${historyJoin} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
   const projection = filterHistoryType ? `${listOpportunityProjection}, ${listEventProjection}` : listOpportunityProjection;
 
-  const [items, total, typeCounts, statusCounts, summary, mailToday] = await Promise.all([
+  const stageCase = `CASE ${Object.entries(STATUS_GROUPS).map(([group, list]) =>
+    `WHEN o.status IN (${list.map(value => `'${value}'`).join(',')}) THEN '${group}'`).join(' ')} END`;
+  const [items, total, typeCounts, statusCounts, summary, mailToday, groupCounts] = await Promise.all([
     db.prepare(`SELECT c.*, ${projection} ${from}
       ORDER BY CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END,
         CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END,
@@ -504,13 +515,20 @@ async function listCustomers(env, url) {
     outreachToday(env).catch((error) => {
       if (/no such (?:table|column)/i.test(String(error?.message))) return null;
       throw error;
-    })
+    }),
+    // Each customer counts once, at the stage of its current sales record (open ones first, newest first).
+    db.prepare(`SELECT stage, COUNT(*) AS n FROM (SELECT (SELECT ${stageCase} FROM sales_opportunities o WHERE o.customer_id = c.id
+      ORDER BY CASE WHEN o.status IN ${CLOSED_SQL} THEN 1 ELSE 0 END, o.updated_at DESC, o.id LIMIT 1) AS stage
+      FROM sales_customers c) WHERE stage IS NOT NULL GROUP BY stage`).all()
   ]);
   const byType = Object.fromEntries((typeCounts.results || []).map(({ type, n }) => [type, n]));
   const byStatus = Object.fromEntries(STATUSES.map(status => [status, 0]));
   for (const row of statusCounts.results || []) byStatus[row.status] = row.n;
   byStatus['미접촉'] += summary.without_opportunity;
   byStatus['재문의'] = summary.reinquiries;
+  const byGroup = Object.fromEntries(Object.keys(STATUS_GROUPS).map(group => [group, 0]));
+  for (const row of groupCounts.results || []) byGroup[row.stage] = row.n;
+  byGroup['미발송'] += summary.without_opportunity;
   const agency = byType.agency || 0;
   const direct = byType.direct || 0;
   return json({
@@ -519,9 +537,10 @@ async function listCustomers(env, url) {
     total: total.n,
     page,
     limit,
-    counts: { customers: agency + direct, agency, direct, due: summary.due, inProgress: summary.in_progress, byStatus },
+    counts: { customers: agency + direct, agency, direct, due: summary.due, inProgress: summary.in_progress, byStatus, byGroup },
     mailToday,
     statuses: STATUSES,
+    statusGroups: STATUS_GROUPS,
     customerTypes: CUSTOMER_TYPES,
     priorityOptions: PRIORITIES,
     venueOptions: VENUES,

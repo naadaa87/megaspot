@@ -240,8 +240,8 @@
 .sc-status-card p{margin:0}
 .sc-status-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .sc-status-head strong{font-size:15px;color:var(--ink)}
-.sc-status-picker{display:flex;align-items:center;gap:8px;font-size:13px}
-.sc-status-picker .select{min-width:220px}
+.sc-status-notes{white-space:pre-line;overflow-wrap:anywhere}
+.sc-stage-form{margin-top:4px;padding-top:10px;border-top:1px solid #dbe3f7}
 .sc-status-card .sc-actions .btn{min-height:36px}
 .sc-sequence{display:flex;flex-wrap:wrap;align-items:center;gap:5px}
 .sc-sequence>.sc-meta{margin-right:3px}

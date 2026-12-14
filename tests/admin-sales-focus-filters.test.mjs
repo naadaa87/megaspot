@@ -30,7 +30,7 @@ test('contact coverage recognizes representative routes and saved channels witho
   await f.api('sales-crm?contactCoverage=unknown', 'GET', undefined, 400);
 });
 
-test('priority applies to the same opportunity as status, due date and proposed event format', async t => {
+test('priority applies to the same sales record as status and due date; event format to the customer', async t => {
   const f = fixture();
   t.after(() => f.db.close());
   const { taxonomies } = await f.api('sales-crm/taxonomy');
@@ -54,9 +54,16 @@ test('priority applies to the same opportunity as status, due date and proposed 
   assert.equal(urgent.items[0].opportunity.id, high.id);
   assert.equal((await list(f, { priority: 'high', status: '답사 협의' })).total, 0);
   assert.equal((await list(f, { priority: 'high', due: '1' })).total, 0);
-  assert.equal((await list(f, { priority: 'high', eventCategoryId: format })).total, 0);
+  assert.equal((await list(f, { priority: 'high', eventCategoryId: format })).total, 1);
   assert.equal((await list(f, { priority: 'high', eventCategoryId: otherFormat, contactCoverage: 'present' })).total, 1);
-  assert.equal((await list(f, { priority: 'high', eventCategoryId: format, eventScope: 'history' })).total, 1);
-  assert.equal((await list(f, { priority: 'high', due: '1', eventCategoryId: format, eventScope: 'history' })).total, 0);
+  assert.equal((await list(f, { priority: 'high', due: '1', eventCategoryId: format })).total, 0);
+  // Simple stages: 미발송 covers 미접촉 and customers without a record; 상담 중 covers the visit and quote steps.
+  const stages = await list(f, { status: '미발송' });
+  assert.equal(stages.total, 2);
+  // The counts take each customer once, at the stage of its newest open record.
+  assert.equal(stages.counts.byGroup['미발송'], 1);
+  assert.equal(stages.counts.byGroup['상담 중'], 1);
+  assert.equal((await list(f, { status: '상담 중' })).total, 1);
+  assert.ok(stages.statusGroups['상담 중'].includes('답사 협의'));
   await f.api('sales-crm?priority=low', 'GET', undefined, 400);
 });
