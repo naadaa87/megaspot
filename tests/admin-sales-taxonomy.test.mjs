@@ -36,12 +36,13 @@ test('taxonomy is restricted to administrators and maps legacy agency rows witho
   assert.equal(counts.organizer.agency, 1);
 });
 
-test('a parent category matches descendants while format and state match the same proposal', async t => {
+test('a parent category matches descendants; the event format matches any record of the customer', async t => {
   const f = fixture(); t.after(() => f.db.close());
   const { taxonomies } = await f.api('sales-crm/taxonomy');
   const university = selectPath(taxonomies.organizer, '대학');
   const hackathon = selectPath(taxonomies.event, '해커톤');
   const { leaf: runway } = selectPath(taxonomies.event, '런웨이');
+  const fair = selectPath(taxonomies.event, '박람회');
   assert.notEqual(university.root.id, university.leaf.id);
   const { customer } = await f.api('sales-crm/customers', 'POST', {
     name: '검증용 대학 조직', type: 'direct', organizationUnit: '창업지원단', organizerCategoryId: university.leaf.id
@@ -52,8 +53,11 @@ test('a parent category matches descendants while format and state match the sam
   await f.api('sales-crm/opportunities', 'POST', {
     customerId: customer.id, title: '런웨이 제안', eventCategoryId: runway.id, status: '답사 협의'
   }, 201);
-  const filters = { type: 'direct', organizerCategoryId: university.root.id, eventCategoryId: hackathon.leaf.id, status: '답사 협의' };
-  assert.equal((await f.api(query(filters))).total, 0);
+  const filters = { type: 'direct', organizerCategoryId: university.root.id, eventCategoryId: hackathon.leaf.id, status: '상담 중' };
+  // The format is found on one record and the stage on another: the customer still matches.
+  assert.equal((await f.api(query(filters))).total, 1);
+  assert.equal((await f.api(query({ ...filters, status: '종료' }))).total, 0);
+  assert.equal((await f.api(query({ ...filters, eventCategoryId: fair.leaf.id }))).total, 0);
   await f.api(`sales-crm/opportunities/${hack.id}`, 'PATCH', { status: '답사 협의', expectedUpdatedAt: hack.updatedAt });
   const match = await f.api(query(filters));
   assert.equal(match.total, 1);
@@ -83,7 +87,6 @@ test('event history stores multiple actual occurrences with source and independe
   assert.equal(detail.events[0].headcount, 110);
   assert.equal(detail.events[0].occurredOn, '2025-11');
   assert.equal(detail.events[0].sourceUrl, 'https://example.test/fair');
-  assert.equal((await f.api(query({ eventCategoryId: leaf.id }))).total, 0);
-  assert.equal((await f.api(query({ eventCategoryId: leaf.id, eventScope: 'history' }))).total, 1);
-  assert.equal((await f.api(query({ eventCategoryId: leaf.id, eventScope: 'history', status: '답사 협의' }))).total, 0);
+  assert.equal((await f.api(query({ eventCategoryId: leaf.id }))).total, 1);
+  assert.equal((await f.api(query({ eventCategoryId: leaf.id, status: '상담 중' }))).total, 0);
 });

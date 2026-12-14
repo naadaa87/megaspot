@@ -1,4 +1,4 @@
-/* Direct customers, agency contacts and the next step for each booking opportunity. */
+/* Customers, the proposal mail sent to them, their replies and the next contact. */
 (function () {
   'use strict';
 
@@ -27,7 +27,7 @@
   const contactCoverageLabels = { present: '연락 채널 있음', missing: '연락 채널 미등록' };
   const mailFilterLabels = { reply: '회신 미처리', scheduled: '메일 발송 예약', attention: '메일 확인 필요' };
   const panes = { customers: '고객', mail: '메일 발송', replies: '회신함' };
-  const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '대관 기회', activities: '연락 이력' };
+  const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '영업 기록', activities: '연락 이력' };
   const contactFieldTypes = {
     email: { type: 'email', max: 254 },
     phone: { type: 'tel', max: 120 },
@@ -43,10 +43,17 @@
     event: { label: '행사 형식', name: 'eventCategoryId', unspecified: '행사 형식 미정', suffix: '건' }
   };
   const taxonomyLevels = ['대분류', '중분류', '세분류'];
-  const eventScopes = { opportunity: '대관 기회', history: '개최 이력' };
-  const activeStatuses = new Set(['연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송']);
+  // One simple stage per customer. Each covers these stored statuses; a change writes the first one.
+  const stageGroups = {
+    '미발송': ['미접촉'], '발송함': ['연락 완료'], '회신': ['회신'],
+    '상담 중': ['답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의'], '종료': ['종료', '보류']
+  };
+  const stageTones = { '미발송': 'base', '발송함': 'active', '회신': 'active', '상담 중': 'good', '종료': 'base' };
+  const stageOf = (status) => Object.keys(stageGroups).find((stage) => stageGroups[stage].includes(status)) || '미발송';
+  // The sales record a customer's mail and stage live on. Customers without one get it on their first save.
+  const recordTitle = '제안서 발송';
   const defaults = {
-    statuses: ['미접촉', ...activeStatuses, '예약 확정', '행사 완료', '재문의', '보류', '종료'],
+    statuses: Object.values(stageGroups).flat(),
     priorityOptions: ['높음', '보통', '낮음'],
     venueOptions: ['미정', '건대 1호점', '건대 2호점', '건대 1·2호점'],
     leadTypes: ['신규', '재문의', '재예약']
@@ -61,6 +68,7 @@
   let detail = null;
   let tab = 'customer';
   let opportunityId = '';
+  let editingStage = false;
   let historyId = '';
   let editingHistory = false;
   let contactEditorId = null;
@@ -76,7 +84,7 @@
 
   view.innerHTML = `
     <header class="adm-head sc-head">
-      <div><h1>고객·영업</h1><p class="small muted">고객별 대관 제안과 다음 연락을 한곳에서 관리합니다.</p></div>
+      <div><h1>고객·영업</h1><p class="small muted">고객에게 제안서 메일을 보내고, 회신과 다음 연락을 한곳에서 관리합니다.</p></div>
       <div class="sc-actions">
         <details class="sc-more">
           <summary class="btn btn-light">더보기</summary>
@@ -113,7 +121,6 @@
           <div class="sc-filter-fields">
             <label>고객 유형<select class="select" name="type"><option value="">전체 유형</option><option value="agency">대행사</option><option value="direct">직접 고객</option></select></label>
             <label>진행 상태<select class="select" name="status"></select></label>
-            ${picker('행사 형식 적용 대상', 'eventScope', Object.entries(eventScopes), 'opportunity')}
             ${picker('연락 채널', 'contactCoverage', [['', '전체'], ...Object.entries(contactCoverageLabels)], '')}
             ${picker('메일 상태', 'mail', [['', '전체'], ...Object.entries(mailFilterLabels)], '')}
             <label class="sc-check"><input type="checkbox" name="due"> 오늘까지 연락</label>
@@ -254,11 +261,9 @@
       const value = controls[field.name].value;
       if (!value) continue;
       const label = value === 'unclassified' ? field.unspecified : categoryLabel(axis, value) || field.label;
-      chips.push([field.name, axis === 'event' ? `${eventScopes[controls.eventScope.value]} · ${label}` : label]);
+      chips.push([field.name, label]);
     }
-    select('[data-crm-filter-caption]').textContent = controls.eventScope.value === 'history'
-      ? '행사 형식은 개최 이력에 적용됩니다. 진행 상태, 연락일, 우선 연락은 같은 대관 기회에 적용됩니다.'
-      : '행사 형식, 진행 상태, 연락일, 우선 연락은 같은 대관 기회에 적용됩니다.';
+    select('[data-crm-filter-caption]').textContent = '행사 형식은 고객의 개최 이력과 영업 기록에서 함께 찾습니다.';
     const container = select('[data-crm-active-filters]');
     const focused = container.contains(document.activeElement) ? document.activeElement.dataset.crmClearFilter : '';
     container.hidden = !chips.length;
@@ -282,7 +287,7 @@
 
   function taxonomyCountLabel(axis, id) {
     if (axis === 'organizer') return taxonomyCounts(axis, id);
-    return `대관 ${taxonomyCounts(axis, id, 'event')} · 개최 ${taxonomyCounts(axis, id, 'history')}`;
+    return `개최 이력 ${taxonomyCounts(axis, id, 'history')}`;
   }
 
   function taxonomyTree(axis, nodes) {
@@ -301,7 +306,7 @@
       return;
     }
     container.innerHTML = Object.entries(taxonomyFields).map(([axis, field]) => `<section class="sc-catalog-section">
-      <h3>${field.label} <span class="sc-meta">${axis === 'organizer' ? '고객 수' : '대관 기회·개최 이력 건수'}</span></h3>
+      <h3>${field.label} <span class="sc-meta">${axis === 'organizer' ? '고객 수' : '개최 이력 건수'}</span></h3>
       <p class="sc-taxonomy-unclassified">${field.unspecified} <strong>${taxonomyCountLabel(axis, 'unclassified')}</strong></p>
       ${taxonomyTree(axis, taxonomy.taxonomies[axis])}
     </section>`).join('');
@@ -333,7 +338,7 @@
 
   function refreshStatusOptions() {
     const control = filterForm.elements.status;
-    control.innerHTML = options([['', '전체 상태'], '진행 중', ...catalog.statuses], control.value);
+    control.innerHTML = options([['', '전체 상태'], ...Object.keys(stageGroups)], control.value);
   }
 
   function notice(element, message, kind = 'error') {
@@ -368,12 +373,9 @@
     element.setAttribute('aria-busy', String(busy));
   }
 
-  function tag(state) {
-    let tone = 'base';
-    if (state === '예약 확정' || state === '행사 완료') tone = 'good';
-    if (activeStatuses.has(state)) tone = 'active';
-    if (state === '재문의') tone = 'return';
-    return `<span class="sc-badge sc-badge-${tone}">${esc(state || '미접촉')}</span>`;
+  function tag(status) {
+    const stage = stageOf(status || '미접촉');
+    return `<span class="sc-badge sc-badge-${stageTones[stage]}"${status && status !== stageGroups[stage][0] ? ` title="${esc(status)}"` : ''}>${esc(stage)}</span>`;
   }
 
   function safeLink(value) {
@@ -400,15 +402,12 @@
   function summaryButtons(counts) {
     const status = filterForm.elements.status.value;
     const due = filterForm.elements.due.checked;
-    const by = counts.byStatus || {};
+    const by = counts.byGroup || {};
     const summary = select('[data-crm-summary]');
     const focused = summary.contains(document.activeElement) ? document.activeElement.dataset.crmSummaryFilter : '';
     const entries = [
       ['all', '전체 고객', counts.customers || 0, !status && !due],
-      ['미접촉', '미접촉', by['미접촉'] || 0, status === '미접촉' && !due],
-      ['진행 중', '진행 중', counts.inProgress || 0, status === '진행 중' && !due],
-      ['예약 확정', '예약 확정', by['예약 확정'] || 0, status === '예약 확정' && !due],
-      ['재문의', '재문의', by['재문의'] || 0, status === '재문의' && !due],
+      ...['미발송', '발송함', '회신', '상담 중'].map((stage) => [stage, stage, by[stage] || 0, status === stage && !due]),
       ['due', '오늘까지 연락', counts.due || 0, due && !status]
     ];
     summary.innerHTML = entries.map(([key, title, count, active]) =>
@@ -509,10 +508,8 @@
     const organizer = categoryLabel('organizer', item.organizerCategoryId) || taxonomyFields.organizer.unspecified;
     const meta = [types[item.type], item.parentOrganization, item.organizationUnit, item.region].filter(Boolean).join(' · ');
     const event = matched.id
-      ? ['개최 이력', matched.title, categoryLabel('event', matched.eventCategoryId)].filter(Boolean).join(' · ')
-      : opportunity.id && opportunity.eventCategoryId
-        ? `대관 기회 · ${categoryLabel('event', opportunity.eventCategoryId)}`
-        : item.representativeEvent ? `대표 행사 · ${item.representativeEvent}` : '';
+      ? [matched.title, categoryLabel('event', matched.eventCategoryId)].filter(Boolean).join(' · ')
+      : item.representativeEvent || '';
     const next = nextDate ? `<span class="sc-date${nextDate <= today() ? ' sc-due' : ''}">다음 연락 ${esc(fmtDate(nextDate))}</span>` : '';
     const automatic = /\s*\(자동 예약\)$/.test(opportunity.nextAction || '');
     const actionText = (opportunity.nextAction || '').replace(/\s*\(자동 예약\)$/, '');
@@ -522,7 +519,7 @@
       <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}</span>
       <span class="sc-customer-organizer sc-meta">${esc(organizer)}</span>
       <span class="sc-customer-event sc-event">${event ? esc(event) : empty}</span>
-      <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.leadType && opportunity.leadType !== '신규' && opportunity.leadType !== opportunity.status ? `<span class="sc-meta">${esc(opportunity.leadType)}</span>` : ''}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}${mailChip(opportunity)}</span>
+      <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}${mailChip(opportunity)}</span>
       <span class="sc-customer-next">${next || nextAction ? next + nextAction : empty}</span>
     </button></li>`;
   }
@@ -540,7 +537,7 @@
       status: controls.status.value, due: controls.due.checked ? '1' : '',
       contactCoverage: controls.contactCoverage.value, priority: controls.priority.checked ? 'high' : '', mail: controls.mail.value,
       organizerCategoryId: controls.organizerCategoryId.value,
-      eventCategoryId: controls.eventCategoryId.value, eventScope: controls.eventScope.value,
+      eventCategoryId: controls.eventCategoryId.value,
       page: String(page), limit: '20'
     });
     activeFilters();
@@ -569,7 +566,7 @@
       previous.disabled = page === 0;
       next.disabled = page >= lastPage;
       list.innerHTML = data.items?.length ? `
-        <div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대관·행사</span><span>진행 상태</span><span>다음 연락</span></div>
+        <div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대표 행사</span><span>진행 상태</span><span>다음 연락</span></div>
         <ul class="sc-customer-rows" role="list">${data.items.map(customerRow).join('')}</ul>` : '<p class="sc-empty small">조건에 맞는 고객이 없습니다.</p>';
     } catch (err) {
       if (request !== listRequest || admin.guard(err)) return;
@@ -737,42 +734,10 @@
     return detail?.opportunities?.find((item) => item.id === opportunityId) || {};
   }
 
-  function opportunityForm() {
-    const existing = detail.opportunities || [];
-    const opp = selectedOpportunity();
-    const rows = existing.map((item) => [item.id, item.title]);
-    const opening = opp.inquiryRef || opp.bookingCode;
-    return `<div class="sc-opportunity-select">${picker('대관 기회', 'opportunityChoice', [...rows, ['', '새 대관 기회']], opp.id || '')}</div>
-      ${opening ? `<div class="sc-links">
-        ${opp.inquiryRef ? `<button type="button" class="linkish" data-crm-inquiry="${esc(opp.inquiryRef)}">문의 ${esc(opp.inquiryRef)} 열기</button>` : ''}
-        ${opp.bookingCode ? `<button type="button" class="linkish" data-crm-booking="${esc(opp.bookingCode)}">예약 ${esc(opp.bookingCode)} 찾기</button>` : ''}</div>` : ''}
-      <form class="sc-form" data-crm-form="opportunity">
-        ${input('제안 행사명', 'title', opp.title, { required: true, wide: true })}
-        ${taxonomyFieldsHtml('event', opp.eventCategoryId)}
-        ${input('행사 세부 설명', 'eventType', opp.eventType)}
-        ${picker('진행 상태', 'status', catalog.statuses, opp.status || '미접촉')}
-        ${picker('신규·재문의·재예약', 'leadType', catalog.leadTypes, opp.leadType || '신규')}
-        ${picker('연락 우선순위', 'priority', catalog.priorityOptions, opp.priority || '보통')}
-        ${picker('추천 지점', 'venue', catalog.venueOptions, opp.venue || '미정')}
-        ${input('예상 동시 인원', 'headcount', opp.headcount, { type: 'number' })}
-        ${input('행사일', 'eventDate', opp.eventDate, { type: 'date' })}
-        ${input('다음 연락일', 'nextContactDate', opp.nextContactDate, { type: 'date' })}
-        ${input('다음 할 일', 'nextAction', opp.nextAction, { wide: true })}
-        ${input('내부 담당자', 'owner', opp.owner)}
-        ${input('연결 문의번호', 'inquiryRef', opp.inquiryRef)}
-        ${input('연결 예약번호', 'bookingCode', opp.bookingCode)}
-        ${textarea('공간 조건·제안 메모', 'notes', opp.notes, 3, 5000)}
-        ${opp.id ? '<p class="sc-meta sc-wide">메일 제목·본문과 후속 메일은 <button type="button" class="linkish" data-crm-tab="mail">메일</button> 탭에서 고칩니다.</p>' : ''}
-        ${formFooter(opp.id ? '대관 기회 저장' : '대관 기회 등록')}
-      </form>`;
-  }
-
   function activityForm() {
-    const byId = Object.fromEntries((detail.opportunities || []).map((item) => [item.id, item.title]));
     return `<form class="sc-form" data-crm-form="activity">
       ${picker('기록 유형', 'direction', Object.entries(directions), 'outbound')}
       ${picker('연락 채널', 'channel', Object.entries(channels), 'email')}
-      ${picker('연결 대관 기회', 'opportunityId', [['', '고객 공통'], ...Object.entries(byId)], opportunityId)}
       ${input('연락 일시', 'localAt', localTimeInput(), { type: 'datetime-local', required: true })}
       ${textarea('연락 내용·결과', 'note', '', 3, 3000, true)}
       ${input('원문·관련 자료 링크', 'link', '', { wide: true, type: 'url', max: 2048 })}
@@ -826,32 +791,49 @@
     return `${opp.nextContactDate ? `<strong class="sc-date${opp.nextContactDate <= today() ? ' sc-due' : ''}">${esc(fmtDate(opp.nextContactDate))}</strong> ` : ''}${esc(action)}${automatic ? ' <span class="sc-auto">자동</span>' : ''}`;
   }
 
-  // The card above the tabs: the chosen opportunity, its next contact and its mail sequence at a glance.
+  // Stage, next contact and a few notes, edited in place on the card.
+  function stageForm(opp) {
+    return `<form class="sc-form sc-stage-form" data-crm-form="stage">
+      ${picker('진행 상태', 'stage', Object.keys(stageGroups), stageOf(opp.status || '미접촉'))}
+      ${input('다음 연락일', 'nextContactDate', opp.nextContactDate, { type: 'date' })}
+      ${input('다음 할 일', 'nextAction', opp.nextAction, { wide: true, max: 500 })}
+      <label class="sc-check sc-wide"><input type="checkbox" name="priority" value="높음"${opp.priority === '높음' ? ' checked' : ''}> 우선 연락</label>
+      ${textarea('영업 메모', 'notes', opp.notes, 3, 5000)}
+      <div class="sc-form-foot sc-wide"><p class="sc-message" data-crm-form-message role="status" hidden></p>
+        <button type="button" class="btn btn-light" data-crm-action="cancel-stage">취소</button><button class="btn btn-primary" type="submit">저장</button></div>
+    </form>`;
+  }
+
+  // The card above the tabs: where this customer stands, its next contact and its mail sequence at a glance.
   function statusCard() {
     const opp = currentOpportunity();
-    if (!opp.id) return '';
-    const opportunities = detail.opportunities || [];
-    const replies = outreach().replies.filter((reply) => reply.opportunityId === opp.id);
+    const replies = opp.id ? outreach().replies.filter((reply) => reply.opportunityId === opp.id) : [];
     const open = replies.filter((reply) => reply.kind === 'reply' && !reply.handledAt).length;
-    const steps = mailSteps(opp);
+    const steps = opp.id ? mailSteps(opp) : [{ step: 1, tone: 'base', text: '1차 미발송' }];
+    const links = [
+      opp.inquiryRef && `<button type="button" class="linkish" data-crm-inquiry="${esc(opp.inquiryRef)}">문의 ${esc(opp.inquiryRef)} 열기</button>`,
+      opp.bookingCode && `<button type="button" class="linkish" data-crm-booking="${esc(opp.bookingCode)}">예약 ${esc(opp.bookingCode)} 찾기</button>`
+    ].filter(Boolean);
     return `<section class="sc-status-card" aria-label="지금 상태">
-      <div class="sc-status-head">
-        ${opportunities.length > 1 ? `<label class="sc-status-picker">대관 기회<select class="select" name="opportunityChoice">${options(opportunities.map((item) => [item.id, item.title]), opp.id)}</select></label>` : `<strong>${esc(opp.title)}</strong>`}
+      <div class="sc-status-head"><span class="sc-meta">진행 상태</span>
         ${tag(opp.status || '미접촉')}${opp.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}
       </div>
       <p><span class="sc-meta">다음 연락</span> ${nextContactText(opp)}</p>
       <div class="sc-sequence" aria-label="메일 진행"><span class="sc-meta">메일</span>${steps.map((item, index) => `${index ? '<span class="sc-sequence-arrow" aria-hidden="true">→</span>' : ''}<span class="sc-mail sc-mail-${item.tone}">${esc(item.text)}</span>`).join('')}${open ? `<span class="sc-mail sc-mail-reply">회신 미처리 ${open}건</span>` : ''}</div>
+      ${opp.notes && !editingStage ? `<p class="sc-meta sc-status-notes">${esc(opp.notes)}</p>` : ''}
+      ${links.length ? `<div class="sc-links">${links.join('')}</div>` : ''}
       <div class="sc-actions">
         <button type="button" class="btn btn-light btn-sm" data-crm-tab="mail">메일 문안</button>
-        <button type="button" class="btn btn-light btn-sm" data-crm-action="open-outreach">메일 발송 검토</button>
-        ${hasActiveFollowups(opp) ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}
+        ${opp.subject ? '<button type="button" class="btn btn-light btn-sm" data-crm-action="open-outreach">메일 발송 검토</button>' : ''}
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="edit-stage" aria-expanded="${editingStage}">상태·다음 연락 수정</button>
+        ${opp.id && hasActiveFollowups(opp) ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}
       </div>
+      ${editingStage ? stageForm(opp) : ''}
     </section>`;
   }
 
   // Contact log, campaign mail that did not simply go out, and replies, newest first.
   function timelineView() {
-    const titles = Object.fromEntries((detail.opportunities || []).map((item) => [item.id, item.title]));
     const data = outreach();
     const items = [
       ...(detail.activities || []).filter((item) => !String(item.id).startsWith('SA-SR-')).map((item) => ({
@@ -877,7 +859,7 @@
     return `<details class="sc-add-activity"><summary>+ 연락 기록 추가</summary>${activityForm()}</details>
       <ol class="sc-timeline" aria-label="연락·메일 타임라인">${items.map((item) => `<li class="sc-timeline-${item.kind}">
         <span class="sc-timeline-mark" aria-hidden="true">${marks[item.kind]}</span>
-        <div><div class="sc-timeline-head"><strong>${esc(item.title)}</strong><span class="sc-meta">${esc(dateTime(item.at))}</span>${titles[item.opportunityId] ? `<span class="sc-meta">${esc(titles[item.opportunityId])}</span>` : ''}</div>${item.body}</div>
+        <div><div class="sc-timeline-head"><strong>${esc(item.title)}</strong><span class="sc-meta">${esc(dateTime(item.at))}</span></div>${item.body}</div>
       </li>`).join('') || '<li class="sc-empty small">아직 기록된 연락이 없습니다.</li>'}</ol>`;
   }
 
@@ -907,7 +889,6 @@
   // The mail tab: first-mail text, proposal attachment, 2nd/3rd follow-up text and a preview of what the recipient sees.
   function mailView() {
     const opp = currentOpportunity();
-    if (!opp.id) return '<p class="sc-empty small">대관 기회를 먼저 등록하면 메일 문안을 쓸 수 있습니다. <button type="button" class="linkish" data-crm-tab="opportunity">대관 기회 등록</button></p>';
     const jobs = outreach().jobs.filter((job) => job.opportunityId === opp.id);
     const started = jobs.some((job) => job.step === 1 && ['scheduled', 'sending', 'uncertain', 'sent'].includes(job.status));
     const plan = outreach().plans[opp.id] || { version: '', steps: [] };
@@ -921,8 +902,8 @@
       return `${input(`${number}차 · 앞 메일 며칠 뒤`, `delay${number}`, current?.delayDays || '', { type: 'number', placeholder: number === 2 ? '3' : '7' })}
         ${textarea(`${number}차 본문 (같은 Gmail 대화에 답장으로 보냅니다)`, `body${number}`, current?.body || '', 4, 20000)}`;
     }).join('');
-    return `<div class="sc-opportunity-select">${picker('대관 기회', 'opportunityChoice', (detail.opportunities || []).map((item) => [item.id, item.title]), opp.id)}</div>
-      <div class="sc-mail-layout">
+    const later = opp.id ? '' : '<p class="sc-meta">1차 문안을 저장하면 제안서 링크 넣기와 2·3차 후속 메일을 정할 수 있습니다.</p>';
+    return `<div class="sc-mail-layout">
         <div class="sc-mail-editor">
           <form class="sc-form" data-crm-form="mail">
             <div class="sc-section-head sc-wide"><h3>1차 메일</h3>${opp.lastSentAt ? `<span class="sc-meta">최근 발송 ${esc(dateTime(opp.lastSentAt))}</span>` : ''}</div>
@@ -931,13 +912,13 @@
             ${textarea('메일 본문', 'body', opp.body, 10, 20000)}
             ${formFooter('문안 저장')}
           </form>
-          <label class="sc-check sc-attach"><input type="checkbox" data-crm-attach${opp.attachProposal === 0 ? '' : ' checked'}${started ? ' disabled' : ''}> 공간 제안서 링크 넣기 <span class="sc-meta">1차: 요약본·상세본 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ''}</span></label>
+          ${later || `<label class="sc-check sc-attach"><input type="checkbox" data-crm-attach${opp.attachProposal === 0 ? '' : ' checked'}${started ? ' disabled' : ''}> 공간 제안서 링크 넣기 <span class="sc-meta">1차: 요약본·상세본 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ''}</span></label>
           <form class="sc-form" data-crm-form="followups">
             <div class="sc-section-head sc-wide"><h3>후속 메일</h3>${locked ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}</div>
             <p class="sc-meta sc-wide">회신·수신거부·반송이 없으면 앞 메일 며칠 뒤 같은 대화에 답장으로 보냅니다. 승인은 메일 발송 검토에서 1차와 함께, 또는 후속 메일 탭에서 합니다. 비워 둔 단계는 저장하지 않습니다.</p>
             ${followupFields}
             ${locked ? '' : formFooter('후속 메일 저장')}
-          </form>
+          </form>`}
         </div>
         <section class="sc-mail-preview" data-crm-mail-preview aria-label="받는 사람이 보는 모습">
           <h3>받는 사람이 보는 모습</h3>
@@ -946,7 +927,7 @@
           <div class="sc-mail-text" data-crm-preview-body></div>
           <div class="sc-actions">
             <button type="button" class="btn btn-light btn-sm" data-crm-action="copy-body" hidden>본문 복사</button>
-            <button type="button" class="btn btn-primary btn-sm" data-crm-action="open-outreach">메일 발송 검토로</button>
+            ${opp.subject ? '<button type="button" class="btn btn-primary btn-sm" data-crm-action="open-outreach">메일 발송 검토로</button>' : ''}
           </div>
         </section>
       </div>`;
@@ -1103,12 +1084,12 @@
     select('[data-crm-caption]').textContent = customer.id
       ? [types[customer.type], customer.parentOrganization, customer.organizationUnit, customer.region, categoryLabel('organizer', customer.organizerCategoryId)].filter(Boolean).join(' · ')
       : '';
-    const tabs = [['timeline', '타임라인'], ['opportunity', '대관 기회'], ['mail', '메일'], ['contacts', '연락 채널'], ['history', '행사 실적'], ['customer', '고객 정보 수정']];
+    const tabs = [['timeline', '타임라인'], ['mail', '메일'], ['contacts', '연락 채널'], ['history', '행사 실적'], ['customer', '고객 정보 수정']];
     const navigation = customer.id ? `<div class="sc-detail-tabs" role="group" aria-label="고객 상세 보기">${tabs.map(([id, label]) => `<button class="btn btn-light btn-sm" data-crm-tab="${id}" type="button" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>` : '';
-    const views = { timeline: timelineView, opportunity: opportunityForm, mail: mailView, history: historyView, contacts: contactsView };
+    const views = { timeline: timelineView, mail: mailView, history: historyView, contacts: contactsView };
     const body = customer.id && views[tab] ? views[tab]() : customerForm(customer);
     const showSummary = !['contacts', 'customer'].includes(tab) && customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent);
-    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'opportunity' && tab !== 'mail' ? statusCard() : ''}${navigation}${body}`;
+    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' ? statusCard() : ''}${navigation}${body}`;
     dirty = false;
     updateMailPreview();
   }
@@ -1145,6 +1126,7 @@
     editingHistory = false;
     contactEditorId = null;
     permissionEditor = '';
+    editingStage = false;
     replyBodies.clear();
     tab = historyId ? 'history' : id ? 'timeline' : 'customer';
     dirty = false;
@@ -1173,7 +1155,7 @@
 
   function transitionTo(tabName) {
     if (tab === tabName || !canLeave()) return;
-    if (['opportunity', 'mail'].includes(tabName) && !opportunityId) opportunityId = detail.opportunities?.[0]?.id || '';
+    if (tabName === 'mail' && !opportunityId) opportunityId = detail.opportunities?.[0]?.id || '';
     if (tabName === 'contacts') permissionEditor = '';
     if (tabName === 'history') editingHistory = false;
     if (tabName === 'contacts') contactEditorId = null;
@@ -1225,8 +1207,23 @@
     body.customerId = detail.customer.id;
     if (kind === 'mail') {
       const opportunity = currentOpportunity();
+      if (!opportunity.id) {
+        return { url: '/opportunities', method: 'POST', body: { customerId: body.customerId, title: recordTitle, subject: body.subject, body: body.body } };
+      }
       return { url: `/opportunities/${encodeURIComponent(opportunity.id)}`, method: 'PATCH',
         body: { customerId: body.customerId, subject: body.subject, body: body.body, expectedUpdatedAt: opportunity.updatedAt } };
+    }
+    if (kind === 'stage') {
+      const opportunity = currentOpportunity();
+      const current = opportunity.status || '미접촉';
+      const fields = {
+        customerId: body.customerId,
+        status: stageOf(current) === body.stage ? current : stageGroups[body.stage][0],
+        nextContactDate: body.nextContactDate, nextAction: body.nextAction, notes: body.notes,
+        priority: body.priority ? '높음' : opportunity.priority === '높음' ? '보통' : opportunity.priority || '보통'
+      };
+      if (!opportunity.id) return { url: '/opportunities', method: 'POST', body: { ...fields, title: recordTitle } };
+      return { url: `/opportunities/${encodeURIComponent(opportunity.id)}`, method: 'PATCH', body: { ...fields, expectedUpdatedAt: opportunity.updatedAt } };
     }
     if (kind === 'followups') {
       const opportunity = currentOpportunity();
@@ -1241,12 +1238,6 @@
       return { url: '/outreach/permission', method: 'POST', body: { customerId: body.customerId, email: form.dataset.email,
         status: body.status, reason: blocked && body.reason === publicEmailReason ? '' : body.reason, proof: blocked ? '' : body.proof,
         expiresOn: blocked ? '' : body.expiresOn } };
-    }
-    if (kind === 'opportunity') {
-      const opportunity = selectedOpportunity();
-      body.headcount = body.headcount ? Number(body.headcount) : null;
-      if (opportunity.updatedAt) body.expectedUpdatedAt = opportunity.updatedAt;
-      return { url: `/opportunities${opportunity.id ? `/${encodeURIComponent(opportunity.id)}` : ''}`, method: opportunity.id ? 'PATCH' : 'POST', body };
     }
     if (kind === 'history') {
       const event = selectedHistory();
@@ -1286,6 +1277,7 @@
       if (response.event?.id) historyId = response.event.id;
       if (response.contact?.id) contactEditorId = response.contact.id;
       if (form.dataset.crmForm === 'permission') permissionEditor = '';
+      if (form.dataset.crmForm === 'stage') editingStage = false;
       const rendered = await loadDetail(id);
       const savedMessage = rendered ? select('[data-crm-form-message]') : null;
       if (savedMessage) notice(savedMessage, '저장했습니다.', 'success');
@@ -1386,14 +1378,6 @@
       dirty = true;
       return;
     }
-    if (control.name !== 'opportunityChoice') return;
-    if (!canLeave()) {
-      control.value = opportunityId;
-      return;
-    }
-    opportunityId = control.value;
-    renderDetail();
-    select('[name="opportunityChoice"]').focus();
   });
 
   dialog.addEventListener('input', (event) => {
@@ -1490,6 +1474,11 @@
       permissionEditor = permissionEditor === target.dataset.crmId ? '' : target.dataset.crmId;
       renderDetail();
       select('[data-crm-form="permission"] [name="status"]')?.focus();
+    }
+    if ((action === 'edit-stage' || action === 'cancel-stage') && canLeave()) {
+      editingStage = action === 'edit-stage' ? !editingStage : false;
+      renderDetail();
+      select(editingStage ? '[data-crm-form="stage"] [name="stage"]' : '[data-crm-action="edit-stage"]')?.focus();
     }
     if (action === 'close-permission' && canLeave()) {
       permissionEditor = '';

@@ -352,7 +352,7 @@ async function approve(env, payload) {
     bad('같은 수신 이메일이 선택되어 있습니다. 주소별로 한 건만 승인해 주세요.', 409, 'OUTREACH_DUPLICATE_RECIPIENT');
   }
   if (new Set(items.map(item => item.opportunityId)).size !== items.length) {
-    bad('같은 행사 기회가 선택되어 있습니다. 기회별로 한 건만 승인해 주세요.', 409, 'OUTREACH_DUPLICATE_OPPORTUNITY');
+    bad('같은 고객의 메일이 두 번 선택되어 있습니다. 한 건만 승인해 주세요.', 409, 'OUTREACH_DUPLICATE_OPPORTUNITY');
   }
   if (await savedBatch(db, batchId, sender.id, items)) return json({ ok: true, queued: 0, existing: items.length });
   if (!can(sender, SEND_SCOPE)) bad('Gmail 발송 권한이 있는 연결 계정을 선택해 주세요.', 409, 'OUTREACH_SEND_SCOPE');
@@ -952,7 +952,7 @@ function requireCampaignSetup(env) {
 async function opportunityRow(db, value) {
   const opportunityId = id(value);
   const row = opportunityId ? await db.prepare('SELECT * FROM sales_opportunities WHERE id=?').bind(opportunityId).first() : null;
-  if (!row) bad('대관 기회를 찾을 수 없습니다.', 404, 'OUTREACH_OPPORTUNITY');
+  if (!row) bad('고객 메일 기록을 찾을 수 없습니다.', 404, 'OUTREACH_OPPORTUNITY');
   return row;
 }
 
@@ -1021,11 +1021,11 @@ async function approveFollowups(env, payload) {
         WHERE x.opportunity_id=j.opportunity_id AND x.mode='campaign') AS has_reply
     FROM sales_outreach_jobs j JOIN sales_outreach_accounts a ON a.id=j.account_id
     WHERE j.opportunity_id=? AND j.mode='campaign' AND j.step=1 AND j.status='sent'`).bind(opportunity.id).first();
-  if (!first) bad('1차 메일 발송이 확인된 대관 기회만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_NO_FIRST');
+  if (!first) bad('1차 메일 발송이 확인된 고객만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_NO_FIRST');
   if (!can(first, READ_SCOPE)) bad('후속 메일은 회신 읽기가 연결된 발신 계정에서만 예약할 수 있습니다.', 409, 'OUTREACH_READ_SCOPE');
   if (first.has_reply) bad('회신·반송이 확인된 메일에는 후속 메일을 예약하지 않습니다.', 409, 'OUTREACH_FOLLOWUP_REPLIED');
   if (!['미접촉', '연락 완료'].includes(opportunity.status)) {
-    bad('연락 완료 상태의 대관 기회만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_PROGRESSED');
+    bad('아직 회신이 없는 고객만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_PROGRESSED');
   }
   const grant = await db.prepare('SELECT * FROM sales_outreach_permissions WHERE email=?').bind(first.recipient).first();
   if (permissionStatus(grant) !== 'allowed') bad('발송 근거를 확인할 수 없는 수신 주소입니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
@@ -1134,7 +1134,7 @@ function countOf(text, find) {
 
 async function draftChangeRequest(db, payload) {
   const ids = Array.isArray(payload.opportunityIds) ? [...new Set(payload.opportunityIds.map(id))] : [];
-  if (!ids.length || ids.length > MAX_BULK || ids.includes('')) bad(`대관 기회를 1~${MAX_BULK}개 선택해 주세요.`);
+  if (!ids.length || ids.length > MAX_BULK || ids.includes('')) bad(`고객을 1~${MAX_BULK}곳 선택해 주세요.`);
   if (payload.mode === 'template') {
     const template = await db.prepare('SELECT * FROM sales_outreach_templates WHERE id=?').bind(id(payload.templateId)).first();
     if (!template) bad('템플릿을 찾을 수 없습니다.', 404, 'OUTREACH_TEMPLATE');
@@ -1232,7 +1232,7 @@ async function applyDrafts(env, payload) {
   const request = await draftChangeRequest(db, payload);
   const confirmed = Array.isArray(payload.items) ? payload.items : [];
   const hashes = new Map(confirmed.map(item => [id(item?.opportunityId), String(item?.hash || '')]));
-  if (!hashes.size || hashes.has('') || hashes.size !== confirmed.length) bad('미리보기에서 확인한 대관 기회를 선택해 주세요.');
+  if (!hashes.size || hashes.has('') || hashes.size !== confirmed.length) bad('미리보기에서 확인한 고객을 선택해 주세요.');
   const items = (await draftChanges(db, request)).filter(item => hashes.has(item.opportunityId));
   if (items.length !== hashes.size || items.some(item => item.hash !== hashes.get(item.opportunityId))) {
     bad('미리보기 뒤에 바뀐 초안이 있습니다. 미리보기를 다시 열어 주세요.', 409, 'OUTREACH_DRAFT_CHANGED');
