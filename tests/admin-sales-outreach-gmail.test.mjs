@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { mimePart } from './helpers/outreach-mail.mjs';
 import {
   disconnectGmail, finishGmailOAuth, gmailConfiguration, readGmailThread, sendGmail, startGmailOAuth
 } from '../functions/api/_sales_outreach_gmail.js';
@@ -204,10 +205,10 @@ test('sending rejects injected headers, preserves UTF-8, and marks an ambiguous 
   assert.match(f.state.mime, /From: =\?UTF-8\?B\?66mU6rCA7Iqk7YyfIOqxtOuMgA==\?= <team@example\.test>\r\nTo: <team@example\.test>/);
   assert.doesNotMatch(f.state.mime, /List-Unsubscribe/);
   assert.match(f.state.mime, /Message-ID: <outreach\.123@megaspot\.kr>/);
-  const [headerBlock, body] = f.state.mime.split('\r\n\r\n');
+  const [headerBlock] = f.state.mime.split('\r\n\r\n');
   const subject = headerBlock.match(/Subject: =\?UTF-8\?B\?([A-Za-z0-9+/=]+)\?=/)?.[1];
   assert.equal(Buffer.from(subject, 'base64').toString('utf8'), draft.subject);
-  assert.equal(Buffer.from(body, 'base64').toString('utf8'), draft.body.replace('\n', '\r\n'));
+  assert.equal(mimePart(f.state.mime), draft.body.replace('\n', '\r\n'));
   f.state.sendResult = 'unavailable';
   await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SEND_UNCERTAIN', definite: false });
   f.state.sendResult = 'rejected';

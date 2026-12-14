@@ -127,7 +127,7 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   assert.doesNotMatch(secondJob.body, /요약본/, 'follow-ups link only the detailed proposal');
   assert.equal(secondJob.attachment, '', 'follow-ups link the proposal and do not attach it');
   assert.equal(second.upload, false);
-  assert.doesNotMatch(second.mime, /multipart/);
+  assert.doesNotMatch(second.mime, /multipart\/mixed/);
   assert.equal(secondJob.status, 'sent');
   assert.deepEqual(f.followupRows().map(row => row.status), ['sent', 'approved']);
 
