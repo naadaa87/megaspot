@@ -37,8 +37,8 @@
     '<div class="pf-filter" id="hp-bk-filter" role="group" aria-label="상태"></div><div class="row" style="gap:6px;margin-bottom:12px"><input class="input" id="hp-bk-q" placeholder="고객·공간·호스트·예약번호로 찾기" style="max-width:320px"></div><div id="hp-bk-list" class="adm-list"></div>');
   view('hp-addons', '본사 부가서비스', '고객이 입점 공간을 예약하면서 함께 신청한 출장뷔페·케이터링·출장 칵테일·사회자/강연자 섭외·현장 매니저·디자인 제작물입니다. 본사가 고객에게 직접 연락해 견적과 준비를 안내합니다.',
     '<div class="pf-filter" id="hp-ad-filter" role="group" aria-label="상태"></div><div id="hp-ad-list" class="adm-list"></div>');
-  view('hp-planning', '행사 준비 요청', '‘행사 준비 맡기기’로 들어온 요청입니다. 조건에 맞는 공간과 구성을 정리해 제안을 적으면 고객 조회 화면과 행사기획서에 표시됩니다.',
-    '<div class="pf-filter" id="hp-pl-filter" role="group" aria-label="상태"></div><div id="hp-pl-list" class="adm-list"></div>');
+  // 행사 준비 요청 화면의 안쪽은 admin-planning.js 가 채웁니다 (2026-12-15)
+  view('hp-planning', '행사 준비 요청', '‘행사 준비 맡기기’로 들어온 요청과 카카오톡·전화로 받아 직접 등록한 요청입니다. 접수 → 상담·브리프 → 제안 → 계약 → 준비 → 완료 순서로 진행합니다.', '<div id="pla"></div>');
   view('hp-billing', '입점 이용료', '공간 한 곳 기준 월 정액(부가세 별도)입니다. 온라인 결제는 결제가 확인되면 등록 기간이 자동으로 적용되고, 계좌이체 신청과 중도 해지 환불은 여기서 처리합니다.',
     '<div class="pf-filter" id="hp-bl-filter" role="group" aria-label="상태"></div><div id="hp-bl-list" class="adm-list"></div>');
   view('hp-notices', '호스트 알림', '새 문의·견적 수락·입금 알림·취소·심사 결과·이용료·무료 기간 종료 안내를 호스트에게 보낸 기록입니다. 받는 번호는 뒤 4자리만 보여 줍니다.',
@@ -65,11 +65,11 @@
   var card=null;
   function summary(){
     H('/summary').then(function(s){
-      X.setCount('hp-spaces', s.review); X.setCount('hp-assist', s.assist_new); X.setCount('hp-bookings', s.bookings_new); X.setCount('hp-addons', s.addons_new); X.setCount('hp-planning', s.planning_new); X.setCount('hp-billing', s.billing_requested);
+      X.setCount('hp-spaces', s.review); X.setCount('hp-assist', s.assist_new); X.setCount('hp-bookings', s.bookings_new); X.setCount('hp-addons', s.addons_new); X.setCount('hp-planning', s.planning_todo!=null?s.planning_todo:s.planning_new); X.setCount('hp-billing', s.billing_requested);
       var kp=$('#dash-kpis'); if(!kp) return;
       if(!card){ card=document.createElement('div'); card.className='adm-card hp-dash'; (kp.parentNode.querySelector('.adm-refund-shortcut')||kp).after(card); }
       card.innerHTML='<div class="row between" style="margin-bottom:10px"><h2>입점 플랫폼</h2><span class="small muted">공개 중 '+s.live+'곳 · 호스트 '+s.hosts+'명'+(s.expiring?' · 14일 안에 기간이 끝나는 공간 '+s.expiring+'곳':'')+'</span></div><div class="adm-kpis" style="margin-bottom:0">'
-        +[['hp-spaces','입점 심사 대기',s.review],['hp-assist','공간 등록 대행 접수',s.assist_new],['hp-addons','본사 부가서비스 접수',s.addons_new],['hp-planning','행사 준비 요청',s.planning_new],['hp-billing','이용료 입금·환불 처리',s.billing_requested]].map(function(k){
+        +[['hp-spaces','입점 심사 대기',s.review],['hp-assist','공간 등록 대행 접수',s.assist_new],['hp-addons','본사 부가서비스 접수',s.addons_new],['hp-planning','행사 준비 요청',s.planning_todo!=null?s.planning_todo:s.planning_new],['hp-billing','이용료 입금·환불 처리',s.billing_requested]].map(function(k){
           return '<button type="button" class="kpi'+(k[2]?' hot':'')+'" data-go="'+k[0]+'"><small>'+k[1]+'</small><b>'+(k[2]||0)+'</b></button>'; }).join('')+'</div>';
     }).catch(function(){});
   }
@@ -194,36 +194,6 @@
       +'<p class="tiny muted mt-1">본사 서비스 비용은 공간 이용료와 따로 메가스팟이 고객에게 안내·청구합니다. 상태와 금액은 고객 예약 조회 화면과 호스트센터에 표시됩니다.</p></form>');
     b.onsubmit=function(e){ e.preventDefault(); var f=e.target; H('/addons/'+encodeURIComponent(ref), { method:'PATCH', body:{ status:f.elements.status.value, amount:f.elements.amount.value, memo:f.elements.memo.value } }).then(function(){ M.toast('저장했습니다.'); X.closeDrawer(dr, true); loadAddons(); }).catch(oops); };
     b.onclick=function(e){ var k=e.target.closest('[data-bk]'); if(k) return openBooking(k.getAttribute('data-bk')); var t=e.target.closest('[data-tool]'); if(t){ X.closeDrawer(dr, true); X.go(t.getAttribute('data-tool')); } };
-  }
-
-  /* ---------- 행사 준비 요청 ---------- */
-  var PL={ f:'open', items:[], statuses:{} };
-  function loadPlanning(){
-    var box=$('#hp-pl-list'); summary();
-    H('/planning'+(PL.f==='all'?'':'?status='+encodeURIComponent(PL.f))).then(function(r){
-      PL.items=r.items||[]; PL.statuses=r.statuses||{}; var c=r.counts||{};
-      chips($('#hp-pl-filter'), [['open','진행 중',(c['new']||0)+(c.planning||0)+(c.proposed||0)+(c.won||0)],['new','접수'],['planning','기획 중'],['proposed','제안 발송'],['won','진행 확정'],['done','완료'],['closed','종료'],['all','전체',0]], PL.f, c);
-      box.innerHTML=PL.items.length?PL.items.map(function(p){
-        return '<div class="adm-row hp-row" data-hp="'+esc(p.ref)+'" tabindex="0"><div class="r1">'+st(p.status, p.status_label)+'<b>'+esc(p.name)+'</b><span class="small muted">'+esc([p.org, p.phone].filter(Boolean).join(' · '))+'</span></div>'
-          +'<div class="r2">'+esc([p.date?kd(p.date):p.date_note||'날짜 협의', p.people?p.people+'명':'', p.budget_pp?'1인 '+won(p.budget_pp):'예산 협의', p.region_label, p.purpose_label].filter(Boolean).join(' · '))+'</div>'
-          +'<div class="r3"><span>'+esc(p.needs.join(' · '))+'</span><span>'+esc(p.ref)+' · '+esc(d10(p.created_at))+'</span></div></div>'; }).join(''):X.emptyMsg(PL.f==='open'?'진행 중인 행사 준비 요청이 없습니다.':'해당하는 요청이 없습니다.');
-    }).catch(X.fail(box));
-  }
-  bindChips($('#hp-pl-filter'), function(f){ PL.f=f; loadPlanning(); });
-  rowKey($('#hp-pl-list'), openPlanning);
-  function openPlanning(ref){
-    var p=PL.items.filter(function(x){ return x.ref===ref; })[0]; if(!p) return; var pr=p.proposal_raw||{};
-    var b=drawer(p.name+' · '+p.ref, '<form class="form" id="hp-pl-form">'+kv([['신청자', esc(p.name)+(p.org?' · '+esc(p.org):'')],['연락처', tel(p.phone)+(p.email?' · '+esc(p.email):'')+' <span class="small muted">'+({ phone:'전화 선호', kakao:'카카오톡·문자 선호', email:'이메일 선호' }[p.contact_pref]||'')+'</span>'],
-        ['행사', esc(p.purpose_label||'미정')],['날짜', esc([p.date?kd(p.date):'', p.date_note, p.hours].filter(Boolean).join(' · ')||'협의')],['인원·예산', esc([p.people?p.people+'명':'', p.budget_pp?'1인 '+won(p.budget_pp):'예산 협의', p.budget_total?'전체 '+won(p.budget_total):''].filter(Boolean).join(' · '))],['지역', esc(p.region_label||'무관')],
-        ['맡긴 항목', '<b>'+esc(p.needs.join(' · '))+'</b>'],['행사 장소', esc(p.event_location||p.space)],['행사 시작 시간', esc(p.start_time)],['식사 시작 시간', esc(p.meal_time)],['칵테일 제공 시작 시간', esc(p.cocktail_time)],['요청 내용', nl(p.message)]])
-      +'<div class="f mt-2"><label>진행 상태</label><select class="select" name="status">'+opts(Object.keys(PL.statuses).map(function(k){ return [k, PL.statuses[k]]; }), p.status)+'</select></div>'
-      +'<h3 class="mt-2">고객에게 보여 줄 제안</h3><div class="f"><label>제안 요약 (공간·구성·포함 내용)</label><textarea class="textarea" name="summary" rows="5" maxlength="3000" placeholder="예: 성수 그랜드홀(180명) 종일 대관 + 출장뷔페 150명 + 사회자 1명 + 현수막 1장">'+esc(pr.summary||'')+'</textarea></div>'
-      +'<div class="field-row"><div class="f"><label>제안 금액 (원)</label><input class="input" name="amount" type="number" min="0" step="10000" value="'+(pr.amount==null?'':pr.amount)+'"></div><div class="f"><label>자세한 자료 링크 (https://)</label><input class="input" name="link" type="url" value="'+esc(pr.link||'')+'"></div></div>'
-      +'<div class="f"><label>운영 메모 (고객에게 보이지 않음)</label><textarea class="textarea" name="memo" rows="3" maxlength="2000">'+esc(p.memo)+'</textarea></div>'
-      +'<div class="row" style="gap:6px"><button class="btn btn-primary btn-sm" type="submit">저장</button>'+(p.customer_url?'<button class="btn btn-light btn-sm" type="button" data-copy="'+esc(p.customer_url)+'">고객 조회 링크 복사</button><a class="btn btn-light btn-sm" href="'+esc(p.customer_url.replace('/planning/status/?ref=','/docs/?type=plan&pl='))+'" target="_blank" rel="noopener">행사기획서 ↗</a>':'')+'</div>'
-      +'<p class="tiny muted mt-1">제안을 적고 상태를 ‘제안 발송’으로 바꾼 뒤, 조회 링크를 카카오톡·문자로 보내 주세요. 고객은 그 화면에서 제안과 행사기획서를 확인합니다.</p></form>');
-    b.onsubmit=function(e){ e.preventDefault(); var f=e.target; H('/planning/'+encodeURIComponent(ref), { method:'PATCH', body:{ status:f.elements.status.value, memo:f.elements.memo.value, proposal:{ summary:f.elements.summary.value, amount:f.elements.amount.value, link:f.elements.link.value } } }).then(function(){ M.toast('저장했습니다.'); X.closeDrawer(dr, true); loadPlanning(); }).catch(oops); };
-    b.onclick=function(e){ var c=e.target.closest('[data-copy]'); if(c) M.copy(c.getAttribute('data-copy')).then(function(ok){ M.toast(ok?'조회 링크를 복사했습니다.':'복사하지 못했습니다.'); }); };
   }
 
   /* ---------- 공간 등록 대행 요청 (2026-11-14) ----------
@@ -377,7 +347,7 @@
   $('#hp-rn-run').addEventListener('click', function(){ var b=this; if(!confirm('무료 기간 종료 안내 대상을 지금 확인해 보낼까요? 이미 보낸 단계는 다시 보내지 않습니다.')) return; b.disabled=true;
     H('/notices/renewal-run', { method:'POST', body:{} }).then(function(r){ M.toast('안내 '+(r.sent||0)+'건을 보냈습니다.'+(r.retried?' 막혀 있던 알림 '+r.retried+'건도 다시 보냈습니다.':'')); loadNotices(); }).catch(oops).finally(function(){ b.disabled=false; }); });
 
-  X.register('hp-spaces', loadSpaces); X.register('hp-assist', loadAssist); X.register('hp-bookings', loadBookings); X.register('hp-addons', loadAddons); X.register('hp-planning', loadPlanning); X.register('hp-billing', loadBilling); X.register('hp-notices', loadNotices);
+  X.register('hp-spaces', loadSpaces); X.register('hp-assist', loadAssist); X.register('hp-bookings', loadBookings); X.register('hp-addons', loadAddons); X.register('hp-billing', loadBilling); X.register('hp-notices', loadNotices);
   X.register('dash', summary);
   // 메뉴(admin-navigation.js)가 만들어진 뒤에 숫자 배지를 붙입니다
   function badges(){ ['hp-spaces','hp-assist','hp-bookings','hp-addons','hp-planning','hp-billing','hp-notices'].forEach(function(id){ var b=$('#adm-nav [data-view="'+id+'"]'); if(b && !b.querySelector('em')){ var em=document.createElement('em'); em.setAttribute('data-count', id); em.hidden=true; b.appendChild(em); } }); if(X.visible()) summary(); }

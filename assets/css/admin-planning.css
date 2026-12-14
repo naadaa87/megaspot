@@ -1,0 +1,111 @@
+/* 관리자 · 행사 준비 요청 (2026-12-15) — admin-planning.js */
+.pla-top{gap:10px;align-items:flex-start;margin-bottom:6px}
+.pla-tip{margin:0 0 12px}
+.pla-row .r1{flex-wrap:wrap}
+.pla-badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:99px;background:var(--rust);color:#fff;font-size:12px;font-weight:800}
+.pla-next{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between;margin:8px 0 6px;padding:8px 12px;border-radius:var(--radius);background:var(--cobalt-soft);color:var(--cobalt-2);font-size:14px}
+.pla-next b{font-weight:800}.pla-next span{font-size:12.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.pla-next.hot{background:var(--rust-soft);color:#7A2E12}
+.pla-next.wait{background:var(--warn-soft);color:#7A4E00}
+.pla-next.done{background:var(--concrete-3);color:var(--ink-3)}
+
+#pla-drawer .adm-drawer-panel{width:min(820px,100%)}
+.pla-headline{display:flex;gap:10px;align-items:center}
+.pla-headline .pla-next{flex:1 1 auto;margin:0}
+.pla-steps{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;margin:12px 0}
+.pla-steps li{padding:6px 2px;text-align:center;font-size:12.5px;font-weight:700;color:var(--ink-3);background:var(--concrete-3);border-radius:4px}
+.pla-steps li.past{background:var(--cobalt-soft);color:var(--cobalt-2)}
+.pla-steps li.now{background:var(--cobalt);color:#fff}
+.pla-tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--concrete);margin:0 0 14px;position:sticky;top:0;background:var(--white);z-index:2}
+.pla-tabs::-webkit-scrollbar{display:none}
+.pla-tabs button{flex:none;padding:10px 12px;font-size:14.5px;font-weight:700;color:var(--ink-3);border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.pla-tabs button.on{color:var(--cobalt-2);border-bottom-color:var(--cobalt)}
+.pla-tabs i{font-style:normal;font-size:11.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:var(--concrete-2);color:var(--ink-2);margin-left:2px}
+.pla-tabs button.on i{background:var(--cobalt-soft);color:var(--cobalt-2)}
+.pla-h{font-size:14.5px;margin:16px 0 8px}
+.pla-checks{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.pla-check{display:inline-flex;gap:8px;align-items:center;min-height:40px;padding:6px 12px;border:1px solid var(--concrete);border-radius:var(--radius);background:var(--white);font-size:14.5px;cursor:pointer}
+.pla-check input{width:18px;height:18px;accent-color:var(--cobalt);flex:none}
+.pla-check small{color:var(--ink-3);font-size:12px}
+.pla-fold{margin:4px 0 14px;border:1px solid var(--concrete-2);border-radius:var(--radius);padding:0 12px}
+.pla-fold summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:14.5px}
+.pla-fold[open]{padding-bottom:6px}
+.pla-acts{gap:6px;flex-wrap:wrap;margin-top:6px}
+
+/* 브리프 */
+.pla-brief-head{display:flex;flex-wrap:wrap;gap:4px 10px;justify-content:space-between;align-items:baseline}
+.pla-bar{height:8px;border-radius:99px;background:var(--concrete-2);overflow:hidden;margin:6px 0 12px}
+.pla-bar i{display:block;height:100%;background:var(--cobalt);border-radius:99px}
+.pla-miss{padding:12px 14px;border-radius:var(--radius);background:var(--warn-soft);color:#5C3B00;font-size:14px;margin-bottom:12px}
+.pla-miss ul{margin:6px 0 10px;display:grid;gap:2px}.pla-miss li::before{content:"· "}
+.pla-bsec{border-top:1px solid var(--concrete-2);padding:12px 0}
+.pla-bsec h3{font-size:15px;margin:0 0 6px}.pla-bsec h3 small{font-weight:600;color:var(--ink-3);font-size:12.5px}
+.pla-bsec dl{display:grid;gap:8px;margin:0}
+.pla-bsec dt{font-size:12.5px;color:var(--ink-3);font-weight:700}.pla-bsec dd{margin:0;font-size:14.5px;overflow-wrap:anywhere}
+
+/* 견적 */
+.pla-opt{border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:12px;margin-bottom:12px;background:var(--concrete-3)}
+.pla-optname{max-width:260px;font-weight:800}
+.pla-tablewrap{overflow-x:auto;margin-top:10px;background:var(--white);border:1px solid var(--concrete-2);border-radius:var(--radius)}
+.pla-lines{min-width:640px;font-size:14px}
+.pla-lines th{padding:8px 6px;text-align:left;font-size:12.5px;color:var(--ink-3);background:var(--concrete-3);white-space:nowrap}
+.pla-lines td{padding:6px;vertical-align:top;border-top:1px solid var(--concrete-2)}
+.pla-lines .input,.pla-lines .select{min-height:38px;padding:6px 8px;font-size:14px;width:100%}
+.pla-lines td:nth-child(1){width:104px}.pla-lines td:nth-child(3){width:76px}.pla-lines td:nth-child(4){width:60px}.pla-lines td:nth-child(5){width:116px}
+.pla-lines .amt{width:104px;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding-top:14px}
+.pla-lnote{margin-top:4px;font-size:13px!important;color:var(--ink-2)}
+.pla-sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;margin:10px 0 0;font-size:14px}
+.pla-sum dt{color:var(--ink-2)}.pla-sum dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.pla-sum .tot{font-size:16px;font-weight:800;color:var(--ink)}.pla-sum dd.tot{color:var(--cobalt-2)}
+.pla-sum small{font-weight:500;color:var(--ink-3);font-size:12px}
+.pla-sum .over{color:var(--rust)}.pla-sum .under{color:var(--ok)}
+
+/* 준비 일정 */
+.pla-tasks{display:grid;border:1px solid var(--concrete-2);border-radius:var(--radius);overflow:hidden;background:var(--white)}
+.pla-tasks li{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:9px 12px;border-top:1px solid var(--concrete-2);font-size:14.5px}
+.pla-tasks li:first-child{border-top:0}
+.pla-tasks label{display:flex;gap:10px;align-items:flex-start;min-width:0;cursor:pointer}
+.pla-tasks input{flex:none;width:18px;height:18px;margin-top:2px;accent-color:var(--cobalt)}
+.pla-tasks span{display:grid;gap:1px;min-width:0}.pla-tasks b{font-weight:600}
+.pla-tasks small{color:var(--ink-3);font-size:12.5px}
+.pla-tasks time{flex:none;font-size:12.5px;font-weight:700;color:var(--ink-3);white-space:nowrap;padding-top:2px}
+.pla-tasks li.done b{color:var(--ink-3);text-decoration:line-through}.pla-tasks li.done time{color:var(--ok)}
+.pla-tasks li.late time{color:var(--rust)}
+
+/* 안내문 · 기록 */
+.pla-tpl{border:1px solid var(--concrete-2);border-radius:var(--radius);padding:0 12px;margin-bottom:8px;background:var(--white)}
+.pla-tpl summary{cursor:pointer;padding:12px 0;font-weight:700;font-size:14.5px}
+.pla-tpl[open]{padding-bottom:12px;border-color:var(--cobalt)}
+.pla-tpl textarea{font-size:14px;line-height:1.6}
+.pla-msgs{display:grid;gap:8px;margin-bottom:12px}
+.pla-msgs li{display:grid;gap:2px;max-width:90%}
+.pla-msgs li p{padding:9px 12px;border-radius:12px;background:var(--concrete-3);font-size:14.5px;line-height:1.6;overflow-wrap:anywhere}
+.pla-msgs li.team{justify-self:end}.pla-msgs li.team p{background:var(--cobalt-soft)}
+.pla-msgs em{display:block;font-style:normal;font-size:12px;font-weight:800;color:var(--rust)}
+.pla-msgs time{font-size:12px;color:var(--ink-3)}.pla-msgs li.team time{justify-self:end}
+.pla-log{display:grid;gap:4px;font-size:13.5px;color:var(--ink-2)}
+.pla-log li{display:flex;gap:10px}.pla-log time{flex:none;color:var(--ink-3);font-variant-numeric:tabular-nums}
+@media (max-width:560px){.pla-headline{flex-direction:column;align-items:stretch}.pla-headline .st{align-self:flex-start}}
+.pla-top{flex-wrap:wrap}
+#pla-filter{flex:1 1 100%;min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:0}
+#pla-filter::-webkit-scrollbar{display:none}
+#pla-filter .chip{flex:none}
+/* 서랍 본문이 세로 flex 라서 가로 스크롤 줄이 눌리지 않게 */
+.pla-tabs,.pla-steps,.pla-headline{flex:none}
+.pla-tabs{min-height:44px}
+#pla-pane,#pla-pane .form,#pla-opts,.pla-opt{min-width:0;max-width:100%}
+/* 좁은 화면: 견적 줄을 표 대신 카드로 */
+@media (max-width:680px){
+  .pla-lines{min-width:0;display:block}
+  .pla-lines thead{display:none}
+  .pla-lines tbody{display:grid}
+  .pla-lines tr{display:grid;grid-template-columns:92px minmax(0,1fr) minmax(0,1.5fr) 40px;grid-template-areas:"cat label label label" "qty unit price del" "amt amt amt amt";gap:6px;padding:10px;border-top:1px solid var(--concrete-2)}
+  .pla-lines tr:first-child{border-top:0}
+  .pla-lines td{display:block;padding:0;border:0;width:auto!important}
+  .pla-lines td:nth-child(1){grid-area:cat}.pla-lines td:nth-child(2){grid-area:label}.pla-lines td:nth-child(3){grid-area:qty}.pla-lines td:nth-child(4){grid-area:unit}.pla-lines td:nth-child(5){grid-area:price}.pla-lines td:nth-child(7){grid-area:del}
+  .pla-lines .amt{grid-area:amt;text-align:right;padding:0;min-height:0}
+  .pla-lines .amt:empty{display:none}
+  .pla-lines td:nth-child(7) .btn{width:40px;min-height:38px;padding:0;justify-content:center}
+  .pla-optname{max-width:none}
+}
+#pla-pane p a:not(.btn){color:var(--cobalt);text-decoration:underline;text-underline-offset:2px}

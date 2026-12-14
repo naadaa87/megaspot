@@ -4,7 +4,7 @@
 //   GET  /api/hq/hosts                       PATCH /api/hq/hosts/H-…
 //   GET  /api/hq/bookings[?status=&space=&q=] GET /api/hq/bookings/HB-…          (호스트 공간의 문의·예약·결제 기록 확인)
 //   GET  /api/hq/addons[?status=&service=]   PATCH /api/hq/addons/AO-…           (본사 부가서비스: 출장뷔페·케이터링·칵테일·사회자/강연자·현장 매니저·디자인)
-//   GET  /api/hq/planning[?status=]          PATCH /api/hq/planning/PL-…         (행사 지원 요청)
+//   GET·POST /api/hq/planning[?status=]      GET·PATCH /api/hq/planning/PL-…     (행사 준비 요청 — _planning_admin.js)
 //   GET  /api/hq/billing[?status=]           PATCH /api/hq/billing/BL-…          (입점 이용료: 계좌이체 입금 확인 · 중도 해지 환불 처리)
 //   GET  /api/hq/assist[?status=]           PATCH /api/hq/assist/AS-… · POST …/act · GET assist/files/<fid>/<번호>  (공간 등록 대행 요청)
 //   GET  /api/hq/notices[?status=]           PUT notices/templates · POST notices/templates/check · POST notices/renewal-run  (호스트 알림 기록 · 알림톡 템플릿 · 무료 종료 안내)
@@ -12,7 +12,7 @@ import { json, err, hasDb, readJson, str, num, isDate, now, kstToday, log, requi
 import { safeJson, httpsUrl } from '../_platform.js';
 import { PLATFORM, PLAN, SPACE_STATUS, BOOKING_STATUS, ADDON_STATUS, ADDON_LABEL, PLANNING_STATUS, BILLING_STATUS, TYPE_LABEL, REGION_LABEL, SPACE_REF, BOOKING_CODE, listedUntil, photoUrl, safeArr, addMonths, addDays, bookingToken, planningToken } from '../_hostplat.js';
 import { viewBooking, addonsFor } from '../_hostbook.js';
-import { PLANNING_NEEDS, PLANNING_REF, publicPlanning } from '../_planning.js';
+import { hqPlanning, planningTodo } from '../_planning_admin.js';   // 행사 준비 요청 (2026-12-15 확장)
 import { BILL_REF, CANCEL_STATUS, billView, ensurePay, markPaid, finalizeRefund, refundCalc, onlinePay } from '../_hostbilling.js';
 import { notifyHost, hostNoticeList, hostNoticeLive, hostAlimtalkStatus, saveHostAlimtalkCodes, checkHostAlimtalk } from '../_hostnotify.js';
 import { hostRenewalDue, hostRenewalTick } from '../_hostrenewal.js';
@@ -30,7 +30,8 @@ const SPACE_SQL = `SELECT s.*, h.code AS host_code, h.name AS host_name, h.phone
   (SELECT COUNT(*) FROM host_photos p WHERE p.space_ref = s.ref) AS photos, (SELECT p.pid FROM host_photos p WHERE p.space_ref = s.ref ORDER BY p.sort, p.id LIMIT 1) AS cover
   FROM host_spaces s JOIN hosts h ON h.id = s.host_id`;
 
-export async function onRequest({ request, env, params }) {
+export async function onRequest(ctx) {
+  const { request, env, params } = ctx;
   if (!hasDb(env)) return err('데이터베이스가 연결되어 있지 않습니다.', 503, 'NO_DB');
   const denied = await requireAdmin(request, env); if (denied) return denied;
   const path = (params.path || []).join('/'), method = request.method, url = new URL(request.url), q = url.searchParams;
@@ -42,7 +43,7 @@ export async function onRequest({ request, env, params }) {
       return json({ ok: true, review: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'review'"), live: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'live' AND (COALESCE(free_until,'') >= ? OR COALESCE(paid_until,'') >= ?)", t, t),
         assist_new: await one("SELECT COUNT(*) AS n FROM host_assist WHERE status = 'new'"), assist_open: await one("SELECT COUNT(*) AS n FROM host_assist WHERE status IN ('new','checking','working','confirm')"),
         hosts: await one("SELECT COUNT(*) AS n FROM hosts WHERE status = 'active'"), bookings_new: await one("SELECT COUNT(*) AS n FROM host_bookings WHERE status = 'new'"), bookings_open: await one("SELECT COUNT(*) AS n FROM host_bookings WHERE status IN ('new','quoted','pending','confirmed')"),
-        addons_new: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status = 'new'"), addons_open: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status IN ('new','talking','confirmed')"), planning_new: await one("SELECT COUNT(*) AS n FROM planning_requests WHERE status = 'new'"),
+        addons_new: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status = 'new'"), addons_open: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status IN ('new','talking','confirmed')"), planning_new: await one("SELECT COUNT(*) AS n FROM planning_requests WHERE status = 'new'"), planning_todo: await planningTodo(env),
         // 운영팀이 처리할 이용료 일: 계좌이체 입금 확인 + 중도 해지 환불 + 확인이 필요한 결제
         billing_requested: await one("SELECT COUNT(*) AS n FROM host_billing b LEFT JOIN host_billing_pay p ON p.ref = b.ref WHERE (b.status = 'requested' AND COALESCE(p.method, 'bank') = 'bank') OR (b.status = 'paid' AND p.cancel_status = 'requested') OR COALESCE(p.alert, '') <> ''"),
         expiring: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'live' AND MAX(COALESCE(free_until,''), COALESCE(paid_until,'')) BETWEEN ? AND ?", t, addDays(t, 14)) });
@@ -142,28 +143,8 @@ export async function onRequest({ request, env, params }) {
       await log(env, 'hqaddon.updated', a.ref, 'admin', { status, amount });
       return json({ ok: true });
     }
-    // ---------- 행사 지원 요청 ----------
-    if (path === 'planning' && method === 'GET') {
-      const status = str(q.get('status'), 12), where = [], bind = [];
-      if (status === 'open') where.push("status IN ('new','planning','proposed','won')"); else if (status) { if (!PLANNING_STATUS[status]) return err('상태를 확인해 주세요.'); where.push('status = ?'); bind.push(status); }
-      const { results } = await env.DB.prepare(`SELECT * FROM planning_requests ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'planning' THEN 1 WHEN 'proposed' THEN 2 ELSE 3 END, id DESC LIMIT 500`).bind(...bind).all();
-      const { results: cnt } = await env.DB.prepare('SELECT status, COUNT(*) AS n FROM planning_requests GROUP BY status').all();
-      const items = []; for (const r of results || []) { const d = safeJson(r.data), k = await planningToken(env, r.ref);
-        items.push({ ...publicPlanning(r), phone: r.phone, email: r.email || '', org: d.org || '', hours: d.hours || '', contact_pref: d.contact_pref || '', memo: r.memo || '', proposal_raw: safeJson(r.proposal), updated_at: r.updated_at || '', customer_url: k ? url.origin + '/planning/status/?ref=' + r.ref + '&k=' + k : '' }); }
-      return json({ ok: true, statuses: PLANNING_STATUS, needs: PLANNING_NEEDS, counts: Object.fromEntries((cnt || []).map(c => [c.status, c.n])), items });
-    }
-    m = path.match(/^planning\/(PL-[A-Z0-9-]+)$/);
-    if (m && method === 'PATCH') {
-      if (!PLANNING_REF.test(m[1])) return err('요청을 찾을 수 없습니다.', 404, 'NOT_FOUND');
-      const d = await readJson(request), r = await env.DB.prepare('SELECT * FROM planning_requests WHERE ref = ?').bind(m[1]).first(); if (!r) return err('요청을 찾을 수 없습니다.', 404, 'NOT_FOUND');
-      const status = d.status === undefined ? r.status : str(d.status, 12); if (!PLANNING_STATUS[status]) return err('상태를 확인해 주세요.');
-      let proposal = r.proposal;
-      if (d.proposal !== undefined) { const p = d.proposal || {}, old = safeJson(r.proposal);
-        proposal = JSON.stringify({ summary: str(p.summary, 3000), amount: p.amount === '' || p.amount == null ? null : Math.max(0, num(p.amount) || 0), link: httpsUrl(p.link, 300), sent_at: old.sent_at || (str(p.summary, 3000) ? now() : '') }); }
-      await env.DB.prepare('UPDATE planning_requests SET status = ?, proposal = ?, memo = ?, updated_at = ? WHERE ref = ?').bind(status, proposal, d.memo !== undefined ? str(d.memo, 2000) : r.memo, now(), r.ref).run();
-      await log(env, 'planning.updated', r.ref, 'admin', { status });
-      return json({ ok: true });
-    }
+    // ---------- 행사 준비 요청 (브리프·견적·준비 일정·주고받은 글 — _planning_admin.js) ----------
+    if (path === 'planning' || path.startsWith('planning/')) { const r = await hqPlanning({ env, request, path, method, url, ctx }); if (r) return r; }
     // ---------- 입점 이용료 ----------
     if (path === 'billing' && method === 'GET') {
       const status = str(q.get('status'), 12), where = [], bind = [];

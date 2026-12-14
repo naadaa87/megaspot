@@ -128,6 +128,8 @@ export async function clearHits(env, key) { await env.DB.prepare('DELETE FROM au
 let schemaReady = false;
 // 이미 만들어진 표에 나중에 추가한 칸 — 칸이 이미 있으면 오류가 나므로 하나씩 실행하고 오류는 무시합니다.
 const MIGRATIONS = [
+  'ALTER TABLE planning_requests ADD COLUMN brief TEXT',   // 행사 브리프 (2026-12-15)
+  'ALTER TABLE planning_requests ADD COLUMN work TEXT',    // 견적·준비 일정·담당자 기록 (2026-12-15)
   'ALTER TABLE rental_contracts ADD COLUMN operator_seal TEXT',   // 서명 순간의 운영자 도장 (2026-12-01)
   'ALTER TABLE payapp_payments ADD COLUMN merchant_userid TEXT',
   'ALTER TABLE host_billing_pay ADD COLUMN merchant_userid TEXT',
@@ -173,6 +175,7 @@ TABLES.push('visit_messages', 'member_booking_links', 'member_social', 'auth_tok
 TABLES.push('booking_deposit_methods','booking_deposit_card_cancellations');
 TABLES.push('crawler_hits');   // 검색봇 방문 기록 (2026-11-23)
 TABLES.push('community_photos');   // 커뮤니티 모임 사진 (2026-11-23)
+TABLES.push('planning_messages');   // 행사 준비 요청에서 주고받은 글 (2026-12-15)
 
 // ---------- 관리자 로그인 ----------
 // /admin 화면은 ADMIN_KEY 로 로그인하면 HttpOnly 쿠키(ms_admin)를 받아 그 뒤 요청에 씁니다.

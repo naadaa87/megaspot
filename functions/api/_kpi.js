@@ -399,7 +399,7 @@ export async function kpiAdmin({ env, url, method, operationalBookingSql, archiv
     const addons = {};
     for (const x of ao) { const a = addons[x.service] || (addons[x.service] = { asked: 0, confirmed: 0 }); a.asked += x.n; if (['confirmed', 'done'].includes(x.status)) a.confirmed += x.n; }
     const planning = { total: pl.length, won: 0, needs: {} };
-    for (const x of pl) { if (['won', 'done'].includes(x.status)) planning.won++; const d = safe(x.data) || {}; for (const n of Array.isArray(d.needs) ? d.needs : []) planning.needs[n] = (planning.needs[n] || 0) + 1; }
+    for (const x of pl) { if (['won', 'preparing', 'done'].includes(x.status)) planning.won++; const d = safe(x.data) || {}; for (const n of Array.isArray(d.needs) ? d.needs : []) planning.needs[n] = (planning.needs[n] || 0) + 1; }
     out.platform = { live: live[0].n, submitted: submitted[0].n, approved: approved[0].n, bookings, addons, planning,
       billing: { paid: paid[0].amount, paid_count: paid[0].n, refunded: refunded[0].amount, net: paid[0].amount - refunded[0].amount }, stats: stats[0] };
   } catch (e) { warn.push('platform'); out.platform = null; console.error('kpi platform', e && e.message); }

@@ -127,12 +127,22 @@
       +sect('7. 유의사항', kv([['이용 규정', nl([(sp.rules||{}).food?'외부 음식 반입 '+({ok:'가능',limited:'일부 가능 (협의)',no:'불가'}[sp.rules.food]||''):'', (sp.rules||{}).alcohol?'주류 '+({ok:'가능',no:'불가'}[sp.rules.alcohol]||''):'', (sp.rules||{}).note].filter(Boolean).join('\n'))],['환불 규정', nl(S.refundText(sp.refund))],['호스트', esc([(sp.seller||{}).company, (sp.contact||{}).phone].filter(Boolean).join(' · '))],['메가스팟', '부가서비스·행사 준비 문의 010-2384-9580']]))
       +foot('진행 일정과 예산은 초안입니다. 화면에서 내용을 눌러 고친 뒤 내려받을 수 있습니다.');
   }
+  // 항목별 견적 (행사 준비 맡기기 · 2026-12-15) — 고객이 고른 안, 없으면 첫 번째 안
+  function planQuote(p){
+    var q=p.quote; if(!q||!q.options||!q.options.length) return '';
+    var o=(p.accepted&&q.options.filter(function(x){ return x.id===p.accepted.option; })[0])||q.options[0], sum=o.sum||{};
+    if(!sum.total) return '';
+    return '<table class="doc-table"><thead><tr><th>항목'+(q.options.length>1?' ('+esc(o.name)+')':'')+'</th><th>수량 · 단가</th><th class="r">금액</th></tr></thead><tbody>'
+      +o.lines.map(function(l){ return '<tr><td>'+esc(l.label)+(l.note?' <small>'+esc(l.note)+'</small>':'')+'</td><td>'+(l.price!=null?esc(Number(l.qty).toLocaleString('ko-KR')+(l.unit||'')+' × '+won(l.price)):'')+'</td><td class="r">'+(l.price!=null?esc(won(Math.round(l.qty*l.price))):'별도 안내')+'</td></tr>'; }).join('')
+      +(sum.included?'':'<tr><td>부가세</td><td></td><td class="r">'+esc(won(sum.vat))+'</td></tr>')+'<tr><td><b>합계 (부가세 포함)</b></td><td></td><td class="r"><b>'+esc(won(sum.total))+'</b></td></tr></tbody></table>'
+      +(q.terms?'<p class="doc-note">'+nl(q.terms)+'</p>':'');
+  }
   function planReqDoc(){
     var p=D.planning, pr=p.proposal;
     return head('행사기획서'+(pr?'':' (요청서)'), '<span data-edit>'+esc((p.purpose_label||'행사')+' 준비')+'</span>', p.ref)
       +sect('1. 행사 개요', kv([['행사', esc(p.purpose_label||'')],['희망 일시', esc([p.date?kd(p.date):'', p.date_note, p.start_time].filter(Boolean).join(' · ')||'협의')],['행사 장소', esc(p.event_location||'')],['식사 시작 시간', esc(p.meal_time||'')],['칵테일 제공 시작 시간', esc(p.cocktail_time||'')],['지역', esc(p.region_label||'무관')],['참석 인원', p.people?p.people+'명':''],['1인 예산', p.budget_pp?esc(won(p.budget_pp)):'협의'],['전체 예산', p.budget_total?esc(won(p.budget_total))+' <small>인원 × 1인 예산</small>':''],['신청자', esc(p.name)],['진행 상태', esc(p.status_label)+' · 접수번호 '+esc(p.ref)]]))
       +sect('2. 맡긴 항목', '<ul class="doc-list">'+p.needs.map(function(n){ return '<li>'+esc(n)+'</li>'; }).join('')+'</ul>'+(p.message?'<p class="doc-note">'+nl(p.message)+'</p>':''))
-      +(pr?sect('3. 메가스팟 제안', (pr.summary?'<p>'+nl(pr.summary)+'</p>':'')+kv([['제안 금액', pr.amount!=null?esc(won(pr.amount))+(p.people?' <small>1인당 '+esc(won(Math.round(pr.amount/p.people)))+'</small>':''):''],['자세한 자료', pr.link?esc(pr.link):''],['제안일', esc(pr.sent_at||'')]]))
+      +(pr?sect('3. 메가스팟 제안', (pr.summary?'<p>'+nl(pr.summary)+'</p>':'')+planQuote(p)+kv([['제안 금액', pr.amount!=null?esc(won(pr.amount))+(p.people?' <small>1인당 '+esc(won(Math.round(pr.amount/p.people)))+'</small>':''):''],['자세한 자료', pr.link?esc(pr.link):''],['제안일', esc(pr.sent_at?new Date(new Date(String(pr.sent_at).replace(' ','T')+'Z').getTime()+9*3600e3).toISOString().slice(0,10):'')]]))
         :sect('3. 메가스팟 제안', '<p>메가스팟 담당자가 조건에 맞는 공간과 구성을 준비하고 있습니다. 제안이 준비되면 이 문서에 함께 표시됩니다.</p>'))
       +'<section class="doc-sec doc-avoid"><h2>4. 진행 일정 (안)</h2><table class="doc-table"><thead><tr><th style="width:26%">시간</th><th>내용</th><th style="width:22%">담당·비고</th></tr></thead><tbody>'+timeline('', '', true).map(function(r){ return '<tr><td data-edit>'+esc(r[0])+'</td><td data-edit>'+esc(r[1])+'</td><td data-edit></td></tr>'; }).join('')+'</tbody></table></section>'
       +'<section class="doc-sec doc-avoid"><h2>5. 준비 일정</h2>'+checklist(p.date)+'</section>'

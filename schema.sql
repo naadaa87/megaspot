@@ -988,9 +988,21 @@ CREATE TABLE IF NOT EXISTS planning_requests (  -- 행사 지원 요청 (메가�
   data TEXT NOT NULL,                       -- 행사 종류·필요한 항목·요청 내용 JSON
   proposal TEXT,                            -- 본사 제안 요약 JSON (고객 조회 화면에 표시)
   memo TEXT,
-  created_at TEXT NOT NULL, updated_at TEXT
+  created_at TEXT NOT NULL, updated_at TEXT,
+  brief TEXT,                               -- 행사 브리프 답 JSON {answers, updated_at} (2026-12-15)
+  work TEXT                                 -- 진행 기록 JSON: 견적(quote)·준비 일정 완료(tasks)·담당자·연락 시각·고객 결정(accepted) (2026-12-15)
 );
 CREATE INDEX IF NOT EXISTS idx_planning_status ON planning_requests(status, created_at);
+CREATE TABLE IF NOT EXISTS planning_messages (  -- 행사 준비 요청에서 고객과 담당자가 주고받은 글 (수정 요청·전달 사항·답글, 2026-12-15)
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ref TEXT NOT NULL,                        -- PL-YYMM-XXXX
+  who TEXT NOT NULL,                        -- customer | team
+  kind TEXT NOT NULL DEFAULT 'note',        -- note 전달 사항 | change 수정 요청 | accept 진행 결정
+  body TEXT NOT NULL,
+  read_at TEXT,                             -- 고객 글을 담당자가 확인한 시각
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_planning_messages_ref ON planning_messages(ref, id);
 CREATE TABLE IF NOT EXISTS host_stats (     -- 공간별·날짜별 노출·조회·연락·문의 수
   space_ref TEXT NOT NULL, day TEXT NOT NULL,
   imp INTEGER NOT NULL DEFAULT 0, view INTEGER NOT NULL DEFAULT 0, contact INTEGER NOT NULL DEFAULT 0,

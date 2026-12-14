@@ -1024,3 +1024,15 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **소식·후기 (`/events/#news`, 2026-12-05)**: 행사마다 적은 `sources`(주최 측 안내·보도·후기)가 '행사 후기 · 언론 보도 · 주최 측 공지' 세 묶음으로 모여 나옵니다. 묶는 기준은 `NEWS_GROUPS`, 행사 카드가 없는 소식은 `NEWS`(`url`·`about`·`order` 필수)에 적습니다. 첫 화면 띠와 공간 상세 구역에는 그 가운데 후기·보도 4건이 행사가 겹치지 않게 골라져 들어갑니다. 게시일(`date`)은 확인한 것만 적고, 직접 열어 확인하지 못한 글(예: 열리지 않는 블로그 글)은 넣지 않습니다.
 - **사진**: `assets/img/events/<날짜-행사>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540)를 `{ dir, n }` 으로 가리키거나, `{ src, thumb }` 으로 직접 적습니다.
 - 모양 `assets/css/events.css`, 시험 `node --test tests/events.test.mjs`. 주최 측 동의를 받아 자세히 소개하는 '행사 사례'(`/cases/`, 관리자에서 등록)와는 따로 운영합니다.
+
+## 행사 준비 맡기기 — 접수부터 정산까지 한 흐름으로 (`/planning/`, 2026-12-15)
+행사를 처음부터 끝까지 맡기는 고객(풀서비스)을 같은 순서로 처리하도록 ‘행사 준비 맡기기’를 넓혔습니다. 단계는 **접수 → 상담·행사 브리프 → 구성·견적 제안 → 확정·계약 → 행사 준비 → 완료** 여섯 가지이고, 상태 하나가 단계 하나입니다(`new · planning · proposed · won · preparing · done`, 그 밖에 `closed`).
+
+- **고치는 곳은 한 파일**: `assets/js/planning-flow.js` — 단계 이름, 행사 브리프 질문(10묶음 47문항, `core:true` 가 필수 14문항), 준비 일정(행사일 기준 역산 `TASKS`), 견적 줄 초안, 관리자 ‘다음 할 일’ 규칙(`teamNext`), 고객 ‘지금 할 일’(`customerNext`), 단계별 안내문(`messages`). 고객 화면·관리자 화면·서버가 같은 파일을 씁니다. 고친 뒤 `node tools/asset-version.mjs`.
+- **고객 화면**: `/planning/`(안내·접수) → 접수 완료 화면에서 `/planning/status/?ref=…&k=…`(행사 준비 현황)로 이어집니다. 현황 화면에서 진행 단계, 지금 할 일, 행사 브리프(고르는 대로 저장), 메가스팟 제안(안별 항목 견적 · ‘이 구성으로 진행’ · ‘수정 요청’), 준비 일정(고객이 할 일 체크), 담당자에게 남기기를 합니다. 화면 `assets/js/pages/planning-status.js`, 모양 `assets/css/planning.css`.
+- **관리자**: 행사·부가서비스 → **행사 준비 요청**. 목록은 줄마다 다음 할 일과 기한을 보여 주고 기한이 지난 건이 위로 옵니다. **직접 등록**으로 카카오톡·전화 요청을 올리면 고객 현황 주소와 첫 안내문이 만들어집니다. 상세는 진행 / 브리프 / 견적·제안 / 준비 일정 / 안내문 / 기록 여섯 탭입니다. 화면 `assets/js/pages/admin-planning.js`, 모양 `assets/css/admin-planning.css`(화면 틀은 `admin-hostplat.js` 가 만듭니다).
+- **견적·제안**: 안 3개까지, 줄마다 구분·항목·수량·단가. ‘저장’은 초안(고객에게 보이지 않음), ‘제안 보내기’를 눌러야 고객 화면에 열리고 상태가 ‘제안 발송’이 됩니다. 제안 금액은 첫 번째 안의 부가세 포함 합계입니다. 고객이 ‘이 구성으로 진행’을 누르면 상태가 ‘진행 확정’으로 바뀌고 준비 일정이 열립니다. 계약서(`/contract/`)·결제 링크는 기존 메뉴에서 보내고, 확인되면 상태를 ‘준비 중’으로 바꿉니다.
+- **안내문**: 단계별 글 10종이 고객 이름·날짜·금액·현황 주소와 함께 채워집니다. 복사하거나 ‘문자 앱으로 보내기’로 직접 보냅니다. **카카오톡·문자는 자동으로 나가지 않습니다**(알림톡은 템플릿 승인이 필요해 이번에 넣지 않았습니다).
+- **이메일(선택)**: Cloudflare 에 `RESEND_API_KEY`·`MAIL_FROM` 이 있으면 ① 접수 확인(고객, 이메일을 적은 경우) ② 제안 도착(고객, 관리자가 ‘이메일로도 알리기’를 고른 경우) ③ 새 요청·브리프 완료·고객 글·진행 결정(운영팀, `PLANNING_ALERT_TO` 없으면 대표 메일)이 나갑니다. 설정이 없으면 아무것도 보내지 않습니다. 코드 `functions/api/_planning_mail.js`.
+- **서버**: `functions/api/planning.js`(고객: 접수 POST · 조회 GET · 브리프 PUT · `action` accept/message/task), `functions/api/_planning_admin.js`(관리자 `/api/hq/planning`), `functions/api/_planning.js`(공통). 표 `planning_requests` 에 `brief`·`work` 칸을 더했고(기존 DB 에는 첫 요청 때 자동으로 추가), 주고받은 글은 새 표 `planning_messages` 입니다.
+- 시험 `node --test tests/planning-flow.test.mjs tests/hostplat.test.mjs`.
