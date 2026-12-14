@@ -140,7 +140,10 @@ const MIGRATIONS = [
   'ALTER TABLE bookings ADD COLUMN confirm_doc TEXT',  // 예약확정서 (2026-10-22)
   'ALTER TABLE host_applications ADD COLUMN kind TEXT',   // 입점 상담·공간 등록·광고 문의 구분 (2026-10-24)
   'ALTER TABLE host_applications ADD COLUMN memo TEXT',
-  'ALTER TABLE host_applications ADD COLUMN updated_at TEXT'
+  'ALTER TABLE host_applications ADD COLUMN updated_at TEXT',
+  // 메일 컨택 후속 메일(2026-12-14): 이전 배포본이 시작할 때 다시 만드는 '기회·주소당 1통' 인덱스를 지웁니다.
+  // 남아 있으면 2·3차 후속 메일이 같은 기회·주소라서 예약되지 않습니다. 대신 idx_sales_outreach_touch_step(단계별 1통)을 씁니다.
+  'DROP INDEX IF EXISTS idx_sales_outreach_first_touch'
 ];
 export async function ensureSchema(env) {
   if (schemaReady || !hasDb(env)) return;
