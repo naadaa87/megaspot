@@ -21,3 +21,12 @@ export function sentMail(url, init) {
   const request = JSON.parse(init.body);
   return { upload: false, request, mime: Buffer.from(request.raw, 'base64url').toString('utf8') };
 }
+
+// The decoded text of one part of a sent MIME message (text/plain or text/html), found by its
+// Content-Type line wherever it sits in the multipart tree.
+export function mimePart(mime, type = 'text/plain') {
+  const start = mime.indexOf(`Content-Type: ${type}; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n`);
+  if (start < 0) return null;
+  const body = mime.slice(mime.indexOf('\r\n\r\n', start) + 4);
+  return Buffer.from(body.slice(0, body.indexOf('\r\n--')).replace(/\r\n/g, ''), 'base64').toString('utf8');
+}

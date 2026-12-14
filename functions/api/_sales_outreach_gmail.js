@@ -418,6 +418,25 @@ function attachmentHeaders({ filename, contentType }) {
     'Content-Transfer-Encoding: base64'];
 }
 
+const escapeHtml = text => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+
+// The HTML twin of a plain-text body: the same text, line for line, with web addresses as links.
+// Some mail apps (Naver Mail among them) do not turn addresses in a plain-text mail into links.
+export function htmlBody(text) {
+  const parts = [];
+  let last = 0;
+  for (const match of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const url = match[0].replace(/[).,;:!?]+$/, '');
+    parts.push(escapeHtml(text.slice(last, match.index)), `<a href="${escapeHtml(url)}" target="_blank">${escapeHtml(url)}</a>`);
+    last = match.index + url.length;
+  }
+  parts.push(escapeHtml(text.slice(last)));
+  const inner = parts.join('').replace(/\r?\n/g, '<br>\r\n');
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"></head><body><div style="font-family:sans-serif;font-size:14px;line-height:1.6;color:#222">${inner}</div></body></html>`;
+}
+
+const randomBoundary = () => `megaspot-${Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+
 export function buildMime(from, { to, subjectText, messageBody, id, inReplyTo, references, attachment, listUnsubscribe = '' }, fromName = DEFAULT_FROM_NAME) {
   const bodyLines = base64Lines(utf8.encode(messageBody));
   const thread = inReplyTo ? [`In-Reply-To: <${inReplyTo}>`,
@@ -428,9 +447,14 @@ export function buildMime(from, { to, subjectText, messageBody, id, inReplyTo, r
     fromHeader(fromName, from), `To: <${to}>`, `Subject: ${encodedSubject(subjectText)}`,
     `Date: ${new Date().toUTCString()}`, `Message-ID: <${id}>`, ...thread, ...unsubscribe, 'MIME-Version: 1.0'
   ];
-  const text = ['Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines];
+  // multipart/alternative: the plain text first, then the same text as HTML so links can be clicked.
+  const alternative = randomBoundary();
+  const text = [`Content-Type: multipart/alternative; boundary="${alternative}"`, '',
+    `--${alternative}`, 'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', bodyLines,
+    `--${alternative}`, 'Content-Type: text/html; charset=UTF-8', 'Content-Transfer-Encoding: base64', '',
+    base64Lines(utf8.encode(htmlBody(messageBody))), `--${alternative}--`];
   if (!attachment) return [...head, ...text, ''].join('\r\n');
-  const boundary = `megaspot-${Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => byte.toString(16).padStart(2, '0')).join('')}`;
+  const boundary = randomBoundary();
   return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
     `--${boundary}`, ...text, `--${boundary}`, ...attachmentHeaders(attachment), '', base64Lines(attachment.bytes),
     `--${boundary}--`, ''].join('\r\n');

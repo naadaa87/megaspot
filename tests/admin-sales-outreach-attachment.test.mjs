@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import test from 'node:test';
 import { fixture } from './helpers/admin-fixture.mjs';
-import { assets, SEND_URL, UPLOAD_URL, sentMail } from './helpers/outreach-mail.mjs';
+import { assets, mimePart, SEND_URL, UPLOAD_URL, sentMail } from './helpers/outreach-mail.mjs';
 import { runSalesOutreach } from '../functions/api/_sales_outreach.js';
-import { buildMime } from '../functions/api/_sales_outreach_gmail.js';
+import { buildMime, htmlBody } from '../functions/api/_sales_outreach_gmail.js';
 import { PROPOSAL } from '../functions/api/_sales_outreach_proposal.js';
 
 const root = 'sales-crm/outreach';
@@ -51,8 +51,9 @@ test('an attachment is encoded as a multipart/mixed message with a base64 PDF pa
   assert.ok(!/(?<!\r)\n/.test(mime), 'every line ends with CRLF');
   assert.match(mime, /^MIME-Version: 1\.0\r$/m);
   const [text, file] = parts(mime);
-  assert.match(text.head, /^Content-Type: text\/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64$/);
-  assert.equal(base64Body(text.body).toString('utf8'), '본문\r\n링크');
+  assert.match(text.head, /^Content-Type: multipart\/alternative; boundary="[^"]+"$/);
+  assert.equal(mimePart(mime), '본문\r\n링크');
+  assert.match(mimePart(mime, 'text/html'), /본문<br>\r\n링크/);
   assert.match(file.head, /^Content-Type: application\/pdf; name="=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?="/);
   assert.match(file.head, /\r\nContent-Disposition: attachment; filename="=\?UTF-8\?B\?[A-Za-z0-9+/=]+\?=";\r\n filename\*=UTF-8''%EB%A9%94%EA%B0%80%EC%8A%A4%ED%8C%9F_/);
   assert.match(file.head, /Content-Transfer-Encoding: base64$/);
@@ -127,8 +128,13 @@ test('the first mail links the summary and the detailed proposal and attaches no
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
   const [mail] = f.sent;
   assert.equal(mail.upload, false);
-  assert.doesNotMatch(mail.mime, /multipart|Content-Disposition/);
-  const body = Buffer.from(mail.mime.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  assert.doesNotMatch(mail.mime, /multipart\/mixed|Content-Disposition/);
+  const body = mimePart(mail.mime);
+  const html = mimePart(mail.mime, 'text/html');
+  for (const url of ['https://megaspot.kr/proposal/megaspot-space-proposal-summary.pdf', 'https://megaspot.kr/proposal/megaspot-space-proposal-detail.pdf']) {
+    assert.ok(html.includes(`<a href="${url}" target="_blank">${url}</a>`), `the HTML part links ${url}`);
+  }
+  assert.match(html, /<a href="https:\/\/megaspot\.kr\/(?:u\/|api\/sales-outreach-unsubscribe\?t=)[^"]+" target="_blank">/);
   assert.match(body, /^첫 메일 본문\r\n\r\n공간 소개 자료\r\n요약본 \(PDF 3\.2MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-summary\.pdf\r\n상세본 \(PDF 13\.7MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\r\n\r\n\r\n공간 영업팀\r\n이메일 sender@example\.test/);
   assert.match(body, /\r\n\r\n무료 수신거부 및 수신동의 철회\r\nhttps:\/\/megaspot\.kr\/(?:u\/[A-Za-z0-9_-]{44}|api\/sales-outreach-unsubscribe\?t=\S+)$/);
   assert.match(mail.mime, /^Subject: =\?UTF-8\?B\?/m);
@@ -147,9 +153,9 @@ test('turning the proposal off sends a plain text mail with the unsubscribe link
   await runSalesOutreach(f.env);
   const [mail] = f.sent;
   assert.equal(mail.upload, false);
-  assert.doesNotMatch(mail.mime, /multipart|Content-Disposition/);
+  assert.doesNotMatch(mail.mime, /multipart\/mixed|Content-Disposition/);
   assert.match(mail.mime, /^Content-Type: text\/plain; charset=UTF-8\r$/m);
-  const body = Buffer.from(mail.mime.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  const body = mimePart(mail.mime);
   assert.doesNotMatch(body, /상세 제안서/);
   assert.match(body, /수신거부 및 수신동의 철회\r\nhttps:\/\/megaspot\.kr\/(?:u\/|api\/sales-outreach-unsubscribe\?t=)/);
   assert.equal((await f.post('attachment', { opportunityId: 'second', attach: true, expectedUpdatedAt: toggled.updatedAt }, 409)).code,
@@ -176,4 +182,12 @@ test('templates carry the proposal setting to the drafts they are applied to', a
   await f.post('drafts/apply', { mode: 'template', templateId: created.id, opportunityIds: ['first'],
     items: [{ opportunityId: 'first', hash: preview.items[0].hash }] });
   assert.equal(f.db.prepare("SELECT attach_proposal FROM sales_opportunities WHERE id='first'").get().attach_proposal, 0);
+});
+
+test('the HTML part keeps the text line for line, escapes it and links only the address', () => {
+  const html = htmlBody('<b>안내</b> & 자료\n요약본: https://megaspot.kr/proposal/a.pdf?x=1&y=2.\n(https://megaspot.kr/visit/)');
+  assert.match(html, /&lt;b&gt;안내&lt;\/b&gt; &amp; 자료<br>\r\n/);
+  assert.match(html, /<a href="https:\/\/megaspot\.kr\/proposal\/a\.pdf\?x=1&amp;y=2" target="_blank">https:\/\/megaspot\.kr\/proposal\/a\.pdf\?x=1&amp;y=2<\/a>\.<br>/);
+  assert.match(html, /\(<a href="https:\/\/megaspot\.kr\/visit\/" target="_blank">https:\/\/megaspot\.kr\/visit\/<\/a>\)/);
+  assert.doesNotMatch(html, /<b>/);
 });
