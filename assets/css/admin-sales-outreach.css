@@ -153,3 +153,4 @@
   .so-row-to, .so-row-flags { display: none; }
   .so-row-head { display: none; }
 }
+.so-form > .so-check { grid-column: 1 / -1; }

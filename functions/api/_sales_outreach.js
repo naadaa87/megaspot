@@ -242,13 +242,13 @@ async function overview(env, url) {
     rows(db.prepare(jobSelect + ' ORDER BY j.created_at DESC,j.id DESC LIMIT 100')),
     replyRows(db),
     threadRows(db),
-    rows(db.prepare('SELECT id,name,subject,body,attach_proposal AS attachProposal,updated_at AS updatedAt FROM sales_outreach_templates ORDER BY name,id LIMIT 100')),
+    rows(db.prepare('SELECT id,name,subject,body,attach_proposal AS attachProposal,followups,updated_at AS updatedAt FROM sales_outreach_templates ORDER BY name,id LIMIT 100')),
   ]);
   return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: PER_ACCOUNT_DAY,
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity),
     senderName: identity?.name || '', senderContact: identity?.contact || '',
     proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, jobs, replies, threads,
-    templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1 })) });
+    templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1, followups: templateSteps(item.followups) })) });
 }
 
 async function savePermission(env, payload) {
@@ -1032,6 +1032,33 @@ async function setAttachment(env, payload) {
   return json({ ok: true, attachProposal: payload.attach, updatedAt: updated.updated_at });
 }
 
+// A template's 2nd/3rd steps as stored. Anything unreadable counts as "no follow-ups".
+function templateSteps(value) {
+  try {
+    const steps = JSON.parse(value || '[]');
+    return Array.isArray(steps) ? steps.filter(item => [2, 3].includes(item?.step) && typeof item.body === 'string')
+      .map(({ step, delayDays, body }) => ({ step, delayDays, body })) : [];
+  } catch {
+    return [];
+  }
+}
+
+function followupStepsInput(value) {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 2) bad('후속 메일은 2차와 3차까지 저장할 수 있습니다.');
+  const steps = value.map(item => ({ step: item?.step, delayDays: item?.delayDays, body: field(item?.body, 20000) }));
+  for (const item of steps) {
+    if (![2, 3].includes(item.step) || !Number.isInteger(item.delayDays) || item.delayDays < 1 || item.delayDays > 30 || !item.body) {
+      bad('후속 메일의 단계, 앞 메일 뒤 일수(1~30일)와 본문을 확인해 주세요.');
+    }
+  }
+  const numbers = steps.map(item => item.step);
+  if (new Set(numbers).size !== numbers.length || (numbers.includes(3) && !numbers.includes(2))) {
+    bad('3차 후속 메일은 2차 후속 메일이 있어야 저장할 수 있습니다.');
+  }
+  return steps.sort((a, b) => a.step - b.step);
+}
+
 async function saveTemplate(env, payload) {
   const db = env.DB;
   const name = field(payload.name, 100);
@@ -1039,16 +1066,17 @@ async function saveTemplate(env, payload) {
   const body = field(payload.body, 20000);
   if (!name || !subject || !body || /[\r\n]/.test(subject)) bad('템플릿 이름, 한 줄 제목과 본문을 입력해 주세요.');
   const attach = payload.attachProposal === false ? 0 : 1;
+  const followups = JSON.stringify(followupStepsInput(payload.followups));
   const time = iso();
   if (payload.id) {
-    const updated = await db.prepare(`UPDATE sales_outreach_templates SET name=?,subject=?,body=?,attach_proposal=?,updated_at=?
-      WHERE id=? AND updated_at=? RETURNING id`).bind(name, subject, body, attach, time, id(payload.id), String(payload.expectedUpdatedAt || '')).first();
+    const updated = await db.prepare(`UPDATE sales_outreach_templates SET name=?,subject=?,body=?,attach_proposal=?,followups=?,updated_at=?
+      WHERE id=? AND updated_at=? RETURNING id`).bind(name, subject, body, attach, followups, time, id(payload.id), String(payload.expectedUpdatedAt || '')).first();
     if (!updated) bad('다른 화면에서 바뀐 템플릿입니다. 새로 불러온 뒤 다시 저장해 주세요.', 409, 'OUTREACH_TEMPLATE_CHANGED');
     return json({ ok: true, id: updated.id });
   }
   const templateId = `ST-${crypto.randomUUID()}`;
-  await db.prepare(`INSERT INTO sales_outreach_templates(id,name,subject,body,attach_proposal,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`)
-    .bind(templateId, name, subject, body, attach, time, time).run();
+  await db.prepare(`INSERT INTO sales_outreach_templates(id,name,subject,body,attach_proposal,followups,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`)
+    .bind(templateId, name, subject, body, attach, followups, time, time).run();
   return json({ ok: true, id: templateId }, 201);
 }
 
@@ -1084,7 +1112,7 @@ async function draftChangeRequest(db, payload) {
   if (payload.mode === 'template') {
     const template = await db.prepare('SELECT * FROM sales_outreach_templates WHERE id=?').bind(id(payload.templateId)).first();
     if (!template) bad('템플릿을 찾을 수 없습니다.', 404, 'OUTREACH_TEMPLATE');
-    return { mode: 'template', ids, template };
+    return { mode: 'template', ids, template, steps: templateSteps(template.followups) };
   }
   if (payload.mode === 'replace') {
     const find = raw(payload.find, 2000);
@@ -1107,16 +1135,35 @@ async function draftChanges(db, request) {
         AND j.status IN ('scheduled','sending','uncertain','sent')) AS has_job
     FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
     WHERE o.id IN (SELECT value FROM json_each(?)) ORDER BY c.name, o.id`).bind(JSON.stringify(request.ids)));
-  const plans = request.followups ? await followupPlans(db, targets.map(row => row.id)) : new Map();
+  const plans = await followupPlans(db, targets.map(row => row.id));
   return Promise.all(targets.map(async row => {
     const problems = new Set();
-    const planned = (plans.get(row.id) || []).filter(item => item.status === 'planned');
+    const plan = plans.get(row.id) || [];
+    const planned = plan.filter(item => item.status === 'planned');
     let subject = row.subject, body = row.body, attach = row.attach_proposal, matches = 0;
     const followups = [];
+    let replacePlan = null;
     if (request.mode === 'template') {
       subject = fillTemplate(request.template.subject, row, problems);
       body = fillTemplate(request.template.body, row, problems);
       attach = request.template.attach_proposal;
+      // A sequence template replaces the whole follow-up plan; a template without follow-ups leaves it as it is.
+      if (request.steps.length) {
+        if (plan.some(item => ['approved', 'queued', 'sent'].includes(item.status))) problems.add('승인된 후속 메일이 있습니다');
+        replacePlan = request.steps.map(step => ({ step: step.step, delayDays: step.delayDays, body: fillTemplate(step.body, row, problems) }));
+        const before = new Map(planned.map(item => [item.step, item]));
+        const same = replacePlan.length === planned.length && replacePlan.every(step =>
+          before.get(step.step)?.body === step.body && before.get(step.step)?.delay_days === step.delayDays);
+        if (!same) {
+          for (const step of replacePlan) {
+            const old = before.get(step.step);
+            followups.push({ step: step.step, delayDays: step.delayDays, before: old?.body || '', beforeDelayDays: old?.delay_days || 0, after: step.body });
+          }
+          for (const old of planned) {
+            if (!replacePlan.some(step => step.step === old.step)) followups.push({ step: old.step, delayDays: 0, before: old.body, beforeDelayDays: old.delay_days, after: '' });
+          }
+        }
+      }
     } else {
       if (request.fields.includes('subject')) {
         matches += countOf(subject, request.find);
@@ -1138,11 +1185,13 @@ async function draftChanges(db, request) {
     if (!subject.trim() || !body.trim()) problems.add('제목 또는 본문이 비게 됩니다');
     const locked = !row.is_fresh || !!row.has_job;
     const changed = subject !== row.subject || body !== row.body || attach !== row.attach_proposal || followups.length > 0;
-    const hash = (await sha256(JSON.stringify([row.updated_at, row.subject, row.body, row.attach_proposal, planned.map(item => [item.id, item.updated_at, item.body])]))).slice(0, 32);
+    const hash = (await sha256(JSON.stringify([row.updated_at, row.subject, row.body, row.attach_proposal,
+      plan.map(item => [item.id, item.updated_at, item.status, item.body])]))).slice(0, 32);
     return {
       opportunityId: row.id, customerName: row.customer_name, title: row.title, locked, problems: [...problems], changed, matches,
       before: { subject: row.subject, body: row.body, attachProposal: row.attach_proposal === 1 },
-      after: { subject, body, attachProposal: attach === 1 }, followups, hash, updatedAt: row.updated_at,
+      after: { subject, body, attachProposal: attach === 1 }, followups, replacePlan, hash, updatedAt: row.updated_at,
+      customerId: row.customer_id,
     };
   }));
 }
@@ -1173,9 +1222,21 @@ async function applyDrafts(env, payload) {
       WHERE o.id=? AND o.updated_at=? AND ${FRESH_OPPORTUNITY_SQL} AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j
         WHERE j.opportunity_id=o.id AND j.mode='campaign' AND j.status IN ('scheduled','sending','uncertain','sent'))`).bind(
       item.after.subject, item.after.body, item.after.attachProposal ? 1 : 0, stamp, item.opportunityId, item.updatedAt));
-    for (const followup of item.followups) {
-      statements.push(db.prepare(`UPDATE sales_outreach_followups SET body=?,updated_at=? WHERE id=? AND status='planned'`)
-        .bind(followup.after, stamp, followup.id));
+    if (item.replacePlan && item.followups.length) {
+      // Only when the draft update above went through (its row now carries this stamp).
+      const applied = 'EXISTS(SELECT 1 FROM sales_opportunities WHERE id=? AND updated_at=?)';
+      statements.push(db.prepare(`DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled') AND ${applied}`)
+        .bind(item.opportunityId, item.opportunityId, stamp));
+      for (const step of item.replacePlan) {
+        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+          SELECT ?,?,?,?,?,?,'planned',?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, item.opportunityId, item.customerId,
+          step.step, step.delayDays, step.body, stamp, stamp, item.opportunityId, stamp));
+      }
+    } else {
+      for (const followup of item.followups) {
+        statements.push(db.prepare(`UPDATE sales_outreach_followups SET body=?,updated_at=? WHERE id=? AND status='planned'`)
+          .bind(followup.after, stamp, followup.id));
+      }
     }
   }
   await db.batch(statements);

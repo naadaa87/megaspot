@@ -143,7 +143,9 @@ const MIGRATIONS = [
   'ALTER TABLE host_applications ADD COLUMN updated_at TEXT',
   // 메일 컨택 후속 메일(2026-12-14): 이전 배포본이 시작할 때 다시 만드는 '기회·주소당 1통' 인덱스를 지웁니다.
   // 남아 있으면 2·3차 후속 메일이 같은 기회·주소라서 예약되지 않습니다. 대신 idx_sales_outreach_touch_step(단계별 1통)을 씁니다.
-  'DROP INDEX IF EXISTS idx_sales_outreach_first_touch'
+  'DROP INDEX IF EXISTS idx_sales_outreach_first_touch',
+  // 시퀀스 템플릿(2026-12-15): 템플릿에 2·3차 후속 메일 문안을 함께 저장합니다.
+  "ALTER TABLE sales_outreach_templates ADD COLUMN followups TEXT NOT NULL DEFAULT '[]'"
 ];
 export async function ensureSchema(env) {
   if (schemaReady || !hasDb(env)) return;
