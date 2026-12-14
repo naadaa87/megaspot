@@ -315,7 +315,15 @@
 .sc-today-item:hover{border-color:var(--cobalt)}
 .sc-today-reply{background:var(--cobalt-soft);border-color:#c9d5f3}
 .sc-today-warn{background:#fff6e5;border-color:#f0d29a}
+.sc-today-danger{background:#fff0ee;border-color:#e8b4ad;color:#842f25}
+.sc-today-danger strong{color:#842f25}
+.sc-alerts{display:grid;justify-items:start;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid #e8b4ad;border-radius:8px;background:#fff0ee;color:#842f25;font-size:14px;line-height:1.5}
+.sc-alerts ul{margin:0;padding-left:18px}
+.sc-alerts:focus{outline:2px solid #c2574b;outline-offset:2px}
 .sc-page-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--concrete-2)}
 .sc-page-tab{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:inherit;font-weight:700;cursor:pointer}
 .sc-page-tab[aria-pressed="true"]{border-bottom-color:var(--cobalt);color:var(--cobalt-2)}
 .sc-tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--cobalt);color:#fff;font-size:12px}
+/* Dashboard: sales mail warnings above the day's numbers (admin.js loadMailAlerts) */
+.adm-dash-alerts{display:grid;justify-items:start;gap:6px;margin-bottom:14px;padding:12px 14px;border:1px solid #e8b4ad;border-radius:8px;background:#fff0ee;color:#842f25;font-size:14px;line-height:1.5}
+.adm-dash-alerts ul{margin:0;padding-left:18px}

@@ -409,6 +409,7 @@
     return `<section class="so-review so-stack" aria-labelledby="so-review-heading">
       <h3 id="so-review-heading">발송 내용 최종 확인</h3>
       <div class="so-info"><p><strong>${esc(reviewSummary())}</strong></p><p>발신 계정 <strong>${esc(review.account.email)}</strong></p></div>
+      <div data-so-followup-note>${reviewFollowupNote()}</div>
       ${review.items.map(({ draft, email, followups }) => `<details class="so-preview" open><summary>${esc(draft.customerName)} · ${esc(email)}</summary><p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
         <p class="so-attachment">${draft.attachProposal ? `첨부 없음 · 제안서 링크: <a href="${esc(proposal().summaryUrl)}" target="_blank" rel="noopener">요약본</a> · <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">상세본</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
         <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
@@ -424,11 +425,19 @@
     const attached = items.filter(({ draft }) => draft.attachProposal).length;
     const followups = items.reduce((sum, item) => sum + (item.followups ? plannedSteps(item.draft).length : 0), 0);
     const limit = data.configuration.dailyLimit || 20;
-    const sameDay = new Date(Date.parse(review.scheduledAt) + 9 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
-    const room = Math.max(0, sameDay ? limit - (Number(review.account.usedToday) || 0) - (Number(review.account.queuedToday) || 0) : limit);
-    const days = items.length <= room ? 0 : 1 + Math.ceil((items.length - room) / limit);
+    const plan = sendPlan(items.length, review.scheduledAt, review.account);
+    const delayed = plan.first && plan.first > Date.parse(review.scheduledAt) + 60e3;
+    const lastDay = plan.last ? monthDay(new Date(plan.last).toISOString()) : '';
     return [`${items.length}건`, attached && `제안서 링크 ${attached}건`, followups && `후속 메일 ${followups}건`, `${time(review.scheduledAt)} 예약`,
-      days ? `하루 ${limit}통 기준 약 ${days}일에 나눠 발송` : '그날 모두 발송'].filter(Boolean).join(' · ');
+      delayed && `${windowLabel()}에만 발송해 ${time(new Date(plan.first).toISOString())}부터 나감`,
+      plan.days > 1 ? `하루 ${limit}통·${windowLabel()} 기준 ${plan.days}일에 나눠 ${lastDay}까지 발송` : '그날 모두 발송'].filter(Boolean).join(' · ');
+  }
+
+  // Follow-ups only go out when approved here or later in the customer's mail tab.
+  function reviewFollowupNote() {
+    const skipped = review.items.filter((item) => plannedSteps(item.draft).length && !item.followups).length;
+    if (!skipped) return '';
+    return `<p class="so-status-warn" role="status">후속 메일을 승인하지 않은 고객이 ${esc(skipped)}곳 있습니다. 승인하지 않은 후속 메일은 나가지 않습니다.${canReadReplies() ? '' : ' 후속 메일은 회신 읽기를 연결해야 승인할 수 있습니다.'}</p>`;
   }
 
   function templateMenu() {
@@ -511,11 +520,56 @@
     const used = Number(sender.usedToday) || 0;
     const queued = Number(sender.queuedToday) || 0;
     const read = hasScope(sender, readScope);
+    const bounce = data.bounceRate || {};
+    const unapproved = Number(data.followupsUnapproved) || 0;
     return `<div class="so-status${read ? '' : ' so-status-warn'}" role="status">
       <span><strong>${esc(sender.email)}</strong> · ${read ? '회신 읽기 연결됨' : '회신 읽기 미연결(후속 메일·회신함을 쓰려면 연결)'}</span>
-      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 날 이어서 나갑니다."><strong>오늘 발송 ${esc(used)} / ${esc(limit)}</strong> · 오늘 예약 ${esc(queued)} · 오늘 더 보낼 수 있는 수 ${esc(Math.max(0, limit - used - queued))}</span>
+      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 발송 시간에 이어서 나갑니다."><strong>오늘 발송 ${esc(used)} / ${esc(limit)}</strong> · 오늘 예약 ${esc(queued)} · 오늘 더 보낼 수 있는 수 ${esc(Math.max(0, limit - used - queued))}</span>
+      <span class="so-usage">${esc(windowLabel())} 발송${bounce.sent ? ` · 반송률 ${esc(percent(bounce.bounced, bounce.sent))} (${esc(bounce.bounced)}/${esc(bounce.sent)}통, ${esc(bounce.days)}일)` : ''}</span>
       ${read ? '' : button('회신 읽기 연결', 'connect-read', sender.id, !configuration.configured)}
-    </div>`;
+    </div>${unapproved ? `<p class="so-status-warn so-followup-warn" role="status">1차 메일만 승인되고 후속 메일은 승인되지 않은 고객이 ${esc(unapproved)}곳 있습니다. 승인하지 않은 후속 메일은 나가지 않습니다. 고객 상세 → 메일 탭에서 승인할 수 있습니다.</p>` : ''}`;
+  }
+
+  function percent(part, whole) {
+    return whole ? `${(Math.round((part / whole) * 1000) / 10).toLocaleString('ko-KR')}%` : '0%';
+  }
+
+  // e.g. "평일 9–18시" — campaign mail waits outside this window and goes at the next opening.
+  function windowLabel() {
+    const win = data.configuration.sendWindow || { start: 9, end: 18, weekends: false };
+    return `${win.weekends ? '매일' : '평일'} ${win.start}–${win.end}시`;
+  }
+
+  // Walks the send window from the scheduled time: each open day takes up to the daily limit, and the
+  // first day only what is left of its limit and of its remaining hours (the runner sends a few per pass).
+  function sendPlan(count, startIso, account) {
+    const win = data.configuration.sendWindow || { start: 9, end: 18, weekends: false };
+    const limit = data.configuration.dailyLimit || 20;
+    const perHour = (data.configuration.sendsPerRun || 4) * 12;
+    const kst = (ms) => new Date(ms + 9 * 3600e3);
+    const todayKey = kst(Date.now()).toISOString().slice(0, 10);
+    let ms = Date.parse(startIso);
+    let left = count, days = 0, first = null, last = null;
+    for (let guard = 0; left > 0 && guard < 400; guard++) {
+      const date = kst(ms);
+      const weekday = date.getUTCDay();
+      const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+      const dayStart = ms - (date.getTime() % 864e5);
+      const open = win.weekends || (weekday > 0 && weekday < 6);
+      if (!open || minutes >= win.end * 60) { ms = dayStart + 864e5 + win.start * 3600e3; continue; }
+      const from = Math.max(minutes, win.start * 60);
+      const key = date.toISOString().slice(0, 10);
+      const used = key === todayKey ? (Number(account.usedToday) || 0) + (Number(account.queuedToday) || 0) : 0;
+      const room = Math.max(0, Math.min(limit - used, Math.floor(((win.end * 60 - from) / 60) * perHour)));
+      if (room > 0) {
+        first ??= dayStart + from * 60e3;
+        last = dayStart;
+        days++;
+        left -= room;
+      }
+      ms = dayStart + 864e5 + win.start * 3600e3;
+    }
+    return { first, last, days };
   }
 
   function render() {
@@ -601,7 +655,8 @@
       accounts: response.accounts || [], drafts: response.drafts || [],
       draftPage: response.draftPage || null, organizerOptions: response.organizerOptions || [],
       jobs: response.jobs || [], replies: response.replies || [],
-      threads: response.threads || [], templates: response.templates || []
+      threads: response.threads || [], templates: response.templates || [],
+      bounceRate: response.bounceRate || null, followupsUnapproved: response.followupsUnapproved || 0
     };
     loadedAt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date());
     if (!checkedAccount()) accountId = data.accounts.find((item) => hasScope(item, sendScope))?.id || '';
@@ -896,6 +951,8 @@
     } else if (control.hasAttribute('data-so-followups')) {
       const item = review?.items.find((entry) => entry.draft.opportunityId === control.value);
       if (item) item.followups = control.checked;
+      const note = main.querySelector('[data-so-followup-note]');
+      if (note && review) note.innerHTML = reviewFollowupNote();
     } else if (control.hasAttribute('data-so-target')) {
       if (control.checked) toolTargets().add(control.value);
       else toolTargets().delete(control.value);

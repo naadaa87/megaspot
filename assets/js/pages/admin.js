@@ -208,7 +208,16 @@
     return '<div class="adm-row" data-ref="'+esc(it.ref)+'" tabindex="0"><div class="r1"><b>'+esc(it.name||'(이름 없음)')+'</b>'+spaceTag(it.space_id)+(it.reserve?'<span class="tag-rv">예약 신청</span>':'')+(it.catering?'<span class="tag-cat'+(it.catering_status?' s-'+esc(it.catering_status):'')+'">출장뷔페'+(it.catering_status&&CST[it.catering_status]?' '+CST[it.catering_status][0]:'')+'</span>':'')+(it.channel&&it.channel!=='web'?chTag(it.channel, it.channel_note):'')+stBadge(it.status)+'</div><div class="r2">'+esc(when)+(currentAmount(it)!=null?' · 금액 <b>'+esc(man(currentAmount(it)))+'</b>':'')+'</div><div class="r3"><span>'+esc(it.ref)+'</span><span class="'+(late?'late':'')+'">'+esc(extra||('접수 '+ago(it.created_at)))+'</span></div></div>';
   }
   function emptyMsg(t){ return '<div class="empty small">'+esc(t)+'</div>'; }
+  // Sales mail warnings (Gmail connection, scheduled runner, unknown results, bounces) sit above the day's numbers.
+  function loadMailAlerts(){
+    var box=$('#dash-alerts'); if(!box) return;
+    A('/sales-crm/outreach/alerts').then(function(r){
+      var list=(r&&r.alerts)||[]; box.hidden=!list.length;
+      box.innerHTML=list.length?'<strong>영업 메일 자동 발송 확인 필요</strong><ul>'+list.map(function(a){ return '<li>'+esc(a.text)+'</li>'; }).join('')+'</ul><button type="button" class="btn btn-light btn-xs" data-go="sales-crm">고객·영업 열기 →</button>':'';
+    }).catch(function(){ box.hidden=true; });
+  }
   function loadDash(){
+    loadMailAlerts();
     A('/dashboard').then(function(d){
       var c=d.counts||{}, pf=d.platform||{}, vc=d.visits||{}, cc=d.catering||{};
       $('#dash-date').textContent=E?E.kdateY(d.today)+' 기준':d.today;

@@ -302,13 +302,22 @@ export async function disconnectGmail(env, accountId) {
   return { id: result.id };
 }
 
-async function accessFor(env, account, scope) {
+// Read-only calls reuse an access token while it is valid, so one runner pass that reads many threads
+// asks Google for a token once. The cache is keyed by the stored refresh credential: reconnecting or
+// disconnecting the account changes it, and sending never uses the cache.
+const readTokens = new WeakMap();
+
+async function accessFor(env, account, scope, { reuse = false } = {}) {
   requireConfiguration(env);
   const current = await getAccount(env, account?.id);
   assertConnected(current);
   if (!hasScope(current.scopes, scope)) {
     throw new GmailProviderError('이 작업에 필요한 Gmail 권한을 먼저 연결해 주세요.', 'GMAIL_SCOPE_REQUIRED', { status: 409 });
   }
+  const cacheKey = `${current.id}\n${current.refresh_cipher}\n${scope}`;
+  const cache = reuse ? (readTokens.get(env) || new Map()) : null;
+  const cached = cache?.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) return { accessToken: cached.accessToken, email: current.email };
   let token;
   try {
     token = await googleToken(env, {
@@ -326,6 +335,11 @@ async function accessFor(env, account, scope) {
   if (current.refresh_cipher !== checked.refresh_cipher || !hasScope(checked.scopes, scope) ||
       (typeof token.scope === 'string' && !hasScope(token.scope, scope))) {
     throw new GmailProviderError('Gmail 연결이 변경됐습니다. 계정을 확인해 주세요.', 'GMAIL_REAUTHORIZE', { status: 409 });
+  }
+  const lifetime = Number(token.expires_in);
+  if (cache && Number.isFinite(lifetime) && lifetime > 300) {
+    cache.set(cacheKey, { accessToken: token.access_token, expiresAt: Date.now() + (lifetime - 120) * 1000 });
+    readTokens.set(env, cache);
   }
   return { accessToken: token.access_token, email: current.email };
 }
@@ -547,7 +561,7 @@ export async function readGmailThread(env, account, threadId) {
   if (!PROVIDER_ID.test(threadId || '')) {
     throw new GmailProviderError('Gmail 대화 번호를 확인해 주세요.', 'GMAIL_THREAD_INVALID', { status: 400 });
   }
-  const { accessToken } = await accessFor(env, account, READ_SCOPE);
+  const { accessToken } = await accessFor(env, account, READ_SCOPE, { reuse: true });
   let response;
   try {
     response = await fetch(`${BASE_URL}/threads/${encodeURIComponent(threadId)}?format=full`, {
@@ -560,4 +574,64 @@ export async function readGmailThread(env, account, threadId) {
   const result = await response.json().catch(() => null);
   if (!Array.isArray(result?.messages)) throw new GmailProviderError('Gmail 회신을 확인하지 못했습니다.', 'GMAIL_THREAD_UNAVAILABLE');
   return result.messages.filter(message => PROVIDER_ID.test(message?.id || '') && message.threadId === threadId).map(parseMessage);
+}
+
+// Message ids (with their thread) that match a Gmail search, newest first. Used to find which tracked
+// threads got new mail and which bounce notices arrived outside the original thread.
+export async function listGmailMessages(env, account, query, max = 100) {
+  const { accessToken } = await accessFor(env, account, READ_SCOPE, { reuse: true });
+  const url = `${BASE_URL}/messages?${new URLSearchParams({ q: String(query).slice(0, 500), maxResults: String(Math.min(Math.max(1, max), 500)) })}`;
+  let response;
+  try {
+    response = await fetch(url, { headers: { authorization: `Bearer ${accessToken}` }, redirect: 'manual', signal: AbortSignal.timeout(12000) });
+  } catch {
+    throw new GmailProviderError('Gmail 메일 목록을 불러오지 못했습니다.', 'GMAIL_LIST_UNAVAILABLE');
+  }
+  if (!response.ok) throw new GmailProviderError('Gmail 메일 목록을 불러오지 못했습니다.', 'GMAIL_LIST_UNAVAILABLE');
+  const result = await response.json().catch(() => null);
+  if (!result || (result.messages !== undefined && !Array.isArray(result.messages))) {
+    throw new GmailProviderError('Gmail 메일 목록을 확인하지 못했습니다.', 'GMAIL_LIST_UNAVAILABLE');
+  }
+  return (result.messages || []).filter(item => PROVIDER_ID.test(item?.id || '') && PROVIDER_ID.test(item?.threadId || ''))
+    .map(item => ({ id: item.id, threadId: item.threadId }));
+}
+
+// Every header value and text part of a message, nested parts included. A bounce notice carries the
+// original message's headers (Message-ID, recipient) in a message/rfc822 or delivery-status part.
+function allText(part, out = [], depth = 0) {
+  if (!part || depth >= 16 || out.join('').length > 200000) return out;
+  for (const item of Array.isArray(part.headers) ? part.headers : []) {
+    if (['message-id', 'to', 'x-failed-recipients', 'original-recipient', 'final-recipient'].includes(String(item.name).toLowerCase())) {
+      out.push(`${item.name}: ${String(item.value || '').slice(0, 2048)}`);
+    }
+  }
+  const type = String(part.mimeType || '').toLowerCase();
+  if (part.body?.data && (type.startsWith('text/') || type.startsWith('message/'))) {
+    try {
+      out.push(new TextDecoder().decode(unbase64url(part.body.data.slice(0, 131072))).replace(/\0/g, ''));
+    } catch { /* an undecodable part is skipped */ }
+  }
+  for (const child of Array.isArray(part.parts) ? part.parts : []) allText(child, out, depth + 1);
+  return out;
+}
+
+export async function readGmailMessage(env, account, messageId) {
+  if (!PROVIDER_ID.test(messageId || '')) {
+    throw new GmailProviderError('Gmail 메일 번호를 확인해 주세요.', 'GMAIL_MESSAGE_INVALID', { status: 400 });
+  }
+  const { accessToken } = await accessFor(env, account, READ_SCOPE, { reuse: true });
+  let response;
+  try {
+    response = await fetch(`${BASE_URL}/messages/${encodeURIComponent(messageId)}?format=full`, {
+      headers: { authorization: `Bearer ${accessToken}` }, redirect: 'manual', signal: AbortSignal.timeout(12000)
+    });
+  } catch {
+    throw new GmailProviderError('Gmail 메일을 불러오지 못했습니다.', 'GMAIL_MESSAGE_UNAVAILABLE');
+  }
+  if (!response.ok) throw new GmailProviderError('Gmail 메일을 불러오지 못했습니다.', 'GMAIL_MESSAGE_UNAVAILABLE');
+  const message = await response.json().catch(() => null);
+  if (!message || message.id !== messageId || !PROVIDER_ID.test(message.threadId || '')) {
+    throw new GmailProviderError('Gmail 메일을 확인하지 못했습니다.', 'GMAIL_MESSAGE_UNAVAILABLE');
+  }
+  return { ...parseMessage(message), text: allText(message.payload).join('\n').slice(0, 200000) };
 }

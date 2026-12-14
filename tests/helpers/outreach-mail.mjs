@@ -1,3 +1,8 @@
+import { outreachClock } from '../../functions/api/_sales_outreach.js';
+
+// Campaign mail only goes out inside the send window (weekdays 09–18 KST). Tests that send run as if it
+// were a Monday 11:00 KST, whatever the wall clock says; the send-window test sets its own times.
+outreachClock.now = () => Date.parse('2026-12-14T02:00:00Z');
 import { readFileSync } from 'node:fs';
 
 export const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
