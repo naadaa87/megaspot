@@ -1,6 +1,6 @@
 import { err, isDate, json, kstToday, log, readJson } from './_lib.js';
 import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode, getTaxonomyPath } from './_sales_taxonomy.js';
-import { cancelFollowupStatements } from './_sales_outreach.js';
+import { cancelFollowupStatements, customerOutreach } from './_sales_outreach.js';
 
 const CUSTOMER_TYPES = ['agency', 'direct'];
 const STATUSES = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
@@ -515,6 +515,17 @@ async function listCustomers(env, url) {
   });
 }
 
+// Mail state for the detail view. Missing outreach tables (before their migration) leave it empty.
+async function outreachForDetail(env, customer, contacts) {
+  const addresses = [customer.email, ...contacts.filter(row => row.channel === 'email').map(row => row.normalized_value)];
+  try {
+    return await customerOutreach(env, customer.id, addresses);
+  } catch (error) {
+    if (/no such (?:table|column)/i.test(String(error?.message))) return null;
+    throw error;
+  }
+}
+
 // The follow-up table arrives with a separate migration; until then the detail view simply has none.
 async function followupRows(db, customerId) {
   try {
@@ -531,7 +542,8 @@ async function followupRows(db, customerId) {
   }
 }
 
-async function customerDetail(db, customerId) {
+async function customerDetail(env, customerId) {
+  const db = env.DB;
   const customer = customerView(await findRow(db, 'sales_customers', customerId));
   const [opportunities, activities, events, contacts, followups] = await Promise.all([
     db.prepare(`SELECT * FROM sales_opportunities WHERE customer_id = ?
@@ -547,7 +559,8 @@ async function customerDetail(db, customerId) {
     activities: (activities.results || []).map(activityView),
     events: (events.results || []).map(camelRow),
     contacts: (contacts.results || []).map(contactView),
-    followups
+    followups,
+    outreach: await outreachForDetail(env, customer, contacts.results || [])
   });
 }
 
@@ -760,7 +773,7 @@ export async function salesCrmAdmin({ env, request, url, path, method }) {
     if (path === 'sales-crm' && method === 'GET') return await listCustomers(env, url);
     if (path === 'sales-crm/taxonomy' && method === 'GET') return await taxonomy(env.DB);
     const customerMatch = path.match(/^sales-crm\/customers\/([a-z0-9-]{1,64})$/i);
-    if (customerMatch && method === 'GET') return await customerDetail(env.DB, customerMatch[1]);
+    if (customerMatch && method === 'GET') return await customerDetail(env, customerMatch[1]);
     const opportunityMatch = path.match(/^sales-crm\/opportunities\/([a-z0-9-]{1,64})$/i);
     const eventMatch = path.match(/^sales-crm\/events\/([a-z0-9-]{1,64})$/i);
     const contactMatch = path.match(/^sales-crm\/contacts\/([a-z0-9-]{1,64})$/i);

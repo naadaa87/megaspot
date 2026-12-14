@@ -80,3 +80,21 @@ test('the mail overview reports today\'s use of the daily limit per sender', asy
   assert.equal(sender.usedToday, 2);
   assert.equal(sender.queuedToday, 1);
 });
+
+test('the customer detail carries the customer\'s mail jobs, replies, follow-up plans and address permissions', async t => {
+  const f = seed(t);
+  f.db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,job_id,approved_at,created_at,updated_at)
+    VALUES ('plan-2','sequence-o','sequence',2,3,'후속 본문','queued','seq-2',?,?,?)`).run(now, now, now);
+  const sequence = (await f.api('sales-crm/customers/sequence')).outreach;
+  assert.deepEqual(sequence.jobs.map(job => [job.id, job.step, job.status]), [['seq-2', 2, 'scheduled'], ['seq-1', 1, 'sent']]);
+  assert.deepEqual(sequence.plans['sequence-o'].steps.map(step => [step.step, step.status, step.body]), [[2, 'queued', '후속 본문']]);
+  assert.match(sequence.plans['sequence-o'].version, /^plan-2@/);
+  assert.deepEqual(sequence.permissions, [{ email: 'seq@example.test', status: 'unverified', reason: '', proof: '', expiresOn: '', updatedAt: '' }]);
+  assert.equal(sequence.settings.proposal.attachmentName, '메가스팟_공간제안서_요약본.pdf');
+
+  const replied = (await f.api('sales-crm/customers/replied')).outreach;
+  assert.deepEqual(replied.replies.map(reply => [reply.kind, reply.opportunityId, reply.snippet, reply.handledAt]), [['reply', 'replied-o', '견적 문의', '']]);
+
+  const channel = (await f.api('sales-crm/customers/channel')).outreach;
+  assert.deepEqual(channel.permissions.map(item => [item.email, item.status]), [['main@example.test', 'blocked'], ['team@example.test', 'allowed']]);
+});

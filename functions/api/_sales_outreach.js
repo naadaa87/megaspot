@@ -149,6 +149,41 @@ function followupVersion(plan) {
   return plan.map(row => `${row.id}@${row.updated_at}`).sort().join('|');
 }
 
+// Mail state of one customer for the CRM detail view: campaign mail, replies, follow-up plans,
+// per-address send permission and what the mail footer will say.
+export async function customerOutreach(env, customerId, addresses) {
+  const db = env.DB;
+  const emails = [...new Set(addresses.map(email).filter(Boolean))];
+  const [jobs, replies, grants] = await Promise.all([
+    rows(db.prepare(`SELECT id, opportunity_id AS opportunityId, step, recipient, subject, status, scheduled_at AS scheduledAt,
+      sent_at AS sentAt, error_code AS errorCode, attachment FROM sales_outreach_jobs
+      WHERE customer_id=? AND mode='campaign' ORDER BY COALESCE(NULLIF(sent_at,''),scheduled_at) DESC, id LIMIT 100`).bind(customerId)),
+    rows(db.prepare(`SELECT r.id, r.job_id AS jobId, j.opportunity_id AS opportunityId, j.step, r.kind, r.sender, r.subject, r.snippet,
+      r.received_at AS receivedAt, r.handled_at AS handledAt FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+      WHERE j.customer_id=? AND j.mode='campaign' ORDER BY r.received_at DESC, r.id LIMIT 100`).bind(customerId)),
+    emails.length ? rows(db.prepare('SELECT * FROM sales_outreach_permissions WHERE email IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(emails))) : [],
+  ]);
+  const opportunityIds = (await rows(db.prepare('SELECT id FROM sales_opportunities WHERE customer_id=?').bind(customerId))).map(row => row.id);
+  const plans = await followupPlans(db, opportunityIds);
+  const byEmail = new Map(grants.map(row => [row.email, row]));
+  const identity = outreachPublicIdentity(env);
+  return {
+    jobs, replies,
+    plans: Object.fromEntries(opportunityIds.map(opportunityId => {
+      const plan = plans.get(opportunityId) || [];
+      return [opportunityId, { version: followupVersion(plan), steps: plan.map(followupView) }];
+    })),
+    permissions: emails.map(address => {
+      const grant = byEmail.get(address);
+      return { email: address, status: permissionStatus(grant), reason: grant?.reason || '', proof: grant?.proof || '',
+        expiresOn: grant?.expires_on || '', updatedAt: grant?.updated_at || '' };
+    }),
+    settings: { senderName: identity?.name || '', senderContact: identity?.contact || '',
+      proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') },
+  };
+}
+
 async function followupPlans(db, opportunityIds) {
   const plans = new Map();
   if (!opportunityIds.length) return plans;

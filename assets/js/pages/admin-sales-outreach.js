@@ -862,13 +862,21 @@
     });
   }
 
-  function open() {
+  let openedFromCustomer = false;
+
+  // options.query opens the send review already searched for one customer (from the customer detail).
+  function open(options = {}) {
     if (dialog.open || busy || !admin.visible() || view.hidden) return;
+    openedFromCustomer = Boolean(options.query);
     data = null;
     review = null;
     selected.clear();
     replyBodies.clear();
-    search = '';
+    search = options.query ? String(options.query).slice(0, 120) : '';
+    if (options.query) {
+      tab = 'send';
+      draftGroup = '';
+    }
     permissionFor = '';
     bulkOpen = false;
     bulkPicked.clear();
@@ -896,7 +904,11 @@
   }
 
   trigger.addEventListener('click', open);
-  dialog.addEventListener('close', () => { if (admin.visible() && !view.hidden) trigger.focus(); });
+  dialog.addEventListener('close', () => {
+    window.dispatchEvent(new CustomEvent('megaspot:sales-outreach-closed'));
+    if (admin.visible() && !view.hidden && !openedFromCustomer) trigger.focus();
+  });
+  window.addEventListener('megaspot:sales-outreach', (event) => open({ query: event.detail?.query || '' }));
   admin.register('sales-crm', checkOAuthReturn);
   if (admin.current() === 'sales-crm') checkOAuthReturn();
 })();
