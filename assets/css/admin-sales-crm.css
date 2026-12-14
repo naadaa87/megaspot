@@ -246,6 +246,9 @@
 .sc-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:4px;min-width:190px;padding:6px;border:1px solid var(--concrete-2);border-radius:10px;background:var(--white);box-shadow:0 12px 30px #171d2626}
 .sc-more-menu .btn{justify-content:flex-start;width:100%;min-height:40px;border-color:transparent;text-align:left}
 .sc-more-menu .btn:hover{background:var(--concrete-3)}
+.sc-mail-more>summary{min-height:34px}
+.sc-mail-more .sc-more-menu{min-width:250px}
+.sc-mail-more .sc-more-menu p{margin:2px 6px 4px;font-size:12.5px;line-height:1.45}
 /* Stage 2 UX: customer detail status card, timeline, mail tab, address permissions */
 .sc-customer-dialog{width:min(980px,calc(100% - 28px))}
 .sc-status-card{display:grid;gap:7px;margin-bottom:13px;padding:11px 13px;border:1px solid #c9d5f3;border-radius:10px;background:#f8faff;font-size:14px;color:var(--ink-2)}
