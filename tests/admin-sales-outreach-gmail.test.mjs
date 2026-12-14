@@ -28,6 +28,10 @@ function setup(t) {
   };
   const state = { scopes: `openid email ${SEND}`, email: accountEmail, requests: [], sendResult: 'ok', thread: [] };
   t.mock.method(globalThis, 'fetch', async (url, init) => {
+    // Cloudflare Workers accepts only 'follow' or 'manual' and throws for 'error'.
+    if (init?.redirect !== undefined && !['follow', 'manual'].includes(init.redirect)) {
+      throw new TypeError(`Invalid redirect value, must be one of "follow" or "manual" ("${init.redirect}")`);
+    }
     state.requests.push({ url, init });
     if (url === 'https://oauth2.googleapis.com/token') {
       const params = init.body;

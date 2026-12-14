@@ -8,7 +8,7 @@ export default {
     const res = await fetch(tickUrl, {
       method: 'POST',
       headers: { Authorization: `Bearer ${env.SALES_OUTREACH_RUNNER_SECRET}` },
-      redirect: 'error',
+      redirect: 'manual',
     });
     if (!res.ok) throw new Error(`Sales outreach runner returned ${res.status}`);
   },

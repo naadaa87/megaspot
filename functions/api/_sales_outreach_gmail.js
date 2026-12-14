@@ -198,7 +198,7 @@ async function googleToken(env, params) {
     response = await fetch(TOKEN_URL, {
       method: 'POST',
       body: new URLSearchParams({ ...params, ...credentials(env) }),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(12000)
     });
   } catch {
@@ -223,7 +223,7 @@ async function authorizeGoogle(env, state, code) {
 
 async function getVerifiedIdentity(accessToken) {
   const response = await fetch('https://openidconnect.googleapis.com/v1/userinfo', {
-    headers: { authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(12000)
+    headers: { authorization: `Bearer ${accessToken}` }, redirect: 'manual', signal: AbortSignal.timeout(12000)
   });
   if (!response.ok) throw new GmailProviderError('Google 계정을 확인하지 못했습니다.', 'GMAIL_IDENTITY_INVALID');
   const identity = await response.json();
@@ -380,7 +380,7 @@ export async function sendGmail(env, account, draft) {
     response = await fetch(`${BASE_URL}/messages/send`, {
       method: 'POST',
       headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-      body: requestBody, redirect: 'error', signal: AbortSignal.timeout(15000)
+      body: requestBody, redirect: 'manual', signal: AbortSignal.timeout(15000)
     });
   } catch {
     throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
@@ -454,7 +454,7 @@ export async function readGmailThread(env, account, threadId) {
   let response;
   try {
     response = await fetch(`${BASE_URL}/threads/${encodeURIComponent(threadId)}?format=full`, {
-      headers: { authorization: `Bearer ${accessToken}` }, redirect: 'error', signal: AbortSignal.timeout(12000)
+      headers: { authorization: `Bearer ${accessToken}` }, redirect: 'manual', signal: AbortSignal.timeout(12000)
     });
   } catch {
     throw new GmailProviderError('Gmail 회신을 불러오지 못했습니다.', 'GMAIL_THREAD_UNAVAILABLE');
