@@ -399,7 +399,7 @@ async function listCustomers(env, url) {
   if (type && !CUSTOMER_TYPES.includes(type)) invalid('고객 유형');
   const status = p.get('status') || '';
   if (status && ![...STATUSES, ...Object.keys(STATUS_GROUPS), '진행 중'].includes(status)) invalid('진행 상태');
-  const contactCoverage = enumValue(p.get('contactCoverage'), '연락 채널', ['', 'present', 'missing'], '');
+  const contactCoverage = enumValue(p.get('contactCoverage'), '연락 채널', ['', 'email', 'present', 'missing'], '');
   const priority = enumValue(p.get('priority'), '우선 연락', ['', 'high'], '');
   const organizerCategory = categoryId(p.get('organizerCategoryId'), 'organizer', true);
   const eventCategory = categoryId(p.get('eventCategoryId'), 'event', true);
@@ -455,7 +455,12 @@ async function listCustomers(env, url) {
     filters.push('c.type = ?');
     params.push(type);
   }
-  if (contactCoverage) {
+  if (contactCoverage === 'email') {
+    // Mail first: a business address on the customer itself or among its saved channels.
+    filters.push(`(TRIM(c.email) <> '' OR EXISTS (
+      SELECT 1 FROM sales_contact_channels channel WHERE channel.customer_id = c.id AND channel.channel = 'email'
+    ))`);
+  } else if (contactCoverage) {
     const hasContact = `(c.email <> '' OR c.phone <> '' OR c.contact_url <> '' OR EXISTS (
       SELECT 1 FROM sales_contact_channels channel WHERE channel.customer_id = c.id
     ))`;

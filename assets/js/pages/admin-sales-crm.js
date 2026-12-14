@@ -24,7 +24,7 @@
   };
   const permissionLabels = { allowed: '발송 근거 확인', unverified: '발송 근거 없음', expired: '근거 기한 만료', blocked: '발송 차단' };
   const publicEmailReason = '공식 홈페이지 등에 공개된 업무용 이메일';
-  const contactCoverageLabels = { present: '연락 채널 있음', missing: '연락 채널 미등록' };
+  const contactCoverageLabels = { email: '메일 있음', present: '연락 채널 있음', missing: '연락 채널 미등록' };
   const mailFilterLabels = { reply: '회신 미처리', scheduled: '메일 발송 예약', attention: '메일 확인 필요' };
   const panes = { customers: '고객', mail: '메일 발송', replies: '회신함' };
   const importRecordLabels = { contacts: '연락 채널', events: '행사 실적', opportunities: '영업 기록', activities: '연락 이력' };
@@ -69,6 +69,12 @@
   let tab = 'customer';
   let opportunityId = '';
   let editingStage = false;
+  // Customers picked in the list for proposal drafts, kept across pages: id → name.
+  const picked = new Map();
+  let pageItems = [];
+  let templates = null;
+  let composing = false;
+  let composeResult = '';
   let historyId = '';
   let editingHistory = false;
   let contactEditorId = null;
@@ -135,6 +141,7 @@
         </div>
       </form>
       <div class="sc-active-filters" data-crm-active-filters aria-label="적용된 필터" hidden></div>
+      <div class="sc-pickbar" data-crm-pickbar role="group" aria-label="제안서 메일 보낼 고객"></div>
       <p class="sc-message" data-crm-list-message role="alert" hidden></p>
       <div class="sc-customers" data-crm-customers aria-busy="false"></div>
       <nav class="sc-pagination" aria-label="고객 목록 페이지">
@@ -515,13 +522,89 @@
     const actionText = (opportunity.nextAction || '').replace(/\s*\(자동 예약\)$/, '');
     const nextAction = actionText ? `<span class="sc-meta">${esc(actionText)}${automatic ? ' <span class="sc-auto" title="메일 자동화가 넣은 일정">자동</span>' : ''}</span>` : '';
     const empty = '<span class="sc-customer-placeholder" aria-hidden="true">—</span>';
-    return `<li><button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
+    return `<li><label class="sc-pick"><input type="checkbox" data-crm-pick value="${esc(item.id)}"${picked.has(item.id) ? ' checked' : ''} aria-label="${esc(item.name)} 선택"></label><button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
       <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}</span>
       <span class="sc-customer-organizer sc-meta">${esc(organizer)}</span>
       <span class="sc-customer-event sc-event">${event ? esc(event) : empty}</span>
       <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}${mailChip(opportunity)}</span>
       <span class="sc-customer-next">${next || nextAction ? next + nextAction : empty}</span>
     </button></li>`;
+  }
+
+  // The bar above the list: pick customers (across pages), choose a template and make their proposal drafts.
+  function renderPickbar() {
+    const bar = select('[data-crm-pickbar]');
+    const focused = bar.contains(document.activeElement) ? document.activeElement.dataset.crmAction || document.activeElement.name : '';
+    const onPage = pageItems.filter((item) => picked.has(item.id)).length;
+    const allOnPage = pageItems.length > 0 && onPage === pageItems.length;
+    const list = templates || [];
+    const chooser = !picked.size ? '' : templates === null
+      ? '<span class="sc-meta">템플릿을 불러오는 중입니다.</span>'
+      : list.length
+        ? `<label class="sc-pick-template">템플릿<select class="select" name="composeTemplate">${options(list.map((item) => [item.id, `${item.name} (${templateSteps(item)})`]), '')}</select></label>
+          <button type="button" class="btn btn-primary btn-sm" data-crm-action="compose"${composing ? ' disabled' : ''}>제안서 메일 초안 만들기</button>`
+        : '<span class="sc-meta">저장된 템플릿이 없습니다.</span> <button type="button" class="linkish" data-crm-action="open-templates">템플릿 만들기</button>';
+    bar.innerHTML = `<div class="sc-pickbar-row">
+        <button type="button" class="btn btn-light btn-sm" data-crm-action="pick-page"${pageItems.length ? '' : ' disabled'}>${allOnPage ? '이 페이지 선택 해제' : '이 페이지 모두 선택'}</button>
+        <strong class="sc-pick-count" role="status">${picked.size ? `${picked.size}곳 선택` : '제안서를 보낼 고객을 체크하세요'}</strong>
+        ${picked.size ? '<button type="button" class="linkish" data-crm-action="pick-clear">선택 해제</button>' : ''}
+        ${chooser}
+      </div>
+      ${composeResult ? `<div class="sc-pick-result" role="status">${composeResult}</div>` : ''}`;
+    if (focused) (bar.querySelector(`[data-crm-action="${focused}"]`) || bar.querySelector(`[name="${focused}"]`))?.focus();
+    if (picked.size && templates === null) loadTemplates();
+  }
+
+  function templateSteps(template) {
+    const steps = (template.followups || []).map((item) => item.step);
+    return ['1', ...steps].join('·') + '차';
+  }
+
+  async function loadTemplates() {
+    if (loadTemplates.running) return;
+    loadTemplates.running = true;
+    try {
+      templates = (await admin.A(`${endpoint}/outreach`)).templates || [];
+    } catch (err) {
+      if (admin.guard(err)) return;
+      templates = [];
+      window.MEGASPOT.toast(err.message || '템플릿을 불러오지 못했습니다.');
+    } finally {
+      loadTemplates.running = false;
+    }
+    renderPickbar();
+  }
+
+  function pick(id, on) {
+    const item = pageItems.find((row) => row.id === id);
+    if (on) picked.set(id, item?.name || id);
+    else picked.delete(id);
+    composeResult = '';
+    renderPickbar();
+  }
+
+  async function compose() {
+    const templateId = select('[data-crm-pickbar] [name="composeTemplate"]')?.value;
+    if (composing || !templateId || !picked.size) return;
+    if (picked.size > 100) return window.MEGASPOT.toast('한 번에 100곳까지 만들 수 있습니다. 선택을 줄여 주세요.');
+    composing = true;
+    renderPickbar();
+    try {
+      const result = await admin.A(`${endpoint}/outreach/drafts/compose`, { method: 'POST', body: { customerIds: [...picked.keys()], templateId } });
+      const made = result.created + result.filled;
+      const reasons = {};
+      for (const item of result.skipped || []) (reasons[item.reason] ||= []).push(item.name || item.customerId);
+      composeResult = `<p><strong>초안 ${made}곳을 만들었습니다.</strong>${made ? ' 메일 발송 탭에서 내용을 확인하고 예약하세요.' : ''}</p>
+        ${Object.entries(reasons).map(([reason, names]) => `<p class="sc-meta">건너뜀 · ${esc(reason)} ${names.length}곳: ${esc(names.slice(0, 5).join(', '))}${names.length > 5 ? ` 외 ${names.length - 5}곳` : ''}</p>`).join('')}
+        ${made ? '<button type="button" class="btn btn-primary btn-sm" data-crm-action="review-drafts">메일 발송에서 검토하기</button>' : ''}`;
+      picked.clear();
+      window.dispatchEvent(new CustomEvent('megaspot:sales-outreach-changed'));
+    } catch (err) {
+      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '초안을 만들지 못했습니다.');
+    } finally {
+      composing = false;
+      renderPickbar();
+    }
   }
 
   async function loadList() {
@@ -565,6 +648,8 @@
       select('[data-crm-page]').textContent = total ? `${page + 1} / ${lastPage + 1}` : '';
       previous.disabled = page === 0;
       next.disabled = page >= lastPage;
+      pageItems = data.items || [];
+      renderPickbar();
       list.innerHTML = data.items?.length ? `
         <div class="sc-customer-columns" aria-hidden="true"><span>고객</span><span>주최자 분류</span><span>대표 행사</span><span>진행 상태</span><span>다음 연락</span></div>
         <ul class="sc-customer-rows" role="list">${data.items.map(customerRow).join('')}</ul>` : '<p class="sc-empty small">조건에 맞는 고객이 없습니다.</p>';
@@ -1339,6 +1424,7 @@
 
   // The mail screens tell us when they change something, so counts and an open customer stay current.
   window.addEventListener('megaspot:sales-outreach-changed', () => {
+    templates = null;
     if (dialog.open && detail?.customer?.id && !dirty && !saving) loadDetail(detail.customer.id);
     if (admin.visible()) loadList();
   });
@@ -1362,6 +1448,7 @@
     const control = event.target;
     if (control.matches('[data-crm-import-file]')) return readImport(control.files[0]);
     if (control.matches('[data-crm-attach]')) return setAttachment(control);
+    if (control.matches('[data-crm-pick]')) return pick(control.value, control.checked);
     if (control.matches('[data-crm-taxonomy-level]')) {
       updateTaxonomyField(control.closest('[data-crm-taxonomy]'), control);
       if (control.form === filterForm) refreshFilters();
@@ -1448,6 +1535,25 @@
     }
     const action = event.target.closest('[data-crm-action]')?.dataset.crmAction;
     if (action === 'refresh') loadList();
+    if (action === 'pick-page') {
+      const all = pageItems.every((item) => picked.has(item.id));
+      for (const item of pageItems) all ? picked.delete(item.id) : picked.set(item.id, item.name);
+      composeResult = '';
+      view.querySelectorAll('[data-crm-pick]').forEach((box) => { box.checked = picked.has(box.value); });
+      renderPickbar();
+    }
+    if (action === 'pick-clear') {
+      picked.clear();
+      view.querySelectorAll('[data-crm-pick]').forEach((box) => { box.checked = false; });
+      renderPickbar();
+    }
+    if (action === 'compose') compose();
+    if (action === 'review-drafts') {
+      composeResult = '';
+      renderPickbar();
+      showPane('mail');
+    }
+    if (action === 'open-templates') showPane('mail', { tab: 'drafts' });
     if (action === 'import') importCustomers();
     if (action === 'new-customer') openCustomer('');
     if (action === 'new-history') setHistoryEditor('', true);

@@ -45,7 +45,18 @@
 .sc-customers{min-height:68px}
 .sc-customer-columns{display:none}
 .sc-customer-rows{display:grid;gap:7px;list-style:none;margin:0;padding:0}
-.sc-customer-rows > li{min-width:0}
+.sc-customer-rows > li{display:flex;align-items:stretch;gap:4px;min-width:0}
+.sc-customer-rows > li > .sc-customer{flex:1;min-width:0}
+.sc-pick{display:flex;align-items:center;justify-content:center;flex:0 0 34px;cursor:pointer}
+.sc-pick input{width:18px;height:18px;margin:0;accent-color:var(--cobalt)}
+.sc-pickbar{display:grid;gap:8px;margin:0 0 10px;padding:9px 11px;border:1px solid var(--concrete-2);border-radius:9px;background:var(--concrete-3);font-size:14px}
+.sc-pickbar-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.sc-pick-count{color:var(--ink)}
+.sc-pick-template{display:flex;align-items:center;gap:6px;white-space:nowrap;font-size:13px;color:var(--ink-2);font-weight:650}
+.sc-pick-template .select{min-width:200px;min-height:36px;margin:0}
+.sc-pick-result{display:grid;gap:4px;padding-top:8px;border-top:1px solid var(--concrete-2)}
+.sc-pick-result p{margin:0}
+.sc-pick-result .btn{justify-self:start}
 .sc-customer{
   display:grid;
   grid-template-columns:minmax(0,1fr) max-content;
@@ -167,6 +178,7 @@
     line-height:1.4;
   }
   .sc-customer-rows{gap:0}
+  .sc-customer-columns{margin-inline-start:38px}
   .sc-customer{
     min-height:60px;
     padding-block:8px;
