@@ -175,3 +175,5 @@
   .so-row-head { display: none; }
 }
 .so-form > .so-check { grid-column: 1 / -1; }
+
+.so-followup-warn { margin: -4px 0 14px; }
