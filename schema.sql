@@ -1912,7 +1912,9 @@ CREATE TABLE IF NOT EXISTS sales_outreach_templates (
   body TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1))
+  attach_proposal INTEGER NOT NULL DEFAULT 1 CHECK (attach_proposal IN (0, 1)),
+  -- 2·3차 후속 메일 문안: [{"step":2,"delayDays":3,"body":"..."}]. 비어 있으면 1차만 있는 템플릿입니다.
+  followups TEXT NOT NULL DEFAULT '[]'
 );
 
 -- 홍보 DB 대조

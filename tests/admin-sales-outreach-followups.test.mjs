@@ -272,6 +272,51 @@ test('templates and find-and-replace change only drafts without an approved job'
   assert.equal((await f.api(root)).templates.length, 1);
 });
 
+test('a sequence template sets the 1st mail and replaces the planned 2nd/3rd mail in one apply', async t => {
+  const f = setup(t);
+  f.db.prepare(`INSERT INTO sales_customers(id,type,name,email,created_at,updated_at)
+    VALUES ('second','agency','둘째 고객','second@example.test',?,?)`).run(updatedAt, updatedAt);
+  f.db.prepare(`INSERT INTO sales_opportunities(id,customer_id,title,subject,body,created_at,updated_at)
+    VALUES ('draft-two','second','신년회','기존 제목','기존 본문',?,?)`).run(updatedAt, updatedAt);
+  await f.plan([{ step: 2, delayDays: 5, body: '예전 2차' }, { step: 3, delayDays: 9, body: '예전 3차' }]);
+
+  assert.equal((await f.post('templates/save', { name: '잘못', subject: '제목', body: '본문',
+    followups: [{ step: 3, delayDays: 7, body: '3차만' }] }, 400)).error.includes('2차'), true);
+  await f.post('templates/save', { name: '잘못', subject: '제목', body: '본문', followups: [{ step: 2, delayDays: 31, body: 'x' }] }, 400);
+
+  const sequence = await f.post('templates/save', { name: '3단계 소개', subject: '{업체명} 장소 제안', body: '{업체명} 담당자님께',
+    followups: [{ step: 2, delayDays: 3, body: '{행사명} 관련 다시 연락드립니다.' }] }, 201);
+  const listed = (await f.api(root)).templates.find(item => item.id === sequence.id);
+  assert.deepEqual(listed.followups, [{ step: 2, delayDays: 3, body: '{행사명} 관련 다시 연락드립니다.' }]);
+  const plain = await f.post('templates/save', { name: '1차만', subject: '{업체명} 안내', body: '본문' }, 201);
+  assert.deepEqual((await f.api(root)).templates.find(item => item.id === plain.id).followups, []);
+
+  const request = { mode: 'template', templateId: sequence.id, opportunityIds: ['opportunity', 'draft-two'] };
+  const preview = await f.post('drafts/preview', request);
+  const byId = Object.fromEntries(preview.items.map(item => [item.opportunityId, item]));
+  assert.deepEqual(byId.opportunity.followups, [
+    { step: 2, delayDays: 3, before: '예전 2차', beforeDelayDays: 5, after: '연말 워크숍 관련 다시 연락드립니다.' },
+    { step: 3, delayDays: 0, before: '예전 3차', beforeDelayDays: 9, after: '' },
+  ], 'the old 3rd mail goes because the template has none');
+  assert.deepEqual(byId['draft-two'].followups.map(item => [item.step, item.after]), [[2, '신년회 관련 다시 연락드립니다.']]);
+  await f.post('drafts/apply', { ...request, items: preview.items.map(({ opportunityId, hash }) => ({ opportunityId, hash })) });
+  const plans = f.db.prepare('SELECT opportunity_id, step, delay_days, body, status FROM sales_outreach_followups ORDER BY opportunity_id, step').all();
+  assert.deepEqual(plans.map(row => ({ ...row })), [
+    { opportunity_id: 'draft-two', step: 2, delay_days: 3, body: '신년회 관련 다시 연락드립니다.', status: 'planned' },
+    { opportunity_id: 'opportunity', step: 2, delay_days: 3, body: '연말 워크숍 관련 다시 연락드립니다.', status: 'planned' },
+  ]);
+  assert.equal(f.opportunity().subject, '테스트 고객 장소 제안');
+
+  // Applying the same template again changes nothing; a template without follow-ups keeps the plan.
+  const again = await f.post('drafts/preview', request);
+  assert.deepEqual(again.items.map(item => item.changed), [false, false]);
+  const onlyFirst = await f.post('drafts/preview', { mode: 'template', templateId: plain.id, opportunityIds: ['opportunity'] });
+  assert.deepEqual(onlyFirst.items[0].followups, []);
+  await f.post('drafts/apply', { mode: 'template', templateId: plain.id, opportunityIds: ['opportunity'],
+    items: [{ opportunityId: 'opportunity', hash: onlyFirst.items[0].hash }] });
+  assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM sales_outreach_followups WHERE opportunity_id='opportunity'").get().n, 1);
+});
+
 test('bulk proof uses each published source and never touches blocked addresses', async t => {
   const f = setup(t);
   const now = '2026-12-13T00:00:00.000Z';

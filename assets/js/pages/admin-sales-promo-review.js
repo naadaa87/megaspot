@@ -8,7 +8,9 @@
   const trigger = document.createElement('button');
   trigger.type = 'button'; trigger.className = 'btn btn-light'; trigger.textContent = '홍보 DB 대조';
   trigger.setAttribute('aria-haspopup', 'dialog');
-  actions.insertBefore(trigger, actions.lastElementChild);
+  const menu = actions.querySelector('.sc-more-menu');
+  if (menu) menu.appendChild(trigger);
+  else actions.insertBefore(trigger, actions.lastElementChild);
   const dialog = document.createElement('dialog');
   dialog.className = 'sc-dialog';
   dialog.setAttribute('aria-labelledby', 'promo-review-heading');

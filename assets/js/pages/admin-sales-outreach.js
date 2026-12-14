@@ -1,11 +1,11 @@
-/* Outreach controls are reached from the existing customer CRM. */
+/* Mail sending and the reply inbox: the second and third page tabs of the customer CRM. */
 (function () {
   'use strict';
 
   const admin = window.MEGASPOT_ADMIN;
   const view = document.getElementById('view-sales-crm');
-  const actions = view?.querySelector('.sc-actions');
-  if (!admin || !actions) return;
+  const host = view?.querySelector('[data-crm-pane="mail"]');
+  if (!admin || !host) return;
 
   const esc = admin.esc;
   const endpoint = '/sales-crm/outreach';
@@ -13,7 +13,10 @@
   const readScope = 'https://www.googleapis.com/auth/gmail.readonly';
   const maxApproval = 20;
   const scheduleDays = 30;
-  const tabs = { accounts: '발신 계정', send: '발송 검토·예약', followups: '후속 메일', drafts: '문안 일괄 수정', replies: '회신함' };
+  const crmEndpoint = '/sales-crm';
+  const statuses = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
+  const replyCheck = '메일 회신 확인';
+  const replyGroups = { open: '미처리', done: '처리됨', auto: '수신거부·반송·자동 회신' };
   const followupLabels = { planned: '계획', approved: '승인 · 앞 메일 발송 대기', queued: '발송 예약', sent: '발송 완료', canceled: '취소' };
   const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송 근거가 없어 멈췄습니다.', PERMISSION_EXPIRES: '발송 근거 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '대관 기회 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.' };
   const bulkSkips = { blocked: '발송 차단', allowed: '이미 근거 있음', no_source: '출처 URL 없음', not_customer: '고객 주소 아님' };
@@ -36,36 +39,19 @@
   };
   const formatTime = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short' });
 
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'btn btn-light';
-  trigger.textContent = '메일 컨택';
-  trigger.setAttribute('aria-haspopup', 'dialog');
-  trigger.setAttribute('aria-controls', 'so-dialog');
-  actions.insertBefore(trigger, actions.lastElementChild);
-
-  const dialog = document.createElement('dialog');
-  dialog.id = 'so-dialog';
-  dialog.className = 'sc-dialog so-dialog';
-  dialog.setAttribute('aria-labelledby', 'so-title');
-  dialog.innerHTML = `
-    <div class="sc-dialog-head so-header">
-      <div class="so-header-top"><h2 id="so-title">메일 컨택</h2><button class="btn btn-light btn-sm" type="button" data-so-action="close">닫기</button></div>
-      <nav class="sc-detail-tabs" aria-label="메일 컨택 메뉴" data-so-tabs></nav>
-    </div>
-    <div class="sc-dialog-main so-dialog-main">
+  // The pane is a page section, not a dialog; `dialog` keeps the event wiring below in one place.
+  const dialog = host;
+  dialog.innerHTML = `<div class="adm-card so-workspace">
       <p class="sc-message" role="status" aria-live="polite" data-so-notice hidden></p>
       <div data-so-main></div>
     </div>`;
-  view.appendChild(dialog);
 
-  const tabNav = dialog.querySelector('[data-so-tabs]');
   const noticeElement = dialog.querySelector('[data-so-notice]');
   const main = dialog.querySelector('[data-so-main]');
   const choices = new Map();
   const selected = new Map();
   const replyBodies = new Map();
-  let tab = 'accounts';
+  let tab = 'send';
   let data = null;
   let busy = false;
   let accountId = '';
@@ -74,6 +60,11 @@
   let permissionFor = '';
   let review = null;
   let bulkOpen = false;
+  let draftGroup = '';
+  let focusId = '';
+  let replyGroup = 'open';
+  let loadedAt = '';
+  let active = false;
   const bulkPicked = new Set();
   let templateEdit = null;
   const tool = { mode: 'replace', templateId: '', find: '', replace: '', subject: true, body: true, followups: true, targets: null, preview: null, picked: new Set() };
@@ -82,7 +73,7 @@
     noticeElement.textContent = text;
     noticeElement.dataset.kind = kind;
     noticeElement.hidden = !text;
-    if (kind === 'error' && dialog.open) noticeElement.scrollIntoView({ block: 'nearest' });
+    if (kind === 'error' && active) noticeElement.scrollIntoView({ block: 'nearest' });
   }
 
   function time(value) {
@@ -99,7 +90,8 @@
   }
 
   function recipient(draft) {
-    return draft.recipients.find((item) => item.email === choices.get(draft.opportunityId)) || draft.recipients[0];
+    return draft.recipients.find((item) => item.email === choices.get(draft.opportunityId))
+      || draft.recipients.find((item) => item.permissionStatus === 'allowed') || draft.recipients[0];
   }
 
   function hasScope(account, scope) {
@@ -133,6 +125,7 @@
       </article>`;
     }).join('');
     return `<div class="so-stack">
+      <div class="so-back">${button('← 메일 발송으로', 'tab', 'send')}</div>
       <div class="sc-section-head"><h3>Gmail 연결</h3>${button('업무용 Gmail 연결', 'connect-send', '', !ready, true)}</div>
       ${ready ? '' : `<div class="so-info"><strong>Google 연결 설정 필요</strong><p>관리자가 Google OAuth 설정을 마치면 계정을 연결할 수 있습니다.</p>${data.configuration.redirectUri ? `<p>리디렉션 URI <code>${esc(data.configuration.redirectUri)}</code></p>` : ''}</div>`}
       ${accounts || empty('연결된 발신 계정이 없습니다.')}
@@ -159,22 +152,45 @@
     </form>`;
   }
 
+  function draftById(id) {
+    return data.drafts.find((item) => item.opportunityId === id);
+  }
+
+  // One line per draft: pick box, who, to which address, what goes with it, whether it may be sent.
   function renderDraftRow(draft) {
     const address = recipient(draft);
     const id = esc(draft.opportunityId);
     const allowed = address?.permissionStatus === 'allowed';
+    const planned = plannedSteps(draft).map((item) => item.step);
+    return `<div class="so-row${draft.opportunityId === focusId ? ' so-row-focus' : ''}" role="row">
+      <span role="cell"><input type="checkbox" value="${id}" data-so-select aria-label="${esc(draft.customerName)} 선택"${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}></span>
+      <button type="button" class="so-row-main" role="cell" data-so-action="focus" data-so-id="${id}" aria-pressed="${draft.opportunityId === focusId}"><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.title || draft.subject)}</span></button>
+      <span class="so-row-to" role="cell">${address ? esc(address.email) : '<span class="sc-meta">이메일 없음</span>'}${draft.recipients.length > 1 ? ` <span class="sc-meta">외 ${draft.recipients.length - 1}</span>` : ''}</span>
+      <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 첨부">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}</span>
+      <span role="cell">${address ? `<span class="sc-badge${allowed ? ' sc-badge-good' : ''}">${esc(permissions[address.permissionStatus] || '근거 필요')}</span>` : ''}</span>
+    </div>`;
+  }
+
+  // The right-hand panel: what the recipient of the focused draft will see, and what still blocks it.
+  function renderSide() {
+    const draft = draftById(focusId);
+    if (!draft) return `<p class="sc-empty small">왼쪽에서 초안을 누르면 받는 사람이 볼 메일이 여기에 나옵니다.</p>`;
+    const address = recipient(draft);
+    const id = esc(draft.opportunityId);
+    const allowed = address?.permissionStatus === 'allowed';
     const addresses = draft.recipients.map((item) => `<option value="${esc(item.email)}"${item.email === address?.email ? ' selected' : ''}>${esc(item.email)}${item.label ? ` · ${esc(item.label)}` : ''}</option>`).join('');
-    return `<article class="so-draft">
-      <div class="so-draft-head">
-        <label class="so-check"><input type="checkbox" value="${id}" data-so-select${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}><span><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.title || draft.subject)}</span></span></label>
-        ${address ? `<span class="sc-badge${allowed ? ' sc-badge-good' : ''}">${esc(permissions[address.permissionStatus] || '발송 근거 필요')}</span>` : '<span class="sc-badge">이메일 미등록</span>'}
-      </div>
-      ${address ? `<div class="so-recipient"><label>수신 주소<select class="select" data-so-address="${id}">${addresses}</select></label>${button('발송 근거', 'permission', draft.opportunityId)}</div>` : ''}
-      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 넣기<span class="sc-meta">요약본 첨부(${esc(proposal().attachmentSize)}) · 상세본 링크(${esc(proposal().detailSize)}) · 후속 메일에는 링크만</span></span></label>
+    return `<div class="so-side-head"><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.title)}</span></div>
+      ${address ? `<div class="so-recipient"><label>수신 주소<select class="select" data-so-address="${id}">${addresses}</select></label>${button(allowed ? '발송 근거' : '근거 입력', 'permission', draft.opportunityId, false, !allowed && address.permissionStatus !== 'blocked')}</div>` : `<p class="so-why">업무 이메일이 없습니다. ${button('고객 연락 채널 열기', 'open-customer', `${draft.customerId}|${draft.opportunityId}|contacts`)}</p>`}
+      ${address && !allowed ? `<p class="so-why">${esc(address.permissionStatus === 'blocked' ? '이 주소는 발송 차단 상태라 보낼 수 없습니다. 다른 주소가 있으면 바꿔 주세요.' : '이 주소의 발송 근거가 없어 아직 선택할 수 없습니다.')}</p>` : ''}
       ${address && permissionFor === draft.opportunityId ? permissionForm(draft, address) : ''}
-      <details class="so-preview"><summary>메일 미리보기</summary><p><strong>${esc(draft.subject)}</strong></p><div class="so-message-text">${esc(draft.body)}</div></details>
-      ${plannedSteps(draft).length ? `<p class="sc-meta">후속 메일 ${plannedSteps(draft).map((item) => `${item.step}차(${item.delayDays}일 뒤)`).join(' · ')} 계획 · 1차 승인 때 함께 승인할 수 있습니다.</p>` : ''}
-    </article>`;
+      <div class="so-mail">
+        <p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
+        <p class="so-attachment">${draft.attachProposal ? `첨부: ${esc(proposal().attachmentName)} (${esc(proposal().attachmentSize)})` : '첨부 없음'}</p>
+        <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal))}</span></div>
+        ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}</div>`).join('')}
+      </div>
+      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 넣기<span class="sc-meta">요약본 첨부(${esc(proposal().attachmentSize)}) · 상세본 링크 · 후속 메일에는 링크만</span></span></label>
+      <div class="so-actions">${button('문안·후속 메일 수정', 'open-customer', `${draft.customerId}|${draft.opportunityId}|mail`)}</div>`;
   }
 
   function plannedSteps(item) {
@@ -204,62 +220,19 @@
     </form>`;
   }
 
-  function stepLine(item) {
-    const note = item.status === 'canceled' && stopNotes[item.cancelReason] ? ` · ${stopNotes[item.cancelReason]}` : '';
-    return `<li>${esc(item.step)}차 · 앞 메일 ${esc(item.delayDays)}일 뒤 · <strong>${esc(followupLabels[item.status] || item.status)}</strong>${esc(note)}</li>`;
-  }
-
-  function followupForm(item) {
-    const byStep = new Map((item.followups || []).map((step) => [step.step, step]));
-    const fields = [2, 3].map((number) => {
-      const current = byStep.get(number);
-      if (current?.status === 'sent') return `<p class="sc-meta">${number}차 후속 메일은 발송했습니다.</p>`;
-      return `<label>${number}차 · 앞 메일 며칠 뒤<input class="input" type="number" name="delay${number}" min="1" max="30" value="${esc(current?.delayDays || '')}" placeholder="${number === 2 ? '3' : '7'}"></label>
-        <label>${number}차 본문 (제목은 1차와 같고, 같은 Gmail 대화에 답장으로 보냅니다)<textarea class="input" name="body${number}" rows="5" maxlength="20000">${esc(current?.body || '')}</textarea></label>`;
-    }).join('');
-    return `<form class="so-form" data-so-form="followups" data-opportunity="${esc(item.opportunityId)}" data-version="${esc(item.followupVersion)}">
-      ${fields}
-      <p class="sc-meta">본문 아래에 광고 발신자 정보와 수신거부 링크가 자동으로 붙습니다. 비워 둔 단계는 저장하지 않습니다.</p>
-      <div class="so-actions"><button class="btn btn-light btn-sm" type="submit">후속 메일 계획 저장</button></div>
-    </form>`;
-  }
-
-  function renderFollowupItem(item, sent) {
-    const steps = item.followups || [];
-    const locked = steps.some((step) => ['approved', 'queued'].includes(step.status));
-    const planned = plannedSteps(item).length > 0;
-    const blockedReason = !sent ? '' : item.replyCount ? '회신·반송이 있어 후속 메일을 보내지 않습니다.' : !item.readConnected ? '발신 계정에 회신 읽기를 연결해야 후속 메일을 예약할 수 있습니다.' : !['미접촉', '연락 완료'].includes(item.opportunityStatus) ? `진행 상태가 ‘${item.opportunityStatus}’이라 후속 메일을 보내지 않습니다.` : '';
-    return `<article class="so-draft">
-      <div class="so-draft-head"><span><strong>${esc(item.customerName)}</strong><span class="sc-meta">${esc(item.title || item.subject)}</span></span>
-        <span class="sc-badge${sent ? ' sc-badge-good' : ''}">${sent ? `1차 발송 ${esc(time(item.sentAt))}` : '1차 미발송'}</span></div>
-      ${sent ? `<p class="sc-meta">${esc(item.recipient)} · ${esc(item.opportunityStatus)}${item.nextContactDate ? ` · 다음 연락일 ${esc(item.nextContactDate)}` : ''}</p>` : '<p class="sc-meta">1차 메일을 승인할 때 계획한 후속 메일을 함께 승인합니다.</p>'}
-      ${steps.length ? `<ul class="so-steps">${steps.map(stepLine).join('')}</ul>` : ''}
-      ${blockedReason ? `<p class="so-info">${esc(blockedReason)}</p>` : ''}
-      ${locked || (sent && blockedReason && item.replyCount) ? '' : `<details class="so-preview"><summary>후속 메일 문안 ${steps.length ? '수정' : '작성'}</summary>${followupForm(item)}</details>`}
-      <div class="so-actions">
-        ${sent && planned && !locked ? button('후속 메일 예약 승인', 'followup-approve', item.opportunityId, !!blockedReason || !data.configuration.campaignReady, true) : ''}
-        ${locked ? button('남은 후속 메일 취소', 'followup-cancel', item.opportunityId) : ''}
-      </div>
-    </article>`;
-  }
-
-  function renderFollowups() {
-    const sent = data.threads.map((item) => renderFollowupItem(item, true)).join('');
-    const drafts = data.drafts.map((item) => renderFollowupItem(item, false)).join('');
-    return `<div class="so-stack">
-      <div class="so-info"><p>1차 메일 뒤 회신·수신거부·반송이 없으면 정한 날짜에 2·3차 메일을 같은 Gmail 대화의 답장으로 보냅니다. 회신·수신거부·차단·반송이 생기거나 진행 상태를 ‘회신’ 이후로 바꾸면 남은 후속 메일은 자동으로 취소됩니다. 예약된 후속 메일 날짜는 고객 목록의 다음 연락일에 표시됩니다.</p></div>
-      <section class="so-stack" aria-labelledby="so-thread-heading"><h3 id="so-thread-heading">1차 발송한 메일</h3>${sent || empty('1차 발송한 메일이 없습니다.')}</section>
-      <section class="so-stack" aria-labelledby="so-plan-heading"><h3 id="so-plan-heading">발송 전 초안</h3>${drafts || empty('발송 전 초안이 없습니다.')}</section>
-    </div>`;
-  }
-
   function templateForm() {
     const current = data.templates.find((item) => item.id === templateEdit) || {};
     return `<form class="so-form so-info" data-so-form="template" data-id="${esc(current.id || '')}" data-updated="${esc(current.updatedAt || '')}">
       <label>템플릿 이름<input class="input" name="name" maxlength="100" value="${esc(current.name || '')}" required></label>
       <label>제목<input class="input" name="subject" maxlength="300" value="${esc(current.subject || '')}" required></label>
-      <label>본문<textarea class="input" name="body" rows="8" maxlength="20000" required>${esc(current.body || '')}</textarea></label>
+      <label>1차 본문<textarea class="input" name="body" rows="8" maxlength="20000" required>${esc(current.body || '')}</textarea></label>
       <label class="so-check"><input type="checkbox" name="attachProposal"${current.attachProposal === false ? '' : ' checked'}><span>공간 제안서 넣기 (요약본 첨부·상세본 링크)</span></label>
+      ${[2, 3].map((number) => {
+        const step = (current.followups || []).find((item) => item.step === number);
+        return `<label>${number}차 · 앞 메일 며칠 뒤<input class="input" type="number" name="delay${number}" min="1" max="30" value="${esc(step?.delayDays || '')}" placeholder="${number === 2 ? '3' : '7'}"></label>
+        <label>${number}차 본문 (비워 두면 ${number === 2 ? '1차만 있는' : '2차까지 있는'} 템플릿)<textarea class="input" name="body${number}" rows="4" maxlength="20000">${esc(step?.body || '')}</textarea></label>`;
+      }).join('')}
+      <p class="sc-meta">2·3차가 있는 템플릿을 적용하면 초안의 후속 메일 계획도 이 문안으로 바뀝니다. 2·3차를 비운 템플릿은 기존 후속 메일 계획을 그대로 둡니다.</p>
       <p class="sc-meta">쓸 수 있는 변수: ${esc(templateVariables)}. 값이 빈 고객에 대비해 <code>{담당부서|담당자}</code>처럼 | 뒤에 대신 쓸 말을 적을 수 있습니다.</p>
       <div class="so-actions"><button class="btn btn-primary btn-sm" type="submit">템플릿 저장</button>${button('닫기', 'template-close')}</div>
     </form>`;
@@ -278,11 +251,22 @@
     const rows = items.map((item) => {
       const status = item.locked ? '예약·발송됨 · 바꾸지 않음' : item.problems.length ? `확인 필요 · ${item.problems.join(', ')}` : item.changed ? `${item.matches ? `${item.matches}곳 · ` : ''}변경` : '변경 없음';
       return `<details class="so-preview"><summary><label class="so-check"><input type="checkbox" data-so-apply value="${esc(item.opportunityId)}"${tool.picked.has(item.opportunityId) ? ' checked' : ''}${previewReady(item) ? '' : ' disabled'}><span>${esc(item.customerName)} · ${esc(item.title)} <span class="sc-meta">${esc(status)}</span></span></label></summary>
-        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map((step) => `<p class="sc-meta">${esc(step.step)}차 후속 메일</p><div class="so-message-text">${esc(step.after)}</div>`).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
+        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map(previewFollowup).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
       </details>`;
     }).join('');
     return `<section class="so-stack" aria-labelledby="so-preview-heading"><h3 id="so-preview-heading">미리보기 · 바꿀 수 있는 초안 ${ready.length}건</h3>${rows || empty('대상이 없습니다.')}
       <div class="so-actions so-draft-foot"><span class="sc-meta">${tool.picked.size}건 선택 · 승인된 발송본은 바뀌지 않습니다.</span>${button(`${tool.picked.size}건 적용`, 'draft-apply', '', !tool.picked.size, true)}</div></section>`;
+  }
+
+  function stepsLabel(template) {
+    return ['1', ...(template.followups || []).map((item) => String(item.step))].join('·') + '차';
+  }
+
+  function previewFollowup(step) {
+    if (step.id) return `<p class="sc-meta">${esc(step.step)}차 후속 메일</p><div class="so-message-text">${esc(step.after)}</div>`;
+    if (!step.after) return `<p class="sc-meta">${esc(step.step)}차 후속 메일 · 지움 (템플릿에 없음)</p>`;
+    const delay = step.beforeDelayDays && step.beforeDelayDays !== step.delayDays ? `앞 메일 ${step.beforeDelayDays}일 → ${step.delayDays}일 뒤` : `앞 메일 ${step.delayDays}일 뒤`;
+    return `<p class="sc-meta">${esc(step.step)}차 후속 메일 · ${esc(delay)}${step.before ? '' : ' · 새로 추가'}</p><div class="so-message-text">${esc(step.after)}</div>`;
   }
 
   function previewReady(item) {
@@ -291,12 +275,14 @@
 
   function renderDraftsTool() {
     const targets = toolTargets();
-    const templates = data.templates.map((item) => `<article class="so-record"><div><strong>${esc(item.name)}</strong><p class="sc-meta">${esc(item.subject)}</p></div><div class="so-actions">${button('편집', 'template-edit', item.id)}${button('삭제', 'template-delete', item.id)}</div></article>`).join('');
-    const templateOptions = data.templates.map((item) => `<option value="${esc(item.id)}"${item.id === tool.templateId ? ' selected' : ''}>${esc(item.name)}</option>`).join('');
+    const templates = data.templates.map((item) => `<article class="so-record"><div><strong>${esc(item.name)}</strong> <span class="sc-badge">${esc(stepsLabel(item))}</span><p class="sc-meta">${esc(item.subject)}</p></div><div class="so-actions">${button('편집', 'template-edit', item.id)}${button('삭제', 'template-delete', item.id)}</div></article>`).join('');
+    const templateOptions = data.templates.map((item) => `<option value="${esc(item.id)}"${item.id === tool.templateId ? ' selected' : ''}>${esc(item.name)} (${esc(stepsLabel(item))})</option>`).join('');
     const targetRows = data.drafts.map((item) => `<label class="so-check"><input type="checkbox" data-so-target value="${esc(item.opportunityId)}"${targets.has(item.opportunityId) ? ' checked' : ''}><span>${esc(item.customerName)} <span class="sc-meta">${esc(item.title || item.subject)}</span></span></label>`).join('');
     return `<div class="so-stack">
+      <div class="so-back">${button('← 메일 발송으로', 'tab', 'send')}</div>
       <section class="so-stack" aria-labelledby="so-template-heading">
-        <div class="sc-section-head"><h3 id="so-template-heading">문안 템플릿</h3>${button('새 템플릿', 'template-new')}</div>
+        <div class="sc-section-head"><h3 id="so-template-heading">시퀀스 템플릿</h3>${button('새 템플릿', 'template-new')}</div>
+        <p class="sc-meta">1차 제목·본문과 2·3차 후속 메일 문안을 한 세트로 저장해 여러 초안에 한 번에 적용합니다.</p>
         ${templateEdit !== null ? templateForm() : ''}
         ${templates || empty('저장된 템플릿이 없습니다.')}
       </section>
@@ -317,9 +303,100 @@
     </div>`;
   }
 
+  // Drafts are grouped by whether they can be sent now, so blocked ones never sit between sendable ones.
+  const draftGroups = {
+    ready: ['발송 가능', '선택해서 바로 검토할 수 있습니다.'],
+    needed: ['근거 필요', '발송 근거를 넣으면 발송 가능으로 옮겨집니다. 출처 URL이 있는 주소는 한꺼번에 넣을 수 있습니다.'],
+    noemail: ['이메일 없음', '고객 상세의 연락 채널에 업무 이메일을 추가하면 여기서 보낼 수 있습니다.'],
+    blocked: ['발송 차단', '수신거부·차단된 주소입니다. 다른 주소가 없으면 보내지 않습니다.'],
+    sent: ['예약·발송됨', '예약한 메일과 1차를 보낸 메일입니다. 후속 메일은 회신·수신거부·반송이 생기면 자동으로 멈춥니다.'],
+  };
+
+  function groupOf(draft) {
+    if (!draft.recipients.length) return 'noemail';
+    if (draft.recipients.some((item) => item.permissionStatus === 'allowed')) return 'ready';
+    if (draft.recipients.every((item) => item.permissionStatus === 'blocked')) return 'blocked';
+    return 'needed';
+  }
+
+  function currentGroup() {
+    if (draftGroup) return draftGroup;
+    return Object.keys(draftGroups).find((key) => data.drafts.some((draft) => groupOf(draft) === key)) || 'ready';
+  }
+
+  function groupTabs() {
+    const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, 0]));
+    for (const draft of data.drafts) counts[groupOf(draft)]++;
+    counts.sent = scheduledJobs().length + data.threads.length;
+    const active = currentGroup();
+    return Object.entries(draftGroups).filter(([key]) => counts[key] || ['ready', 'sent'].includes(key) || key === active)
+      .map(([key, [label]]) => `<button class="btn btn-light btn-sm so-group so-group-${key}" type="button" data-so-action="draft-group" data-so-id="${key}" aria-pressed="${key === active}">${esc(label)} <strong>${counts[key]}</strong></button>`).join('');
+  }
+
+  function groupDrafts() {
+    const group = currentGroup();
+    return group === 'sent' ? [] : data.drafts.filter((draft) => groupOf(draft) === group);
+  }
+
   function draftRows() {
+    const group = currentGroup();
+    const note = `<p class="sc-meta so-group-note">${esc(draftGroups[group][1])}</p>`;
+    if (group === 'sent') return note + renderSent();
     if (!data.drafts.length) return empty(search ? '검색 결과가 없습니다.' : '저장된 대관 기회 메일 초안이 없습니다.');
-    return data.drafts.map(renderDraftRow).join('');
+    const rows = groupDrafts();
+    if (!rows.some((draft) => draft.opportunityId === focusId)) focusId = rows[0]?.opportunityId || '';
+    const head = `${note}${group === 'needed' ? `<div class="so-actions">${button(bulkOpen ? '근거 일괄 입력 닫기' : '출처 있는 주소 근거 일괄 입력', 'bulk-permission')}</div>${bulkOpen ? renderBulk() : ''}` : ''}`;
+    if (!rows.length) return head + empty('이 묶음에 해당하는 초안이 없습니다.');
+    return `${head}<div class="so-split">
+      <div class="so-table" role="table" aria-label="메일 초안"><div class="so-row so-row-head" role="row" aria-hidden="true"><span></span><span>고객·대관</span><span>수신 주소</span><span>첨부·후속</span><span>발송 근거</span></div>${rows.map(renderDraftRow).join('')}</div>
+      <aside class="so-side" aria-label="받는 사람이 보는 메일" data-so-side>${renderSide()}</aside>
+    </div>`;
+  }
+
+  function scheduledJobs() {
+    return data.jobs.filter((job) => job.mode === 'campaign' && ['scheduled', 'sending', 'uncertain'].includes(job.status));
+  }
+
+  function sequenceChip(item) {
+    const steps = [`<span class="so-seq so-seq-good">1차 ✓ ${esc(monthDay(item.sentAt))}</span>`];
+    for (const step of item.followups || []) {
+      const tone = step.status === 'sent' ? 'good' : step.status === 'canceled' ? 'stop' : ['approved', 'queued'].includes(step.status) ? 'active' : 'base';
+      const label = step.status === 'sent' ? '✓' : step.status === 'canceled' ? '✕' : step.status === 'planned' ? '계획' : '⏳';
+      const note = step.status === 'canceled' && stopNotes[step.cancelReason] ? ` title="${esc(stopNotes[step.cancelReason])}"` : '';
+      steps.push(`<span class="so-seq so-seq-${tone}"${note}>${esc(step.step)}차 ${label}${step.status === 'approved' ? ` ${esc(step.delayDays)}일 뒤` : ''}</span>`);
+    }
+    return `<span class="so-sequence">${steps.join('<span aria-hidden="true">→</span>')}</span>`;
+  }
+
+  // Scheduled mail first, then every first mail already sent with where its follow-ups stand.
+  function renderSent() {
+    const jobs = scheduledJobs().map((job) => `<article class="so-record">
+      <div><strong>${esc(job.customerName || job.recipient)}</strong><p class="sc-meta">${esc(job.step > 1 ? `후속 ${job.step}차` : '1차')} · ${esc(job.recipient)} · ${esc(time(job.scheduledAt))}</p>${jobNotes[job.errorCode] ? `<p class="sc-meta">${esc(jobNotes[job.errorCode])}</p>` : ''}</div>
+      <div class="so-actions"><span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>${job.status === 'scheduled' ? button('예약 취소', 'cancel-job', job.id) : ''}</div>
+    </article>`).join('');
+    const threads = data.threads.map((item) => {
+      const steps = item.followups || [];
+      const locked = steps.some((step) => ['approved', 'queued'].includes(step.status));
+      const blockedReason = item.replyCount ? '회신·반송이 있어 후속 메일을 보내지 않습니다.' : !item.readConnected ? '회신 읽기를 연결해야 후속 메일을 예약할 수 있습니다.' : !['미접촉', '연락 완료'].includes(item.opportunityStatus) ? `진행 상태가 ‘${item.opportunityStatus}’이라 후속 메일을 보내지 않습니다.` : '';
+      return `<article class="so-record">
+        <div><strong>${esc(item.customerName)}</strong><span class="sc-meta"> ${esc(item.title || item.subject)}</span>
+          <p>${sequenceChip(item)}</p>
+          <p class="sc-meta">${esc(item.recipient)} · ${esc(item.opportunityStatus)}${item.nextContactDate ? ` · 다음 연락 ${esc(item.nextContactDate)}` : ''}${blockedReason && !locked ? ` · ${esc(blockedReason)}` : ''}</p></div>
+        <div class="so-actions">
+          ${plannedSteps(item).length && !locked ? button('후속 메일 예약 승인', 'followup-approve', item.opportunityId, !!blockedReason || !data.configuration.campaignReady, true) : ''}
+          ${locked ? button('남은 후속 메일 취소', 'followup-cancel', item.opportunityId) : ''}
+          ${locked || item.replyCount ? '' : button(steps.length ? '후속 메일 수정' : '후속 메일 쓰기', 'open-customer', `${item.customerId || ''}|${item.opportunityId}|mail`)}
+        </div>
+      </article>`;
+    }).join('');
+    return `<section class="so-stack" aria-labelledby="so-scheduled-heading"><h3 id="so-scheduled-heading">예약됨</h3>${jobs || empty('예약된 메일이 없습니다.')}</section>
+      <section class="so-stack" aria-labelledby="so-thread-heading"><h3 id="so-thread-heading">1차 발송한 메일</h3>${threads || empty('1차 발송한 메일이 없습니다.')}</section>
+      <details class="so-preview"><summary>전체 발송 이력 (테스트 포함)</summary><div class="so-stack">${renderJobs()}</div></details>`;
+  }
+
+  function monthDay(value) {
+    const date = new Date(Date.parse(value || '') + 9 * 3600e3);
+    return Number.isFinite(date.getTime()) ? `${date.getUTCMonth() + 1}/${date.getUTCDate()}` : '';
   }
 
   function renderJobs() {
@@ -332,7 +409,7 @@
   function renderReview() {
     return `<section class="so-review so-stack" aria-labelledby="so-review-heading">
       <h3 id="so-review-heading">발송 내용 최종 확인</h3>
-      <div class="so-info"><p>발신 계정 <strong>${esc(review.account.email)}</strong></p><p>예약 <strong>${esc(time(review.scheduledAt))}</strong> · 수신 주소 ${review.items.length}개</p></div>
+      <div class="so-info"><p><strong>${esc(reviewSummary())}</strong></p><p>발신 계정 <strong>${esc(review.account.email)}</strong></p></div>
       ${review.items.map(({ draft, email, followups }) => `<details class="so-preview" open><summary>${esc(draft.customerName)} · ${esc(email)}</summary><p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
         <p class="so-attachment">${draft.attachProposal ? `첨부: ${esc(proposal().attachmentName)} (${esc(proposal().attachmentSize)}) · 상세 제안서 링크 <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">${esc(proposal().detailUrl)}</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
         <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal))}</span></div>
@@ -342,49 +419,111 @@
     </section>`;
   }
 
+  // e.g. "3건 · 첨부 2건 · 후속 메일 4건 · 12/16 09:00 예약 · 그날 모두 발송"
+  function reviewSummary() {
+    const items = review.items;
+    const attached = items.filter(({ draft }) => draft.attachProposal).length;
+    const followups = items.reduce((sum, item) => sum + (item.followups ? plannedSteps(item.draft).length : 0), 0);
+    const limit = data.configuration.dailyLimit || 20;
+    const sameDay = new Date(Date.parse(review.scheduledAt) + 9 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+    const room = Math.max(0, sameDay ? limit - (Number(review.account.usedToday) || 0) - (Number(review.account.queuedToday) || 0) : limit);
+    const days = items.length <= room ? 0 : 1 + Math.ceil((items.length - room) / limit);
+    return [`${items.length}건`, attached && `첨부 ${attached}건`, followups && `후속 메일 ${followups}건`, `${time(review.scheduledAt)} 예약`,
+      days ? `하루 ${limit}통 기준 약 ${days}일에 나눠 발송` : '그날 모두 발송'].filter(Boolean).join(' · ');
+  }
+
+  function templateMenu() {
+    return `<details class="so-menu"><summary class="btn btn-light btn-sm">템플릿·일괄 수정 ▾</summary><div class="so-menu-list">
+      ${button(selected.size ? `선택한 ${selected.size}건에 시퀀스 템플릿 적용` : '초안에 시퀀스 템플릿 적용', 'tool', 'template')}
+      ${button('문구 찾아 바꾸기', 'tool', 'replace')}
+      ${button('템플릿 관리', 'tool', 'manage')}
+    </div></details>`;
+  }
+
   function renderSend() {
     if (review) return renderReview();
     return `<div class="so-stack">
-      <section class="so-stack" aria-labelledby="so-send-heading">
-        <div><h3 id="so-send-heading">예약 발송 검토</h3><p class="sc-meta">메일 초안은 고객 상세의 대관 기회에서 수정할 수 있습니다.</p></div>
-        ${data.configuration.campaignReady ? '' : '<p class="so-info">예약 발송 설정을 완료하면 선택한 메일을 검토하고 예약할 수 있습니다. 발신 계정 탭에서 설정 상태를 확인할 수 있습니다.</p>'}
-        <div class="so-fields">
-          <label>발신 계정<select class="select" data-so-account>${accountOptions() || '<option value="">연결된 계정 없음</option>'}</select></label>
-          <label>예약 시간 (한국 시간)<input class="input" type="datetime-local" data-so-scheduled step="60" min="${localSchedule(0)}" max="${localSchedule(scheduleDays * 24 * 60)}" value="${esc(scheduled)}"></label>
-        </div>
-        <form data-so-form="search" class="so-recipient so-search">
+      ${data.configuration.campaignReady ? '' : '<p class="so-info">예약 발송 설정을 마치면 선택한 메일을 검토하고 예약할 수 있습니다. 더보기 → 메일 발신 설정에서 상태를 확인합니다.</p>'}
+      <div class="so-toolbar">
+        <label>발신 계정<select class="select" data-so-account>${accountOptions() || '<option value="">연결된 계정 없음</option>'}</select></label>
+        <label>예약 시간 (한국 시간)<input class="input" type="datetime-local" data-so-scheduled step="60" min="${localSchedule(0)}" max="${localSchedule(scheduleDays * 24 * 60)}" value="${esc(scheduled)}"></label>
+        <form data-so-form="search" class="so-search">
           <label>고객·제목 검색<input class="input" type="search" name="query" maxlength="120" value="${esc(search)}"></label>
           <button class="btn btn-light btn-sm" type="submit">검색</button>
         </form>
-        <div class="so-actions">${button(bulkOpen ? '근거 일괄 입력 닫기' : '발송 근거 일괄 입력', 'bulk-permission')}</div>
-        ${bulkOpen ? renderBulk() : ''}
-        <div class="so-drafts" data-so-drafts>${draftRows()}</div>
-        <div class="so-actions so-draft-foot"><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span>${button('선택한 메일 검토', 'review', '', !canReview(), true)}</div>
-      </section>
-      <section class="so-stack" aria-labelledby="so-jobs-heading"><div class="sc-section-head"><h3 id="so-jobs-heading">예약·발송 이력</h3>${button('이력 새로고침', 'refresh')}</div><div class="so-stack">${renderJobs()}</div></section>
+        ${templateMenu()}
+      </div>
+      <div class="so-groups" role="group" aria-label="초안 묶음" data-so-groups>${groupTabs()}</div>
+      <div class="so-drafts" data-so-drafts>${draftRows()}</div>
+      <div class="so-actions so-draft-foot"${currentGroup() === 'sent' ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</div>
     </div>`;
+  }
+
+  function replyGroupOf(reply) {
+    return reply.kind !== 'reply' ? 'auto' : reply.handledAt ? 'done' : 'open';
+  }
+
+  // An open reply is handled where it is read: progress status, next contact and done in one form.
+  function replyForm(reply) {
+    const auto = reply.nextAction === replyCheck;
+    const status = ['미접촉', '연락 완료'].includes(reply.opportunityStatus) ? '회신' : reply.opportunityStatus || '회신';
+    return `<form class="so-reply-form" data-so-form="reply" data-reply="${esc(reply.id)}" data-opportunity="${esc(reply.opportunityId || '')}" data-customer="${esc(reply.customerId || '')}" data-updated="${esc(reply.opportunityUpdatedAt || '')}">
+      ${reply.opportunityId ? `<label>진행 상태<select class="select" name="status">${statuses.map((item) => `<option${item === status ? ' selected' : ''}>${esc(item)}</option>`).join('')}</select></label>
+      <label>다음 연락<input class="input" type="date" name="nextContactDate" value="${esc(auto ? '' : reply.nextContactDate || '')}"></label>
+      <label>할 일<input class="input" name="nextAction" maxlength="200" value="${esc(auto ? '' : reply.nextAction || '')}" placeholder="예: 견적서 보내기"></label>` : ''}
+      <button class="btn btn-primary btn-sm" type="submit">처리 완료</button>
+    </form>`;
   }
 
   function renderReplies() {
     const canSync = data.accounts.some((item) => hasScope(item, readScope));
+    const counts = { open: 0, done: 0, auto: 0 };
+    for (const reply of data.replies) counts[replyGroupOf(reply)]++;
+    const list = data.replies.filter((reply) => replyGroupOf(reply) === replyGroup);
     return `<div class="so-stack">
-      <div class="sc-section-head"><h3>연결된 대화의 회신</h3>${button('새 회신 확인', 'sync', '', !canSync)}</div>
+      <div class="sc-section-head"><h3>회신함</h3><span class="so-actions">${loadedAt ? `<span class="sc-meta">${esc(loadedAt)}에 불러옴</span>` : ''}${button('새 회신 확인', 'sync', '', !canSync)}</span></div>
       ${canSync ? '' : '<p class="so-info">발신 계정에서 회신 읽기를 연결하면 보낸 메일의 대화를 확인할 수 있습니다.</p>'}
-      ${data.replies.map((reply) => `<article class="so-record so-reply">
-        <div><strong>${esc(reply.subject || '(제목 없음)')}</strong><p class="sc-meta">${esc(reply.sender)}${reply.customerName ? ` · ${esc(reply.customerName)}` : ''} · ${time(reply.receivedAt)}</p>${reply.snippet ? `<p>${esc(reply.snippet)}</p>` : ''}</div>
+      <div class="so-groups" role="group" aria-label="회신 묶음">${Object.entries(replyGroups).map(([key, label]) => `<button class="btn btn-light btn-sm so-group" type="button" data-so-action="reply-group" data-so-id="${key}" aria-pressed="${key === replyGroup}">${esc(label)} <strong>${counts[key]}</strong></button>`).join('')}</div>
+      ${replyGroup === 'auto' ? '<p class="sc-meta so-group-note">자동으로 판정한 메일입니다. 남은 후속 메일은 이미 멈췄고, 따로 할 일은 없습니다.</p>' : ''}
+      ${replyGroup === 'open' ? '<p class="sc-meta so-group-note">처리 완료를 누르면 고른 진행 상태와 다음 연락이 대관 기회에 저장됩니다. 다음 연락을 비워 두면 자동으로 잡힌 ‘메일 회신 확인’ 일정은 지웁니다.</p>' : ''}
+      ${list.map((reply) => `<article class="so-record so-reply${replyGroupOf(reply) === 'open' ? ' so-reply-open' : ''}">
+        <div><strong>${esc(reply.customerName || reply.sender)}</strong><span class="sc-meta"> ${esc(reply.title || '')} · ${esc(reply.sender)} · ${time(reply.receivedAt)}</span>
+          <p><strong>${esc(reply.subject || '(제목 없음)')}</strong></p>${reply.snippet ? `<p>${esc(reply.snippet)}</p>` : ''}</div>
         <div class="so-actions"><span class="sc-badge">${esc(replyLabels[reply.kind] || '회신')}</span>
-          ${reply.bodyAvailable ? button(replyBodies.has(reply.id) ? '원문 닫기' : '원문 보기', 'reply-body', reply.id) : ''}
-          ${reply.handledAt ? '<span class="sc-meta">처리 완료</span>' : button('처리 완료', 'handled', reply.id)}
+          ${reply.bodyAvailable ? button(replyBodies.has(reply.id) ? '원문 닫기' : '원문', 'reply-body', reply.id) : ''}
+          ${reply.customerId ? button('고객 열기', 'open-customer', `${reply.customerId}|${reply.opportunityId || ''}|timeline`) : ''}
+          ${reply.handledAt ? `<span class="sc-meta">처리 완료 ${esc(time(reply.handledAt))}</span>` : ''}
         </div>
         ${replyBodies.has(reply.id) ? `<div class="so-message-text so-reply-body">${esc(replyBodies.get(reply.id) || '표시할 텍스트가 없습니다.')}</div>` : ''}
-      </article>`).join('') || empty('확인할 회신이 없습니다.')}
+        ${replyGroupOf(reply) === 'open' ? replyForm(reply) : ''}
+      </article>`).join('') || empty(replyGroup === 'open' ? '처리할 회신이 없습니다.' : '해당하는 메일이 없습니다.')}
+    </div>`;
+  }
+
+  // One line on every working tab: which account sends, today's use of the daily limit, or what needs fixing first.
+  function renderStatus() {
+    const configuration = data.configuration;
+    const fix = (text) => `<div class="so-status so-status-warn" role="status"><span>${esc(text)}</span>${button('메일 발신 설정 열기', 'tab', 'accounts')}</div>`;
+    const sender = checkedAccount() || data.accounts.find((item) => hasScope(item, sendScope));
+    if (!configuration.configured) return fix('Google 연결 설정이 끝나지 않아 메일을 보낼 수 없습니다.');
+    if (!sender) {
+      return fix(data.accounts.length ? 'Gmail 연결이 끊겼습니다. 다시 연결해야 예약 메일이 나갑니다.' : '발신할 Gmail 계정을 먼저 연결해 주세요.');
+    }
+    if (!configuration.campaignReady) return fix('예약 발송 설정(예약 실행·발신자 정보)이 끝나지 않았습니다.');
+    const limit = configuration.dailyLimit || 20;
+    const used = Number(sender.usedToday) || 0;
+    const queued = Number(sender.queuedToday) || 0;
+    const read = hasScope(sender, readScope);
+    return `<div class="so-status${read ? '' : ' so-status-warn'}" role="status">
+      <span><strong>${esc(sender.email)}</strong> · ${read ? '회신 읽기 연결됨' : '회신 읽기 미연결(후속 메일·회신함을 쓰려면 연결)'}</span>
+      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 날 이어서 나갑니다."><strong>오늘 ${esc(used)}/${esc(limit)}통</strong>${queued ? ` · 오늘 남은 예약 ${esc(queued)}건` : ''}</span>
+      ${read ? '' : button('회신 읽기 연결', 'connect-read', sender.id, !configuration.configured)}
     </div>`;
   }
 
   function render() {
-    tabNav.innerHTML = Object.entries(tabs).map(([key, label]) => `<button class="btn btn-light btn-sm" type="button" data-so-action="tab" data-so-id="${key}" aria-pressed="${tab === key}">${label}</button>`).join('');
-    const views = { accounts: renderAccounts, send: renderSend, followups: renderFollowups, drafts: renderDraftsTool, replies: renderReplies };
-    main.innerHTML = data ? (views[tab] || renderReplies)() : empty(busy ? '메일 컨택을 불러오는 중입니다.' : '메일 컨택을 불러오지 못했습니다.');
+    const views = { accounts: renderAccounts, send: renderSend, drafts: renderDraftsTool, replies: renderReplies };
+    main.innerHTML = data ? `${tab === 'accounts' ? '' : renderStatus()}${(views[tab] || renderSend)()}` : empty(busy ? '메일 정보를 불러오는 중입니다.' : '메일 정보를 불러오지 못했습니다.');
   }
 
   function canReadReplies() {
@@ -414,13 +553,31 @@
   }
 
   function updateSelection() {
-    main.querySelector('[data-so-count]').textContent = selectionLabel();
+    const count = main.querySelector('[data-so-count]');
+    if (!count) return;
+    count.textContent = selectionLabel();
     main.querySelector('[data-so-action="review"]').disabled = !canReview();
+    const menu = main.querySelector('[data-so-action="tool"][data-so-id="template"]');
+    if (menu) menu.textContent = selected.size ? `선택한 ${selected.size}건에 시퀀스 템플릿 적용` : '초안에 시퀀스 템플릿 적용';
   }
 
   function refreshDraftRows() {
+    if (tab !== 'send' || review) return render();
+    main.querySelector('[data-so-groups]').innerHTML = groupTabs();
     main.querySelector('[data-so-drafts]').innerHTML = draftRows();
+    main.querySelector('.so-draft-foot').hidden = currentGroup() === 'sent';
     updateSelection();
+  }
+
+  function refreshSide() {
+    const side = main.querySelector('[data-so-side]');
+    if (!side) return refreshDraftRows();
+    side.innerHTML = renderSide();
+    for (const row of main.querySelectorAll('.so-row-main')) {
+      const on = row.dataset.soId === focusId;
+      row.setAttribute('aria-pressed', String(on));
+      row.closest('.so-row').classList.toggle('so-row-focus', on);
+    }
   }
 
   async function refresh() {
@@ -431,6 +588,7 @@
       jobs: response.jobs || [], replies: response.replies || [],
       threads: response.threads || [], templates: response.templates || []
     };
+    loadedAt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date());
     for (const email of Array.from(bulkPicked)) if (!bulkCandidates().some((item) => item.email === email && item.sourceUrl)) bulkPicked.delete(email);
     if (!checkedAccount()) accountId = data.accounts.find((item) => hasScope(item, sendScope))?.id || '';
     for (const draft of data.drafts) {
@@ -453,8 +611,7 @@
     try {
       await operation();
     } catch (error) {
-      if (admin.guard(error)) dialog.close();
-      else notice(error.message || '요청을 처리하지 못했습니다.', 'error');
+      if (!admin.guard(error)) notice(error.message || '요청을 처리하지 못했습니다.', 'error');
     } finally {
       busy = false;
       main.removeAttribute('aria-busy');
@@ -568,6 +725,7 @@
     default:
       return;
     }
+    changed();
     try { await refresh(); }
     catch (error) {
       if (admin.guard(error)) throw error;
@@ -577,23 +735,52 @@
     notice(message, 'success');
   }
 
+  // Tells the customer list to recount "오늘 할 일" and redraw an open customer.
+  function changed() {
+    window.dispatchEvent(new CustomEvent('megaspot:sales-outreach-changed'));
+  }
+
   dialog.addEventListener('click', (event) => {
     const control = event.target.closest('[data-so-action]');
     if (!control) return;
     const { soAction: action, soId: id } = control.dataset;
-    if (action === 'close') return dialog.close();
     if (busy) return;
     if (action === 'tab') {
       tab = id;
+      review = null;
       render();
-      tabNav.querySelector('[aria-pressed="true"]')?.focus();
+      main.querySelector('button, select, input')?.focus();
+    } else if (action === 'open-customer') {
+      const [customerId, opportunityId, wanted] = id.split('|');
+      window.dispatchEvent(new CustomEvent('megaspot:sales-open-customer', { detail: { customerId, opportunityId, tab: wanted } }));
+    } else if (action === 'focus') {
+      focusId = id;
+      permissionFor = '';
+      refreshSide();
+    } else if (action === 'tool') {
+      control.closest('details')?.removeAttribute('open');
+      tab = 'drafts';
+      tool.mode = id === 'replace' ? 'replace' : 'template';
+      tool.targets = selected.size ? new Set(selected.keys()) : null;
+      tool.preview = null;
+      tool.picked.clear();
+      render();
+      (id === 'manage' ? main.querySelector('#so-template-heading') : main.querySelector('[data-so-form="draft-tool"]'))?.scrollIntoView({ block: 'start' });
+    } else if (action === 'reply-group') {
+      replyGroup = id;
+      render();
+      main.querySelector(`[data-so-action="reply-group"][data-so-id="${id}"]`)?.focus();
+    } else if (action === 'draft-group') {
+      draftGroup = id;
+      permissionFor = '';
+      refreshDraftRows();
+      main.querySelector(`[data-so-action="draft-group"][data-so-id="${id}"]`)?.focus();
     } else if (action === 'permission' || action === 'close-permission') {
       const closing = action === 'close-permission' || permissionFor === id;
-      const draftId = closing ? permissionFor : id;
       permissionFor = closing ? '' : id;
-      refreshDraftRows();
+      refreshSide();
       if (!closing) main.querySelector('[data-so-form="permission"] [name="status"]')?.focus();
-      else Array.from(main.querySelectorAll('[data-so-action="permission"]')).find((item) => item.dataset.soId === draftId)?.focus();
+      else main.querySelector('[data-so-action="permission"]')?.focus();
     } else if (action === 'bulk-permission') {
       bulkOpen = !bulkOpen;
       render();
@@ -642,8 +829,9 @@
       choices.set(id, control.value);
       selected.delete(id);
       permissionFor = '';
+      focusId = id;
       refreshDraftRows();
-      Array.from(main.querySelectorAll('[data-so-address]')).find((item) => item.dataset.soAddress === id)?.focus();
+      main.querySelector('[data-so-address]')?.focus();
     } else if (control.hasAttribute('data-so-attach')) {
       const draft = data.drafts.find((item) => item.opportunityId === control.value);
       if (!draft || busy) { control.checked = !control.checked; return; }
@@ -654,6 +842,7 @@
           Object.assign(draft, { attachProposal: response.attachProposal, updatedAt: response.updatedAt });
           const chosen = selected.get(draft.opportunityId);
           if (chosen) chosen.draft = draft;
+          refreshDraftRows();
           notice(attach ? '공간 제안서를 넣습니다.' : '공간 제안서를 뺐습니다.', 'success');
         } catch (error) {
           control.checked = !attach;
@@ -701,10 +890,11 @@
   dialog.addEventListener('submit', (event) => {
     const form = event.target;
     const kind = form.dataset.soForm;
-    if (!['permission', 'search', 'followups', 'template', 'draft-tool', 'bulk-permission'].includes(kind)) return;
+    if (!['permission', 'search', 'template', 'draft-tool', 'bulk-permission', 'reply'].includes(kind)) return;
     event.preventDefault();
     if (busy) return;
     const values = Object.fromEntries(new FormData(form));
+    if (kind === 'reply') return handleReply(form, values);
     if (kind !== 'permission' && kind !== 'search') return submitTool(form, kind, values);
     if (kind === 'search') {
       const query = values.query.trim();
@@ -729,6 +919,7 @@
     run(async () => {
       await post('/permission', { customerId: form.dataset.customer, email: form.dataset.address, status: values.status, reason, proof, ...(values.expiresOn ? { expiresOn: values.expiresOn } : {}) });
       permissionFor = '';
+      changed();
       try { await refresh(); }
       catch (error) {
         if (admin.guard(error)) throw error;
@@ -739,6 +930,29 @@
     }).finally(() => { submit.disabled = false; });
   });
 
+  // Saves the chosen progress and next contact on the opportunity first (so a conflict stops before
+  // anything is marked), then marks the reply handled.
+  function handleReply(form, values) {
+    const reply = data.replies.find((item) => item.id === form.dataset.reply);
+    if (!reply) return;
+    const auto = reply.nextAction === replyCheck;
+    const before = { status: reply.opportunityStatus, nextContactDate: auto ? '' : reply.nextContactDate || '', nextAction: auto ? '' : reply.nextAction || '' };
+    const after = form.elements.status ? { status: values.status, nextContactDate: values.nextContactDate || '', nextAction: (values.nextAction || '').trim() } : before;
+    const patch = Object.fromEntries(Object.entries(after).filter(([key, value]) => value !== before[key]));
+    if (patch.nextAction && !after.nextContactDate) return notice('할 일을 적었다면 다음 연락일도 정해 주세요.', 'error');
+    if (patch.nextContactDate !== undefined || patch.nextAction !== undefined) Object.assign(patch, { nextContactDate: after.nextContactDate, nextAction: after.nextAction });
+    run(async () => {
+      if (Object.keys(patch).length && form.dataset.opportunity) {
+        await admin.A(`${crmEndpoint}/opportunities/${encodeURIComponent(form.dataset.opportunity)}`, { method: 'PATCH',
+          body: { customerId: form.dataset.customer, ...patch, expectedUpdatedAt: form.dataset.updated } });
+      }
+      const response = await post('/replies/handled', { replyId: reply.id });
+      changed();
+      await saved(['회신을 처리했습니다.', patch.status && `진행 상태를 ‘${patch.status}’(으)로 바꿨습니다.`,
+        after.nextContactDate ? `다음 연락 ${after.nextContactDate}.` : response.clearedNextContact && '자동으로 잡힌 회신 확인 일정을 지웠습니다.'].filter(Boolean).join(' '));
+    });
+  }
+
   function saved(text) {
     return refresh().then(() => notice(text, 'success'), (error) => {
       if (admin.guard(error)) throw error;
@@ -747,24 +961,16 @@
   }
 
   function submitTool(form, kind, values) {
-    if (kind === 'followups') {
-      const steps = [2, 3].filter((step) => form.elements[`body${step}`] && values[`body${step}`].trim())
-        .map((step) => ({ step, delayDays: Number(values[`delay${step}`]), body: values[`body${step}`].trim() }));
-      if (steps.some((step) => !Number.isInteger(step.delayDays) || step.delayDays < 1 || step.delayDays > 30)) {
-        return notice('후속 메일은 앞 메일 1~30일 뒤로 정해 주세요.', 'error');
-      }
-      return run(async () => {
-        await post('/followups/save', { opportunityId: form.dataset.opportunity, expectedVersion: form.dataset.version, steps });
-        await saved(steps.length ? '후속 메일 계획을 저장했습니다.' : '후속 메일 계획을 비웠습니다.');
-      });
-    }
     if (kind === 'template') {
       return run(async () => {
-        const body = { name: values.name.trim(), subject: values.subject.trim(), body: values.body.trim(), attachProposal: 'attachProposal' in values };
+        const followups = [2, 3].filter((step) => values[`body${step}`].trim())
+          .map((step) => ({ step, delayDays: Number(values[`delay${step}`]) || (step === 2 ? 3 : 7), body: values[`body${step}`].trim() }));
+        const body = { name: values.name.trim(), subject: values.subject.trim(), body: values.body.trim(), attachProposal: 'attachProposal' in values, followups };
         if (form.dataset.id) Object.assign(body, { id: form.dataset.id, expectedUpdatedAt: form.dataset.updated });
         await post('/templates/save', body);
         templateEdit = null;
         await saved('템플릿을 저장했습니다.');
+        changed();
       });
     }
     if (kind === 'bulk-permission') {
@@ -773,6 +979,7 @@
       return run(async () => {
         const response = await post('/permissions/bulk', { items, ...(values.expiresOn ? { expiresOn: values.expiresOn } : {}) });
         bulkPicked.clear();
+        changed();
         const skipped = response.skipped.map((item) => `${item.email}(${bulkSkips[item.reason] || item.reason})`).join(', ');
         await saved(`${response.saved}개 주소에 발송 근거를 입력했습니다.${skipped ? ` 건너뜀: ${skipped}` : ''}`);
       });
@@ -797,26 +1004,27 @@
     });
   }
 
-  function open() {
-    if (dialog.open || busy || !admin.visible() || view.hidden) return;
-    data = null;
+  // The CRM shows this pane for its "메일 발송" and "회신함" tabs and passes where to start.
+  function show(options = {}) {
+    active = true;
+    tab = options.pane === 'replies' ? 'replies' : options.tab || 'send';
+    if (options.group) draftGroup = options.group;
+    if (options.query !== undefined) {
+      search = String(options.query).slice(0, 120);
+      draftGroup = options.group || '';
+      selected.clear();
+    }
     review = null;
-    selected.clear();
-    replyBodies.clear();
-    search = '';
     permissionFor = '';
-    bulkOpen = false;
-    bulkPicked.clear();
-    templateEdit = null;
-    Object.assign(tool, { targets: null, preview: null, picked: new Set() });
-    scheduled = localSchedule();
-    dialog.showModal();
+    if (!data) scheduled = localSchedule();
     run(async () => {
       render();
       await refresh();
       const url = new URL(window.location.href);
       const oauthResult = url.searchParams.get('salesGmail');
       if (!oauthResult) return;
+      tab = 'accounts';
+      render();
       url.searchParams.delete('salesGmail');
       window.history.replaceState(null, '', url);
       const text = Object.hasOwn(oauthNotices, oauthResult) ? oauthNotices[oauthResult] : 'Gmail 연결을 완료하지 못했습니다. 관리자에게 알려 주세요.';
@@ -825,11 +1033,22 @@
   }
 
   function checkOAuthReturn() {
-    if (new URL(window.location.href).searchParams.has('salesGmail')) open();
+    if (new URL(window.location.href).searchParams.has('salesGmail')) {
+      window.dispatchEvent(new CustomEvent('megaspot:sales-show-pane', { detail: { pane: 'mail', tab: 'accounts' } }));
+    }
   }
 
-  trigger.addEventListener('click', open);
-  dialog.addEventListener('close', () => { if (admin.visible() && !view.hidden) trigger.focus(); });
+  window.addEventListener('megaspot:sales-pane', (event) => {
+    const options = event.detail || {};
+    if (options.pane === 'customers') {
+      active = false;
+      return;
+    }
+    show(options);
+  });
+  window.addEventListener('megaspot:sales-customer-closed', () => {
+    if (active && !busy && !review) run(refresh);
+  });
   admin.register('sales-crm', checkOAuthReturn);
   if (admin.current() === 'sales-crm') checkOAuthReturn();
 })();
