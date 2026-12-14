@@ -11,14 +11,14 @@
   const endpoint = '/sales-crm/outreach';
   const sendScope = 'https://www.googleapis.com/auth/gmail.send';
   const readScope = 'https://www.googleapis.com/auth/gmail.readonly';
-  const maxApproval = 20;
+  const maxApproval = 50;
   const scheduleDays = 30;
   const crmEndpoint = '/sales-crm';
   const statuses = ['미접촉', '연락 완료', '회신', '답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의', '보류', '종료'];
   const replyCheck = '메일 회신 확인';
   const replyGroups = { open: '미처리', done: '처리됨', auto: '수신거부·반송·자동 회신' };
   const followupLabels = { planned: '계획', approved: '승인 · 앞 메일 발송 대기', queued: '발송 예약', sent: '발송 완료', canceled: '취소' };
-  const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송 근거가 없어 멈췄습니다.', PERMISSION_EXPIRES: '발송 근거 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '대관 기회 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.' };
+  const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송 근거가 없어 멈췄습니다.', PERMISSION_EXPIRES: '발송 근거 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '대관 기회 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈췄습니다.' };
   const bulkSkips = { blocked: '발송 차단', allowed: '이미 근거 있음', no_source: '출처 URL 없음', not_customer: '고객 주소 아님' };
   const templateVariables = '{업체명} {상위기관} {담당부서} {담당자} {행사명} {행사유형}';
   const permissions = { allowed: '발송 근거 확인', blocked: '발송 차단', expired: '근거 기한 만료' };
@@ -166,7 +166,7 @@
       <span role="cell"><input type="checkbox" value="${id}" data-so-select aria-label="${esc(draft.customerName)} 선택"${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}></span>
       <button type="button" class="so-row-main" role="cell" data-so-action="focus" data-so-id="${id}" aria-pressed="${draft.opportunityId === focusId}"><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.title || draft.subject)}</span></button>
       <span class="so-row-to" role="cell">${address ? esc(address.email) : '<span class="sc-meta">이메일 없음</span>'}${draft.recipients.length > 1 ? ` <span class="sc-meta">외 ${draft.recipients.length - 1}</span>` : ''}</span>
-      <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 첨부">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}</span>
+      <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 링크">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}</span>
       <span role="cell">${address ? `<span class="sc-badge${allowed ? ' sc-badge-good' : ''}">${esc(permissions[address.permissionStatus] || '근거 필요')}</span>` : ''}</span>
     </div>`;
   }
@@ -185,11 +185,11 @@
       ${address && permissionFor === draft.opportunityId ? permissionForm(draft, address) : ''}
       <div class="so-mail">
         <p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
-        <p class="so-attachment">${draft.attachProposal ? `첨부: ${esc(proposal().attachmentName)} (${esc(proposal().attachmentSize)})` : '첨부 없음'}</p>
-        <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal))}</span></div>
-        ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}</div>`).join('')}
+        <p class="so-attachment">${draft.attachProposal ? '첨부 없음 · 공간 제안서 링크 포함' : '첨부 없음 · 제안서 링크 없음'}</p>
+        <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
+        ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && !step.body.includes(proposal().detailUrl) && 'followup'))}</span></div>`).join('')}
       </div>
-      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 넣기<span class="sc-meta">요약본 첨부(${esc(proposal().attachmentSize)}) · 상세본 링크 · 후속 메일에는 링크만</span></span></label>
+      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 링크 넣기<span class="sc-meta">1차: 요약본(${esc(proposal().summarySize)})·상세본(${esc(proposal().detailSize)}) 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음</span></span></label>
       <div class="so-actions">${button('문안·후속 메일 수정', 'open-customer', `${draft.customerId}|${draft.opportunityId}|mail`)}</div>`;
   }
 
@@ -226,7 +226,7 @@
       <label>템플릿 이름<input class="input" name="name" maxlength="100" value="${esc(current.name || '')}" required></label>
       <label>제목<input class="input" name="subject" maxlength="300" value="${esc(current.subject || '')}" required></label>
       <label>1차 본문<textarea class="input" name="body" rows="8" maxlength="20000" required>${esc(current.body || '')}</textarea></label>
-      <label class="so-check"><input type="checkbox" name="attachProposal"${current.attachProposal === false ? '' : ' checked'}><span>공간 제안서 넣기 (요약본 첨부·상세본 링크)</span></label>
+      <label class="so-check"><input type="checkbox" name="attachProposal"${current.attachProposal === false ? '' : ' checked'}><span>공간 제안서 링크 넣기 (요약본·상세본 링크, 첨부 없음)</span></label>
       ${[2, 3].map((number) => {
         const step = (current.followups || []).find((item) => item.step === number);
         return `<label>${number}차 · 앞 메일 며칠 뒤<input class="input" type="number" name="delay${number}" min="1" max="30" value="${esc(step?.delayDays || '')}" placeholder="${number === 2 ? '3' : '7'}"></label>
@@ -251,7 +251,7 @@
     const rows = items.map((item) => {
       const status = item.locked ? '예약·발송됨 · 바꾸지 않음' : item.problems.length ? `확인 필요 · ${item.problems.join(', ')}` : item.changed ? `${item.matches ? `${item.matches}곳 · ` : ''}변경` : '변경 없음';
       return `<details class="so-preview"><summary><label class="so-check"><input type="checkbox" data-so-apply value="${esc(item.opportunityId)}"${tool.picked.has(item.opportunityId) ? ' checked' : ''}${previewReady(item) ? '' : ' disabled'}><span>${esc(item.customerName)} · ${esc(item.title)} <span class="sc-meta">${esc(status)}</span></span></label></summary>
-        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map(previewFollowup).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
+        ${item.changed ? `${item.after.attachProposal !== item.before.attachProposal ? `<p class="sc-meta">공간 제안서 링크 ${item.after.attachProposal ? '넣기' : '빼기'}</p>` : ''}<p class="sc-meta">바뀐 뒤</p><p><strong>${esc(item.after.subject)}</strong></p><div class="so-message-text">${esc(item.after.body)}</div>${item.followups.map(previewFollowup).join('')}<p class="sc-meta">바뀌기 전</p><p>${esc(item.before.subject)}</p><div class="so-message-text">${esc(item.before.body)}</div>` : ''}
       </details>`;
     }).join('');
     return `<section class="so-stack" aria-labelledby="so-preview-heading"><h3 id="so-preview-heading">미리보기 · 바꿀 수 있는 초안 ${ready.length}건</h3>${rows || empty('대상이 없습니다.')}
@@ -411,15 +411,15 @@
       <h3 id="so-review-heading">발송 내용 최종 확인</h3>
       <div class="so-info"><p><strong>${esc(reviewSummary())}</strong></p><p>발신 계정 <strong>${esc(review.account.email)}</strong></p></div>
       ${review.items.map(({ draft, email, followups }) => `<details class="so-preview" open><summary>${esc(draft.customerName)} · ${esc(email)}</summary><p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
-        <p class="so-attachment">${draft.attachProposal ? `첨부: ${esc(proposal().attachmentName)} (${esc(proposal().attachmentSize)}) · 상세 제안서 링크 <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">${esc(proposal().detailUrl)}</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
-        <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal))}</span></div>
+        <p class="so-attachment">${draft.attachProposal ? `첨부 없음 · 제안서 링크: <a href="${esc(proposal().summaryUrl)}" target="_blank" rel="noopener">요약본</a> · <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">상세본</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
+        <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
         ${plannedSteps(draft).length ? `<label class="so-check"><input type="checkbox" data-so-followups value="${esc(draft.opportunityId)}"${followups ? ' checked' : ''}${canReadReplies() ? '' : ' disabled'}><span>후속 메일 ${plannedSteps(draft).length}건도 함께 승인${canReadReplies() ? '' : ' (회신 읽기 연결 필요)'}</span></label>
-        ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 Gmail 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal))}</span></div>`).join('')}` : ''}</details>`).join('')}
+        ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 Gmail 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && !step.body.includes(proposal().detailUrl) && 'followup'))}</span></div>`).join('')}` : ''}</details>`).join('')}
       <div class="so-actions">${button('돌아가기', 'close-review')}${button(`${review.items.length}건 예약 발송 승인`, 'approve', '', false, true)}</div>
     </section>`;
   }
 
-  // e.g. "3건 · 첨부 2건 · 후속 메일 4건 · 12/16 09:00 예약 · 그날 모두 발송"
+  // e.g. "3건 · 제안서 링크 2건 · 후속 메일 4건 · 12/16 09:00 예약 · 그날 모두 발송"
   function reviewSummary() {
     const items = review.items;
     const attached = items.filter(({ draft }) => draft.attachProposal).length;
@@ -428,7 +428,7 @@
     const sameDay = new Date(Date.parse(review.scheduledAt) + 9 * 3600e3).toISOString().slice(0, 10) === new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const room = Math.max(0, sameDay ? limit - (Number(review.account.usedToday) || 0) - (Number(review.account.queuedToday) || 0) : limit);
     const days = items.length <= room ? 0 : 1 + Math.ceil((items.length - room) / limit);
-    return [`${items.length}건`, attached && `첨부 ${attached}건`, followups && `후속 메일 ${followups}건`, `${time(review.scheduledAt)} 예약`,
+    return [`${items.length}건`, attached && `제안서 링크 ${attached}건`, followups && `후속 메일 ${followups}건`, `${time(review.scheduledAt)} 예약`,
       days ? `하루 ${limit}통 기준 약 ${days}일에 나눠 발송` : '그날 모두 발송'].filter(Boolean).join(' · ');
   }
 
@@ -540,12 +540,16 @@
   }
 
   function proposal() {
-    return data.configuration.proposal || { attachmentName: '', attachmentSize: '', detailUrl: '', detailSize: '' };
+    return data.configuration.proposal || { summaryUrl: '', summarySize: '', detailUrl: '', detailSize: '' };
   }
 
-  function campaignFooter(withProposal = false) {
-    const link = withProposal ? `\n\n상세 제안서 (PDF ${proposal().detailSize}): ${proposal().detailUrl}` : '';
-    return `${link}\n\n${data.configuration.senderName}\n${data.configuration.senderContact}\n무료 수신거부 및 수신동의 철회: [주소별 링크 자동 추가]`;
+  // Mirrors campaignGmailContent: 'first' links both proposal files, 'followup' the detailed one.
+  function campaignFooter(kind = false) {
+    const p = proposal();
+    const link = kind === 'first'
+      ? `\n\n공간 소개 자료\n요약본 (PDF ${p.summarySize}): ${p.summaryUrl}\n상세본 (PDF ${p.detailSize}): ${p.detailUrl}`
+      : kind ? `\n\n공간 소개 자료 (PDF ${p.detailSize})\n${p.detailUrl}` : '';
+    return `${link}\n\n\n${data.configuration.senderName}\n${data.configuration.senderContact}\n\n무료 수신거부 및 수신동의 철회\n[주소별 링크 자동 추가]`;
   }
 
   function selectionLabel() {

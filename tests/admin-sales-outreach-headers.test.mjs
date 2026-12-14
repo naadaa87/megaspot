@@ -117,7 +117,7 @@ test('campaign mail carries the body unsubscribe link as one-click List-Unsubscr
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
   const campaign = f.sent[1];
   const job = f.db.prepare("SELECT id, body FROM sales_outreach_jobs WHERE mode='campaign'").get();
-  const bodyLink = job.body.match(/무료 수신거부 및 수신동의 철회: (https:\/\/\S+)$/)[1];
+  const bodyLink = job.body.match(/무료 수신거부 및 수신동의 철회\r?\n(https:\/\/\S+)$/)[1];
   assert.equal(bodyLink, await outreachUnsubscribeLink(f.env, job.id));
   assert.deepEqual(header(campaign.mime, 'List-Unsubscribe'), [`<${bodyLink}>`]);
   assert.deepEqual(header(campaign.mime, 'List-Unsubscribe-Post'), ['List-Unsubscribe=One-Click']);

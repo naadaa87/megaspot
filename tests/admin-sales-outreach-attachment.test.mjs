@@ -112,28 +112,26 @@ function setup(t) {
   return { ...f, sent, post, connect, approve };
 }
 
-test('the first mail carries the summary as an attachment and the detailed proposal as a link', async t => {
+test('the first mail links the summary and the detailed proposal and attaches no file', async t => {
   const f = setup(t);
   const accountId = await f.connect();
   const overview = await f.api(root);
   assert.deepEqual(overview.configuration.proposal, {
-    attachmentName: '메가스팟_공간제안서_요약본.pdf', attachmentSize: '3.2MB',
+    summaryUrl: 'https://megaspot.kr/proposal/megaspot-space-proposal-summary.pdf', summarySize: '3.2MB',
     detailUrl: 'https://megaspot.kr/proposal/megaspot-space-proposal-detail.pdf', detailSize: '13.7MB',
   });
-  assert.equal(overview.drafts[0].attachProposal, true, 'attachment is on by default');
+  assert.equal(overview.drafts[0].attachProposal, true, 'the proposal links are on by default');
   await f.approve(accountId, 'first');
   const job = f.db.prepare('SELECT * FROM sales_outreach_jobs').get();
-  assert.equal(job.attachment, 'proposal-summary');
+  assert.equal(job.attachment, '', 'the summary is linked, not attached');
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
   const [mail] = f.sent;
-  assert.equal(mail.upload, true, 'attachments use the media upload endpoint');
-  assert.ok(mail.mime.length < 5 * 1024 * 1024);
-  const [text, file] = parts(mail.mime);
-  const body = base64Body(text.body).toString('utf8');
-  assert.match(body, /^첫 메일 본문\r\n\r\n상세 제안서 \(PDF 13\.7MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\r\n\r\n공간 영업팀\r\n이메일 sender@example\.test/);
-  assert.match(body, /무료 수신거부 및 수신동의 철회: https:\/\/megaspot\.kr\/api\/sales-outreach-unsubscribe\?t=[^\s]+$/);
+  assert.equal(mail.upload, false);
+  assert.doesNotMatch(mail.mime, /multipart|Content-Disposition/);
+  const body = Buffer.from(mail.mime.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
+  assert.match(body, /^첫 메일 본문\r\n\r\n공간 소개 자료\r\n요약본 \(PDF 3\.2MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-summary\.pdf\r\n상세본 \(PDF 13\.7MB\): https:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\r\n\r\n\r\n공간 영업팀\r\n이메일 sender@example\.test/);
+  assert.match(body, /\r\n\r\n무료 수신거부 및 수신동의 철회\r\nhttps:\/\/megaspot\.kr\/(?:u\/[A-Za-z0-9_-]{44}|api\/sales-outreach-unsubscribe\?t=\S+)$/);
   assert.match(mail.mime, /^Subject: =\?UTF-8\?B\?/m);
-  assert.deepEqual(base64Body(file.body), readFileSync(summaryFile));
   assert.equal(f.db.prepare('SELECT status FROM sales_outreach_jobs').get().status, 'sent');
 });
 
@@ -153,15 +151,16 @@ test('turning the proposal off sends a plain text mail with the unsubscribe link
   assert.match(mail.mime, /^Content-Type: text\/plain; charset=UTF-8\r$/m);
   const body = Buffer.from(mail.mime.split('\r\n\r\n')[1].replace(/\r\n/g, ''), 'base64').toString('utf8');
   assert.doesNotMatch(body, /상세 제안서/);
-  assert.match(body, /수신거부 및 수신동의 철회: https:\/\/megaspot\.kr\/api\/sales-outreach-unsubscribe\?t=/);
+  assert.match(body, /수신거부 및 수신동의 철회\r\nhttps:\/\/megaspot\.kr\/(?:u\/|api\/sales-outreach-unsubscribe\?t=)/);
   assert.equal((await f.post('attachment', { opportunityId: 'second', attach: true, expectedUpdatedAt: toggled.updatedAt }, 409)).code,
     'OUTREACH_DRAFT_CHANGED', 'an approved draft keeps the reviewed attachment setting');
 });
 
-test('a missing or changed summary fails the job before anything reaches Gmail', async t => {
+test('a job approved with the old summary attachment fails if the file is missing or changed', async t => {
   const f = setup(t);
   const accountId = await f.connect();
   await f.approve(accountId, 'first');
+  f.db.prepare("UPDATE sales_outreach_jobs SET attachment='proposal-summary'").run();
   f.env.ASSETS = { fetch: async () => new Response(new Uint8Array([37, 80, 68, 70, 45]), { status: 200 }) };
   assert.equal((await runSalesOutreach(f.env)).sent, 0);
   assert.deepEqual({ ...f.db.prepare('SELECT status,error_code FROM sales_outreach_jobs').get() }, { status: 'failed', error_code: 'ATTACHMENT_UNAVAILABLE' });

@@ -28,7 +28,7 @@ test('a signed campaign link suppresses the address and queued mail only on conf
   addJob.run('other-job', 'other', 'next-opportunity', 'other@example.com', 'scheduled', now, 'other-job@example.com', now, now);
   const content = await campaignGmailContent(env, { id: 'old-job', subject: '(광고)공간 소개', body: '본문\n' });
   assert.equal(content.subject, '(광고)공간 소개');
-  assert.match(content.body, /^본문\n\n검증 공간\n이메일 sales@example\.com · 전화 02-1234-5678 · 주소 서울 검증 주소/);
+  assert.match(content.body, /^본문\n\n\n검증 공간\n이메일 sales@example\.com · 전화 02-1234-5678 · 주소 서울 검증 주소\n\n무료 수신거부 및 수신동의 철회\nhttps:\/\/\S+$/);
   const url = new URL(content.body.match(/https:\/\/\S+$/)[0]);
   const preview = await unsubscribe({ env, request: new Request(url) });
   assert.equal(preview.status, 200);
