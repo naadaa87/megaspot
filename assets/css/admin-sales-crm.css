@@ -217,3 +217,20 @@
   .sc-taxonomy-levels label:last-child{grid-column:1/-1}
 }
 @media(max-width:360px){.sc-form{grid-template-columns:minmax(0,1fr)}}
+
+/* Mail state chip on customer rows (stage 1 UX) */
+.sc-mail{display:inline-flex;align-items:center;justify-self:end;max-width:100%;padding:3px 7px;border-radius:999px;border:1px solid var(--concrete-2);background:var(--white);color:var(--ink-2);font-size:12px;font-weight:700;line-height:1.35;text-align:right;overflow-wrap:anywhere}
+.sc-mail::before{content:"✉";margin-right:4px;font-weight:400}
+.sc-mail-active{border-color:#b9c8ef;background:var(--cobalt-soft);color:var(--cobalt-2)}
+.sc-mail-good{border-color:#b8dcc6;background:var(--ok-soft);color:#206640}
+.sc-mail-reply{border-color:#206640;background:var(--ok-soft);color:#174d30}
+.sc-mail-warn{border-color:#ecd2ac;background:#fff6e8;color:#85521b}
+.sc-mail-stop{border-color:#efc3bd;background:#fff0ee;color:#842f25}
+.sc-auto{display:inline-block;margin-left:3px;padding:0 5px;border-radius:4px;background:var(--concrete-3);color:var(--ink-3);font-size:11px;font-weight:700;vertical-align:1px}
+.sc-more{position:relative}
+.sc-more>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;min-height:42px;cursor:pointer}
+.sc-more>summary::-webkit-details-marker{display:none}
+.sc-more>summary::after{content:"▾";font-size:12px}
+.sc-more-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:5;display:grid;gap:4px;min-width:190px;padding:6px;border:1px solid var(--concrete-2);border-radius:10px;background:var(--white);box-shadow:0 12px 30px #171d2626}
+.sc-more-menu .btn{justify-content:flex-start;width:100%;min-height:40px;border-color:transparent;text-align:left}
+.sc-more-menu .btn:hover{background:var(--concrete-3)}

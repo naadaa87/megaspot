@@ -92,3 +92,17 @@
   .so-fields, .so-form { grid-template-columns: minmax(0, 1fr); }
   .so-draft-head { flex-wrap: wrap; }
 }
+
+/* Stage 1 UX: status line, daily usage, reply count, draft groups */
+.so-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 14px; padding: 9px 12px; border: 1px solid var(--concrete-2); border-radius: 9px; background: var(--concrete-3); color: var(--ink-2); font-size: 13px; line-height: 1.45; }
+.so-status > span:first-child { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.so-status-warn { border-color: #ecd2ac; background: #fff6e8; color: #6f4517; }
+.so-usage { white-space: nowrap; }
+.so-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 999px; background: #206640; color: #fff; font-size: 11px; font-weight: 800; }
+.so-groups { display: flex; flex-wrap: wrap; gap: 6px; }
+.so-group[aria-pressed="true"] { background: var(--cobalt-soft); color: var(--cobalt-2); border-color: var(--cobalt); }
+.so-group strong { margin-left: 3px; }
+.so-group-needed strong { color: #85521b; }
+.so-group-blocked strong { color: #842f25; }
+.so-group-note { margin: 0 0 8px; }
+.so-why { margin: 2px 0 0; color: #85521b; font-size: 13px; line-height: 1.45; }

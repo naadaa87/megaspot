@@ -311,12 +311,37 @@ async function checkReservationLinks(db, values) {
   }
 }
 
+// Mail state of the listed opportunity, for the customer list's mail chip. Outreach tables are part of the schema.
+const outreachJobs = "FROM sales_outreach_jobs j WHERE j.opportunity_id=op.id AND j.mode='campaign'";
+const customerEmails = `SELECT lower(trim(c.email)) AS address WHERE trim(c.email)<>''
+  UNION SELECT lower(ch.normalized_value) FROM sales_contact_channels ch WHERE ch.customer_id=c.id AND ch.channel='email'`;
+const listMailProjection = `json_object(
+  'sentStep',(SELECT MAX(j.step) ${outreachJobs} AND j.status='sent'),
+  'sentAt',(SELECT MAX(j.sent_at) ${outreachJobs} AND j.status='sent'),
+  'nextStep',(SELECT j.step ${outreachJobs} AND j.status IN ('scheduled','sending') ORDER BY j.scheduled_at LIMIT 1),
+  'nextAt',(SELECT j.scheduled_at ${outreachJobs} AND j.status IN ('scheduled','sending') ORDER BY j.scheduled_at LIMIT 1),
+  'uncertain',EXISTS(SELECT 1 ${outreachJobs} AND j.status='uncertain'),
+  'replyKind',(SELECT r.kind FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+    WHERE j.opportunity_id=op.id AND j.mode='campaign' ORDER BY r.received_at DESC LIMIT 1),
+  'replyAt',(SELECT MAX(r.received_at) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+    WHERE j.opportunity_id=op.id AND j.mode='campaign'),
+  'replyOpen',EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+    WHERE j.opportunity_id=op.id AND j.mode='campaign' AND r.kind='reply' AND r.handled_at=''),
+  'access',CASE
+    WHEN NOT EXISTS(${customerEmails}) THEN 'none'
+    WHEN EXISTS(SELECT 1 FROM sales_outreach_permissions g WHERE g.email IN (${customerEmails}) AND g.status='allowed'
+      AND (g.expires_on='' OR g.expires_on>=date('now','+9 hours'))) THEN 'allowed'
+    WHEN NOT EXISTS(SELECT 1 FROM (${customerEmails}) e WHERE e.address NOT IN
+      (SELECT g.email FROM sales_outreach_permissions g WHERE g.status='blocked')) THEN 'blocked'
+    ELSE 'needed' END
+)`;
+
 const listOpportunityProjection = `CASE WHEN op.id IS NULL THEN NULL ELSE json_object(
   'id',op.id,'customerId',op.customer_id,'title',op.title,'eventType',op.event_type,'eventCategoryId',op.event_category_id,
   'status',op.status,'priority',op.priority,'venue',op.venue,'leadType',op.lead_type,'headcount',op.headcount,
   'eventDate',op.event_date,'nextContactDate',op.next_contact_date,'nextAction',op.next_action,
   'owner',op.owner,'inquiryRef',COALESCE(op.inquiry_ref,''),'bookingCode',COALESCE(op.booking_code,''),
-  'lastSentAt',op.last_sent_at,'sendState',op.send_state,'updatedAt',op.updated_at
+  'lastSentAt',op.last_sent_at,'sendState',op.send_state,'updatedAt',op.updated_at,'mail',${listMailProjection}
 ) END AS opportunity`;
 
 const listEventProjection = `json_object(

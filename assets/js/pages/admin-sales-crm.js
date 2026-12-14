@@ -61,8 +61,14 @@
     <header class="adm-head sc-head">
       <div><h1>고객·영업</h1><p class="small muted">고객별 대관 제안과 다음 연락을 한곳에서 관리합니다.</p></div>
       <div class="sc-actions">
-        <button type="button" class="btn btn-light" data-crm-action="refresh">새로고침</button>
-        <button type="button" class="btn btn-light" data-crm-action="taxonomy">분류 기준</button>
+        <details class="sc-more">
+          <summary class="btn btn-light">더보기</summary>
+          <div class="sc-more-menu" aria-label="고객·영업 도구">
+            <button type="button" class="btn btn-light" data-crm-action="refresh">목록 새로고침</button>
+            <button type="button" class="btn btn-light" data-crm-action="taxonomy">분류 기준</button>
+            <button type="button" class="btn btn-light sc-import-toggle" aria-controls="sc-import-panel" aria-expanded="false">기존 목록 가져오기</button>
+          </div>
+        </details>
         <button type="button" class="btn btn-primary" data-crm-action="new-customer">고객 추가</button>
       </div>
     </header>
@@ -70,7 +76,6 @@
     <section class="adm-card sc-board" aria-labelledby="sc-list-heading">
       <div class="sc-board-head">
         <div class="sc-list-heading"><h2 id="sc-list-heading">고객 목록</h2><span class="small muted" data-crm-result role="status"></span></div>
-        <button type="button" class="btn btn-light btn-sm sc-import-toggle" aria-controls="sc-import-panel" aria-expanded="false">기존 목록 가져오기</button>
       </div>
       <div class="sc-import-controls" id="sc-import-panel" hidden>
         <label>기존 고객 목록 JSON<input class="input" type="file" data-crm-import-file accept=".json,application/json"></label>
@@ -129,6 +134,23 @@
     const opening = importPanel.hidden;
     importPanel.hidden = !opening;
     importToggle.setAttribute('aria-expanded', String(opening));
+    importToggle.textContent = opening ? '목록 가져오기 닫기' : '기존 목록 가져오기';
+    if (opening) importPanel.scrollIntoView({ block: 'nearest' });
+  });
+
+  // The header "더보기" menu closes after a choice, on Escape and when clicking elsewhere.
+  const moreMenu = select('.sc-more');
+  moreMenu.addEventListener('click', (event) => {
+    if (event.target.closest('.sc-more-menu button')) moreMenu.open = false;
+  });
+  moreMenu.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && moreMenu.open) {
+      moreMenu.open = false;
+      moreMenu.querySelector('summary').focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (moreMenu.open && !moreMenu.contains(event.target)) moreMenu.open = false;
   });
 
   function options(values, selected) {
@@ -369,6 +391,43 @@
     if (focused) Array.from(summary.children).find((button) => button.dataset.crmSummaryFilter === focused)?.focus();
   }
 
+  // Month/day in Korean time, e.g. 12/17.
+  function monthDay(value) {
+    const time = Date.parse(value || '');
+    if (!Number.isFinite(time)) return '';
+    const [, month, day] = new Date(time + 9 * 3600e3).toISOString().slice(0, 10).split('-');
+    return `${Number(month)}/${Number(day)}`;
+  }
+
+  // One chip for where the opportunity's mail stands, most urgent state first.
+  function mailState(opportunity) {
+    const mail = opportunity.mail || {};
+    const open = ['미접촉', '연락 완료'].includes(opportunity.status || '미접촉');
+    if (mail.replyKind === 'unsubscribe') return ['수신거부', 'stop'];
+    if (mail.replyKind === 'bounce') return ['반송', 'stop'];
+    if (mail.replyOpen) return [`회신 ${monthDay(mail.replyAt)} · 미처리`, 'reply'];
+    if (mail.replyKind === 'reply') return [`회신 ${monthDay(mail.replyAt)}`, 'good'];
+    if (mail.uncertain) return ['발송 결과 확인 필요', 'warn'];
+    if (mail.nextStep) {
+      const next = `${mail.nextStep}차 ${monthDay(mail.nextAt)}`;
+      return mail.sentStep
+        ? [`${mail.sentStep}차 ✓ → ${next}`, 'active', `${mail.sentStep}차 발송 완료, ${mail.nextStep}차 ${monthDay(mail.nextAt)} 발송 예정`]
+        : [`${next} 예약`, 'active', `${mail.nextStep}차 메일 ${monthDay(mail.nextAt)} 발송 예약`];
+    }
+    if (mail.sentStep) return [`${mail.sentStep}차 발송 ${monthDay(mail.sentAt)}`, 'base'];
+    if (opportunity.sendState) return [opportunity.sendState, 'base'];
+    if (!open) return null;
+    if (mail.access === 'blocked') return ['발송 차단', 'stop'];
+    if (mail.access === 'allowed') return ['메일 발송 가능', 'base'];
+    if (mail.access === 'needed') return ['발송 근거 필요', 'warn'];
+    return null;
+  }
+
+  function mailChip(opportunity) {
+    const state = opportunity.id ? mailState(opportunity) : null;
+    return state ? `<span class="sc-mail sc-mail-${state[1]}"${state[2] ? ` title="${esc(state[2])}"` : ''}>${esc(state[0])}</span>` : '';
+  }
+
   function customerRow(item) {
     const opportunity = item.opportunity || {};
     const matched = item.matchedEvent || {};
@@ -381,13 +440,15 @@
         ? `대관 기회 · ${categoryLabel('event', opportunity.eventCategoryId)}`
         : item.representativeEvent ? `대표 행사 · ${item.representativeEvent}` : '';
     const next = nextDate ? `<span class="sc-date${nextDate <= today() ? ' sc-due' : ''}">다음 연락 ${esc(fmtDate(nextDate))}</span>` : '';
-    const nextAction = opportunity.nextAction ? `<span class="sc-meta">${esc(opportunity.nextAction)}</span>` : '';
+    const automatic = /\s*\(자동 예약\)$/.test(opportunity.nextAction || '');
+    const actionText = (opportunity.nextAction || '').replace(/\s*\(자동 예약\)$/, '');
+    const nextAction = actionText ? `<span class="sc-meta">${esc(actionText)}${automatic ? ' <span class="sc-auto" title="메일 자동화가 넣은 일정">자동</span>' : ''}</span>` : '';
     const empty = '<span class="sc-customer-placeholder" aria-hidden="true">—</span>';
     return `<li><button class="sc-customer" type="button" data-crm-customer="${esc(item.id)}" data-crm-opportunity="${esc(opportunity.id || '')}" data-crm-matched-event="${esc(matched.id || '')}">
       <span class="sc-customer-main"><strong>${esc(item.name)}</strong>${meta ? `<span class="sc-meta">${esc(meta)}</span>` : ''}</span>
       <span class="sc-customer-organizer sc-meta">${esc(organizer)}</span>
       <span class="sc-customer-event sc-event">${event ? esc(event) : empty}</span>
-      <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.leadType && opportunity.leadType !== '신규' && opportunity.leadType !== opportunity.status ? `<span class="sc-meta">${esc(opportunity.leadType)}</span>` : ''}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}</span>
+      <span class="sc-customer-status">${tag(opportunity.status || '미접촉')}${opportunity.leadType && opportunity.leadType !== '신규' && opportunity.leadType !== opportunity.status ? `<span class="sc-meta">${esc(opportunity.leadType)}</span>` : ''}${opportunity.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}${mailChip(opportunity)}</span>
       <span class="sc-customer-next">${next || nextAction ? next + nextAction : empty}</span>
     </button></li>`;
   }

@@ -186,15 +186,20 @@ async function overview(env, url) {
   const gmail = gmailConfiguration(env);
   const identity = outreachPublicIdentity(env);
   const runnerConfigured = runnerReady(env);
+  const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
   const [accounts, drafts, jobs, replies, threads, templates] = await Promise.all([
-    rows(db.prepare('SELECT id,email,scopes,status FROM sales_outreach_accounts ORDER BY updated_at DESC,id')),
+    // usedToday counts what the daily limit counts (claimed today); queuedToday is what is still due before midnight.
+    rows(db.prepare(`SELECT a.id,a.email,a.scopes,a.status,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status='scheduled' AND j.scheduled_at<?) AS queuedToday
+      FROM sales_outreach_accounts a ORDER BY a.updated_at DESC,a.id`).bind(dayStart.toISOString(), new Date(dayStart.getTime() + DAY_MS).toISOString())),
     draftRows(db, field(url.searchParams.get('q'), 120)),
     rows(db.prepare(jobSelect + ' ORDER BY j.created_at DESC,j.id DESC LIMIT 100')),
     replyRows(db),
     threadRows(db),
     rows(db.prepare('SELECT id,name,subject,body,attach_proposal AS attachProposal,updated_at AS updatedAt FROM sales_outreach_templates ORDER BY name,id LIMIT 100')),
   ]);
-  return json({ ok: true, configuration: { ...gmail, runnerConfigured,
+  return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: PER_ACCOUNT_DAY,
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity),
     senderName: identity?.name || '', senderContact: identity?.contact || '',
     proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, jobs, replies, threads,

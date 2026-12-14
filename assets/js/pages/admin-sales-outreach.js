@@ -13,7 +13,7 @@
   const readScope = 'https://www.googleapis.com/auth/gmail.readonly';
   const maxApproval = 20;
   const scheduleDays = 30;
-  const tabs = { accounts: '발신 계정', send: '발송 검토·예약', followups: '후속 메일', drafts: '문안 일괄 수정', replies: '회신함' };
+  const tabs = { send: '발송 검토·예약', followups: '후속 메일', replies: '회신함', drafts: '문안 일괄 수정', accounts: '발신 설정' };
   const followupLabels = { planned: '계획', approved: '승인 · 앞 메일 발송 대기', queued: '발송 예약', sent: '발송 완료', canceled: '취소' };
   const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송 근거가 없어 멈췄습니다.', PERMISSION_EXPIRES: '발송 근거 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '대관 기회 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.' };
   const bulkSkips = { blocked: '발송 차단', allowed: '이미 근거 있음', no_source: '출처 URL 없음', not_customer: '고객 주소 아님' };
@@ -65,7 +65,7 @@
   const choices = new Map();
   const selected = new Map();
   const replyBodies = new Map();
-  let tab = 'accounts';
+  let tab = 'send';
   let data = null;
   let busy = false;
   let accountId = '';
@@ -74,6 +74,7 @@
   let permissionFor = '';
   let review = null;
   let bulkOpen = false;
+  let draftGroup = '';
   const bulkPicked = new Set();
   let templateEdit = null;
   const tool = { mode: 'replace', templateId: '', find: '', replace: '', subject: true, body: true, followups: true, targets: null, preview: null, picked: new Set() };
@@ -99,7 +100,8 @@
   }
 
   function recipient(draft) {
-    return draft.recipients.find((item) => item.email === choices.get(draft.opportunityId)) || draft.recipients[0];
+    return draft.recipients.find((item) => item.email === choices.get(draft.opportunityId))
+      || draft.recipients.find((item) => item.permissionStatus === 'allowed') || draft.recipients[0];
   }
 
   function hasScope(account, scope) {
@@ -169,7 +171,8 @@
         <label class="so-check"><input type="checkbox" value="${id}" data-so-select${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}><span><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.title || draft.subject)}</span></span></label>
         ${address ? `<span class="sc-badge${allowed ? ' sc-badge-good' : ''}">${esc(permissions[address.permissionStatus] || '발송 근거 필요')}</span>` : '<span class="sc-badge">이메일 미등록</span>'}
       </div>
-      ${address ? `<div class="so-recipient"><label>수신 주소<select class="select" data-so-address="${id}">${addresses}</select></label>${button('발송 근거', 'permission', draft.opportunityId)}</div>` : ''}
+      ${address ? `<div class="so-recipient"><label>수신 주소<select class="select" data-so-address="${id}">${addresses}</select></label>${button(allowed ? '발송 근거' : '발송 근거 입력', 'permission', draft.opportunityId, false, !allowed && address.permissionStatus !== 'blocked')}</div>` : ''}
+      ${address && !allowed ? `<p class="so-why">${esc(address.permissionStatus === 'blocked' ? '이 주소는 발송 차단 상태라 선택할 수 없습니다. 다른 주소가 있으면 바꿔 주세요.' : '이 주소의 발송 근거가 없어 선택할 수 없습니다. 근거를 입력하면 선택할 수 있습니다.')}</p>` : ''}
       <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 넣기<span class="sc-meta">요약본 첨부(${esc(proposal().attachmentSize)}) · 상세본 링크(${esc(proposal().detailSize)}) · 후속 메일에는 링크만</span></span></label>
       ${address && permissionFor === draft.opportunityId ? permissionForm(draft, address) : ''}
       <details class="so-preview"><summary>메일 미리보기</summary><p><strong>${esc(draft.subject)}</strong></p><div class="so-message-text">${esc(draft.body)}</div></details>
@@ -317,9 +320,40 @@
     </div>`;
   }
 
+  // Drafts are grouped by whether they can be sent now, so blocked ones never sit between sendable ones.
+  const draftGroups = {
+    ready: ['발송 가능', '선택해서 바로 검토할 수 있습니다.'],
+    needed: ['근거 필요', '발송 근거를 넣으면 발송 가능으로 옮겨집니다. 출처 URL이 있는 주소는 한꺼번에 넣을 수 있습니다.'],
+    noemail: ['이메일 없음', '고객 상세의 연락 채널에 업무 이메일을 추가하면 여기서 보낼 수 있습니다.'],
+    blocked: ['발송 차단', '수신거부·차단된 주소입니다. 다른 주소가 없으면 보내지 않습니다.'],
+  };
+
+  function groupOf(draft) {
+    if (!draft.recipients.length) return 'noemail';
+    if (draft.recipients.some((item) => item.permissionStatus === 'allowed')) return 'ready';
+    if (draft.recipients.every((item) => item.permissionStatus === 'blocked')) return 'blocked';
+    return 'needed';
+  }
+
+  function currentGroup() {
+    if (draftGroup) return draftGroup;
+    return Object.keys(draftGroups).find((key) => data.drafts.some((draft) => groupOf(draft) === key)) || 'ready';
+  }
+
+  function groupTabs() {
+    const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, 0]));
+    for (const draft of data.drafts) counts[groupOf(draft)]++;
+    const active = currentGroup();
+    return Object.entries(draftGroups).filter(([key]) => counts[key] || key === 'ready' || key === active)
+      .map(([key, [label]]) => `<button class="btn btn-light btn-sm so-group so-group-${key}" type="button" data-so-action="draft-group" data-so-id="${key}" aria-pressed="${key === active}">${esc(label)} <strong>${counts[key]}</strong></button>`).join('');
+  }
+
   function draftRows() {
     if (!data.drafts.length) return empty(search ? '검색 결과가 없습니다.' : '저장된 대관 기회 메일 초안이 없습니다.');
-    return data.drafts.map(renderDraftRow).join('');
+    const group = currentGroup();
+    const rows = data.drafts.filter((draft) => groupOf(draft) === group);
+    const head = `<p class="sc-meta so-group-note">${esc(draftGroups[group][1])}</p>${group === 'needed' ? `<div class="so-actions">${button(bulkOpen ? '근거 일괄 입력 닫기' : '출처 있는 주소 근거 일괄 입력', 'bulk-permission')}</div>${bulkOpen ? renderBulk() : ''}` : ''}`;
+    return head + (rows.map(renderDraftRow).join('') || empty('이 묶음에 해당하는 초안이 없습니다.'));
   }
 
   function renderJobs() {
@@ -356,8 +390,7 @@
           <label>고객·제목 검색<input class="input" type="search" name="query" maxlength="120" value="${esc(search)}"></label>
           <button class="btn btn-light btn-sm" type="submit">검색</button>
         </form>
-        <div class="so-actions">${button(bulkOpen ? '근거 일괄 입력 닫기' : '발송 근거 일괄 입력', 'bulk-permission')}</div>
-        ${bulkOpen ? renderBulk() : ''}
+        <div class="so-groups" role="group" aria-label="초안 묶음" data-so-groups>${groupTabs()}</div>
         <div class="so-drafts" data-so-drafts>${draftRows()}</div>
         <div class="so-actions so-draft-foot"><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span>${button('선택한 메일 검토', 'review', '', !canReview(), true)}</div>
       </section>
@@ -381,10 +414,36 @@
     </div>`;
   }
 
+  function openReplies() {
+    return data ? data.replies.filter((reply) => reply.kind === 'reply' && !reply.handledAt).length : 0;
+  }
+
+  // One line on every working tab: which account sends, today's use of the daily limit, or what needs fixing first.
+  function renderStatus() {
+    const configuration = data.configuration;
+    const fix = (text) => `<div class="so-status so-status-warn" role="status"><span>${esc(text)}</span>${button('발신 설정 열기', 'tab', 'accounts')}</div>`;
+    const sender = checkedAccount() || data.accounts.find((item) => hasScope(item, sendScope));
+    if (!configuration.configured) return fix('Google 연결 설정이 끝나지 않아 메일을 보낼 수 없습니다.');
+    if (!sender) {
+      return fix(data.accounts.length ? 'Gmail 연결이 끊겼습니다. 다시 연결해야 예약 메일이 나갑니다.' : '발신할 Gmail 계정을 먼저 연결해 주세요.');
+    }
+    if (!configuration.campaignReady) return fix('예약 발송 설정(예약 실행·발신자 정보)이 끝나지 않았습니다.');
+    const limit = configuration.dailyLimit || 20;
+    const used = Number(sender.usedToday) || 0;
+    const queued = Number(sender.queuedToday) || 0;
+    const read = hasScope(sender, readScope);
+    return `<div class="so-status${read ? '' : ' so-status-warn'}" role="status">
+      <span><strong>${esc(sender.email)}</strong> · ${read ? '회신 읽기 연결됨' : '회신 읽기 미연결(후속 메일·회신함을 쓰려면 연결)'}</span>
+      <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 날 이어서 나갑니다."><strong>오늘 ${esc(used)}/${esc(limit)}통</strong>${queued ? ` · 오늘 남은 예약 ${esc(queued)}건` : ''}</span>
+      ${read ? '' : button('회신 읽기 연결', 'connect-read', sender.id, !configuration.configured)}
+    </div>`;
+  }
+
   function render() {
-    tabNav.innerHTML = Object.entries(tabs).map(([key, label]) => `<button class="btn btn-light btn-sm" type="button" data-so-action="tab" data-so-id="${key}" aria-pressed="${tab === key}">${label}</button>`).join('');
+    const replyCount = openReplies();
+    tabNav.innerHTML = Object.entries(tabs).map(([key, label]) => `<button class="btn btn-light btn-sm" type="button" data-so-action="tab" data-so-id="${key}" aria-pressed="${tab === key}">${label}${key === 'replies' && replyCount ? ` <span class="so-count" aria-label="미처리 ${replyCount}건">${replyCount}</span>` : ''}</button>`).join('');
     const views = { accounts: renderAccounts, send: renderSend, followups: renderFollowups, drafts: renderDraftsTool, replies: renderReplies };
-    main.innerHTML = data ? (views[tab] || renderReplies)() : empty(busy ? '메일 컨택을 불러오는 중입니다.' : '메일 컨택을 불러오지 못했습니다.');
+    main.innerHTML = data ? `${tab === 'accounts' ? '' : renderStatus()}${(views[tab] || renderSend)()}` : empty(busy ? '메일 컨택을 불러오는 중입니다.' : '메일 컨택을 불러오지 못했습니다.');
   }
 
   function canReadReplies() {
@@ -419,6 +478,7 @@
   }
 
   function refreshDraftRows() {
+    main.querySelector('[data-so-groups]').innerHTML = groupTabs();
     main.querySelector('[data-so-drafts]').innerHTML = draftRows();
     updateSelection();
   }
@@ -587,6 +647,11 @@
       tab = id;
       render();
       tabNav.querySelector('[aria-pressed="true"]')?.focus();
+    } else if (action === 'draft-group') {
+      draftGroup = id;
+      permissionFor = '';
+      refreshDraftRows();
+      main.querySelector(`[data-so-action="draft-group"][data-so-id="${id}"]`)?.focus();
     } else if (action === 'permission' || action === 'close-permission') {
       const closing = action === 'close-permission' || permissionFor === id;
       const draftId = closing ? permissionFor : id;
@@ -817,6 +882,8 @@
       const url = new URL(window.location.href);
       const oauthResult = url.searchParams.get('salesGmail');
       if (!oauthResult) return;
+      tab = 'accounts';
+      render();
       url.searchParams.delete('salesGmail');
       window.history.replaceState(null, '', url);
       const text = Object.hasOwn(oauthNotices, oauthResult) ? oauthNotices[oauthResult] : 'Gmail 연결을 완료하지 못했습니다. 관리자에게 알려 주세요.';
