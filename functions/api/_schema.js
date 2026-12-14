@@ -273,4 +273,6 @@ export const SCHEMA = [
  "CREATE INDEX IF NOT EXISTS idx_sales_outreach_send_limit ON sales_outreach_jobs(account_id, sent_at)",
  "CREATE TABLE IF NOT EXISTS sales_outreach_replies (\n  id TEXT PRIMARY KEY NOT NULL,\n  account_id TEXT NOT NULL REFERENCES sales_outreach_accounts(id),\n  job_id TEXT NOT NULL REFERENCES sales_outreach_jobs(id),\n  provider_message_id TEXT NOT NULL,\n  sender TEXT NOT NULL DEFAULT '',\n  kind TEXT NOT NULL,\n  subject TEXT NOT NULL DEFAULT '',\n  snippet TEXT NOT NULL DEFAULT '',\n  received_at TEXT NOT NULL,\n  created_at TEXT NOT NULL,\n  handled_at TEXT NOT NULL DEFAULT '',\n  UNIQUE (account_id, provider_message_id)\n)",
  "CREATE INDEX IF NOT EXISTS idx_sales_outreach_pending_replies ON sales_outreach_replies(handled_at, received_at)",
+ "CREATE TABLE IF NOT EXISTS sales_promo_reviews (\n  source_row INTEGER PRIMARY KEY NOT NULL,\n  source_id TEXT NOT NULL,\n  name TEXT NOT NULL,\n  category TEXT NOT NULL DEFAULT '',\n  outcome TEXT NOT NULL CHECK (outcome IN ('registered', 'linked', 'review')),\n  reason TEXT NOT NULL,\n  customer_id TEXT REFERENCES sales_customers(id) ON DELETE SET NULL,\n  source_url TEXT NOT NULL DEFAULT '',\n  evidence_json TEXT NOT NULL DEFAULT '[]',\n  created_at TEXT NOT NULL\n)",
+ "CREATE INDEX IF NOT EXISTS idx_sales_promo_review_outcome ON sales_promo_reviews(outcome,source_row)",
 ];
