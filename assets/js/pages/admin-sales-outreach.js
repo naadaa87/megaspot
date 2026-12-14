@@ -182,14 +182,14 @@
       ${address ? `<div class="so-recipient"><label>수신 주소<select class="select" data-so-address="${id}">${addresses}</select></label>${button(allowed ? '발송 차단' : '차단 풀기', 'permission', draft.opportunityId)}</div>` : `<p class="so-why">업무 이메일이 없습니다. ${button('고객 연락 채널 열기', 'open-customer', `${draft.customerId}|${draft.opportunityId}|contacts`)}</p>`}
       ${address && !allowed ? '<p class="so-why">이 주소는 수신거부·발송 차단 상태라 보낼 수 없습니다. 다른 주소가 있으면 바꿔 주세요.</p>' : ''}
       ${address && permissionFor === draft.opportunityId ? permissionForm(draft, address) : ''}
+      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 링크 넣기<span class="sc-meta">1차: 요약본(${esc(proposal().summarySize)})·상세본(${esc(proposal().detailSize)}) 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음</span></span></label>
+      <div class="so-actions">${button('문안·후속 메일 수정', 'open-customer', `${draft.customerId}|${draft.opportunityId}|mail`)}</div>
       <div class="so-mail">
         <p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
         <p class="so-attachment">${draft.attachProposal ? '첨부 없음 · 공간 제안서 링크 포함' : '첨부 없음 · 제안서 링크 없음'}</p>
         <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
         ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && !step.body.includes(proposal().detailUrl) && 'followup'))}</span></div>`).join('')}
-      </div>
-      <label class="so-check"><input type="checkbox" data-so-attach value="${id}"${draft.attachProposal ? ' checked' : ''}><span>공간 제안서 링크 넣기<span class="sc-meta">1차: 요약본(${esc(proposal().summarySize)})·상세본(${esc(proposal().detailSize)}) 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음</span></span></label>
-      <div class="so-actions">${button('문안·후속 메일 수정', 'open-customer', `${draft.customerId}|${draft.opportunityId}|mail`)}</div>`;
+      </div>`;
   }
 
   function plannedSteps(item) {
