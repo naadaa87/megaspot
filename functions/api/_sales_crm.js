@@ -338,11 +338,9 @@ const listMailProjection = `json_object(
     WHERE j.opportunity_id=op.id AND j.mode='campaign' AND r.kind='reply' AND r.handled_at=''),
   'access',CASE
     WHEN NOT EXISTS(${customerEmails}) THEN 'none'
-    WHEN EXISTS(SELECT 1 FROM sales_outreach_permissions g WHERE g.email IN (${customerEmails}) AND g.status='allowed'
-      AND (g.expires_on='' OR g.expires_on>=date('now','+9 hours'))) THEN 'allowed'
     WHEN NOT EXISTS(SELECT 1 FROM (${customerEmails}) e WHERE e.address NOT IN
       (SELECT g.email FROM sales_outreach_permissions g WHERE g.status='blocked')) THEN 'blocked'
-    ELSE 'needed' END
+    ELSE 'allowed' END
 )`;
 
 const listOpportunityProjection = `CASE WHEN op.id IS NULL THEN NULL ELSE json_object(

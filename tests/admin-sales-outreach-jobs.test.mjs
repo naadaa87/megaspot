@@ -48,10 +48,11 @@ test('campaign approval uses current individual drafts and address proof, with i
   const unauthorized = await handle(new Request(`https://local.test/api/admin/${root}`));
   assert.equal(unauthorized.status, 401);
   const initial = await api(root + '?q=' + encodeURIComponent('고유 메일 제목'));
-  assert.equal(initial.drafts[0].recipients[0].permissionStatus, 'unverified');
+  assert.equal(initial.drafts[0].recipients[0].permissionStatus, 'allowed', 'an address with no record may be mailed');
   assert.equal(initial.configuration.campaignReady, true);
   assert.doesNotMatch(JSON.stringify(initial), /internal-cipher|mock-secret|mock-runner-secret/);
-  assert.equal((await post('approve', approval('batch', 'account'), 409)).code, 'OUTREACH_PERMISSION_REQUIRED');
+  await post('permission', permission('blocked'));
+  assert.equal((await post('approve', approval('batch', 'account'), 409)).code, 'OUTREACH_PERMISSION_REQUIRED', 'only a blocked address stops approval');
   await post('permission', permission('allowed', { email: 'arbitrary@example.test' }), 400);
   assert.equal((await post('permission', permission('allowed'))).permissionStatus, 'allowed');
   const submission = approval('batch', 'account');

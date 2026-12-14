@@ -27,7 +27,6 @@ const FOLLOWUP_OPEN_SQL = "('미접촉','연락 완료')";
 const REPLY_CHECK_DAYS = 3;
 const FOLLOWUP_RETRY_MS = 30 * 60e3;
 const MAX_BULK = 100;
-const BULK_REASON = '공식 홈페이지 등에 공개된 업무용 이메일';
 const DAY_MS = 864e5;
 const TEMPLATE_FIELDS = {
   업체명: 'customer_name', 상위기관: 'parent_organization', 담당부서: 'organization_unit',
@@ -69,11 +68,11 @@ export const OUTREACH_ATTENTION_SQL = `(j.status='uncertain' OR (j.status='faile
   WHERE later.opportunity_id=j.opportunity_id AND later.mode='campaign' AND later.step=j.step AND later.status IN ('scheduled','sending','sent'))))`;
 const REPLY_CHECK_ACTION = '메일 회신 확인';
 
+// Every business address may be mailed unless it was blocked (unsubscribe, refusal of collection, manual stop).
+// Proposal mail carries the (광고) subject, the sender's details and an unsubscribe link instead of a
+// per-address send basis; a stored reason or proof is kept only as a note.
 function permissionStatus(row) {
-  if (!row) return 'unverified';
-  if (row.status === 'blocked') return 'blocked';
-  if (row.expires_on && row.expires_on < kstToday()) return 'expired';
-  return row.proof && row.reason ? 'allowed' : 'unverified';
+  return row?.status === 'blocked' ? 'blocked' : 'allowed';
 }
 
 async function account(db, value) {
@@ -260,15 +259,12 @@ async function savePermission(env, payload) {
   const customerId = id(payload.customerId);
   const status = payload.status;
   if (!['allowed', 'blocked'].includes(status) || !await belongsToCustomer(db, customerId, recipient)) {
-    bad('고객에 등록된 업무 이메일과 발송 근거 상태를 확인해 주세요.');
+    bad('고객에 등록된 업무 이메일과 발송 상태를 확인해 주세요.');
   }
   const reason = field(payload.reason, 200) || (status === 'blocked' ? '관리자 발송 중지' : '');
   const proof = field(payload.proof, 1500);
   const expiresOn = field(payload.expiresOn, 10);
-  if (status === 'allowed' && (!reason || !proof)) bad('채널별 발송 근거와 확인 자료를 입력해 주세요.');
-  if (payload.expiresOn && (!isDate(expiresOn) || (status === 'allowed' && expiresOn < kstToday()))) {
-    bad('발송 근거 유효일을 확인해 주세요.');
-  }
+  if (payload.expiresOn && !isDate(expiresOn)) bad('날짜를 확인해 주세요.');
   const time = iso();
   const statements = [db.prepare(`INSERT INTO sales_outreach_permissions(email,status,reason,proof,expires_on,created_at,updated_at)
     VALUES(?,?,?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET status=excluded.status,reason=excluded.reason,
@@ -357,7 +353,6 @@ async function approve(env, payload) {
   if (await savedBatch(db, batchId, sender.id, items)) return json({ ok: true, queued: 0, existing: items.length });
   if (!can(sender, SEND_SCOPE)) bad('Gmail 발송 권한이 있는 연결 계정을 선택해 주세요.', 409, 'OUTREACH_SEND_SCOPE');
   const scheduledAt = scheduledTime(payload.scheduledAt);
-  const scheduledDay = kstDay(scheduledAt);
   const time = iso();
   const plans = await followupPlans(db, items.filter(item => item.followups).map(item => item.opportunityId));
   for (const item of items.filter(entry => entry.followups)) {
@@ -395,10 +390,7 @@ async function approve(env, payload) {
     }
     const grant = { status: draft.grant_status, reason: draft.reason, proof: draft.proof, expires_on: draft.expires_on };
     if (permissionStatus(grant) !== 'allowed') {
-      bad('발송 근거를 확인할 수 없는 수신 주소가 있습니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
-    }
-    if (draft.expires_on && draft.expires_on < scheduledDay) {
-      bad('예약일에 발송 근거가 만료되는 수신 주소가 있습니다.', 409, 'OUTREACH_PERMISSION_EXPIRES');
+      bad('발송 차단된 수신 주소가 있습니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
     }
     const job = newJob({
       batchId, accountId: sender.id, customerId: draft.customer_id, opportunityId: draft.opportunity_id,
@@ -817,7 +809,6 @@ async function advanceFollowups(env) {
     const problems = new Set();
     const body = fillTemplate(item.followup_body, item, problems);
     let reason = followupStop(item) || (problems.size ? 'FOLLOWUP_VARIABLE' : '');
-    if (!reason && item.expires_on && item.expires_on < kstDay(scheduledAt)) reason = 'PERMISSION_EXPIRES';
     if (reason) {
       await db.batch(cancelFollowupStatements(db, { opportunityId: item.opportunity_id, reason, time, replied: reason === 'RECIPIENT_REPLIED' }));
       continue;
@@ -917,9 +908,7 @@ async function markHandled(env, payload) {
 
 function draftGroup(draft) {
   if (!draft.recipients.length) return 'noemail';
-  if (draft.recipients.some(item => item.permissionStatus === 'allowed')) return 'ready';
-  if (draft.recipients.every(item => item.permissionStatus === 'blocked')) return 'blocked';
-  return 'needed';
+  return draft.recipients.some(item => item.permissionStatus === 'allowed') ? 'ready' : 'blocked';
 }
 
 // The numbers on the CRM's "오늘 할 일" line.
@@ -939,7 +928,6 @@ export async function outreachToday(env) {
     draftRows(db, ''),
   ]);
   return { ...counts, dailyLimit: dailyLimit(env) * Math.max(1, counts.accounts || 0),
-    permissionNeeded: drafts.filter(draft => draftGroup(draft) === 'needed').length,
     readyToSend: drafts.filter(draft => draftGroup(draft) === 'ready').length };
 }
 
@@ -1028,7 +1016,7 @@ async function approveFollowups(env, payload) {
     bad('아직 회신이 없는 고객만 후속 메일을 예약할 수 있습니다.', 409, 'OUTREACH_FOLLOWUP_PROGRESSED');
   }
   const grant = await db.prepare('SELECT * FROM sales_outreach_permissions WHERE email=?').bind(first.recipient).first();
-  if (permissionStatus(grant) !== 'allowed') bad('발송 근거를 확인할 수 없는 수신 주소입니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
+  if (permissionStatus(grant) !== 'allowed') bad('발송 차단된 수신 주소입니다.', 409, 'OUTREACH_PERMISSION_REQUIRED');
   const time = iso();
   await db.prepare(`UPDATE sales_outreach_followups SET status='approved',approved_at=?,cancel_reason='',updated_at=?
     WHERE opportunity_id=? AND status='planned'`).bind(time, time, opportunity.id).run();
@@ -1366,54 +1354,6 @@ async function applyDrafts(env, payload) {
 
 // Fills the "public business address" basis for many addresses at once. The proof is the page where each
 // address was published. Blocked addresses (opt-outs, sites that refuse collection) are never changed.
-async function bulkPermissions(env, payload) {
-  const db = env.DB;
-  if (!Array.isArray(payload.items) || !payload.items.length || payload.items.length > MAX_BULK) {
-    bad(`한 번에 1~${MAX_BULK}개의 주소를 선택해 주세요.`);
-  }
-  const expiresOn = field(payload.expiresOn, 10);
-  if (payload.expiresOn && (!isDate(expiresOn) || expiresOn < kstToday())) bad('발송 근거 유효일을 확인해 주세요.');
-  const items = payload.items.map(item => ({ customerId: id(item?.customerId), email: email(item?.email) }));
-  if (items.some(item => !item.customerId || !item.email) || new Set(items.map(item => item.email)).size !== items.length) {
-    bad('고객과 이메일 주소를 확인해 주세요.');
-  }
-  const found = await rows(db.prepare(`WITH selected AS (
-      SELECT json_extract(value,'$.customerId') AS customer_id, json_extract(value,'$.email') AS email FROM json_each(?)
-    ) SELECT s.customer_id, s.email, p.status, p.reason, p.proof, p.expires_on,
-      (SELECT ch.source_url FROM sales_contact_channels ch WHERE ch.customer_id=c.id AND ch.channel='email'
-        AND LOWER(TRIM(ch.normalized_value))=s.email AND TRIM(ch.source_url)<>'' ORDER BY ch.id LIMIT 1) AS channel_source,
-      (SELECT ch.verified_on FROM sales_contact_channels ch WHERE ch.customer_id=c.id AND ch.channel='email'
-        AND LOWER(TRIM(ch.normalized_value))=s.email AND TRIM(ch.source_url)<>'' ORDER BY ch.id LIMIT 1) AS channel_verified,
-      CASE WHEN LOWER(TRIM(c.email))=s.email THEN CASE WHEN TRIM(c.contact_source_url)<>'' THEN c.contact_source_url ELSE c.source_url END ELSE '' END AS main_source,
-      CASE WHEN LOWER(TRIM(c.email))=s.email THEN c.verified_at ELSE '' END AS main_verified,
-      (LOWER(TRIM(c.email))=s.email OR EXISTS(SELECT 1 FROM sales_contact_channels ch WHERE ch.customer_id=c.id
-        AND ch.channel='email' AND LOWER(TRIM(ch.normalized_value))=s.email)) AS belongs
-    FROM selected s JOIN sales_customers c ON c.id=s.customer_id
-    LEFT JOIN sales_outreach_permissions p ON p.email=s.email`).bind(JSON.stringify(items)));
-  const time = iso();
-  const today = kstToday();
-  const saved = [], skipped = [];
-  const statements = [];
-  for (const item of items) {
-    const row = found.find(entry => entry.customer_id === item.customerId && entry.email === item.email);
-    if (!row?.belongs) { skipped.push({ email: item.email, reason: 'not_customer' }); continue; }
-    const status = row.status ? permissionStatus(row) : 'unverified';
-    if (status === 'blocked') { skipped.push({ email: item.email, reason: 'blocked' }); continue; }
-    if (status === 'allowed') { skipped.push({ email: item.email, reason: 'allowed' }); continue; }
-    const source = [row.channel_source, row.main_source].map(value => String(value || '').trim()).find(value => /^https?:\/\/\S+$/i.test(value) && value.length <= 1000);
-    if (!source) { skipped.push({ email: item.email, reason: 'no_source' }); continue; }
-    const verified = String((row.channel_source ? row.channel_verified : row.main_verified) || '').slice(0, 10);
-    const proof = `출처 ${source}${isDate(verified) ? ` (확인일 ${verified})` : ''} · 관리자 일괄 입력 ${today}`;
-    statements.push(db.prepare(`INSERT INTO sales_outreach_permissions(email,status,reason,proof,expires_on,created_at,updated_at)
-      VALUES(?,'allowed',?,?,?,?,?) ON CONFLICT(email) DO UPDATE SET status='allowed',reason=excluded.reason,proof=excluded.proof,
-      expires_on=excluded.expires_on,updated_at=excluded.updated_at WHERE sales_outreach_permissions.status<>'blocked'`)
-      .bind(item.email, BULK_REASON, proof, expiresOn, time, time));
-    saved.push(item.email);
-  }
-  if (statements.length) await db.batch(statements);
-  await log(env, 'outreach.permission.bulk', 'bulk', 'admin', { saved: saved.length, skipped: skipped.length });
-  return json({ ok: true, saved: saved.length, skipped });
-}
 
 export async function salesOutreachAdmin({ env, request, url, path, method }) {
   try {
@@ -1454,7 +1394,6 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         case `${ROOT}/drafts/preview`: return await previewDrafts(env, payload);
         case `${ROOT}/drafts/apply`: return await applyDrafts(env, payload);
         case `${ROOT}/drafts/compose`: return await composeDrafts(env, payload);
-        case `${ROOT}/permissions/bulk`: return await bulkPermissions(env, payload);
       }
     }
     return err('영업 자동화 기능을 찾을 수 없습니다.', 404, 'OUTREACH_ROUTE');

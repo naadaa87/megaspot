@@ -318,44 +318,6 @@ test('a sequence template sets the 1st mail and replaces the planned 2nd/3rd mai
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM sales_outreach_followups WHERE opportunity_id='opportunity'").get().n, 1);
 });
 
-test('bulk proof uses each published source and never touches blocked addresses', async t => {
-  const f = setup(t);
-  const now = '2026-12-13T00:00:00.000Z';
-  const channel = f.db.prepare(`INSERT INTO sales_contact_channels(id,customer_id,channel,value,normalized_value,source_url,verified_on,created_at,updated_at)
-    VALUES (?,'customer','email',?,?,?,?,?,?)`);
-  channel.run('ch-1', 'events@example.test', 'events@example.test', 'https://example.test/events', '2026-12-10', now, now);
-  channel.run('ch-2', 'blocked@example.test', 'blocked@example.test', 'https://example.test/blocked', '', now, now);
-  channel.run('ch-3', 'nosource@example.test', 'nosource@example.test', '', '', now, now);
-  channel.run('ch-4', 'done@example.test', 'done@example.test', 'https://example.test/done', '', now, now);
-  const grant = f.db.prepare(`INSERT INTO sales_outreach_permissions(email,status,reason,proof,created_at,updated_at) VALUES (?,?,?,?,?,?)`);
-  grant.run('blocked@example.test', 'blocked', '무단수집 거부 문구', '출처 사이트 고지', now, now);
-  grant.run('done@example.test', 'allowed', '수신 동의', '동의서', now, now);
-
-  const pick = address => ({ customerId: 'customer', email: address });
-  assert.equal((await f.post('permissions/bulk', { items: Array(101).fill(pick(target)) }, 400)).code, 'OUTREACH_INVALID');
-  const result = await f.post('permissions/bulk', { items: [target, 'events@example.test', 'blocked@example.test', 'nosource@example.test',
-    'done@example.test', 'other@example.test'].map(pick) });
-  assert.equal(result.saved, 2);
-  assert.deepEqual(result.skipped.map(item => [item.email, item.reason]), [
-    ['blocked@example.test', 'blocked'], ['nosource@example.test', 'no_source'], ['done@example.test', 'allowed'], ['other@example.test', 'not_customer'],
-  ]);
-  const rows = Object.fromEntries(f.db.prepare('SELECT * FROM sales_outreach_permissions').all().map(row => [row.email, row]));
-  assert.equal(rows[target].reason, '공식 홈페이지 등에 공개된 업무용 이메일');
-  assert.match(rows[target].proof, /^출처 https:\/\/example\.test\/contact · 관리자 일괄 입력/);
-  assert.match(rows['events@example.test'].proof, /^출처 https:\/\/example\.test\/events \(확인일 2026-12-10\)/);
-  assert.equal(rows['blocked@example.test'].status, 'blocked');
-  assert.equal(rows['blocked@example.test'].reason, '무단수집 거부 문구');
-  assert.equal(rows['done@example.test'].reason, '수신 동의');
-  const draft = (await f.api(root)).drafts[0];
-  assert.deepEqual(draft.recipients.map(item => [item.email, item.permissionStatus, item.sourceUrl]), [
-    [target, 'allowed', 'https://example.test/contact'],
-    ['events@example.test', 'allowed', 'https://example.test/events'],
-    ['blocked@example.test', 'blocked', 'https://example.test/blocked'],
-    ['nosource@example.test', 'unverified', ''],
-    ['done@example.test', 'allowed', 'https://example.test/done'],
-  ]);
-});
-
 test('follow-up copy fills CRM variables when saved and again right before it is queued', async t => {
   const f = setup(t);
   const accountId = await f.connect();
