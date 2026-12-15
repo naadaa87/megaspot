@@ -15,7 +15,11 @@
   function spaceOptions(sel){ return SPACE_IDS.map(function(id){ return '<option value="'+id+'"'+(id===sel?' selected':'')+'>'+esc(spaceName(id))+'</option>'; }).join(''); }
   // 목록·행에 붙이는 공간 표시 — 1호는 표시하지 않고 2호·맞춤 요청만 표시합니다
   function spaceTag(id){ if(id==='food-only')return '<span class="tag-sp tag-sp-food">식음료 단독</span>'; if(!id||id===DEFAULT_SPACE) return ''; if(id==='request') return '<span class="tag-sp tag-sp-req">맞춤 요청</span>'; return '<span class="tag-sp">'+esc(spaceShort(id))+'</span>'; }
-  function A(path, opts){ return M.api('/admin'+path, opts||{}); }
+  // site.js reports a dropped connection and a missing server alike as NO_API with the text 'no-api'.
+  function A(path, opts){ return M.api('/admin'+path, opts||{}).catch(function(e){
+    if(e && e.code==='NO_API' && e.message==='no-api') e.message=navigator.onLine===false?'인터넷 연결을 확인하고 다시 시도해 주세요.':'서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.';
+    throw e;
+  }); }
   function AList(path){
     var items=[];
     function next(page){ return A(path+(path.indexOf('?')<0?'?':'&')+'page='+page).then(function(r){ items=items.concat(r.items||[]); if(r.has_more) return next(page+1); r.items=items; return r; }); }
@@ -121,18 +125,29 @@
   var app=$('#adm-app'), login=$('#adm-login');
   function showApp(){ login.hidden=true; app.hidden=false; document.body.classList.add('adm-on'); go(location.hash.replace('#','')||'dash'); loadNotifications(); }
   function showLogin(msg){ app.hidden=true; login.hidden=false; document.body.classList.remove('adm-on'); if(msg){ var m=$('#adm-login-msg'); m.innerHTML=msg; m.hidden=false; } setTimeout(function(){ $('#adm-key').focus(); },50); }
-  function loginErr(e){
-    if(e.code==='NO_API') return '서버(데이터베이스)에 연결되지 않았습니다. Cloudflare Pages <b>Settings → Bindings</b>에 D1 데이터베이스가 <code>DB</code> 이름으로 연결되어 있는지, 연결 뒤 <b>다시 배포</b>했는지 확인해 주세요.';
-    if(e.code==='NO_ADMIN_KEY') return 'Cloudflare에 관리자 비밀번호가 아직 없습니다. Pages 프로젝트 <b>Settings → Variables and secrets → Add</b>에서 이름 <code>ADMIN_KEY</code>, 종류 <b>Secret</b>으로 비밀번호를 저장하고 <b>Deployments → Retry deployment</b>로 다시 배포해 주세요.';
-    return esc(e.message||'로그인하지 못했습니다.');
+  var D1_HELP='서버(데이터베이스)에 연결되지 않았습니다. Cloudflare Pages <b>Settings → Bindings</b>에 D1 데이터베이스가 <code>DB</code> 이름으로 연결되어 있는지, 연결 뒤 <b>다시 배포</b>했는지 확인해 주세요.';
+  var OFFLINE='인터넷 연결을 확인하고 다시 시도해 주세요.';
+  // A failed fetch and a non-JSON answer both arrive as NO_API. Tell a dropped connection apart from a missing
+  // database: the D1 help only shows when /api/health itself answers that the database is not connected.
+  function noApiMessage(){
+    if(navigator.onLine===false) return Promise.resolve(OFFLINE);
+    return fetch((M.CONFIG&&M.CONFIG.apiBase||'/api')+'/health',{cache:'no-store',headers:{'Accept':'application/json'}})
+      .then(function(r){ return r.json(); })
+      .then(function(h){ return h && h.db===false ? D1_HELP : '서버에 잠시 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; },
+        function(e){ return e instanceof TypeError ? OFFLINE : '서버에 잠시 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'; });
   }
-  A('/ping').then(showApp).catch(function(e){ showLogin(e.code==='ADMIN_LOGIN'||e.status===401?'':loginErr(e)); });
+  function loginErr(e){
+    if(e.code==='NO_API') return noApiMessage();
+    if(e.code==='NO_ADMIN_KEY') return Promise.resolve('Cloudflare에 관리자 비밀번호가 아직 없습니다. Pages 프로젝트 <b>Settings → Variables and secrets → Add</b>에서 이름 <code>ADMIN_KEY</code>, 종류 <b>Secret</b>으로 비밀번호를 저장하고 <b>Deployments → Retry deployment</b>로 다시 배포해 주세요.');
+    return Promise.resolve(esc(e.message||'로그인하지 못했습니다.'));
+  }
+  A('/ping').then(showApp).catch(function(e){ if(e.code==='ADMIN_LOGIN'||e.status===401) return showLogin(''); loginErr(e).then(showLogin); });
   $('#adm-login-form').addEventListener('submit', function(ev){
     ev.preventDefault(); var k=$('#adm-key').value.trim(), m=$('#adm-login-msg'); m.hidden=true;
     if(!k){ m.textContent='관리자 비밀번호를 입력하세요.'; m.hidden=false; return; }
     var b=$('#adm-login-btn'); b.disabled=true; b.textContent='확인 중…';
     A('/login',{method:'POST', body:{key:k, remember:$('#adm-remember').checked}}).then(function(){ $('#adm-key').value=''; showApp(); })
-    .catch(function(e){ m.innerHTML=loginErr(e); m.hidden=false; }).finally(function(){ b.disabled=false; b.textContent='로그인'; });
+    .catch(function(e){ return loginErr(e).then(function(msg){ m.innerHTML=msg; m.hidden=false; }); }).finally(function(){ b.disabled=false; b.textContent='로그인'; });
   });
   $('#adm-logout').addEventListener('click', function(){ A('/logout',{method:'POST', body:{}}).catch(function(){}).then(function(){ location.hash=''; showLogin(''); }); });
   function guard(e){ if(e && (e.code==='ADMIN_LOGIN'||e.status===401)){ showLogin('로그인이 만료되었습니다. 다시 로그인해 주세요.'); return true; } return false; }

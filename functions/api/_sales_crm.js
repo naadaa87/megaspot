@@ -407,6 +407,7 @@ async function listCustomers(env, url) {
   const mail = enumValue(p.get('mail'), '메일 상태', ['', 'reply', 'scheduled', 'attention'], '');
   const page = Math.max(0, Math.min(10000, Number.parseInt(p.get('page'), 10) || 0));
   const limit = Math.max(1, Math.min(100, Number.parseInt(p.get('limit'), 10) || 30));
+  const sort = enumValue(p.get('sort'), '정렬', ['', 'next', 'sent', 'name', 'created'], '');
   const find = text(p.get('q'), '검색어', 180);
   const today = kstToday();
 
@@ -497,16 +498,23 @@ async function listCustomers(env, url) {
       ORDER BY CASE WHEN o.status IN ${CLOSED_SQL} THEN 1 ELSE 0 END,
         CASE WHEN o.next_contact_date = '' THEN 1 ELSE 0 END, o.next_contact_date, o.updated_at DESC, o.id
       LIMIT 1
-    ) ${historyJoin} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
+    ) ${historyJoin}${sort === 'sent' ? ` LEFT JOIN (SELECT customer_id, MAX(sent_at) AS last_sent FROM sales_outreach_jobs
+      WHERE mode = 'campaign' AND status = 'sent' GROUP BY customer_id) sent ON sent.customer_id = c.id` : ''} ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}`;
+  const nextFirst = `CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END, op.next_contact_date`;
+  const order = {
+    '': `CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END, ${nextFirst}, c.name COLLATE NOCASE`,
+    next: `${nextFirst}, c.name COLLATE NOCASE`,
+    sent: `CASE WHEN sent.last_sent IS NULL THEN 1 ELSE 0 END, sent.last_sent DESC, c.name COLLATE NOCASE`,
+    name: 'c.name COLLATE NOCASE',
+    created: 'c.created_at DESC',
+  }[sort];
   const projection = filterHistoryType ? `${listOpportunityProjection}, ${listEventProjection}` : listOpportunityProjection;
 
   const stageCase = `CASE ${Object.entries(STATUS_GROUPS).map(([group, list]) =>
     `WHEN o.status IN (${list.map(value => `'${value}'`).join(',')}) THEN '${group}'`).join(' ')} END`;
   const [items, total, typeCounts, statusCounts, summary, mailToday, groupCounts] = await Promise.all([
     db.prepare(`SELECT c.*, ${projection} ${from}
-      ORDER BY CASE op.priority WHEN '높음' THEN 0 WHEN '낮음' THEN 2 ELSE 1 END,
-        CASE WHEN COALESCE(op.next_contact_date, '') = '' THEN 1 ELSE 0 END,
-        op.next_contact_date, c.name COLLATE NOCASE, c.id LIMIT ? OFFSET ?`).bind(...params, limit, page * limit).all(),
+      ORDER BY ${order}, c.id LIMIT ? OFFSET ?`).bind(...params, limit, page * limit).all(),
     db.prepare(`SELECT COUNT(*) AS n ${from}`).bind(...params).first(),
     db.prepare('SELECT type, COUNT(*) AS n FROM sales_customers GROUP BY type').all(),
     db.prepare('SELECT status, COUNT(DISTINCT customer_id) AS n FROM sales_opportunities GROUP BY status').all(),
