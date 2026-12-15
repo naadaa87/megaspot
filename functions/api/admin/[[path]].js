@@ -134,9 +134,14 @@ function rejoinWaitQueue(data) {
   data.wait_restored_at = new Date().toISOString().slice(0, 23).replace('T', ' ');
 }
 async function inquiryWait(env, ref, snapshot) {
-  const row = snapshot || await env.DB.prepare('SELECT event_date,space_id,status FROM inquiries WHERE ref=?').bind(ref).first();
+  const row = snapshot || await env.DB.prepare('SELECT event_date,space_id,status,data FROM inquiries WHERE ref=?').bind(ref).first();
   if (!row?.event_date || row.space_id===FOOD_SPACE || !OPEN.includes(row.status)) return null;
-  return (await waitSummary(env, row.event_date, row.space_id, ref)).wait;
+  // 연속 대관: 기간 중 가장 뒤에 있는 날의 순번을 보여 줍니다 (앞선 대기자가 한 날이라도 있으면 그날 기준)
+  let md = null; try { md = multidayOf(typeof row.data === 'string' ? JSON.parse(row.data || '{}') : (row.data || {})); } catch {}
+  if (!md) return (await waitSummary(env, row.event_date, row.space_id, ref)).wait;
+  let worst = null;
+  for (const day of md.days) { const w = (await waitSummary(env, day.date, row.space_id, ref)).wait; if (w && (!worst || w.no > worst.no)) worst = w; }
+  return worst;
 }
 // 문의 경로: 홈페이지 · 네이버 · 스페이스클라우드 · SNS · 카카오톡 · 전화 · 이메일 · 방문 · 기타(직접 입력은 channel_note)
 const CHANNELS = ['web', 'naver', 'spacecloud', 'sns', 'kakao', 'phone', 'email', 'visit', 'other'];
@@ -1180,8 +1185,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
       await log(env, 'booking.created', code, 'admin', { space_id, date, from: ref });
       await log(env, 'inquiry.confirmed', ref, 'admin', { booking_code: code, date, amount, ...(md ? { multiday: { from: md.from, to: md.to, days: md.days.length } } : {}) });
       await confirmedGuide(env, code, waitUntil);
-      const others = await waitList(env, date, space_id);
-      return json({ ok: true, booking_code: code, date, others: others.length, same_day: (same || []).length });
+      const others = new Set(); for (const day of md ? md.days.map(x => x.date) : [date]) for (const r of await waitList(env, day, space_id)) others.add(r);
+      return json({ ok: true, booking_code: code, date, others: others.size, same_day: (same || []).length });
     }
 
     // ---- 예약 ----
@@ -1263,13 +1268,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
         WHERE b.date BETWEEN ? AND ? AND ${RESERVATION_LIST_SQL}
         ORDER BY b.date ASC, COALESCE(b.start_h, json_extract(i.data, '$.start_h'), 99) ASC, b.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, offset).all();
       const iqQ = "(SELECT q.total FROM quotes q WHERE q.inquiry_ref = i.ref ORDER BY q.id DESC LIMIT 1)";
-      const { results: pend } = await env.DB.prepare(`WITH wait_queue AS (${rankedWaitsSql('i.event_date BETWEEN ? AND ?')})
+      const { results: pend } = await env.DB.prepare(`WITH wait_queue AS (${rankedWaitsSql('wd.date BETWEEN ? AND ?')})
         SELECT i.ref, i.space_id, i.status, i.name, i.phone, i.event_date, i.headcount, i.memo, i.created_at, (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = i.ref) AS deposit_paid, COALESCE(${iqQ},${foodQuoteTotalSql()}) AS quote_total, ${inquiryReceiptAmountSql()} AS effective_amount, ${amountOverrideSql()} AS amount_override,
           json_extract(i.data, '$.total') AS inq_total, json_extract(i.data, '$.start_h') AS start_h, json_extract(i.data, '$.end_h') AS end_h, json_extract(i.data, '$.t_start') AS t_start, json_extract(i.data, '$.t_end') AS t_end,
           json_extract(i.data, '$.slot') AS slot, json_extract(i.data, '$.pkg') AS pkg, json_extract(i.data, '$.reserve') AS reserve, json_extract(i.data, '$.purpose') AS purpose, json_extract(i.data, '$.channel') AS channel, json_extract(i.data, '$.channel_note') AS channel_note, json_extract(i.data, '$.inquiry_type') AS inquiry_type, json_extract(i.data, '$.family') AS family, json_extract(i.data, '$.wait_rank') AS wait_rank, json_extract(i.data, '$.wait_restored_at') AS wait_restored_at,
           json_extract(i.data,'$.food_event') AS food_event, ${SERVICE_DATA_SQL} AS service_data, ${ORDER_OF_INQUIRY} AS cat_ord, CASE WHEN COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' THEN json_extract(i.data, '$.catering.summary') END AS cat_req,
           w.no AS wait_no,w.total AS wait_total,w.space_id AS wait_space_id, CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday.to') END AS multiday_to
-        FROM inquiries i LEFT JOIN wait_queue w ON w.ref=i.ref
+        FROM inquiries i LEFT JOIN wait_queue w ON w.ref=i.ref AND w.date=i.event_date
         WHERE i.event_date BETWEEN ? AND ? AND (w.ref IS NOT NULL OR (i.space_id='food-only' AND i.status IN ('문의 접수','조건 확인','견적 발송','결제 대기')
           AND NOT EXISTS(SELECT 1 FROM bookings food WHERE food.inquiry_ref=i.ref)) OR (i.status='대기 취소'
           AND NOT EXISTS(SELECT 1 FROM bookings b2 WHERE b2.inquiry_ref=i.ref AND b2.status<>'cancelled')))

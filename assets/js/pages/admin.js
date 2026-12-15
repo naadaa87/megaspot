@@ -2916,7 +2916,9 @@
   // 검색·경로·상태 필터를 쓰는 중에는 일부만 보여서 순번을 끌어 바꾸지 않습니다
   function waitDraggable(){ var st=$('#rs-status').value; return !$('#rs-service-filter').value && !$('#rs-payment-filter').value && !$('#rs-ch').value && !($('#rs-space')&&$('#rs-space').value) && !$('#rs-q').value.trim() && (st===''||st==='active'); }
   // 날짜별 집계 — 전체(bk·pend)와 공간별(sp[공간].bk·pend)을 함께 셉니다. 겹침 표시는 같은 공간 안에서만 봅니다.
-  function dayStats(base){ var day={}; base.forEach(function(it){ var x=day[it.date]||(day[it.date]={bk:0,pend:0,bkList:[],sp:{}}); var k=spKey(it.space_id), s=x.sp[k]||(x.sp[k]={bk:0,pend:0}); if(it.kind==='booking'){ if(['confirmed','completed'].includes(it.status)){ x.bk++; s.bk++; x.bkList.push(it); } } else if(it.status!=='대기 취소'){ x.pend++; s.pend++; } else x.cancelled=(x.cancelled||0)+1; }); return day; }
+  // 연속 대관은 기간의 날마다 확정·대기로 셉니다 (같은 날 다른 문의의 겹침 표시)
+  function dayStats(base){ function itemDays(it){ if(!(it.multiday_to&&it.multiday_to>it.date)) return [it.date]; var out=[],c=new Date(it.date+'T12:00:00Z'); while(out.length<62){ var s=c.toISOString().slice(0,10); if(s>it.multiday_to)break; out.push(s); c.setUTCDate(c.getUTCDate()+1); } return out; }
+    var day={}; base.forEach(function(item){ itemDays(item).forEach(function(dk){ var it=item; var x=day[dk]||(day[dk]={bk:0,pend:0,bkList:[],sp:{}}); var k=spKey(it.space_id), s=x.sp[k]||(x.sp[k]={bk:0,pend:0}); if(it.kind==='booking'){ if(['confirmed','completed'].includes(it.status)){ x.bk++; s.bk++; x.bkList.push(it); } } else if(it.status!=='대기 취소'){ x.pend++; s.pend++; } else x.cancelled=(x.cancelled||0)+1; }); }); return day; }
   function spClash(x){ var sp=x&&x.sp||{}; return Object.keys(sp).some(function(k){ var s=sp[k]; return k!=='food-only'&&s.pend>0 && (s.bk>0 || s.pend>1); }); }
   function updateResvSearch(count){
     var query=$('#rs-q').value.trim(), active=!!query, status=$('#rs-search-status');
