@@ -1,0 +1,13 @@
+/* 연속 대관 견적 (admin-multiday.js · 2026-12-15) */
+.md-days{display:grid;gap:6px;margin:4px 0 6px}
+.md-day{display:grid;grid-template-columns:minmax(96px,1.1fr) 1fr 1fr minmax(120px,1.4fr);gap:8px;align-items:center}
+.md-day-head span{font-size:12px;color:var(--ink-3)}
+.md-day .select{min-width:0}
+.md-table{width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:13.5px}
+.md-table th,.md-table td{padding:8px 4px;border-bottom:1px solid var(--concrete-2);text-align:left;vertical-align:top}
+.md-table td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.md-table th{font-weight:600}
+.md-table th small{display:block;font-weight:400;font-size:12px;color:var(--ink-3);margin-top:2px}
+.md-table .md-total th,.md-table .md-total td{border-top:2px solid var(--ink);border-bottom:0;font-size:15px}
+.md-warn{color:#b42318}
+@media (max-width:640px){.md-day{grid-template-columns:1fr 1fr}.md-day>b{grid-column:1/-1}.md-day>span{grid-column:1/-1}.md-day-head{display:none}}

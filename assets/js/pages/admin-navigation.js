@@ -13,7 +13,7 @@
     {id:'hostplat',label:'입점 플랫폼',items:[['hp-spaces','입점 심사·공간'],['hp-assist','공간 등록 대행'],['hp-bookings','호스트 예약·문의'],['hp-addons','본사 부가서비스'],['hp-billing','입점 이용료'],['hp-notices','호스트 알림']]},
     {id:'settings',label:'운영 설정',items:[['prices-catering','공급가·판매가'],['guide-settings','알림톡·자동 발송'],['parking-settings','주차 판매·연결 설정']].concat(document.getElementById('view-notify-center')?[['notify-center','알림 센터']]:[])}
   ];
-  var owners={bookings:'resv',calendar:'resv','booking-new':'resv',reception:'catering',cocktail:'catering','deposit-notifications':'deposit-refunds','prices-reception':'prices-catering','prices-cocktail':'prices-catering','deposit-settings':'guide-settings'};
+  var owners={multiday:'quote',bookings:'resv',calendar:'resv','booking-new':'resv',reception:'catering',cocktail:'catering','deposit-notifications':'deposit-refunds','prices-reception':'prices-catering','prices-cocktail':'prices-catering','deposit-settings':'guide-settings'};
   var labels={'guide-delivery':'입실 안내 상세·설정',dash:'오늘 할 일',revenue:'매출',bookings:'예약 목록',calendar:'일정 달력','booking-new':'예약 등록',reception:'케이터링',cocktail:'출장 칵테일','deposit-notifications':'보증금 안내 내역','prices-reception':'공급가·판매가','prices-cocktail':'공급가·판매가','deposit-settings':'알림톡·자동 발송'};
   var sections={},storageKey='megaspot.admin.nav.groups.v1',saved={};
   try{var stored=JSON.parse(localStorage.getItem(storageKey)||'{}');if(stored&&typeof stored==='object'&&!Array.isArray(stored))saved=stored;}catch(e){}
@@ -75,6 +75,8 @@
   var calendarHint=document.createElement('p');calendarHint.className='adm-calendar-swipe-hint small muted';calendarHint.textContent='달력을 좌우로 스크롤하면 다른 요일을 볼 수 있습니다.';calendarScroll.before(calendarHint);
   var foodTabs=[['catering','출장뷔페'],['reception','테이블·박스 케이터링'],['cocktail','출장 칵테일']];
   ['catering','reception','cocktail'].forEach(function(id){tabs(id,foodTabs,'식음료 서비스');$('#view-'+id+' h1').textContent='식음료 서비스';});
+  // 연속 대관 견적 (admin-multiday.js · 2026-12-15): 견적 계산 메뉴 안에서 탭으로 오갑니다.
+  if(document.getElementById('view-multiday')){labels.multiday='연속 대관 견적';['quote','multiday'].forEach(function(id){tabs(id,[['quote','하루 대관'],['multiday','연속 대관 (박람회·전시)']],'견적 종류');});}
   tabs('prices',[['prices-catering','출장뷔페'],['prices-reception','테이블·박스 케이터링'],['prices-cocktail','출장 칵테일']],'서비스별 가격표');
   ['deposit-refunds','deposit-notifications'].forEach(function(id){tabs(id,[['deposit-refunds','환급 관리'],['deposit-notifications','보증금 안내 내역']],'보증금 관리');});
   tabs('guide-delivery',[['guide-settings','이용 안내 설정'],['deposit-settings','보증금 알림 설정']],'알림톡 설정');

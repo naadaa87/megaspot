@@ -55,6 +55,7 @@
 <link rel="stylesheet" href="/assets/css/admin-parking-alerts.css?v=20261118day-fold-readall2">
 <link rel="stylesheet" href="/assets/css/admin-parking.css?v=b762cd0ec2be">
 <link rel="stylesheet" href="/assets/css/admin-navigation.css?v=cd4d3ca3e35b">
+<link rel="stylesheet" href="/assets/css/admin-multiday.css?v=20261215-multiday1">
 <link rel="stylesheet" href="/assets/css/admin-sales-crm.css?v=20261215-sales-ux12">
 <link rel="stylesheet" href="/assets/css/admin-sales-outreach.css?v=20261215-outreach16">
 <link rel="stylesheet" href="/assets/css/admin-booking-readiness.css?v=4a673b636fe6">
@@ -321,6 +322,58 @@
             <div class="form-note" id="q-msg" tabindex="-1" role="status" hidden></div>
           </div>
           <div class="adm-card"><h2>최근 저장한 견적</h2><div id="q-recent" class="adm-list"></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 연속 대관 견적 (2026-12-15, 관리자 전용) -->
+    <section class="adm-view" id="view-multiday" hidden>
+      <header class="adm-head"><div><h1>연속 대관 견적</h1><p class="small muted">박람회·전시처럼 여러 날 이어서 쓰는 대관을 1건으로 계산합니다. 날마다 운영 시간은 요금표(요일·공휴일·성수기·패키지)로, 운영하지 않는 밤은 1박 보관료로, 인원은 최대 동시 인원 구간으로 하루 금액을 계산하고 기본료는 한 번만 더합니다. 저장하지 않으니 안내문 복사나 인쇄로 보내 주세요.</p></div></header>
+      <div class="adm-quote">
+        <form class="adm-card q-form" id="md-form" novalidate>
+          <h3>고객</h3>
+          <div class="f"><label for="md-customer">이름 · 소속</label><input class="input" id="md-customer" placeholder="예: 홍길동 · ○○ 입주박람회"></div>
+          <h3>기간과 운영 시간</h3>
+          <div class="f"><label for="md-space">공간</label><select class="select" id="md-space"></select></div>
+          <div class="field-row three">
+            <div class="f"><label for="md-from">시작일</label><input class="input" type="date" id="md-from"></div>
+            <div class="f"><label for="md-to">종료일</label><input class="input" type="date" id="md-to"></div>
+            <div class="f"></div>
+          </div>
+          <div class="field-row three">
+            <div class="f"><label for="md-start">매일 운영 시작</label><select class="select" id="md-start"></select></div>
+            <div class="f"><label for="md-end">매일 운영 종료</label><select class="select" id="md-end"></select></div>
+            <div class="f"><span class="lbl">&nbsp;</span><button class="btn btn-light btn-sm" type="button" id="md-apply-all">모든 날에 다시 적용</button></div>
+          </div>
+          <div id="md-days" class="md-days"></div>
+          <p class="tiny muted">날짜별로 시간을 바꿀 수 있습니다. 종료가 다음 날 운영 시작과 같으면 밤새 운영으로 보고 보관료를 받지 않습니다.</p>
+          <h3>인원</h3>
+          <div class="field-row three">
+            <div class="f"><label for="md-people">최대 동시 인원</label><input class="input" id="md-people" type="number" min="1" step="1" inputmode="numeric" value="100"><span class="hint">가장 붐비는 시간에 공간 안에 있는 인원 (누적 방문객 아님)</span></div>
+            <div class="f" style="grid-column:span 2"><span class="lbl">단독 점유·인원 (하루)</span><span class="small muted" id="md-tiers"></span></div>
+          </div>
+          <h3>보관료·보증금</h3>
+          <div class="field-row three">
+            <div class="f"><label for="md-night">평일 밤 보관료 (1박)</label><input class="input" id="md-night" type="number" min="0" step="10000"></div>
+            <div class="f"><label for="md-night-high">금·토 밤 보관료 (1박)</label><input class="input" id="md-night-high" type="number" min="0" step="10000"><span class="hint">다음 날이 쉬는 날인 밤(공휴일 전날 포함)</span></div>
+            <div class="f"><label for="md-deposit">보증금 (별도)</label><input class="input" id="md-deposit" type="number" min="0" step="10000"></div>
+          </div>
+          <h3>추가·할인</h3>
+          <div class="f"><label class="chk"><input type="checkbox" id="md-cleaning"> 마지막 날 뒷정리·청소 지원</label></div>
+          <div class="field-row three">
+            <div class="f"><label for="md-extra-label">추가 항목</label><input class="input" id="md-extra-label" placeholder="예: 설치일 사용 (전날 18–22시)"></div>
+            <div class="f"><label for="md-extra-amount">추가 금액 (원)</label><input class="input" id="md-extra-amount" type="number" step="10000"></div>
+            <div class="f"></div>
+          </div>
+          <div class="field-row three">
+            <div class="f"><label for="md-discount">할인 금액 (원)</label><input class="input" id="md-discount" type="number" min="0" step="10000"></div>
+            <div class="f"><label for="md-discount-why">할인 사유</label><input class="input" id="md-discount-why"></div>
+            <div class="f"></div>
+          </div>
+        </form>
+        <div class="q-result-wrap">
+          <div class="adm-card" id="md-result" aria-live="polite"></div>
+          <div class="adm-card q-actions"><div class="q-btns"><button class="btn btn-graphite" type="button" id="md-print">견적서 인쇄·PDF</button><button class="btn btn-kakao" type="button" id="md-copy">고객 안내문 복사</button></div></div>
         </div>
       </div>
     </section>
@@ -898,7 +951,9 @@
 <script src="/assets/js/pages/admin-quote-image.js?v=36c17bb26976"></script>
 <script src="/assets/js/pages/admin-talent.js?v=df06fd9e49c7"></script>
 <script src="/assets/js/pages/admin-payment-links.js?v=e4b4288cf677"></script>
-<script src="/assets/js/pages/admin-navigation.js?v=20261215-plan1"></script>
+<script src="/assets/js/multiday-quote.js?v=20261215-multiday3"></script>
+<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday3"></script>
+<script src="/assets/js/pages/admin-navigation.js?v=20261215-multiday1"></script>
 <script src="/assets/js/pages/admin-booking-readiness.js?v=20261105readiness1"></script>
 <script src="/assets/js/pages/admin-contacts.js?v=6d34a1d37fb7"></script>
 <script src="/assets/js/pages/admin-payment-editor.js?v=9cbfdefbc467"></script>
