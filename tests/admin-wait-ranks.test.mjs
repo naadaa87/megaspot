@@ -148,3 +148,21 @@ for (const [start_h,end_h] of [[10,17],[null,null]]) {
     assert.equal(f.db.prepare("SELECT COUNT(*) n FROM bookings WHERE status='confirmed'").get().n,2);
   });
 }
+
+test('연속 대관 문의는 기간의 날마다 대기열에 들어 둘째 날 이후 문의의 순번·결제 잠금에 반영된다', async t => {
+  const f = setup(t);
+  const plus = n => new Date(Date.parse(DAY + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const days = [0, 1, 2].map(n => ({ date: plus(n), start: 10, end: 19 }));
+  f.addInquiry('MS-MULTI', DAY, { status: '견적 발송', data: { multiday: { from: DAY, to: plus(2), days } } });
+  f.addInquiry('MS-DAY2', plus(1), { created: laterStamp });
+  const { waitSummary } = await import('../functions/api/_reservation_waitlist.js');
+  assert.deepEqual(await waitList(f.env, plus(1), FIRST), ['MS-MULTI', 'MS-DAY2']);
+  assert.deepEqual(await waitList(f.env, plus(2), FIRST), ['MS-MULTI']);
+  assert.deepEqual(await waitList(f.env, plus(3), FIRST), []);
+  assert.equal((await waitSummary(f.env, plus(2), FIRST)).payment_blocked, true);
+  const day2 = await f.reservations(plus(1));
+  assert.deepEqual(day2.items.find(item => item.ref === 'MS-DAY2').wait, { no: 2, total: 2, date: plus(1), space_id: FIRST });
+  const day1 = await f.api('reservations?' + new URLSearchParams({ from: DAY, to: plus(2) }));
+  assert.equal(day1.items.filter(item => item.ref === 'MS-MULTI').length, 1, '연속 대관 문의는 첫날 한 줄');
+  assert.deepEqual(day1.items.find(item => item.ref === 'MS-MULTI').wait, { no: 1, total: 1, date: DAY, space_id: FIRST });
+});

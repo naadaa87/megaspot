@@ -38,8 +38,8 @@ async function passAvailabilitySummary(env, date, product) {
   return {payment_blocked:!!row.payment_blocked,product_id:product.id,slot_blocked:!row.available};
 }
 async function paymentBlocked(env,date,space){
-  const noPending=noPendingWaitSql({date:'?',space:'?'});
-  const row=await env.DB.prepare(`SELECT NOT ${noPending} AS blocked`).bind(date,space).first();
+  const noPending=noPendingWaitSql({date:'p.d',space:'p.s'});
+  const row=await env.DB.prepare(`SELECT NOT ${noPending} AS blocked FROM (SELECT ? AS d, ? AS s) p`).bind(date,space).first();
   return !!row.blocked;
 }
 function retrySelection(row, data) {
