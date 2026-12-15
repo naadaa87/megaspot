@@ -1117,10 +1117,12 @@
       return reloadDrafts(`[data-so-filter="${name}"]`);
     }
     if (control.hasAttribute('data-so-select-all')) {
-      const { eligible } = pageSelection();
+      const { eligible, all, some } = pageSelection();
       let capped = false;
       let added = 0;
-      if (control.checked) {
+      // A box showing '−' (some chosen) clears this page's choice, like a checked one; only an empty box selects.
+      const choose = !all && !some;
+      if (choose) {
         for (const draft of eligible) {
           if (selected.has(draft.opportunityId)) continue;
           if (selected.size >= maxApproval) { capped = true; break; }

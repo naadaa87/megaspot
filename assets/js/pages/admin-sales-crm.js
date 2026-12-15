@@ -1683,7 +1683,9 @@
     if (control.matches('[data-crm-followup-switch]')) return switchFollowups(control);
     if (control.matches('[data-crm-pick]')) return pick(control.value, control.checked);
     if (control.matches('[data-crm-pick-all]')) {
-      for (const item of pageItems) control.checked ? picked.set(item.id, item.name) : picked.delete(item.id);
+      // A box showing '−' (some picked) clears this page's picks, like a checked one; only an empty box picks all.
+      const choose = !pageItems.some((item) => picked.has(item.id));
+      for (const item of pageItems) choose ? picked.set(item.id, item.name) : picked.delete(item.id);
       composeResult = '';
       view.querySelectorAll('[data-crm-pick]').forEach((box) => { box.checked = picked.has(box.value); });
       return renderPickbar();
