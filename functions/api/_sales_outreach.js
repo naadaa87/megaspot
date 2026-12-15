@@ -1658,6 +1658,20 @@ async function setFollowupSwitch(env, payload) {
   return json({ ok: true, followups: plan.map(followupView), followupVersion: followupVersion(plan), followupSwitch: followupSwitch(plan) });
 }
 
+// Splits rows so that each piece, as JSON, stays under `limit` bytes.
+function byteChunks(items, limit) {
+  const chunks = [];
+  let chunk = [], size = 2;
+  for (const item of items) {
+    const length = new TextEncoder().encode(JSON.stringify(item)).length + 1;
+    if (chunk.length && size + length > limit) { chunks.push(chunk); chunk = []; size = 2; }
+    chunk.push(item);
+    size += length;
+  }
+  if (chunk.length) chunks.push(chunk);
+  return chunks;
+}
+
 // One setting (proposal link, or follow-ups on/off) for chosen drafts, or for every draft the filters
 // find. Drafts whose first mail is already scheduled or sent are skipped; the result counts both.
 async function draftSettings(env, payload) {
@@ -1676,37 +1690,109 @@ async function draftSettings(env, payload) {
     ids = Array.isArray(payload.opportunityIds) ? [...new Set(payload.opportunityIds.map(id))] : [];
     if (!ids.length || ids.length > MAX_SETTINGS || ids.includes('')) bad(`초안을 1~${MAX_SETTINGS}건 골라 주세요.`);
   }
-  const started = new Set((await rows(db.prepare(`SELECT DISTINCT opportunity_id AS id FROM sales_outreach_jobs WHERE mode='campaign'
-    AND status IN ('scheduled','sending','uncertain','sent') AND opportunity_id IN (SELECT value FROM json_each(?))`)
-    .bind(JSON.stringify(ids)))).map(row => row.id));
-  const opportunities = new Map((await rows(db.prepare('SELECT * FROM sales_opportunities WHERE id IN (SELECT value FROM json_each(?))')
-    .bind(JSON.stringify(ids)))).map(row => [row.id, row]));
-  const templates = followups === null ? [] : await templatesByDate(db);
+  // Everything is read in a few set queries and written in one batch (a single transaction), so a large
+  // filter (up to MAX_SETTINGS drafts) neither runs out of D1 calls nor stops half-way.
+  const list = JSON.stringify(ids);
+  const [startedRows, opportunityRows, plans, answeredRows] = await Promise.all([
+    rows(db.prepare(`SELECT DISTINCT opportunity_id AS id FROM sales_outreach_jobs WHERE mode='campaign'
+      AND status IN ('scheduled','sending','uncertain','sent') AND opportunity_id IN (SELECT value FROM json_each(?))`).bind(list)),
+    rows(db.prepare(`SELECT o.*, c.type AS customer_type, c.name AS customer_name, c.parent_organization, c.organization_unit, c.contact_name
+      FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id WHERE o.id IN (SELECT value FROM json_each(?))`).bind(list)),
+    followups === null ? new Map() : followupPlans(db, ids),
+    followups !== true ? [] : rows(db.prepare(`SELECT DISTINCT j.opportunity_id AS id FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+      WHERE j.mode='campaign' AND j.opportunity_id IN (SELECT value FROM json_each(?))`).bind(list)),
+  ]);
+  const started = new Set(startedRows.map(row => row.id));
+  const answered = new Set(answeredRows.map(row => row.id));
+  const opportunities = new Map(opportunityRows.map(row => [row.id, row]));
+  const templates = followups === true ? await templatesByDate(db) : [];
   const reasons = {};
-  let changed = 0;
+  const skip = (reason) => { reasons[reason] = (reasons[reason] || 0) + 1; };
+  const time = iso();
+  const targets = [], restore = [], built = [];
   for (const opportunityId of ids) {
     const opportunity = opportunities.get(opportunityId);
-    let reason = !opportunity ? '초안 없음' : started.has(opportunityId) ? '예약·발송됨' : '';
-    if (!reason && attach !== null) {
-      if (opportunity.attach_proposal === (attach ? 1 : 0)) reason = '이미 같은 설정';
-      else {
-        const done = await db.prepare(`UPDATE sales_opportunities AS o SET attach_proposal=?,updated_at=? WHERE o.id=? AND ${FRESH_OPPORTUNITY_SQL}
-          AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign'
-            AND j.status IN ('scheduled','sending','uncertain','sent')) RETURNING id`)
-          .bind(attach ? 1 : 0, new Date(Math.max(Date.now(), Date.parse(opportunity.updated_at) + 1)).toISOString(), opportunityId).first();
-        if (!done) reason = '예약·발송됨';
-      }
-    } else if (!reason) {
-      reason = await switchFollowups(db, opportunity, followups, templates);
+    if (!opportunity) { skip('초안 없음'); continue; }
+    if (started.has(opportunityId)) { skip('예약·발송됨'); continue; }
+    if (attach !== null) {
+      if (opportunity.attach_proposal === (attach ? 1 : 0)) skip('이미 같은 설정');
+      else targets.push(opportunityId);
+      continue;
     }
-    if (reason) reasons[reason] = (reasons[reason] || 0) + 1;
-    else changed++;
+    const plan = plans.get(opportunityId) || [];
+    const state = followupSwitch(plan);
+    if (!followups) {
+      if (state !== 'on') skip(state === 'off' ? '이미 꺼져 있음' : '후속 메일 없음');
+      else targets.push(opportunityId);
+      continue;
+    }
+    if (state === 'on') { skip('이미 켜져 있음'); continue; }
+    if (answered.has(opportunityId) || !['미접촉', '연락 완료'].includes(opportunity.status)) { skip('회신이 왔거나 진행 중인 고객'); continue; }
+    if (state === 'off') { restore.push(opportunityId); continue; }
+    // No plan, or one stopped for another reason: a new plan from the customer type's template, as switchFollowups does.
+    const template = templateFor(templates, opportunity.customer_type);
+    const sentStep = Math.max(1, ...plan.filter(row => row.status === 'sent').map(row => row.step));
+    const source = template ? templateSteps(template.followups)
+      : plan.filter(row => row.status === 'canceled').map(row => ({ step: row.step, delayDays: row.delay_days, body: row.body }));
+    if (!source.length) { skip('후속 문안이 있는 템플릿 없음'); continue; }
+    const steps = source.filter(step => step.step > sentStep);
+    if (!steps.length) { skip('남은 후속 단계 없음'); continue; }
+    const problems = new Set();
+    const filled = steps.map(step => ({ ...step, body: fillTemplate(step.body, opportunity, problems) }));
+    if (problems.size) { skip(`변수 확인 필요: ${[...problems].join(', ')}`); continue; }
+    for (const step of filled) built.push({ id: `SF-${crypto.randomUUID()}`, o: opportunityId, c: opportunity.customer_id, s: step.step, d: step.delayDays, b: step.body });
+  }
+
+  const statements = [];
+  const each = 'SELECT value FROM json_each(?)';
+  let changed = 0;
+  if (attach !== null && targets.length) {
+    // The draft's version moves on by at least a millisecond, so an open editor notices the change.
+    statements.push(db.prepare(`UPDATE sales_opportunities AS o SET attach_proposal=?,
+      updated_at=CASE WHEN o.updated_at<? THEN ? ELSE strftime('%Y-%m-%dT%H:%M:%fZ', o.updated_at, '+0.001 seconds') END
+      WHERE o.id IN (${each}) AND o.attach_proposal<>? AND ${FRESH_OPPORTUNITY_SQL}
+      AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign'
+        AND j.status IN ('scheduled','sending','uncertain','sent'))`).bind(attach ? 1 : 0, time, time, JSON.stringify(targets), attach ? 1 : 0));
+  } else if (followups === false && targets.length) {
+    const set = JSON.stringify(targets);
+    statements.push(
+      db.prepare(`UPDATE sales_outreach_jobs SET status='canceled',error_code='FOLLOWUP_OFF',updated_at=?
+        WHERE mode='campaign' AND step>1 AND status='scheduled' AND opportunity_id IN (${each})`).bind(time, set),
+      db.prepare(`UPDATE sales_outreach_followups SET status='canceled',
+        cancel_reason=CASE WHEN status='planned' THEN 'FOLLOWUP_OFF' ELSE 'FOLLOWUP_OFF_APPROVED' END,job_id='',updated_at=?
+        WHERE opportunity_id IN (${each}) AND status IN ('planned','approved','queued')`).bind(time, set),
+      db.prepare(`UPDATE sales_opportunities SET next_contact_date='',next_action='',updated_at=?
+        WHERE id IN (${each}) AND next_action LIKE ?`).bind(time, set, `%${FOLLOWUP_MARK}`));
+  } else if (followups === true) {
+    if (restore.length) {
+      statements.push(db.prepare(`UPDATE sales_outreach_followups SET status=CASE WHEN cancel_reason='FOLLOWUP_OFF_APPROVED' THEN 'approved' ELSE 'planned' END,
+        cancel_reason='',job_id='',updated_at=? WHERE opportunity_id IN (${each}) AND status='canceled'
+        AND cancel_reason IN ('FOLLOWUP_OFF','FOLLOWUP_OFF_APPROVED')`).bind(time, JSON.stringify(restore)));
+    }
+    // New steps go in as JSON rows, in pieces that keep each bound value well under D1's size limit.
+    for (const chunk of byteChunks(built, 400_000)) {
+      const value = JSON.stringify(chunk);
+      statements.push(
+        db.prepare(`DELETE FROM sales_outreach_followups WHERE status='canceled' AND opportunity_id||':'||step IN
+          (SELECT json_extract(value,'$.o')||':'||json_extract(value,'$.s') FROM json_each(?))`).bind(value),
+        db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+          SELECT json_extract(value,'$.id'),json_extract(value,'$.o'),json_extract(value,'$.c'),json_extract(value,'$.s'),
+            json_extract(value,'$.d'),json_extract(value,'$.b'),'planned',?,? FROM json_each(?)`).bind(time, time, value));
+    }
+    changed = restore.length + new Set(built.map(row => row.o)).size;
+  }
+  if (statements.length) {
+    const results = await db.batch(statements);
+    if (attach !== null) {
+      changed = Number(results[0]?.meta?.changes ?? results[0]?.changes ?? 0);
+      if (changed < targets.length) skip('예약·발송됨');
+    } else if (followups === false) changed = targets.length;
   }
   await log(env, 'outreach.drafts.settings', '', 'admin', { attach, followups, changed, skipped: ids.length - changed });
   // The drafts the screen has chosen for review come back fresh, so the review sends their new versions.
   const refresh = Array.isArray(payload.refreshIds) ? [...new Set(payload.refreshIds.map(id))].filter(Boolean).slice(0, MAX_APPROVAL) : [];
   const drafts = refresh.length ? await draftRows(db, ' AND o.id IN (SELECT value FROM json_each(?))', [JSON.stringify(refresh)], MAX_APPROVAL, 0) : [];
-  return json({ ok: true, changed, skipped: ids.length - changed, reasons, drafts });
+  return json({ ok: true, total: ids.length, changed, skipped: ids.length - changed, reasons, drafts });
 }
 
 async function cancelFollowups(env, payload) {

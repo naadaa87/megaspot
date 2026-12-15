@@ -916,17 +916,29 @@
       const label = bulkSettings.find(([key]) => key === `${setting}|${value}`)?.[1] || '';
       main.querySelector('.so-bulk-menu')?.removeAttribute('open');
       if (!count || (all && !window.confirm(`필터 결과 전체 ${count.toLocaleString('ko-KR')}건에 다음 설정을 적용할까요?\n\n${label}\n\n예약·발송된 메일은 건너뜁니다.`))) return;
-      const response = await post('/drafts/settings', {
-        [setting === 'attach' ? 'attach' : 'followups']: on, refreshIds: Array.from(selected.keys()),
-        ...(all ? { all: true, filters: { q: search, type: filters.type, organizer: filters.organizer, subject: filters.subject, group: currentGroup() } }
-          : { opportunityIds: Array.from(selected.keys()) })
-      });
+      let response;
+      try {
+        response = await post('/drafts/settings', {
+          [setting === 'attach' ? 'attach' : 'followups']: on, refreshIds: Array.from(selected.keys()),
+          ...(all ? { all: true, filters: { q: search, type: filters.type, organizer: filters.organizer, subject: filters.subject, group: currentGroup() } }
+            : { opportunityIds: Array.from(selected.keys()) })
+        });
+      } catch (error) {
+        if (admin.guard(error)) throw error;
+        // The server applies a bulk setting in one transaction: an error means nothing changed, unless the
+        // answer itself was lost on the way back, so the list is reloaded to show the real state.
+        const text = `${label}: ${count.toLocaleString('ko-KR')}건에 적용하지 못했습니다. ${error.message || ''} 목록을 다시 불러왔으니 확인한 뒤 다시 시도해 주세요.`.replace(/\s+/g, ' ');
+        window.MEGASPOT_SALES?.snackbar?.(text);
+        await refresh().catch(() => {});
+        throw new Error(text);
+      }
       for (const draft of response.drafts || []) {
         const current = selected.get(draft.opportunityId);
         if (current) selected.set(draft.opportunityId, { draft, email: current.email });
       }
       const reasons = Object.entries(response.reasons || {}).map(([reason, n]) => `${reason} ${n}`).join(', ');
-      message = `${label}: ${response.changed}건 변경 · ${response.skipped}건 건너뜀${reasons ? ` (${reasons})` : ''}`;
+      const total = Number(response.total ?? response.changed + response.skipped);
+      message = `${label}: ${total.toLocaleString('ko-KR')}건 중 ${Number(response.changed).toLocaleString('ko-KR')}건 적용 · ${Number(response.skipped).toLocaleString('ko-KR')}건 건너뜀${reasons ? ` (${reasons})` : ''}`;
       break;
     }
     case 'draft-apply': {
