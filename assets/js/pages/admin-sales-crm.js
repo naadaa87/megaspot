@@ -8,6 +8,53 @@
 
   const endpoint = '/sales-crm';
   const esc = admin.esc;
+
+  // Short results (saved, approved, N changed) at the bottom centre. It sits in the top layer so it shows
+  // over an open dialog, stays clear of bars stuck to the bottom, and stays longer for longer text.
+  let snackElement = null;
+  let snackTimer = 0;
+  function snackbar(text) {
+    if (!text) return;
+    if (!snackElement) {
+      snackElement = document.createElement('div');
+      snackElement.className = 'sc-snackbar';
+      snackElement.setAttribute('role', 'status');
+      snackElement.setAttribute('aria-atomic', 'true');
+      snackElement.innerHTML = '<span class="sc-snackbar-text"></span><button type="button" class="sc-snackbar-close" aria-label="알림 닫기">✕</button>';
+      snackElement.querySelector('button').addEventListener('click', hideSnackbar);
+      snackElement.addEventListener('pointerenter', () => clearTimeout(snackTimer));
+      snackElement.addEventListener('pointerleave', () => restartSnackbar(2500));
+      document.body.appendChild(snackElement);
+    }
+    snackElement.querySelector('.sc-snackbar-text').textContent = text;
+    const covered = Array.from(document.querySelectorAll('.so-draft-foot, #sc-customer-form > .sc-form-foot'))
+      .map((bar) => bar.getBoundingClientRect())
+      .filter((box) => box.height && box.bottom >= window.innerHeight - 4 && box.top < window.innerHeight)
+      .reduce((most, box) => Math.max(most, window.innerHeight - box.top), 0);
+    snackElement.style.setProperty('--sc-snack-offset', `${Math.ceil(covered)}px`);
+    if (typeof snackElement.showPopover === 'function') {
+      snackElement.setAttribute('popover', 'manual');
+      if (snackElement.matches(':popover-open')) snackElement.hidePopover();
+      snackElement.showPopover();
+    } else {
+      const open = document.querySelectorAll('dialog[open]');
+      const host = open.length ? open[open.length - 1] : document.body;
+      if (snackElement.parentNode !== host) host.appendChild(snackElement);
+    }
+    snackElement.classList.add('sc-snackbar-show');
+    restartSnackbar(Math.min(10000, 4000 + text.length * 50));
+  }
+  function restartSnackbar(ms) {
+    clearTimeout(snackTimer);
+    snackTimer = setTimeout(hideSnackbar, ms);
+  }
+  function hideSnackbar() {
+    clearTimeout(snackTimer);
+    if (!snackElement) return;
+    snackElement.classList.remove('sc-snackbar-show');
+    if (typeof snackElement.hidePopover === 'function' && snackElement.matches(':popover-open')) snackElement.hidePopover();
+  }
+  window.MEGASPOT_SALES = { ...(window.MEGASPOT_SALES || {}), snackbar };
   const select = (selector) => view.querySelector(selector);
   const types = { agency: '대행사', direct: '직접 고객' };
   const directions = { outbound: '발신', inbound: '수신', internal: '내부 기록' };
@@ -599,7 +646,7 @@
     } catch (err) {
       if (admin.guard(err)) return;
       templates = [];
-      window.MEGASPOT.toast(err.message || '템플릿을 불러오지 못했습니다.');
+      snackbar(err.message || '템플릿을 불러오지 못했습니다.');
     } finally {
       loadTemplates.running = false;
     }
@@ -617,7 +664,7 @@
   async function compose() {
     const templateId = select('[data-crm-pickbar] [name="composeTemplate"]')?.value;
     if (composing || !templateId || !picked.size) return;
-    if (picked.size > 100) return window.MEGASPOT.toast('한 번에 100곳까지 만들 수 있습니다. 선택을 줄여 주세요.');
+    if (picked.size > 100) return snackbar('한 번에 100곳까지 만들 수 있습니다. 선택을 줄여 주세요.');
     composing = true;
     renderPickbar();
     try {
@@ -631,7 +678,7 @@
       picked.clear();
       window.dispatchEvent(new CustomEvent('megaspot:sales-outreach-changed'));
     } catch (err) {
-      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '초안을 만들지 못했습니다.');
+      if (!admin.guard(err)) snackbar(err.message || '초안을 만들지 못했습니다.');
     } finally {
       composing = false;
       renderPickbar();
@@ -923,31 +970,36 @@
   }
 
   // The card above the tabs: where this customer stands, its next contact and its mail sequence at a glance.
-  function statusCard() {
+  // The summary above the tabs. It has the same two lines on every tab, so the tabs never move.
+  function summaryBar(editing) {
     const opp = currentOpportunity();
+    const customer = detail.customer;
     const replies = opp.id ? outreach().replies.filter((reply) => reply.opportunityId === opp.id) : [];
     const open = replies.filter((reply) => reply.kind === 'reply' && !reply.handledAt).length;
     const steps = opp.id ? mailSteps(opp) : [{ step: 1, tone: 'base', text: '1차 미발송' }];
+    const contact = [customer.email && esc(customer.email), customer.phone && (telLink(customer.phone) || esc(customer.phone))].filter(Boolean).join('<span aria-hidden="true"> · </span>');
+    return `<section class="sc-glance" aria-label="지금 상태">
+      <div class="sc-glance-line">
+        <span class="sc-glance-state">${tag(opp.status || '미접촉')}${opp.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}</span>
+        <span class="sc-glance-next"><span class="sc-meta">다음 연락</span> ${nextContactText(opp)}</span>
+        <button type="button" class="btn btn-light btn-sm sc-glance-edit" data-crm-action="edit-stage" aria-expanded="${editingStage}"${editing ? ' disabled' : ''}>상태·다음 연락 수정</button>
+      </div>
+      <div class="sc-glance-line sc-glance-sub">
+        <span class="sc-sequence" aria-label="메일 진행"><span class="sc-meta">메일</span>${steps.map((item, index) => `${index ? '<span class="sc-sequence-arrow" aria-hidden="true">→</span>' : ''}<span class="sc-mail sc-mail-${item.tone}">${esc(item.text)}</span>`).join('')}${open ? `<span class="sc-mail sc-mail-reply">회신 미처리 ${open}건</span>` : ''}</span>
+        ${contact ? `<span class="sc-glance-contact">${contact}</span>` : ''}
+      </div>
+    </section>`;
+  }
+
+  // What used to sit on the status card: notes and linked inquiry or booking, at the top of the timeline.
+  function statusNotes() {
+    const opp = currentOpportunity();
     const links = [
       opp.inquiryRef && `<button type="button" class="linkish" data-crm-inquiry="${esc(opp.inquiryRef)}">문의 ${esc(opp.inquiryRef)} 열기</button>`,
       opp.bookingCode && `<button type="button" class="linkish" data-crm-booking="${esc(opp.bookingCode)}">예약 ${esc(opp.bookingCode)} 찾기</button>`
     ].filter(Boolean);
-    return `<section class="sc-status-card" aria-label="지금 상태">
-      <div class="sc-status-head"><span class="sc-meta">진행 상태</span>
-        ${tag(opp.status || '미접촉')}${opp.priority === '높음' ? '<span class="sc-priority">우선 연락</span>' : ''}
-      </div>
-      <p><span class="sc-meta">다음 연락</span> ${nextContactText(opp)}</p>
-      <div class="sc-sequence" aria-label="메일 진행"><span class="sc-meta">메일</span>${steps.map((item, index) => `${index ? '<span class="sc-sequence-arrow" aria-hidden="true">→</span>' : ''}<span class="sc-mail sc-mail-${item.tone}">${esc(item.text)}</span>`).join('')}${open ? `<span class="sc-mail sc-mail-reply">회신 미처리 ${open}건</span>` : ''}</div>
-      ${opp.notes && !editingStage ? `<p class="sc-meta sc-status-notes">${esc(opp.notes)}</p>` : ''}
-      ${links.length ? `<div class="sc-links">${links.join('')}</div>` : ''}
-      <div class="sc-actions">
-        <button type="button" class="btn btn-light btn-sm" data-crm-tab="mail">메일 문안</button>
-        ${opp.subject ? '<button type="button" class="btn btn-light btn-sm" data-crm-action="open-outreach">메일 발송 검토</button>' : ''}
-        <button type="button" class="btn btn-light btn-sm" data-crm-action="edit-stage" aria-expanded="${editingStage}">상태·다음 연락 수정</button>
-        ${opp.id && hasActiveFollowups(opp) ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}
-      </div>
-      ${editingStage ? stageForm(opp) : ''}
-    </section>`;
+    if (!opp.notes && !links.length) return '';
+    return `<div class="sc-status-notes">${opp.notes ? `<p><span class="sc-meta">영업 메모</span> ${esc(opp.notes)}</p>` : ''}${links.length ? `<div class="sc-links">${links.join('')}</div>` : ''}</div>`;
   }
 
   // Contact log, campaign mail that did not simply go out, and replies, newest first.
@@ -1157,14 +1209,11 @@
     </section>`;
   }
 
-  function contactSummary(customer) {
-    const links = [externalLink(customer.websiteUrl, '홈페이지'), externalLink(customer.contactUrl, '공식 문의'), telLink(customer.phone)].filter(Boolean);
-    const references = [externalLink(customer.representativeEventUrl, '실적 출처'), externalLink(customer.contactSourceUrl, '연락처 출처')].filter(Boolean);
-    return `<div class="sc-contact-card">
-      ${customer.email ? `<span>${esc(customer.email)}</span>` : ''}${links.join('')}
-      ${customer.representativeEvent ? `<p class="sc-case"><span class="sc-meta">대표 행사</span> ${esc(customer.representativeEvent)}${customer.representativeEventDate ? ` · ${esc(customer.representativeEventDate)}` : ''}</p>` : ''}
-      ${references.length ? `<div class="sc-links">${references.join('')}</div>` : ''}
-    </div>`;
+  // 대표 행사 and where it was found, at the top of the 행사 실적 tab.
+  function representativeEvent(customer) {
+    if (!customer.representativeEvent && !customer.representativeEventUrl) return '';
+    const source = externalLink(customer.representativeEventUrl, '실적 출처');
+    return `<p class="sc-representative">${customer.representativeEvent ? `<span class="sc-meta">대표 행사</span> ${esc(customer.representativeEvent)}${customer.representativeEventDate ? ` · ${esc(customer.representativeEventDate)}` : ''}` : ''} ${source}</p>`;
   }
 
   function selectedContact() {
@@ -1293,8 +1342,11 @@
       : customerForm(customer);
     // Head, summary, status card and tabs stay put; only the tab body scrolls, and save buttons stick to its bottom.
     const editBar = editing ? '<div class="sc-edit-bar"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">← 돌아가기</button><h3>고객 정보 수정</h3></div>' : '';
-    const showSummary = !['contacts', 'customer'].includes(tab) && customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent);
-    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' && !editing ? statusCard() : ''}${customer.id ? detailTabs() : ''}${editBar}<div class="sc-detail-scroll" data-crm-detail-scroll>${body}</div>`;
+    if (editing) editingStage = false;
+    // The stage form opens at the top of the body, so nothing above the tabs changes height.
+    const stage = customer.id && editingStage ? `<section class="sc-stage-panel" aria-label="상태·다음 연락 수정">${stageForm(currentOpportunity())}</section>` : '';
+    const lead = tab === 'timeline' && !editingStage ? statusNotes() : tab === 'history' ? representativeEvent(customer) : '';
+    dialogMain.innerHTML = `${customer.id ? summaryBar(editing) + detailTabs() : ''}${editBar}<div class="sc-detail-scroll" data-crm-detail-scroll>${stage}${lead}${body}</div>`;
     dirty = false;
     updateMailPreview();
   }
@@ -1318,7 +1370,7 @@
         return false;
       }
       if (!detail) dialogMain.innerHTML = `<p class="sc-message" role="alert">${esc(err.message || '고객 상세 정보를 읽지 못했습니다.')}</p>`;
-      else window.MEGASPOT.toast(err.message || '저장한 내용을 새로 읽지 못했습니다.');
+      else snackbar(err.message || '저장한 내용을 새로 읽지 못했습니다.');
       return false;
     } finally {
       if (request === detailRequest) setBusy(dialogMain, false);
@@ -1497,9 +1549,7 @@
       const customerSaved = form.dataset.crmForm === 'customer';
       if (customerSaved) tab = returnTab || 'timeline';
       const rendered = await loadDetail(id);
-      const savedMessage = rendered && !customerSaved ? select('[data-crm-form-message]') : null;
-      if (savedMessage) notice(savedMessage, '저장했습니다.', 'success');
-      else if (rendered) window.MEGASPOT.toast('저장했습니다.');
+      if (rendered) snackbar('저장했습니다.');
       else if (dialog.open) notice(formNotice, '저장했습니다. 다시 열어 현재 내용을 확인해 주세요.', 'info');
       loadList();
     } catch (err) {
@@ -1518,11 +1568,11 @@
   async function outreachAction(path, body, done) {
     try {
       await admin.A(endpoint + path, { method: 'POST', body });
-      window.MEGASPOT.toast(done);
+      snackbar(done);
       await loadDetail(detail.customer.id);
       loadList();
     } catch (err) {
-      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '처리하지 못했습니다.');
+      if (!admin.guard(err)) snackbar(err.message || '처리하지 못했습니다.');
     }
   }
 
@@ -1532,7 +1582,7 @@
       try {
         replyBodies.set(id, (await admin.A(`${endpoint}/outreach/replies/${encodeURIComponent(id)}/body`)).body || '');
       } catch (err) {
-        if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '회신 원문을 불러오지 못했습니다.');
+        if (!admin.guard(err)) snackbar(err.message || '회신 원문을 불러오지 못했습니다.');
         return;
       }
     }
@@ -1556,13 +1606,13 @@
     control.disabled = true;
     try {
       await admin.A(`${endpoint}/outreach/followups/switch`, { method: 'POST', body: { opportunityId: opportunity.id, on, expectedVersion: plan.version } });
-      window.MEGASPOT.toast(on ? '후속 메일을 켰습니다.' : '후속 메일을 껐습니다.');
+      snackbar(on ? '후속 메일을 켰습니다.' : '후속 메일을 껐습니다.');
       await loadDetail(detail.customer.id);
       select('[data-crm-followup-switch]')?.focus();
       loadList();
     } catch (err) {
       if (control.isConnected) control.checked = !on;
-      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '후속 메일 설정을 바꾸지 못했습니다.');
+      if (!admin.guard(err)) snackbar(err.message || '후속 메일 설정을 바꾸지 못했습니다.');
     } finally {
       if (control.isConnected) control.disabled = false;
     }
@@ -1772,10 +1822,10 @@
     if (action === 'copy-body') {
       const body = select('[data-crm-form="mail"] textarea[name="body"]');
       const copy = navigator.clipboard ? navigator.clipboard.writeText(body.value) : Promise.reject();
-      copy.then(() => window.MEGASPOT.toast('메일 본문을 복사했습니다.')).catch(() => {
+      copy.then(() => snackbar('메일 본문을 복사했습니다.')).catch(() => {
         body.focus();
         body.select();
-        window.MEGASPOT.toast('선택한 본문을 복사해 주세요.');
+        snackbar('선택한 본문을 복사해 주세요.');
       });
     }
   });

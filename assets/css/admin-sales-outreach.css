@@ -180,7 +180,8 @@
   .so-menu-list { right: auto; left: 0; max-width: calc(100vw - 32px); }
   .so-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .so-row-to, .so-row-flags { display: none; }
-  .so-row-head { display: none; }
+  .so-row-head { min-height: 44px; }
+  .so-head-to, .so-head-flags { display: none; }
 }
 .so-form > .so-check { grid-column: 1 / -1; }
 
@@ -198,3 +199,8 @@
   .so-foot-actions > .btn { flex: 1; }
   .so-bulk-menu .so-menu-list { right: auto; left: 0; }
 }
+
+/* Select-all box in the table head: as big as the row boxes or bigger, with a 44px touch area. */
+.so-row-head { min-height: 44px; padding-block: 0; }
+.so-pick-all { min-width: 44px; min-height: 44px; margin-block: 0; cursor: pointer; }
+.so-row .so-pick-all input[type="checkbox"] { width: 22px; height: 22px; }
