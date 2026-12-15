@@ -328,14 +328,19 @@
 
     <!-- 연속 대관 견적 (2026-12-15, 관리자 전용) -->
     <section class="adm-view" id="view-multiday" hidden>
-      <header class="adm-head"><div><h1>연속 대관 견적</h1><p class="small muted">박람회·전시처럼 여러 날 이어서 쓰는 대관을 1건으로 계산합니다. 날마다 운영 시간은 요금표(요일·공휴일·성수기·패키지)로, 운영하지 않는 밤은 1박 보관료로, 인원은 최대 동시 인원 구간으로 하루 금액을 계산하고 기본료는 한 번만 더합니다. 저장하지 않으니 안내문 복사나 인쇄로 보내 주세요.</p></div></header>
+      <header class="adm-head"><div><h1>연속 대관 견적</h1><p class="small muted">박람회·전시처럼 여러 날 이어서 쓰는 대관을 1건으로 계산합니다. 날마다 운영 시간은 요금표(요일·공휴일·성수기·패키지)로, 운영하지 않는 밤은 1박 보관료로, 인원은 최대 동시 인원 구간으로 하루 금액을 계산하고 기본료는 한 번만 더합니다. 저장하면 문의 관리·달력(가예약)에 함께 반영됩니다.</p></div></header>
       <div class="adm-quote">
         <form class="adm-card q-form" id="md-form" novalidate>
+          <div class="q-link md-link"><label for="md-ref" class="small">연결할 문의번호 (선택)</label><input class="input" id="md-ref" placeholder="비우면 저장할 때 새 문의를 만듭니다" maxlength="20" style="max-width:240px"><button class="btn btn-light btn-sm" type="button" id="md-load">문의 불러오기</button><button class="btn btn-light btn-sm" type="button" id="md-open" hidden>문의 열기</button></div>
           <h3>고객</h3>
           <div class="field-row three">
             <div class="f"><label for="md-customer">이름 · 소속</label><input class="input" id="md-customer" placeholder="예: 홍길동 · ○○ 입주박람회"></div>
-            <div class="f"><label for="md-contact">연락처 (견적서에 표시)</label><input class="input" id="md-contact" placeholder="전화 · 이메일"></div>
+            <div class="f"><label for="md-phone">연락처</label><input class="input" id="md-phone" type="tel"></div>
+            <div class="f"><label for="md-email">이메일</label><input class="input" id="md-email" type="email"></div>
+          </div>
+          <div class="field-row three">
             <div class="f"><label for="md-valid">견적 유효기간</label><select class="select" id="md-valid"><option value="1">다음 날까지 (1일)</option><option value="3">3일</option><option value="7" selected>7일</option><option value="14">14일</option><option value="30">30일</option></select></div>
+            <div class="f"></div><div class="f"></div>
           </div>
           <h3>기간과 운영 시간</h3>
           <div class="f"><label for="md-space">공간</label><select class="select" id="md-space"></select></div>
@@ -378,7 +383,7 @@
         </form>
         <div class="q-result-wrap">
           <div class="adm-card" id="md-result" aria-live="polite"></div>
-          <div class="adm-card q-actions"><div class="q-btns"><button class="btn btn-graphite" type="button" id="md-print">견적서 인쇄·PDF</button><button class="btn btn-kakao" type="button" id="md-copy">고객 안내문 복사</button></div></div>
+          <div class="adm-card q-actions"><p class="small muted">저장하면 문의 관리에 등록(또는 연결한 문의에 반영)되고, 이용 기간 모든 날짜가 달력에 가예약으로 막힙니다.</p><div class="q-btns"><button class="btn btn-primary" type="button" id="md-save">견적 저장 · 달력 가예약</button><button class="btn btn-graphite" type="button" id="md-print">견적서 인쇄·PDF</button><button class="btn btn-kakao" type="button" id="md-copy">고객 안내문 복사</button></div><div class="form-note" id="md-msg" role="status" hidden></div></div>
         </div>
       </div>
     </section>
@@ -901,7 +906,7 @@
 <script src="/assets/js/quote-policy.js?v=792aecde65eb"></script>
 <script src="/assets/js/pages/admin-food-filter.js?v=e6689c0f6f74"></script>
 <script src="/assets/js/pages/admin-reservation-period.js?v=d19a2c8a0701"></script>
-<script src="/assets/js/pages/admin.js?v=20261215-multiday-sheet1"></script>
+<script src="/assets/js/pages/admin.js?v=20261215-multiday-save1"></script>
 <script src="/assets/js/pages/admin-sales-crm.js?v=1c2a3d8e1d5d"></script>
 <script src="/assets/js/pages/admin-sales-outreach.js?v=9ecd46123a5f"></script>
 <script src="/assets/js/pages/admin-sales-promo-review.js?v=f400b6ab3cc0"></script>
@@ -957,7 +962,7 @@
 <script src="/assets/js/pages/admin-talent.js?v=df06fd9e49c7"></script>
 <script src="/assets/js/pages/admin-payment-links.js?v=e4b4288cf677"></script>
 <script src="/assets/js/multiday-quote.js?v=20261215-multiday5"></script>
-<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday5"></script>
+<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday-save1"></script>
 <script src="/assets/js/pages/admin-navigation.js?v=20261215-multiday1"></script>
 <script src="/assets/js/pages/admin-booking-readiness.js?v=20261105readiness1"></script>
 <script src="/assets/js/pages/admin-contacts.js?v=6d34a1d37fb7"></script>

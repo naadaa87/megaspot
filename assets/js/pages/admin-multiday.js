@@ -1,6 +1,6 @@
 /* 메가스팟 관리자 — 연속 대관 견적 (2026-12-15)
    박람회·전시처럼 여러 날 이어서 쓰는 대관을 계산합니다. 계산은 multiday-quote.js, 요금은 pricing-engine-v3.2.js 를 씁니다.
-   관리자 화면에서만 보이며, 저장하지 않고 안내문 복사·인쇄만 합니다. 견적서는 하루 대관과 같은 양식(#quote-print)으로 인쇄합니다. */
+   관리자 화면에서만 보입니다. 저장하면 /api/admin/multiday-quotes 가 문의·견적·달력 가예약을 함께 반영합니다(_multiday_quotes.js). 견적서는 하루 대관과 같은 양식(#quote-print)으로 인쇄합니다. */
 (function(){
   'use strict';
   var X=window.MEGASPOT_ADMIN, M=window.MEGASPOT, P=window.MEGASPOT_PRICE, MD=window.MEGASPOT_MULTIDAY;
@@ -27,6 +27,9 @@
     $('#md-apply-all').addEventListener('click',function(){ edits={}; buildRows(); calc(); });
     $('#md-copy').addEventListener('click',copy);
     $('#md-print').addEventListener('click',print);
+    $('#md-save').addEventListener('click',function(){ save(false); });
+    $('#md-load').addEventListener('click',function(){ var ref=$('#md-ref').value.trim().toUpperCase(); if(ref) openInquiry(ref,true); });
+    $('#md-open').addEventListener('click',function(){ var ref=$('#md-ref').value.trim().toUpperCase(); if(ref&&X.openInquiry) X.openInquiry(ref); });
     buildRows(); calc();
   }
   function onChange(e){
@@ -59,7 +62,7 @@
   function row(label,detail,amount,cls){ return '<tr'+(cls?' class="'+cls+'"':'')+'><th scope="row">'+esc(label)+(detail?'<small>'+esc(detail)+'</small>':'')+'</th><td>'+amount+'</td></tr>'; }
   function calc(){
     var e=E(); R=MD.quote(e,input());
-    $('#md-copy').disabled=$('#md-print').disabled=!R.ok;
+    $('#md-copy').disabled=$('#md-print').disabled=$('#md-save').disabled=!R.ok;
     if(!R.ok){ result.innerHTML='<h2>견적</h2><p class="small" role="alert">'+esc(R.error)+'</p>'; return; }
     var won=e.won, h='';
     R.days.forEach(function(d){ h+=row(d.label+' 운영',d.colLabel+' · '+e.hourLabel(d.start)+'–'+e.hourLabel(d.end)+' ('+d.hours+'시간)'+(d.pkg?' · '+d.pkg.label:''),won(d.fee)); });
@@ -92,7 +95,7 @@
   // 하루 대관 견적서와 같은 양식(#quote-print · .qp)으로 그립니다.
   function renderSheet(){
     var e=E(), D=e.data(), C=M.CONFIG||{}, now=new Date(), stamp=now.getFullYear()+'.'+(now.getMonth()+1)+'.'+now.getDate();
-    var customer=$('#md-customer').value.trim(), contact=$('#md-contact').value.trim(), valid=e.addDays(e.todayIso(),+$('#md-valid').value||7);
+    var customer=$('#md-customer').value.trim(), contact=[$('#md-phone').value.trim(),$('#md-email').value.trim()].filter(Boolean).join(' · '), valid=e.addDays(e.todayIso(),+$('#md-valid').value||7);
     var same=R.days.every(function(d){ return d.start===R.days[0].start&&d.end===R.days[0].end; });
     var hours=same?'매일 '+e.hourLabel(R.days[0].start)+' – '+e.hourLabel(R.days[0].end)+' ('+R.days[0].hours+'시간)':'날짜별 운영 시간은 아래 표 참고';
     var holidays=R.days.filter(function(d){ return d.holiday; }).map(function(d){ return d.label+' '+d.holiday; });
@@ -130,5 +133,54 @@
     var name=renderSheet(), old=document.title; document.title=name;
     setTimeout(function(){ window.print(); setTimeout(function(){ document.title=old; },500); },60);
   }
+  /* ---------- 저장·불러오기 ---------- */
+  var FIELDS=['md-space','md-from','md-to','md-start','md-end','md-people','md-night','md-night-high','md-deposit','md-extra-label','md-extra-amount','md-discount','md-discount-why','md-customer','md-phone','md-email','md-valid','md-note'];
+  function snapshot(){ var o={edits:JSON.parse(JSON.stringify(edits)),cleaning:$('#md-cleaning').checked}; FIELDS.forEach(function(id){ o[id]=$('#'+id).value; }); return o; }
+  function restore(o){
+    init(); o=o||{};
+    if(o['md-space']) $('#md-space').value=o['md-space'];
+    FIELDS.forEach(function(id){ if(id!=='md-space'&&o[id]!=null) $('#'+id).value=o[id]; });
+    $('#md-cleaning').checked=!!o.cleaning; edits=o.edits||{}; buildRows(); calc();
+  }
+  function msg(text,bad){ var n=$('#md-msg'); n.hidden=!text; n.textContent=text||''; n.classList.toggle('error',!!bad); }
+  function setRef(ref){ $('#md-ref').value=ref||''; $('#md-open').hidden=!ref; }
+  function save(force){
+    if(!R||!R.ok) return;
+    var b=$('#md-save'), ref=$('#md-ref').value.trim().toUpperCase();
+    var body={ inquiry_ref:ref, space_id:$('#md-space').value, force:force===true,
+      customer:{ name:$('#md-customer').value.trim(), phone:$('#md-phone').value.trim(), email:$('#md-email').value.trim() },
+      result:R, input:snapshot(), text:MD.text(E(),R,$('#md-customer').value.trim()), purpose:'popup' };
+    b.disabled=true; msg('저장하는 중입니다…');
+    X.A('/multiday-quotes',{method:'POST',body:body}).then(function(r){
+      b.disabled=false; setRef(r.ref);
+      msg('견적 '+r.quote_no+'을(를) '+(r.created?'새 문의 ':'문의 ')+r.ref+'에 저장했습니다. 달력 가예약 '+r.holds.length+'일'+(r.skipped&&r.skipped.length?' (이미 막힌 '+r.skipped.join(', ')+' 제외)':'')+'.');
+      M.toast('연속 대관 견적을 저장했습니다.');
+    }).catch(function(e){
+      b.disabled=false;
+      if(X.guard&&X.guard(e)) return;
+      if(e.code==='DATE_BLOCKED'&&confirm(e.message+'\n\n이 날짜들은 그대로 두고, 나머지 날짜만 가예약해 저장할까요?')) return save(true);
+      msg(e.message||'저장하지 못했습니다.',true);
+    });
+  }
+  // 문의를 불러옵니다. 연속 대관으로 저장한 문의면 마지막 견적 조건을 그대로 펼칩니다.
+  function openInquiry(ref,stay){
+    init();
+    return X.A('/inquiries/'+encodeURIComponent(ref)).then(function(r){
+      var it=r.item||{}, d=it.data||{}, last=(r.quotes||[]).filter(function(q){ return q.data&&q.data.multiday; })[0];
+      if(last&&last.data.input) restore(last.data.input);
+      else {
+        restore({'md-space':it.space_id||d.space_id,'md-customer':d.name||it.name||'','md-phone':d.phone||it.phone||'','md-email':d.email||it.email||'','md-people':String(d.headcount||it.headcount||100),
+          'md-from':(d.multiday&&d.multiday.from)||d.date||it.event_date||$('#md-from').value,'md-to':(d.multiday&&d.multiday.to)||$('#md-to').value});
+      }
+      setRef(it.ref||ref); msg(last?'문의 '+(it.ref||ref)+'의 마지막 연속 대관 견적('+last.quote_no+')을 불러왔습니다. 고친 뒤 다시 저장하면 새 견적으로 남습니다.':'문의 '+(it.ref||ref)+'의 고객 정보를 불러왔습니다.');
+      if(!stay) X.go('multiday');
+    }).catch(function(e){ if(!(X.guard&&X.guard(e))) msg(e.message||'문의를 불러오지 못했습니다.',true); });
+  }
+  function openQuote(q){
+    init(); if(q&&q.data&&q.data.input) restore(q.data.input);
+    setRef(q&&q.inquiry_ref||''); msg('저장한 연속 대관 견적 '+(q&&q.quote_no||'')+'을(를) 불러왔습니다.'); X.go('multiday');
+  }
+  window.MEGASPOT_MULTIDAY_UI={ openInquiry:openInquiry, openQuote:openQuote };
+
   X.register('multiday',init);
 })();
