@@ -13,6 +13,7 @@ import {SERVICE_DATA_SQL, reservationServices} from './_reservation_services.js'
 import {ORDER_OF_BOOKING, orderBrief} from './_catering_orders.js';
 import {PENDING_STATUSES_SQL} from './_reservation_waitlist.js';
 import {SRC_RULES} from './inquiry.js';
+import {multidayOfRow} from './_multiday.js';   // 연속 대관 기간 (2026-12-15)
 
 const KEYS = Object.keys(SPACES);
 const verificationIds = PRODUCTS.items.filter(p => p.kind === 'verification').map(p => p.id);
@@ -202,6 +203,7 @@ export async function kpiAdmin({ env, url, method, operationalBookingSql, archiv
   const [revRows, bookingRows, inquiryRows, waitingNow] = await Promise.all([
     all(revenueSql(operationalBookingSql), [...verificationIds, archivedStatus, ...KEYS, lo, hi, lo, hi]),
     all(`SELECT b.booking_code AS code,b.space_id,b.date,b.status,b.slot,COALESCE(b.headcount,i.headcount) AS people,
+        CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday') END AS multiday,
         ${bookingHourSql('b', 'i', 'start_h')} AS start_h,${bookingHourSql('b', 'i', 'end_h')} AS end_h,
         CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.slot') END AS inq_slot,
         CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.purpose') END AS purpose,
@@ -212,7 +214,8 @@ export async function kpiAdmin({ env, url, method, operationalBookingSql, archiv
         (SELECT json_extract(q.data,'$.extras') FROM quotes q WHERE b.inquiry_ref IS NOT NULL AND q.inquiry_ref=b.inquiry_ref AND json_valid(q.data) ORDER BY q.id DESC LIMIT 1) AS quote_extras,
         (SELECT group_concat(o.product_id) FROM orders o WHERE o.booking_code=b.booking_code AND o.status='paid' AND o.test=0 AND o.product_id LIKE 'addon-%') AS addon_orders
       FROM bookings b LEFT JOIN inquiries i ON i.ref=b.inquiry_ref
-      WHERE b.date BETWEEN ? AND ? AND b.space_id IN (${ph(keys)}) AND ${operationalBookingSql}`, [addDays(lo, -1), hi, ...keys]),
+      WHERE (b.date BETWEEN ? AND ? OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?))
+        AND b.space_id IN (${ph(keys)}) AND ${operationalBookingSql}`, [addDays(lo, -1), hi, addDays(lo, -1), addDays(lo, -1), ...keys]),
     all(`SELECT i.ref,i.space_id,i.status,i.event_date,${kst('i.created_at')} AS created_day,
         CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.inquiry_type') END AS type,
         CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.reserve') END AS reserve,
@@ -256,6 +259,13 @@ export async function kpiAdmin({ env, url, method, operationalBookingSql, archiv
     const active = r => r.status === 'confirmed' || r.status === 'completed';
     for (const r of bookingRows) {
       if (!active(r)) continue;
+      // 연속 대관: 첫날 시작부터 마지막 날 종료까지 공간이 묶이므로(밤 보관 포함) 기간 전체를 예약된 시간으로 셉니다
+      const md = r.md = multidayOfRow(r);
+      if (md) {
+        const first = md.days[0], last = md.days[md.days.length - 1], s = Math.max(0, Math.floor(Number(first.start) || 0)), e = Math.min(48, Math.ceil(Number(last.end) || 24));
+        days(md.from, md.to).forEach((d, k, all) => occ.add(r.space_id, d, k === 0 ? s : 0, k === all.length - 1 ? e : 24));
+        continue;
+      }
       const h = hoursOf(r);
       if (!h) { if (inRange(r.date, from, to)) noHours++; continue; }
       occ.add(r.space_id, r.date, h[0], h[1]);
@@ -277,9 +287,12 @@ export async function kpiAdmin({ env, url, method, operationalBookingSql, archiv
     const sizes = Object.fromEntries(SIZE_ORDER.map(k => [k, 0])), purposes = {};
     for (const r of cur.filter(active)) { if (Number(r.people) > 0) sizes[sizeBucket(Number(r.people))]++; const p = r.purpose || 'none'; purposes[p] = (purposes[p] || 0) + 1; }
     const byMonth = trendMonths.map(m => ({ m, ...peopleOf(period(m + '-01', monthEnd(m))) }));
-    const weekday = new Array(7).fill(0); for (const r of cur.filter(active)) weekday[(new Date(ms(r.date)).getUTCDay() + 6) % 7]++;
+    // 요일별·일별 이용은 연속 대관이면 이용하는 날마다 셉니다. 예약 건수 합계는 첫날 기준 1건입니다
+    const useDays = r => r.md ? r.md.days.map(x => x.date) : [r.date];
+    const using = bookingRows.filter(active);
+    const weekday = new Array(7).fill(0); for (const r of using) for (const d of useDays(r)) if (inRange(d, from, to)) weekday[(new Date(ms(d)).getUTCDay() + 6) % 7]++;
     out.people = { cur: peopleOf(cur), prev: peopleOf(before), monthly: byMonth, sizes, purposes, weekday,
-      daily: days(from, to).map(d => { const l = cur.filter(r => r.date === d && active(r)); return { d, bookings: l.length, people: l.reduce((s, r) => s + (Number(r.people) || 0), 0) }; }) };
+      daily: days(from, to).map(d => { const l = using.filter(r => useDays(r).includes(d)); return { d, bookings: l.length, people: l.reduce((s, r) => s + (Number(r.people) || 0), 0) }; }) };
 
     const cancelOf = list => { const all = list.filter(r => ['confirmed', 'completed', 'cancelled', 'payment_review'].includes(r.status)); const c = all.filter(r => r.status === 'cancelled').length;
       return { total: all.length, cancelled: c, review: all.filter(r => r.status === 'payment_review').length, rate: rate(c, all.length) }; };

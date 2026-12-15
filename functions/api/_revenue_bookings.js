@@ -37,7 +37,9 @@ export async function revenueBookingCohort({env,from,to,space='',bookingCode='',
     args.push(...revenueBranches);
   } else if(space) { where.push('b.space_id=?');args.push(space); }
   if(bookingCode){where.push('b.booking_code=?');args.push(bookingCode);}
-  const identityColumns=identities?`,b.customer_name,b.space_id,b.start_h,b.end_h,b.slot,${foodEventSql()} AS food_event`:'';
+  // multiday_to: 연속 대관이면 마지막 날 (목록에 기간으로 표시 · 2026-12-15)
+  const identityColumns=identities?`,b.customer_name,b.space_id,b.start_h,b.end_h,b.slot,${foodEventSql()} AS food_event,
+    (SELECT CASE WHEN json_valid(mdi.data) THEN json_extract(mdi.data,'$.multiday.to') END FROM inquiries mdi WHERE mdi.ref=b.inquiry_ref) AS multiday_to`:'';
   const detailColumns=identities==='detail'?`,b.inquiry_ref,b.phone,${bookingPhone2Sql()} AS phone2,b.headcount,b.memo,b.created_at,b.updated_at,
     (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled') AS inquiry_booking_count,
     (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled' AND other.date=b.date AND other.space_id=b.space_id) AS inquiry_event_count`:'';
@@ -89,7 +91,7 @@ export async function revenueBookingsAdmin({env,url,method,operationalBookingSql
     unknownCount:metric==='booked'?summary.amountUnknownCount:metric==='balance'?summary.balanceUnknownCount:0};
   const items=selected.slice((page-1)*pageSize,page*pageSize).map(row=>{
     const s=row.settlement;
-    return {booking_code:row.booking_code,customer_name:row.customer_name,date:row.event_date,space_id:row.space_id,
+    return {booking_code:row.booking_code,customer_name:row.customer_name,date:row.event_date,...(row.multiday_to?{multiday_to:row.multiday_to}:{}),space_id:row.space_id,
       status:s.booking_status,start_h:row.start_h,end_h:row.end_h,slot:row.slot,...foodSchedule(row),...financialFields(s)};
   });
   return json({ok:true,metric,summary,total,items,detailCount:selected.length,page,pageSize},200,{'cache-control':'no-store'});
@@ -156,7 +158,7 @@ export async function revenueBookingDetailAdmin({env,url,method,bookingCode,oper
     .bind(bookingCode,ref,ref,row.event_date,row.space_id,bookingCode).first();
   if(catering)services.set('catering',serviceSnapshot('catering',{...savedData(catering.data),status:catering.status},catering.total));
   return json({ok:true,scope:{...scope,statuses,filters:'period-space'},booking:{booking_code:row.booking_code,customer_name:row.customer_name,
-    date:row.event_date,space_id:row.space_id,status:s.booking_status,start_h:row.start_h,end_h:row.end_h,slot:row.slot,
+    date:row.event_date,...(row.multiday_to?{multiday_to:row.multiday_to}:{}),space_id:row.space_id,status:s.booking_status,start_h:row.start_h,end_h:row.end_h,slot:row.slot,
     ...foodSchedule(row),headcount:row.headcount,phone:row.phone,phone2:row.phone2,inquiry_ref:ref,memo:row.memo||'',created_at:row.created_at,updated_at:row.updated_at},
     settlement:financialFields(s),inquiry,quote,services:[...services.values()]},200,{'cache-control':'no-store'});
 }

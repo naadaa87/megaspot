@@ -186,7 +186,7 @@ export function calculateBookingProfit(booking,context,policy) {
   if(quote?.source==='inquiry-estimate')for(const line of lines)line.basis+=' · 문의에 저장된 요금 계산 내역';
   for(const line of lines)reasons.push(...line.reasons);
   const unique=[...new Map(reasons.map(reason=>[reason.code,reason])).values()],complete=amount!=null&&!unique.length&&lines.every(line=>line.cost!=null&&line.profit!=null);
-  return {booking_code:booking.booking_code,customer_name:booking.customer_name,date:booking.event_date,space_id:booking.space_id,
+  return {booking_code:booking.booking_code,customer_name:booking.customer_name,date:booking.event_date,...(booking.multiday_to?{multiday_to:booking.multiday_to}:{}),space_id:booking.space_id,
     status:booking.settlement.booking_status,contractAmount:amount,serviceCost:complete?lines.reduce((n,line)=>n+line.cost,0):null,
     profit:complete?amount-lines.reduce((n,line)=>n+line.cost,0):null,complete,reasons:unique,lines};
 }

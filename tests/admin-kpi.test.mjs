@@ -181,3 +181,21 @@ test('관리자 KPI 화면 파일이 메뉴·스크립트에 연결되어 있다
   assert.match(nav, /'kpi'/);
   assert.match(site, /\/assets\/js\/stats\.js\?v=/);
 });
+
+test('연속 대관: 예약률은 첫날 시작부터 마지막 날 종료까지(밤 보관 포함), 일별·요일별 이용은 날마다, 예약 건수는 1건', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-14T03:00:00Z') });
+  const { db, api } = setup(t);   // BK-TEST: 1호점 11/20 10~17시
+  const days = ['2026-11-29', '2026-11-30', '2026-12-01'].map(date => ({ date, start: 10, end: 19 }));
+  inquiry(db, 'MD-REF', { space: second, date: days[0].date, status: '예약 확정', data: { multiday: { from: days[0].date, to: days[2].date, days, people: 250 } } });
+  booking(db, 'BK-MD', { space: second, date: days[0].date, start: 10, end: 19, people: 250, inquiry: 'MD-REF' });
+  const nov = await api('kpi?' + range + '&space=' + second);
+  assert.equal(nov.occupancy.cur.booked, (24 - 10) + 24, '11/29 10시~24시 + 11/30 하루 종일');
+  assert.equal(nov.people.cur.bookings, 1);
+  assert.deepEqual(nov.people.daily.filter(d => d.bookings).map(d => [d.d, d.people]), [['2026-11-29', 250], ['2026-11-30', 250]]);
+  assert.equal(nov.people.weekday[6] + nov.people.weekday[0], 2, '일(11/29)·월(11/30)');
+  // 첫날이 앞 달이어도 다음 달 예약률에 마지막 날 10시간이 들어간다
+  const dec = await api('kpi?from=2026-12-01&to=2026-12-31&space=' + second);
+  assert.equal(dec.occupancy.cur.booked, 19);
+  assert.equal(dec.people.cur.bookings, 0);
+  assert.deepEqual(dec.people.daily.filter(d => d.bookings).map(d => d.d), ['2026-12-01']);
+});
