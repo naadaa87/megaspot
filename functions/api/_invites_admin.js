@@ -6,7 +6,7 @@
 //  GET  /api/invites/admin/kakao                                      카카오톡 템플릿·승인·시험 상태
 //  POST /api/invites/admin/kakao    { action: save | check | test | confirm | enable, ... }
 import { json, err, readJson, str, isDate, kstToday, uniqueRef, log, now, requireAdmin, tooMany, hit, sha256 } from './_lib.js';
-import { cleanInvite, inviteCode, links, parse, publicInvite, summarize, VENUES, LIVE_STATUS, shiftDate } from './_invites.js';
+import { cleanInvite, inviteCode, links, parse, publicInvite, summarize, VENUES, LIVE_STATUS, shiftDate, bookingPeriod, bookingLastDate } from './_invites.js';
 import { bookingHourSql } from './_booking_availability.js';
 import { bookingPhone2Sql, bookingContacts, contactPhones, mobilePhone } from './_contacts.js';
 import { kakaoState, saveKakaoConfig, checkTemplate, sendInviteKakao, inviteMessages, inviteTests, sampleVars, markTested, maskPhone, INVITE_TEMPLATE, TEMPLATE_VARS, SUBJECT } from './_invite_kakao.js';
@@ -22,13 +22,15 @@ async function list(env, url) {
   if (to > shiftDate(from, 370)) to = shiftDate(from, 370);
   const { results } = await env.DB.prepare(`SELECT b.booking_code, b.space_id, b.customer_name, b.phone, b.date, b.headcount, b.status,
       ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h, ${bookingPhone2Sql()} AS phone2,
+      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.multiday') END AS multiday,
       v.id AS invite_id, v.code AS invite_code, v.data AS invite_data, v.created_at AS invite_created,
       (SELECT COUNT(*) FROM invite_rsvps r WHERE r.invite_id = v.id) AS rsvp_n,
       (SELECT COALESCE(SUM(r.party), 0) FROM invite_rsvps r WHERE r.invite_id = v.id AND r.status = 'yes') AS people,
       (SELECT MAX(m.created_at) FROM invite_messages m WHERE m.invite_id = v.id AND m.status IN ('accepted', 'unknown')) AS last_sent
     FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref LEFT JOIN invites v ON v.booking_code = b.booking_code
-    WHERE b.status IN ('confirmed', 'completed') AND b.space_id IN (${SPACE_IN}) AND b.date BETWEEN ? AND ?
-    ORDER BY b.date, start_h, b.booking_code LIMIT 400`).bind(...Object.keys(VENUES), from, to).all();
+    WHERE b.status IN ('confirmed', 'completed') AND b.space_id IN (${SPACE_IN})
+      AND (b.date BETWEEN ? AND ? OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data, '$.multiday.to') >= ?))
+    ORDER BY b.date, start_h, b.booking_code LIMIT 400`).bind(...Object.keys(VENUES), from, to, from, from).all();
   const q = str(url.searchParams.get('q'), 40).toLowerCase(), qd = digits(q), has = str(url.searchParams.get('has'), 10);
   let rows = results || [];
   if (q) rows = rows.filter(r => r.booking_code.toLowerCase().includes(q) || String(r.customer_name || '').toLowerCase().includes(q)
@@ -39,6 +41,7 @@ async function list(env, url) {
     counts: { total: all.length, with: all.filter(r => r.invite_id).length, sent: all.filter(r => r.last_sent).length },
     items: rows.map(r => ({ booking_code: r.booking_code, space_id: r.space_id, space_name: (VENUES[r.space_id] || {}).name || r.space_id,
       customer_name: r.customer_name, phone: r.phone, phone2: r.phone2 || '', date: r.date, start_h: r.start_h ?? null, end_h: r.end_h ?? null,
+      ...(bookingPeriod(r) ? { multiday_to: bookingPeriod(r).to, multiday_days: bookingPeriod(r).days.length } : {}),
       headcount: r.headcount ?? null, status: r.status,
       invite: r.invite_id ? { id: r.invite_id, code: r.invite_code, title: parse(r.invite_data).title || '', created_at: r.invite_created,
         rsvp_n: r.rsvp_n || 0, people: r.people || 0, last_sent: r.last_sent || null } : null })) });
@@ -58,7 +61,7 @@ async function detail(env, url, H) {
       public: live ? publicInvite(inv, data, live) : null, summary: summarize(results || []), messages: await inviteMessages(env, inv.id), ...(await links(env, inv)) };
   }
   return json({ ok: true, booking: { ...H.bookingSummary(bk), status: bk.status, customer_name: c.customer_name, phone: c.phone, phone2: c.phone2 || '',
-    recipients: contactPhones(c), live: LIVE_STATUS.includes(bk.status), past: bk.date < kstToday() }, invite, kakao: await kakaoState(env) });
+    recipients: contactPhones(c), live: LIVE_STATUS.includes(bk.status), past: bookingLastDate(bk) < kstToday() }, invite, kakao: await kakaoState(env) });
 }
 
 async function create(request, env, H) {
@@ -69,14 +72,14 @@ async function create(request, env, H) {
   if (!VENUES[bk.space_id]) return err('메가스팟 건대 1호·2호 예약에만 초대장을 만들 수 있습니다.', 409, 'SPACE');
   const old = await env.DB.prepare('SELECT * FROM invites WHERE booking_code = ?').bind(code).first();
   if (old) return json({ ok: true, existing: true, id: old.id, ...(await links(env, old)) });
-  if (bk.date < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
-  const data = cleanInvite(d.data || {}, bk.date); if (data.error) return err(data.error);
+  if (bookingLastDate(bk) < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
+  const data = cleanInvite(d.data || {}, bookingLastDate(bk)); if (data.error) return err(data.error);
   const id = await uniqueRef(env, 'invites', 'id', 'IV');
   let ic = inviteCode();
   for (let i = 0; i < 4 && await env.DB.prepare('SELECT 1 FROM invites WHERE code = ?').bind(ic).first(); i++) ic = inviteCode();
   const ts = now();
   await env.DB.prepare('INSERT INTO invites (id, code, booking_code, space_id, event_date, data, play, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, ic, code, bk.space_id, bk.date, JSON.stringify(data), null, 'active', ts, ts).run();
+    .bind(id, ic, code, bk.space_id, bookingLastDate(bk), JSON.stringify(data), null, 'active', ts, ts).run();
   await log(env, 'invite.created', code, 'admin', { id, date: bk.date });
   return json({ ok: true, id, ...(await links(env, { id, code: ic })) });
 }

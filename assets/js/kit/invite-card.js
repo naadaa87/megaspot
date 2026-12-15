@@ -16,16 +16,16 @@
     var place = Object.assign({}, K.PLACE, inv.place || {}), space = inv.space || {}, maps = K.maps(place);
     var theme = K.THEMES[inv.theme] ? inv.theme : 'chalk', phase = inv.phase || 'before';
     var dd = phase === 'today' ? 'TODAY' : phase === 'after' ? '' : K.ddayLabel(inv.date);
-    var time = K.timeRange(inv.start_h, inv.end_h);
+    var time = (inv.period ? '매일 ' : '') + K.timeRange(inv.start_h, inv.end_h);
     var now = phase === 'today' ? K.currentStep(inv.schedule) : -1;
     var h = '<article class="inv t-' + theme + (opt.mini ? ' mini' : '') + '">';
     h += '<div class="inv-top"><div class="brand">MEGASPOT INVITATION</div>' + (dd ? '<span class="dd">' + esc(dd) + '</span>' : '');
     h += '<h1>' + esc(inv.title || '모임 이름을 적어 주세요') + '</h1>' + (inv.host ? '<p class="host">' + esc(inv.host) + '</p>' : '');
-    h += '<div class="when"><b>' + esc(K.fmtDate(inv.date) || '날짜는 예약에서 자동으로 들어갑니다') + '</b><span>' + esc(time) + (inv.entry ? (time ? ' · ' : '') + esc(inv.entry) + '부터 입장' : '') + '</span></div></div>';
+    h += '<div class="when"><b>' + esc((inv.period ? K.fmtPeriod(inv.period.from, inv.period.to) : K.fmtDate(inv.date)) || '날짜는 예약에서 자동으로 들어갑니다') + '</b><span>' + esc(time) + (inv.entry ? (time ? ' · ' : '') + esc(inv.entry) + '부터 입장' : '') + '</span></div></div>';
     h += '<div class="inv-body">';
     if (phase === 'today' && !opt.mini) {
       var cur = now >= 0 ? inv.schedule[now] : null;
-      h += '<div class="inv-today"><div><b>오늘 열리는 모임입니다</b><small>' + (cur ? '지금 순서 · ' + esc(cur.text) : '조심히 오세요. 주차는 아래 안내를 봐 주세요.') + '</small></div></div>';
+      h += '<div class="inv-today"><div><b>' + (inv.period ? '지금 열리고 있는 모임입니다' : '오늘 열리는 모임입니다') + '</b><small>' + (cur ? '지금 순서 · ' + esc(cur.text) : '조심히 오세요. 주차는 아래 안내를 봐 주세요.') + '</small></div></div>';
     }
     if (phase === 'after' && !opt.mini) h += '<div class="inv-after">모임이 끝났습니다. 함께해 주셔서 고맙습니다.</div>';
     if (inv.message) h += '<p class="inv-msg">' + K.nl(inv.message) + '</p>';

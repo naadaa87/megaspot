@@ -71,7 +71,7 @@
   function row(x) {
     var iv = x.invite;
     return '<button type="button" class="aiv-row" data-open="' + esc(x.booking_code) + '">' +
-      '<span class="aiv-when"><b>' + esc(kd(x.date)) + '</b><small>' + esc(range(x.start_h, x.end_h)) + ' · ' + esc(dday(x.date)) + '</small></span>' +
+      '<span class="aiv-when"><b>' + esc(kd(x.date) + (x.multiday_to ? ' ~ ' + kd(x.multiday_to) : '')) + '</b><small>' + esc(range(x.start_h, x.end_h)) + ' · ' + esc(dday(x.date)) + '</small></span>' +
       '<span class="aiv-who"><b>' + esc(x.customer_name || '') + '</b><small>' + esc(phone(x.phone)) + ' · ' + esc(x.space_name.replace('메가스팟 ', '')) + ' · ' + esc(x.booking_code) + '</small></span>' +
       '<span class="aiv-inv">' + (iv ? '<b>' + esc(iv.title || '초대장') + '</b><small>응답 ' + iv.rsvp_n + '건 · 참석 ' + iv.people + '명' + (iv.last_sent ? ' · 카카오톡 ' + esc(kst(iv.last_sent)) : '') + '</small>' : '<span class="st st-pay">초대장 없음</span>') + '</span>' +
       '<span class="aiv-go">' + (iv ? '열기' : '만들기') + ' →</span></button>';
@@ -89,7 +89,7 @@
   }
   function bookingCard(b) {
     return '<div class="adm-card aiv-bk"><dl>' +
-      '<div><dt>이용</dt><dd><b>' + esc(full(b.date)) + '</b> ' + esc(range(b.start_h, b.end_h)) + '</dd></div>' +
+      '<div><dt>이용</dt><dd><b>' + esc(full(b.date) + (b.multiday_to ? ' ~ ' + kd(b.multiday_to) + ' (' + b.multiday_days + '일)' : '')) + '</b> ' + esc((b.multiday_to ? '매일 ' : '') + range(b.start_h, b.end_h)) + '</dd></div>' +
       '<div><dt>공간</dt><dd>' + esc(b.space_name) + (b.headcount ? ' · ' + b.headcount + '명' : '') + '</dd></div>' +
       '<div><dt>예약자</dt><dd>' + esc(b.customer_name) + ' · ' + esc(phone(b.phone)) + (b.phone2 ? ' · 추가 ' + esc(phone(b.phone2)) : '') + '</dd></div>' +
       '<div><dt>예약번호</dt><dd>' + esc(b.code) + (b.live ? '' : ' <span class="st st-cancel">확정 아님</span>') + '</dd></div></dl></div>';

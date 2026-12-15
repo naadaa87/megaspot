@@ -19,9 +19,9 @@
   K.inviteForm = function (el, opts) {
     var bk = opts.booking || {}, d = opts.data || {}, r = d.rsvp || { open: true, ask_party: true, ask_car: true };
     var sched = (d.schedule && d.schedule.length ? d.schedule : [{ time: '', text: '' }]).slice();
-    var maxDate = bk.date || '';
+    var maxDate = bk.multiday_to || bk.date || '';   // 연속 대관은 마지막 날까지 응답 마감일로 고를 수 있습니다
     el.innerHTML = '<div class="kit-split"><form class="kit-panel" data-f novalidate><div class="form">' +
-      '<div><h2>초대장 내용</h2><p class="desc" style="margin:2px 0 0">' + esc(bk.space_name || '') + ' · ' + esc(K.fmtDate(bk.date)) + ' ' + esc(K.timeRange(bk.start_h, bk.end_h)) + ' — 예약에서 자동으로 들어갑니다.</p></div>' +
+      '<div><h2>초대장 내용</h2><p class="desc" style="margin:2px 0 0">' + esc(bk.space_name || '') + ' · ' + esc(bk.multiday_to ? K.fmtPeriod(bk.date, bk.multiday_to) + ' 매일' : K.fmtDate(bk.date)) + ' ' + esc(K.timeRange(bk.start_h, bk.end_h)) + ' — 예약에서 자동으로 들어갑니다.</p></div>' +
       '<div class="f"><label for="iv-title">모임 이름 <span class="req">*</span></label><input class="input" id="iv-title" name="title" maxlength="40" required placeholder="2026 송년의 밤" value="' + esc(d.title || '') + '"></div>' +
       '<div class="field-row"><div class="f"><label for="iv-host">보내는 사람</label><input class="input" id="iv-host" name="host" maxlength="30" placeholder="조직문화팀 · 3기 동기회" value="' + esc(d.host || '') + '"></div>' +
       '<div class="f"><label for="iv-entry">입장 시작 (선택)</label><input class="input" id="iv-entry" name="entry" type="time" value="' + esc(d.entry || '') + '"></div></div>' +
@@ -63,7 +63,7 @@
       var v = value();
       K.$('[data-rsvp-opts]', el).hidden = !v.rsvp.open;
       var c = K.$('[data-count="message"]', el); c.textContent = v.message.length + ' / 400';
-      prev.innerHTML = K.inviteCard(Object.assign({}, v, { title: v.title || '모임 이름', date: bk.date, start_h: bk.start_h, end_h: bk.end_h, space: { name: bk.space_name }, phase: 'before' }), { mini: false });
+      prev.innerHTML = K.inviteCard(Object.assign({}, v, { title: v.title || '모임 이름', date: bk.date, start_h: bk.start_h, end_h: bk.end_h, period: bk.multiday_to ? { from: bk.date, to: bk.multiday_to, days: bk.multiday_days } : undefined, space: { name: bk.space_name }, phase: 'before' }), { mini: false });
     }
     drawSched(); preview();
     el.addEventListener('input', function (e) {

@@ -94,7 +94,7 @@
     var hostY = 0; if (inv.host) { y += 6 * U; hostY = y; y += 16 * U * 1.5; }
     y += 18 * U; var ruleY = y; y += 20 * U;
     var dateY = y; y += 23 * U * 1.35;
-    var time = timeRange(inv.start_h, inv.end_h), sub = time + (inv.entry ? (time ? ' · ' : '') + inv.entry + '부터 입장' : '');
+    var time = (inv.period ? '매일 ' : '') + timeRange(inv.start_h, inv.end_h), sub = time + (inv.entry ? (time ? ' · ' : '') + inv.entry + '부터 입장' : '');
     var subY = 0; if (sub) { subY = y; y += 17 * U * 1.5; }
     y += 32 * U; var bandH = y;
     if (draw) {
@@ -103,7 +103,7 @@
       tl.forEach(function (l, i) { ctx.fillText(l, PX, titleY + ts + i * ts * tlh - ts * 0.12); });
       if (inv.host) { ctx.font = font('500', 16); ctx.fillStyle = th.sub; ctx.fillText(clip(ctx, wrap(ctx, inv.host, CW), 1, CW)[0], PX, hostY + 16 * U * 1.15); }
       ctx.fillStyle = th.line; ctx.fillRect(PX, ruleY, CW, Math.max(1, U));
-      ctx.font = font('800', 23); ctx.fillStyle = th.fg; ctx.fillText(fmtDate(inv.date) || '날짜 미정', PX, dateY + 23 * U);
+      ctx.font = font('800', 23); ctx.fillStyle = th.fg; ctx.fillText((inv.period ? fmtDate(inv.period.from) + ' ~ ' + (inv.period.to.slice(0, 7) === inv.period.from.slice(0, 7) ? fmtDate(inv.period.to).replace(/^.*월 /, '') : fmtDate(inv.period.to).replace(/^\d+년 /, '')) : fmtDate(inv.date)) || '날짜 미정', PX, dateY + 23 * U);
       if (sub) { ctx.font = font('500', 17); ctx.fillStyle = th.sub; ctx.fillText(sub, PX, subY + 17 * U * 1.1); }
     }
     // ---- 본문 ----
@@ -178,7 +178,7 @@
     return Promise.race([all, new Promise(function (r) { setTimeout(r, 3000); })]);
   }
   var cache = {};
-  function keyOf(inv, url) { return JSON.stringify([inv.title, inv.host, inv.message, inv.entry, inv.schedule, inv.notice, inv.contact, inv.theme, inv.date, inv.start_h, inv.end_h, inv.space, inv.rsvp && [inv.rsvp.enabled, inv.rsvp.deadline], url]); }
+  function keyOf(inv, url) { return JSON.stringify([inv.title, inv.host, inv.message, inv.entry, inv.schedule, inv.notice, inv.contact, inv.theme, inv.date, inv.period, inv.start_h, inv.end_h, inv.space, inv.rsvp && [inv.rsvp.enabled, inv.rsvp.deadline], url]); }
   function prepare(inv, url) {
     var k = keyOf(inv, url);
     if (cache[k]) return cache[k].promise;

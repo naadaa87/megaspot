@@ -201,3 +201,24 @@ test('모임 키트 페이지가 저장소 파일과 같다 (node tools/kit-page
   const sitemap = read('sitemap.xml');
   for (const p of pages) assert.equal(sitemap.includes(`<loc>https://megaspot.kr${p.path}</loc>`), p.index, p.path);
 });
+
+test('연속 대관: 기간 중에는 오늘(응답 받음)·기간 표시, 둘째 날 날짜로도 찾고, 응답 마감은 마지막 날까지', async t => {
+  const f = fixture(t);
+  const days = [-1, 0, 1, 2].map(n => ({ date: day(n), start: 10, end: 19 }));
+  f.db.prepare('INSERT INTO inquiries(ref,space_id,status,name,phone,event_date,headcount,data,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run('MD-INV', 'megaspot-gundae-2', '예약 확정', '홍길동', '01012345678', days[0].date, 250, JSON.stringify({ multiday: { from: days[0].date, to: days[3].date, days } }), '2026-11-01 10:00:00');
+  f.booking('BK-MD', { date: days[0].date, start: 10, end: 19 });
+  f.db.prepare("UPDATE bookings SET inquiry_ref='MD-INV' WHERE booking_code='BK-MD'").run();
+  // 둘째 날(오늘) 날짜와 연락처로 찾기 — 첫날이 어제여도 지난 예약이 아님
+  let r = await f.call('verify', { method: 'POST', body: { date: day(1), phone: '010-1234-5678' } });
+  assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.booking.code, 'BK-MD');
+  assert.equal(r.json.booking.date, days[0].date); assert.equal(r.json.booking.multiday_to, day(2)); assert.equal(r.json.booking.multiday_days, 4);
+  r = await f.call('create', { method: 'POST', body: { booking_code: 'BK-MD', phone_last4: '5678', ...CONTENT, rsvp: { ...CONTENT.rsvp, deadline: day(2) } } });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const code = r.json.public_url.split('c=')[1];
+  const inv = f.db.prepare('SELECT event_date, data FROM invites').get();
+  assert.equal(inv.event_date, day(2), '보관 기간은 마지막 날부터'); assert.equal(JSON.parse(inv.data).rsvp.deadline, day(2));
+  const v = (await f.call('view?c=' + code)).json.invite;
+  assert.equal(v.phase, 'today'); assert.deepEqual(v.period, { from: day(-1), to: day(2), days: 4 }); assert.equal(v.rsvp.open, true);
+  assert.equal((await f.call('rsvp', { method: 'POST', body: { c: code, agree: true, t: tok(9), name: '김참석', status: 'yes', party: 2 } })).status, 200);
+});

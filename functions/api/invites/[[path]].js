@@ -14,14 +14,15 @@
 //  /api/invites/admin/*                             관리자 → 모임 초대장 (functions/api/_invites_admin.js)
 import { json, err, hasDb, readJson, str, num, now, uniqueRef, log, clientIp, tooMany, hit, kstToday, sameOrigin, sha256 } from '../_lib.js';
 import { inviteCode, keyOk, links, cleanInvite, cleanRsvp, cleanPlay, parse, publicInvite, summarize, purge, phaseOf, rsvpOpen,
-  VENUES, MAX_RSVPS, cleanLookup, pickBooking, shiftDate, sampleInvite, LIVE_STATUS, manageKey } from '../_invites.js';
+  VENUES, MAX_RSVPS, cleanLookup, pickBooking, shiftDate, sampleInvite, LIVE_STATUS, manageKey, bookingPhase, bookingPeriod, bookingLastDate } from '../_invites.js';
 import { bookingHourSql } from '../_booking_availability.js';
 import { bookingPhone2Sql, bookingContacts, contactPhones, mobilePhone } from '../_contacts.js';
 import { customerKakao, sendInviteKakao, dateLabel, timeLabel } from '../_invite_kakao.js';
 import { inviteAdmin } from '../_invites_admin.js';
 
 // 예약 시간이 비어 있는 예전 예약은 연결된 문의의 시간을 씁니다
-export const BK_SQL = `SELECT b.booking_code, b.space_id, b.phone_last4, b.date, ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h, b.headcount, b.status
+export const BK_SQL = `SELECT b.booking_code, b.space_id, b.phone_last4, b.date, ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h, b.headcount, b.status,
+  CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.multiday') END AS multiday
   FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref`;
 const tooManyErr = () => err('짧은 시간에 너무 많은 요청이 들어왔습니다. 잠시 후 다시 시도해 주세요.', 429, 'TOO_MANY');
 async function limited(env, key, n, min) { try { if (await tooMany(env, key, n, min)) return true; await hit(env, key, min); } catch {} return false; }
@@ -32,14 +33,16 @@ const LIVE = LIVE_STATUS;
 
 function bookingSummary(bk) {
   return { code: bk.booking_code, space_id: bk.space_id, space_name: (VENUES[bk.space_id] || {}).name || '메가스팟', date: bk.date,
-    start_h: bk.start_h ?? null, end_h: bk.end_h ?? null, headcount: bk.headcount ?? null };
+    start_h: bk.start_h ?? null, end_h: bk.end_h ?? null, headcount: bk.headcount ?? null,
+    ...(bookingPeriod(bk) ? { multiday_to: bookingPeriod(bk).to, multiday_days: bookingPeriod(bk).days.length } : {}) };
 }
 // 초대장이 가리키는 예약이 아직 살아 있는지 확인하고, 이용일이 바뀌었으면 보관 기간 계산용 날짜도 맞춥니다
 async function liveBooking(env, inv) {
   const bk = await booking(env, inv.booking_code);
   if (!bk || !LIVE.includes(bk.status)) return null;
-  if (bk.date !== inv.event_date || bk.space_id !== inv.space_id) {
-    try { await env.DB.prepare('UPDATE invites SET event_date = ?, space_id = ? WHERE id = ?').bind(bk.date, bk.space_id, inv.id).run(); } catch {}
+  // 보관 기간은 마지막 이용일부터 셉니다 (연속 대관은 마지막 날)
+  if (bookingLastDate(bk) !== inv.event_date || bk.space_id !== inv.space_id) {
+    try { await env.DB.prepare('UPDATE invites SET event_date = ?, space_id = ? WHERE id = ?').bind(bookingLastDate(bk), bk.space_id, inv.id).run(); } catch {}
   }
   return bk;
 }
@@ -63,13 +66,18 @@ async function findBooking(env, request, d) {
   if (!q) return { error: err('이용 날짜와 예약자 연락처를 적어 주세요.') };
   if (await limited(env, 'inv-verify:' + clientIp(request), 12, 10)) return { error: tooManyErr() };
   const { results } = await env.DB.prepare(`SELECT b.booking_code, b.space_id, b.customer_name, b.phone, b.phone_last4, b.date, b.headcount, b.status,
-      ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h, ${bookingPhone2Sql()} AS phone2
-    FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref WHERE b.date IN (?, ?) AND b.space_id IN (${Object.keys(VENUES).map(() => '?').join(',')})`)
-    .bind(q.date, shiftDate(q.date, -1), ...Object.keys(VENUES)).all();
-  const hit = pickBooking(results, q);
+      ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h, ${bookingPhone2Sql()} AS phone2,
+      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.multiday') END AS multiday
+    FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref
+    WHERE (b.date IN (?, ?) OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data, '$.multiday.to') >= ?))
+      AND b.space_id IN (${Object.keys(VENUES).map(() => '?').join(',')})`)
+    .bind(q.date, shiftDate(q.date, -1), q.date, q.date, ...Object.keys(VENUES)).all();
+  // 연속 대관은 기간 중 어느 날짜로 찾아도 맞도록 날마다 펼쳐서 비교합니다 (2026-12-15)
+  const rows = (results || []).flatMap(r => { const md = bookingPeriod(r); return md ? md.days.map(x => ({ ...r, date: x.date, start_h: x.start, end_h: x.end, orig: r })) : [r]; });
+  const found = pickBooking(rows, q), hit = found && found.r.orig ? { ...found, r: found.r.orig } : found;
   if (!hit) return { error: err('입력하신 이용 날짜와 연락처로 확정된 예약을 찾지 못했습니다. 예약하실 때 적은 연락처와 이용 날짜를 다시 확인해 주세요. 계속 안 되면 예약번호로 찾거나 카카오톡으로 알려 주세요.', 404, 'NOT_FOUND') };
   const r = hit.r;
-  return statusCheck({ booking_code: r.booking_code, space_id: r.space_id, phone_last4: r.phone_last4, date: r.date, start_h: r.start_h, end_h: r.end_h, headcount: r.headcount, status: r.status }, hit.receiver);
+  return statusCheck({ booking_code: r.booking_code, space_id: r.space_id, phone_last4: r.phone_last4, date: r.date, start_h: r.start_h, end_h: r.end_h, headcount: r.headcount, status: r.status, multiday: r.multiday }, hit.receiver);
 }
 
 async function view(env, url) {
@@ -103,7 +111,7 @@ async function rsvp(request, env) {
   if (!inv || inv.status !== 'active') return err('초대장을 찾을 수 없습니다.', 404, 'NOT_FOUND');
   const bk = await liveBooking(env, inv); if (!bk) return err('이 초대장은 더 이상 응답을 받지 않습니다.', 410, 'CLOSED');
   const data = parse(inv.data);
-  if (!rsvpOpen(data, phaseOf(bk.date, bk.end_h))) return err('참석 응답을 받는 기간이 끝났습니다. 주최자에게 직접 알려 주세요.', 409, 'RSVP_CLOSED');
+  if (!rsvpOpen(data, bookingPhase(bk))) return err('참석 응답을 받는 기간이 끝났습니다. 주최자에게 직접 알려 주세요.', 409, 'RSVP_CLOSED');
   if (!d.agree) return err('응답 내용을 주최자에게 전달하는 데 동의해 주세요.');
   const r = cleanRsvp(d, data); if (r.error) return err(r.error);
   const th = await sha256(t), ts = now();
@@ -126,7 +134,7 @@ async function verify(request, env) {
   const inv = await env.DB.prepare('SELECT * FROM invites WHERE booking_code = ?').bind(c.bk.booking_code).first();
   const kakao = await customerKakao(env);
   if (inv) return json({ ok: true, booking: bookingSummary(c.bk), kakao, existing: { id: inv.id, title: parse(inv.data).title || '', ...(await links(env, inv)) } });
-  if (c.bk.date < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
+  if (bookingLastDate(c.bk) < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
   return json({ ok: true, booking: bookingSummary(c.bk), kakao, existing: null });
 }
 
@@ -136,14 +144,14 @@ async function create(request, env) {
   const bk = c.bk;
   const old = await env.DB.prepare('SELECT * FROM invites WHERE booking_code = ?').bind(bk.booking_code).first();
   if (old) return json({ ok: true, existing: true, id: old.id, kakao: await customerKakao(env), ...(await links(env, old)) });
-  if (bk.date < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
-  const data = cleanInvite(d, bk.date); if (data.error) return err(data.error);
+  if (bookingLastDate(bk) < kstToday()) return err('이미 지난 예약에는 새 초대장을 만들 수 없습니다.', 409, 'PAST');
+  const data = cleanInvite(d, bookingLastDate(bk)); if (data.error) return err(data.error);
   const id = await uniqueRef(env, 'invites', 'id', 'IV');
   let code = inviteCode();
   for (let i = 0; i < 4 && await inviteByCode(env, code); i++) code = inviteCode();
   const ts = now();
   await env.DB.prepare('INSERT INTO invites (id, code, booking_code, space_id, event_date, data, play, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-    .bind(id, code, bk.booking_code, bk.space_id, bk.date, JSON.stringify(data), null, 'active', ts, ts).run();
+    .bind(id, code, bk.booking_code, bk.space_id, bookingLastDate(bk), JSON.stringify(data), null, 'active', ts, ts).run();
   await log(env, 'invite.created', bk.booking_code, 'customer', { id, date: bk.date });
   return json({ ok: true, id, kakao: await customerKakao(env), ...(await links(env, { id, code })) });
 }
@@ -173,7 +181,7 @@ async function managePost(request, env) {
   const ts = now();
   if (d.action === 'update') {
     const bk = await liveBooking(env, inv); if (!bk) return err('예약이 취소되었거나 확인되지 않아 고칠 수 없습니다.', 410, 'CLOSED');
-    const data = cleanInvite(d.data || {}, bk.date); if (data.error) return err(data.error);
+    const data = cleanInvite(d.data || {}, bookingLastDate(bk)); if (data.error) return err(data.error);
     await env.DB.prepare('UPDATE invites SET data = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(data), ts, id).run();
     return json({ ok: true, data });
   }
@@ -221,7 +229,8 @@ async function screenPost(request, env) {
 // 카카오톡 문구에 들어갈 값 (관리자 발송과 같이 씁니다)
 export async function kakaoVars(env, inv, bk, customerName) {
   return { 고객명: str(customerName, 20) || '예약자', 모임이름: parse(inv.data).title || '모임', 공간명: (VENUES[bk.space_id] || {}).name || '메가스팟',
-    이용일: dateLabel(bk.date), 이용시간: timeLabel(bk.start_h, bk.end_h), 초대장코드: inv.code, 관리번호: inv.id, 관리키: await manageKey(env, inv.id) };
+    이용일: bookingPeriod(bk) ? dateLabel(bookingPeriod(bk).from) + ' ~ ' + dateLabel(bookingPeriod(bk).to).replace(/^\d+년 /, '') : dateLabel(bk.date),
+    이용시간: (bookingPeriod(bk) ? '매일 ' : '') + timeLabel(bk.start_h, bk.end_h), 초대장코드: inv.code, 관리번호: inv.id, 관리키: await manageKey(env, inv.id) };
 }
 // 카카오톡으로 받기: 관리 링크를 가진 주최자가 예약자 본인 번호로 받습니다. 예약에 없는 번호로는 보내지 않습니다.
 async function kakaoSelf(request, env) {

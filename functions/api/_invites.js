@@ -9,6 +9,7 @@ import { purgeEnabled } from './_retention.js';
 import { str, num, kstToday, isDate } from './_lib.js';
 import { hmacToken, tokenEq } from './_confirm.js';
 import { mobilePhone, contactPhones } from './_contacts.js';
+import { multidayOfRow } from './_multiday.js';   // 연속 대관 기간 (2026-12-15)
 
 export const THEMES = { chalk: '밝은 기본', cobalt: '코발트', graphite: '차분한 저녁', rust: '따뜻한 오렌지' };
 export const RSVP_STATUS = { yes: '참석', maybe: '미정', no: '불참' };
@@ -208,19 +209,30 @@ export function phaseOf(date, endH, today = kstToday()) {
   }
   return 'after';
 }
+// 연속 대관: 첫날 전에는 '행사 전', 마지막 날 이용이 끝날 때까지 '오늘', 그 뒤 '끝남' (2026-12-15)
+export const bookingPeriod = bk => multidayOfRow(bk);
+export const bookingLastDate = bk => bookingPeriod(bk)?.to || bk.date;
+export function bookingPhase(bk, today = kstToday()) {
+  const md = bookingPeriod(bk);
+  if (!md) return phaseOf(bk.date, bk.end_h, today);
+  if (today < md.from) return 'before';
+  const p = phaseOf(md.to, md.days[md.days.length - 1].end, today);
+  return p === 'before' ? 'today' : p;
+}
 export function rsvpOpen(data, phase, today = kstToday()) {
   const r = data.rsvp || {};
   if (!r.open || phase === 'after') return false;
   return !(r.deadline && today > r.deadline);
 }
 export function publicInvite(row, data, bk, today = kstToday()) {
-  const phase = phaseOf(bk.date, bk.end_h, today);
+  const phase = bookingPhase(bk, today), md = bookingPeriod(bk);
   const r = data.rsvp || {};
   return {
     code: row.code, title: data.title, host: data.host || '', message: data.message || '', entry: data.entry || '',
     schedule: data.schedule || [], notice: data.notice || '', contact: data.contact || '', contact_url: data.contact_url || '',
     theme: data.theme || 'chalk',
     date: bk.date, start_h: bk.start_h ?? null, end_h: bk.end_h ?? null,
+    ...(md ? { period: { from: md.from, to: md.to, days: md.days.length } } : {}),
     space: { id: bk.space_id, ...(VENUES[bk.space_id] || { name: '메가스팟', floor: '', note: '' }) },
     place: PLACE, phase,
     rsvp: { open: rsvpOpen(data, phase, today), enabled: !!r.open, deadline: r.deadline || '', ask_party: !!r.ask_party, ask_car: !!r.ask_car, question: r.question || '' }

@@ -88,6 +88,8 @@
   K.ymd = function (s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return null; var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])); return { y: +m[1], m: +m[2], d: +m[3], wd: WD[d.getUTCDay()], t: d.getTime() }; };
   K.fmtDate = function (s) { var o = K.ymd(s); return o ? o.y + '년 ' + o.m + '월 ' + o.d + '일 (' + o.wd + ')' : ''; };
   K.fmtShort = function (s) { var o = K.ymd(s); return o ? o.m + '월 ' + o.d + '일 (' + o.wd + ')' : ''; };
+  // 연속 대관 기간: '2027년 2월 11일 (목) ~ 14일 (일)' · 달이 바뀌면 '~ 3월 2일 (화)' (2026-12-15)
+  K.fmtPeriod = function (from, to) { var a = K.ymd(from), b = K.ymd(to); if (!a || !b) return K.fmtDate(from); return K.fmtDate(from) + ' ~ ' + (a.y === b.y && a.m === b.m ? b.d + '일 (' + b.wd + ')' : K.fmtShort(to)); };
   K.hh = function (h) { h = Number(h); if (!isFinite(h)) return ''; var x = h % 24, hm = String(Math.floor(x)).padStart(2, '0') + ':' + (x % 1 ? '30' : '00'); return h >= 24 ? '다음 날 ' + hm : hm; };
   K.timeRange = function (s, e) { if (s == null || s === '') return ''; return K.hh(s) + (e != null && e !== '' ? ' ~ ' + K.hh(e) : ''); };
   // 서버 기록 시각(UTC 'YYYY-MM-DD HH:MM:SS') → 한국 시간 'MM-DD HH:MM'
