@@ -70,7 +70,13 @@
   let templateEdit = null;
   const tool = { mode: 'replace', templateId: '', find: '', replace: '', subject: true, body: true, followups: true, targets: null, preview: null, picked: new Set() };
 
+  // A finished action is reported in the snackbar; warnings and errors stay in the band above the list.
   function notice(text = '', kind = 'info') {
+    const snackbar = window.MEGASPOT_SALES?.snackbar;
+    if (text && kind === 'success' && snackbar) {
+      snackbar(text);
+      text = '';
+    }
     noticeElement.textContent = text;
     noticeElement.dataset.kind = kind;
     noticeElement.hidden = !text;
@@ -318,7 +324,7 @@
     const filtered = search || filters.type || filters.organizer || filters.subject;
     if (!rows.length) return head + empty(filtered ? '조건에 맞는 초안이 없습니다.' : '이 묶음에 해당하는 초안이 없습니다. 초안은 고객 탭에서 고객을 골라 템플릿으로 만듭니다.');
     return `${head}<div class="so-split">
-      <div class="so-table" role="table" aria-label="메일 초안"><div class="so-row so-row-head" role="row" aria-hidden="true"><span></span><span>고객·대관</span><span>수신 주소</span><span>첨부·후속</span><span>상태</span></div>${rows.map(renderDraftRow).join('')}</div>
+      <div class="so-table" role="table" aria-label="메일 초안"><div class="so-row so-row-head" role="row"><label class="so-row-pick so-pick-all" role="columnheader"><input type="checkbox" data-so-select-all aria-label="이 페이지 전체 선택"${pageSelection().all ? ' checked' : ''}${pageSelection().eligible.length ? '' : ' disabled'}></label><span role="columnheader">고객·대관</span><span class="so-head-to" role="columnheader">수신 주소</span><span class="so-head-flags" role="columnheader">첨부·후속</span><span class="so-head-state" role="columnheader">상태</span></div>${rows.map(renderDraftRow).join('')}</div>
       <aside class="so-side" aria-label="받는 사람이 보는 메일" data-so-side>${renderSide()}</aside>
     </div>`;
   }
@@ -329,9 +335,7 @@
     const pages = Math.max(1, Math.ceil(info.total / info.size));
     const from = info.total ? (info.page - 1) * info.size + 1 : 0;
     const to = Math.min(info.total, info.page * info.size);
-    const sendable = currentGroup() === 'ready' && data.drafts.length;
     return `<div class="so-pager"><span><strong>총 ${esc(info.total.toLocaleString('ko-KR'))}건</strong>${info.total ? ` · ${esc(from)}–${esc(to)}번째` : ''}</span>
-      ${sendable ? button('이 페이지에서 채워 선택', 'pick-page', '', selected.size >= maxApproval) : ''}
       <span class="so-pager-moves">${button('← 이전', 'page', String(info.page - 1), info.page <= 1)}<span class="sc-meta">${esc(info.page)} / ${esc(pages)}쪽</span>${button('다음 →', 'page', String(info.page + 1), info.page >= pages)}</span></div>`;
   }
 
@@ -577,6 +581,8 @@
   function render() {
     const views = { accounts: renderAccounts, send: renderSend, drafts: renderDraftsTool, replies: renderReplies };
     main.innerHTML = data ? `${tab === 'accounts' ? '' : renderStatus()}${(views[tab] || renderSend)()}` : empty(busy ? '메일 정보를 불러오는 중입니다.' : '메일 정보를 불러오지 못했습니다.');
+    const all = main.querySelector('[data-so-select-all]');
+    if (all) all.indeterminate = pageSelection().some;
   }
 
   function canReadReplies() {
@@ -617,6 +623,13 @@
     </div></details>`;
   }
 
+  // Drafts on this page that can be chosen, and how many of them are chosen, for the select-all box.
+  function pageSelection() {
+    const eligible = currentGroup() === 'sent' ? [] : data.drafts.filter((draft) => recipient(draft)?.permissionStatus === 'allowed');
+    const chosen = eligible.filter((draft) => selected.has(draft.opportunityId)).length;
+    return { eligible, all: eligible.length > 0 && chosen === eligible.length, some: chosen > 0 && chosen < eligible.length };
+  }
+
   function selectionLabel() {
     return `${selected.size} / ${maxApproval}건 선택`;
   }
@@ -625,6 +638,12 @@
     const count = main.querySelector('[data-so-count]');
     if (!count) return;
     count.textContent = selectionLabel();
+    const all = main.querySelector('[data-so-select-all]');
+    if (all) {
+      const state = pageSelection();
+      all.checked = state.all;
+      all.indeterminate = state.some;
+    }
     const bulk = main.querySelector('[data-so-bulk]');
     if (bulk && !bulk.querySelector('details[open]')) bulk.innerHTML = bulkMenu();
     main.querySelector('[data-so-action="review"]').disabled = !canReview();
@@ -900,17 +919,6 @@
       Object.assign(filters, { type: '', organizer: '', subject: '', page: 1 });
       search = '';
       reloadDrafts('[data-so-filter="type"]');
-    } else if (action === 'pick-page') {
-      let added = 0;
-      for (const draft of data.drafts) {
-        if (selected.size >= maxApproval) break;
-        const address = recipient(draft);
-        if (selected.has(draft.opportunityId) || address?.permissionStatus !== 'allowed') continue;
-        selected.set(draft.opportunityId, { draft, email: address.email });
-        added++;
-      }
-      refreshDraftRows();
-      notice(added ? `${added}건을 더 골랐습니다. 한 번에 ${maxApproval}건까지 검토합니다.` : `이미 ${maxApproval}건을 골랐습니다.`, added ? 'success' : 'info');
     } else if (action === 'permission' || action === 'close-permission') {
       const closing = action === 'close-permission' || permissionFor === id;
       permissionFor = closing ? '' : id;
@@ -948,6 +956,23 @@
       if (name !== 'subject') filters.subject = '';
       filters.page = 1;
       return reloadDrafts(`[data-so-filter="${name}"]`);
+    }
+    if (control.hasAttribute('data-so-select-all')) {
+      const { eligible } = pageSelection();
+      let capped = false;
+      let added = 0;
+      if (control.checked) {
+        for (const draft of eligible) {
+          if (selected.has(draft.opportunityId)) continue;
+          if (selected.size >= maxApproval) { capped = true; break; }
+          selected.set(draft.opportunityId, { draft, email: recipient(draft).email });
+          added++;
+        }
+      } else for (const draft of eligible) selected.delete(draft.opportunityId);
+      main.querySelectorAll('[data-so-select]').forEach((box) => { box.checked = selected.has(box.value); });
+      updateSelection();
+      if (capped) (window.MEGASPOT_SALES?.snackbar || notice)(added ? `최대 ${maxApproval}건까지 선택됩니다. 이 페이지 앞에서부터 ${added}건을 더 골랐습니다.` : `이미 ${maxApproval}건을 골랐습니다. 최대 ${maxApproval}건까지 선택됩니다.`, 'info');
+      return;
     }
     if (control.hasAttribute('data-so-select')) {
       if (control.checked) {
