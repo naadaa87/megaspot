@@ -23,7 +23,10 @@ test('입주박람회 예시: 2호 2/11(목)–14(일) 10–19시 최대 동시 
   assert.equal(r.total, 12960000);
   assert.equal(r.deposit, 300000);
   assert.match(MD.text(E, r, '테스트'), /합계 12,960,000원/);
-  assert.match(MD.text(E, r), /201–300명 구간 200만 원 × 4일/);
+  const text = MD.text(E, r);
+  assert.match(text, /인원: 201–300명 구간 \(최대 동시 250명\)/);
+  assert.match(text, /2월 11일\(목\) 대관 월–목 · 10:00–19:00 2,580,000원/);
+  assert.doesNotMatch(text, /단독 점유/);
 });
 
 test('운영 시간이 패키지와 같으면 패키지 금액을 쓰고 기본료를 따로 더하지 않음', () => {

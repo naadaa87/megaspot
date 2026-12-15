@@ -30,7 +30,8 @@ import {searchPerfAdmin} from '../_search_perf.js';   // 검색 성과 (검색�
 import {collectionsAdmin} from '../_collections.js';   // 수납 관리 (사전고지·완납 확인·예외 · 2026-11-26)
 import {ledgerAdmin} from '../_ledger.js';   // 수납 장부 (고객별 수납 내역·수납방법·수납일자 · 2026-11-28)
 import {eventCasesAdmin} from '../_event_cases.js';   // 행사 사례 (주최 측 동의를 받은 사례만 공개 · 2026-11-25)
-import {talentAdmin} from '../_talent.js';   // MC·아나운서·강사·레크리에이션 섭외 (진행자 연락처는 관리자 API 에서만 · 2026-11-25)
+import {talentAdmin} from '../_talent.js';
+import {multidayQuotesAdmin,releaseMultidayHolds} from '../_multiday_quotes.js';   // 연속 대관 견적 저장·달력 가예약 (2026-12-15)   // MC·아나운서·강사·레크리에이션 섭외 (진행자 연락처는 관리자 API 에서만 · 2026-11-25)
 import {cancellationAdmin} from '../_cancellation.js';
 import {refundAmountSql} from '../_payapp_refund_history.js';
 import {S,preserveLegacyPayments,settlementFor,settlementsFor,settlementAdmin,settlementRevisionSql} from '../_settlement.js';
@@ -255,6 +256,7 @@ async function deleteInquiry(env, ref) {
     if(current?.status===DELETED)return {ref,ok:true,already:true};
     return {ref,ok:false,code:'INQUIRY_CHANGED',reason:'예약이나 수납 상태가 바뀌었습니다. 최신 내역을 확인한 뒤 다시 시도해 주세요.'};
   }
+  await releaseMultidayHolds(env, ref);
   await log(env, 'inquiry.deleted', ref, 'admin', { status: row.status });
   return { ref, ok: true };
 }
@@ -364,6 +366,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if(path==='collections'||path.startsWith('collections/')){const co=await collectionsAdmin({request,env,path,method,url});if(co)return co;}
     if(path==='ledger'||path.startsWith('ledger/')){const lg=await ledgerAdmin({request,env,path,method,url});if(lg)return lg;}
     if(path==='talent'||path.startsWith('talent/')){const tl=await talentAdmin({request,env,path,method,url});if(tl)return tl;}
+    if(path==='multiday-quotes'){const md=await multidayQuotesAdmin({request,env,path,method});if(md)return md;}
     if(/^spacecloud-blocks\/login\/(start|save|cancel)$/.test(path))return await spacecloudControl({env,request,method,path});
     if(path==='spacecloud-blocks')return await spacecloudBlocksAdmin({env,request,method});
     if(path==='booking-readiness')return await bookingReadiness({env,url,method});
@@ -872,6 +875,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       else { delete data.wait_cancelled_from; delete data.wait_cancelled_at; rejoinWaitQueue(data); }
       const result = await env.DB.prepare("UPDATE inquiries SET status = ?, data = ?, updated_at = ? WHERE ref = ? AND status = ? AND NOT EXISTS (SELECT 1 FROM bookings WHERE inquiry_ref = ? AND status <> 'cancelled')").bind(status, JSON.stringify(data), t, ref, row.status, ref).run();
       if ((result.meta?.changes ?? result.changes) === 0) return err('상태가 변경되었습니다. 새로고침 후 다시 시도해 주세요.', 409, 'WAIT_STATUS');
+      if (cancel) await releaseMultidayHolds(env, ref);
       await log(env, cancel ? 'waitlist.cancelled' : 'waitlist.restored', ref, 'admin', { from: row.status, status });
       return json({ ok: true, ref, status, wait:cancel?null:await inquiryWait(env, ref) });
     }
@@ -972,7 +976,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const bookingStatus = { '예약 확정': 'confirmed', '이용 완료': 'completed', '취소·환불': 'cancelled' }[d.status];
         for (const booking of linked || []) { const update = await bookingStatusStatements(env, booking.booking_code, bookingStatus); statusStatements.push(...update.statements); if(bookingStatus==='confirmed' && update.previous!=='confirmed') reconfirmed.push(booking.booking_code); }
       }
-      if (d.status !== undefined) { if (!STATUSES.includes(d.status)) return err('상태 값이 올바르지 않습니다.'); sets.push('status = ?'); b.push(d.status); }
+      if (d.status !== undefined) { if (!STATUSES.includes(d.status)) return err('상태 값이 올바르지 않습니다.'); sets.push('status = ?'); b.push(d.status); if (d.status === '취소·환불') statusStatements.push(releaseMultidayHolds(env, ref, true)); }
       if (d.memo !== undefined) { sets.push('memo = ?'); b.push(str(d.memo, 2000)); }
       const jp = [], jb = [];   // data(JSON) 안의 값은 json_set 하나로 모아 바꿉니다(같은 칸을 두 번 SET 하면 앞의 것이 무시됨)
       let roomEdit = null, pricingData;
