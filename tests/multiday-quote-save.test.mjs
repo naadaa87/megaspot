@@ -179,3 +179,19 @@ test('연속 대관은 마지막 날 이용이 끝나기 전에는 이용 완료
     assert.equal(db.prepare('SELECT status FROM bookings WHERE booking_code=?').get(r.booking_code).status, 'completed');
   } finally { Date.now = realNow; }
 });
+
+test('공개 예약 달력은 연속 대관을 첫날 시작부터 마지막 날 종료까지 한 구간으로 보여 줌', async () => {
+  const quote = engine(), { api, env } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const { onRequestGet } = await import('../functions/api/reservation-calendar.js');
+  for (const [from, to] of [['2027-02-01', '2027-02-28'], ['2027-02-13', '2027-02-20']]) {
+    const res = await (await onRequestGet({ env, request: new Request(`https://megaspot.test/api/reservation-calendar?from=${from}&to=${to}`) })).json();
+    assert.equal(res.ok, true);
+    const mine = res.intervals.filter(x => x.space === SPACE);
+    assert.equal(mine.length, 1, JSON.stringify(res.intervals));
+    assert.equal(mine[0].start, '2027-02-11T10:00:00+09:00');
+    assert.equal(mine[0].end, '2027-02-14T19:00:00+09:00');
+    assert.ok(!JSON.stringify(res).includes(saved.ref));
+  }
+});

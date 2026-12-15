@@ -1,6 +1,7 @@
 // Public read model: confirmed occupancy only; never select customer or booking identifiers.
 import {json,err,hasDb,isDate,kstToday,SPACES,SPACE_OPENING} from './_lib.js';
 import {bookingHourSql} from './_booking_availability.js';
+import {multidayOfRow} from './_multiday.js';
 const DAY=864e5,HOUR=36e5;
 const midnight=d=>Date.parse(d+'T00:00:00Z');
 const dayAt=n=>new Date(n).toISOString().slice(0,10);
@@ -12,10 +13,12 @@ export async function onRequestGet({request,env}){
  try{
   // Earlier anchors can have overnight hours on a requested day.
   const {results:booked=[]}=await env.DB.prepare(`SELECT b.space_id, b.date,
-    ${bookingHourSql('b','i','start_h')} AS start_h, ${bookingHourSql('b','i','end_h')} AS end_h
+    ${bookingHourSql('b','i','start_h')} AS start_h, ${bookingHourSql('b','i','end_h')} AS end_h,
+    CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday') END AS multiday
     FROM bookings b LEFT JOIN inquiries i ON i.ref=b.inquiry_ref
-    WHERE b.status = 'confirmed' AND b.space_id IN ('megaspot-gundae','megaspot-gundae-2') AND b.date BETWEEN ? AND ?
-    LIMIT 5001`).bind(dayAt(midnight(from)-2*DAY),to).all();
+    WHERE b.status = 'confirmed' AND b.space_id IN ('megaspot-gundae','megaspot-gundae-2')
+      AND (b.date BETWEEN ? AND ? OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?))
+    LIMIT 5001`).bind(dayAt(midnight(from)-2*DAY),to,dayAt(midnight(from)-2*DAY),dayAt(midnight(from)-2*DAY)).all();
   if(booked.length>5000)return err('조회 범위를 줄여 다시 확인해 주세요.',503,'TOO_MANY_INTERVALS');
   const intervals=[],unknownDates=[],seen=new Set(),lo=midnight(from),hi=midnight(to)+DAY,today=midnight(kstToday());
   for(const row of booked){
@@ -26,7 +29,9 @@ export async function onRequestGet({request,env}){
     if(row.date>=from&&row.date<=to&&base>=today&&!seen.has(key)){unknownDates.push({space:row.space_id,date:row.date});seen.add(key);}
     continue;
    }
-   const start=base+s*HOUR,end=base+e*HOUR;
+   // 연속 대관: 밤에도 설치물을 두고 잠가 두므로 첫날 시작부터 마지막 날 종료까지 한 구간으로 보여 줍니다.
+   const md=multidayOfRow(row),last=md&&md.days[0].date===row.date?md.days[md.days.length-1]:null;
+   const start=base+s*HOUR,end=last&&Number.isInteger(last.end)&&last.end>0&&last.end<=48?midnight(last.date)+last.end*HOUR:base+e*HOUR;
    if(start<hi&&end>lo&&end>today)intervals.push({space:row.space_id,start,end});
   }
   intervals.sort((a,b)=>a.space.localeCompare(b.space)||a.start-b.start||a.end-b.end);
