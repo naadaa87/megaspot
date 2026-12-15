@@ -829,7 +829,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (CHANNELS.includes(ch)) { sql += " AND COALESCE(json_extract(data, '$.channel'), 'web') = ?"; b.push(ch); }
       if (q) { sql += " AND (name LIKE ? OR phone LIKE ? OR ref LIKE ? OR email LIKE ? OR json_extract(i.data,'$.food_event.location') LIKE ?)"; b.push('%' + q + '%', '%' + q + '%', '%' + q.toUpperCase() + '%', '%' + q + '%', '%' + q + '%'); }
       const from = str(url.searchParams.get('from'), 10), to = str(url.searchParams.get('to'), 10), space = str(url.searchParams.get('space'), 60);
-      if (from && isDate(from)) { sql += ' AND event_date >= ?'; b.push(from); }
+      // 연속 대관 문의는 첫날이 앞 달이어도 기간이 겹치면 함께 보냅니다 (2026-12-15)
+      if (from && isDate(from)) { sql += " AND (event_date >= ? OR (json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?))"; b.push(from, from); }
       if (to && isDate(to)) { sql += ' AND event_date <= ?'; b.push(to); }
       if (SPACES[space]) { sql += ' AND space_id = ?'; b.push(space); }
       const page = Math.max(0, Math.min(100000, num(url.searchParams.get('page')) || 0));
@@ -1187,7 +1188,10 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if (path === 'bookings' && method === 'GET') {
       const where = [RESERVATION_LIST_SQL], args = [];
       for (const [param, column, op] of [['from', 'date', '>='], ['to', 'date', '<='], ['space', 'space_id', '='], ['status', 'status', '=']]) {
-        const value = str(url.searchParams.get(param), 60); if (value) { where.push('b.' + column + ' ' + op + ' ?'); args.push(value); }
+        const value = str(url.searchParams.get(param), 60); if (!value) continue;
+        // 연속 대관 예약은 첫날이 앞 달이어도 마지막 날까지 기간이 겹치면 함께 보냅니다 (2026-12-15)
+        if (param === 'from') { where.push("(b.date >= ? OR (SELECT CASE WHEN json_valid(mdf.data) THEN json_extract(mdf.data,'$.multiday.to') END FROM inquiries mdf WHERE mdf.ref=b.inquiry_ref) >= ?)"); args.push(value, value); continue; }
+        where.push('b.' + column + ' ' + op + ' ?'); args.push(value);
       }
       const page = Math.max(0, Math.min(100000, num(url.searchParams.get('page')) || 0)); args.push(page * 300);
       const { results } = await env.DB.prepare(`SELECT booking_code, space_id, inquiry_ref, customer_name, phone, ${bookingPhone2Sql()} AS phone2, date, slot, headcount, memo, status, ${bookingAmountSql()} AS amount, start_h, end_h, created_at, ${confirmIssuedSql()} AS confirm_issued,
@@ -1264,7 +1268,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
           json_extract(i.data, '$.total') AS inq_total, json_extract(i.data, '$.start_h') AS start_h, json_extract(i.data, '$.end_h') AS end_h, json_extract(i.data, '$.t_start') AS t_start, json_extract(i.data, '$.t_end') AS t_end,
           json_extract(i.data, '$.slot') AS slot, json_extract(i.data, '$.pkg') AS pkg, json_extract(i.data, '$.reserve') AS reserve, json_extract(i.data, '$.purpose') AS purpose, json_extract(i.data, '$.channel') AS channel, json_extract(i.data, '$.channel_note') AS channel_note, json_extract(i.data, '$.inquiry_type') AS inquiry_type, json_extract(i.data, '$.family') AS family, json_extract(i.data, '$.wait_rank') AS wait_rank, json_extract(i.data, '$.wait_restored_at') AS wait_restored_at,
           json_extract(i.data,'$.food_event') AS food_event, ${SERVICE_DATA_SQL} AS service_data, ${ORDER_OF_INQUIRY} AS cat_ord, CASE WHEN COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' THEN json_extract(i.data, '$.catering.summary') END AS cat_req,
-          w.no AS wait_no,w.total AS wait_total,w.space_id AS wait_space_id
+          w.no AS wait_no,w.total AS wait_total,w.space_id AS wait_space_id, CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday.to') END AS multiday_to
         FROM inquiries i LEFT JOIN wait_queue w ON w.ref=i.ref
         WHERE i.event_date BETWEEN ? AND ? AND (w.ref IS NOT NULL OR (i.space_id='food-only' AND i.status IN ('문의 접수','조건 확인','견적 발송','결제 대기')
           AND NOT EXISTS(SELECT 1 FROM bookings food WHERE food.inquiry_ref=i.ref)) OR (i.status='대기 취소'
@@ -1283,7 +1287,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       for (const p of (pend || []).slice(0, 1000)) {
         const buffet = orderBrief(p.cat_ord), foodOnly = p.space_id === FOOD_SPACE;
         const services = reservationServices(p.service_data,buffet,foodOnly);
-        items.push({ family: jarr(p.family), kind: 'pending', code: '', ref: p.ref, space_id: p.space_id || '', name: p.name, phone: p.phone, date: p.event_date, slot: p.slot, pkg: p.pkg, start_h: p.start_h ?? null, end_h: p.end_h ?? null,
+        items.push({ family: jarr(p.family), kind: 'pending', multiday_to: p.multiday_to || '', code: '', ref: p.ref, space_id: p.space_id || '', name: p.name, phone: p.phone, date: p.event_date, slot: p.slot, pkg: p.pkg, start_h: p.start_h ?? null, end_h: p.end_h ?? null,
         t_start: p.t_start || '', t_end: p.t_end || '', headcount: p.headcount, memo: p.memo || '', status: p.status, reserve: !!p.reserve, purpose: p.purpose || '', channel: p.channel || 'web', channel_note: p.channel_note || '', inquiry_type: p.inquiry_type || 'event', wait_rank: p.wait_rank == null ? null : Number(p.wait_rank), created_at: p.created_at, wait_restored_at: p.wait_restored_at || '',
         food_event: foodEvent(p.food_event), ...(p.space_id===FOOD_SPACE ? {food_quote_ready:p.quote_total>0} : {}), wait: p.wait_no==null?null:{no:p.wait_no,total:p.wait_total,date:p.event_date,space_id:p.wait_space_id},
         amount: p.effective_amount, deposit_paid: p.deposit_paid, amount_src: p.amount_override ? 'adjusted' : (p.quote_total != null ? 'quote' : (p.inq_total != null ? 'estimate' : '')), services, catering: foodOnly&&!services.some(service=>service.kind==='catering')?null:buffet, catering_req: p.cat_req || '' });

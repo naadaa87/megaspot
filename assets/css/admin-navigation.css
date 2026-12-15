@@ -234,3 +234,20 @@
  #view-calendar:has(#cal-food-filter[aria-pressed="true"]) #cal-food-more-filters{display:inline-flex;margin:0 0 10px;min-height:40px}
  #view-calendar:has(#cal-food-filter[aria-pressed="true"]):has(#cal-food-more-filters[aria-expanded="false"]) #cal-extra-filters{display:none}
 }
+
+/* 연속 대관: 날짜 칸 맨 위에 이어진 띠로 그립니다. 칸 안쪽 여백·테두리·칸 사이 간격만큼 늘려 옆 칸과 붙입니다 (2026-12-15) */
+#view-calendar .cal-md{display:flex;flex-direction:column;gap:4px;min-width:0}
+#view-calendar .adm-cal .ev.md-band{border-radius:0;position:relative}
+#view-calendar .adm-cal .ev.md-band.md-first{border-top-left-radius:6px;border-bottom-left-radius:6px}
+#view-calendar .adm-cal .ev.md-band.md-last{border-top-right-radius:6px;border-bottom-right-radius:6px}
+#view-calendar .adm-cal .ev.md-band.md-jl{margin-left:-9px;padding-left:15px}
+#view-calendar .adm-cal .ev.md-band.md-jr{margin-right:-15px;padding-right:21px}
+#view-calendar .adm-cal .dc.today .ev.md-band.md-jl{margin-left:-10px;padding-left:16px}
+#view-calendar .adm-cal .dc.today .ev.md-band.md-jr{margin-right:-16px;padding-right:22px}
+@media(max-width:640px){
+ #view-calendar .adm-cal .ev.md-band.md-jl{margin-left:-5px;padding-left:8px}
+ #view-calendar .adm-cal .ev.md-band.md-jr{margin-right:-8px;padding-right:11px}
+ #view-calendar .adm-cal .dc.today .ev.md-band.md-jl{margin-left:-6px;padding-left:9px}
+ #view-calendar .adm-cal .dc.today .ev.md-band.md-jr{margin-right:-9px;padding-right:12px}
+}
+.page-admin .rs-period{display:block;word-break:keep-all}

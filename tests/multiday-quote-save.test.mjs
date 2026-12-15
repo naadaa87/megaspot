@@ -195,3 +195,17 @@ test('공개 예약 달력은 연속 대관을 첫날 시작부터 마지막 날
     assert.ok(!JSON.stringify(res).includes(saved.ref));
   }
 });
+
+test('관리자 달력 조회: 첫날이 앞 달인 연속 대관 문의·예약도 다음 달 조회에 함께 나오고, 예약 현황에는 마지막 날이 실림', async () => {
+  const quote = engine(), { api } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-03-30', '2027-04-02')));
+  const april = 'from=2027-04-01&to=2027-04-30';
+  assert.deepEqual((await api('inquiries?' + april)).items.map(i => i.ref), [saved.ref]);
+  assert.deepEqual((await api('inquiries?from=2027-04-03&to=2027-04-30')).items, []);
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 1000000 });
+  const april2 = (await api('bookings?' + april)).items;
+  assert.deepEqual(april2.map(b => [b.booking_code, b.date, b.multiday_to]), [[r.booking_code, '2027-03-30', '2027-04-02']]);
+  assert.deepEqual((await api('bookings?from=2027-04-03&to=2027-04-30')).items, []);
+  const march = (await api('reservations?from=2027-03-01&to=2027-03-31')).items.filter(x => x.kind === 'booking');
+  assert.equal(march[0].multiday_to, '2027-04-02');
+});

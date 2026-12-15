@@ -118,6 +118,11 @@
   function hoursSince(ts){ var t=Date.parse(String(ts||'').replace(' ','T')+'Z'); return t?(Date.now()-t)/36e5:0; }
   function stBadge(s){ return '<span class="st '+(ST_CLS[s]||'')+'">'+esc(s===DELETED?'삭제된 문의':s)+'</span>'; }
   function kd(iso){ return iso?M.fmtKDate(iso):'날짜 미정'; }
+  // 연속 대관 기간 표기: 2.11(목) ~ 2.14(일) (2026-12-15)
+  function kdShort(iso){ var p=String(iso||'').split('-'); if(p.length<3) return String(iso||''); return +p[1]+'.'+ +p[2]+'('+['일','월','화','수','목','금','토'][new Date(+p[0],+p[1]-1,+p[2]).getDay()]+')'; }
+  function periodText(from,to){ return kdShort(from)+' ~ '+kdShort(to); }
+  function periodDays(from,to){ return Math.round((Date.parse(to)-Date.parse(from))/864e5)+1; }
+  function inquiryPeriod(d,fallback){ var m=d&&d.multiday, from=m&&(m.from||d.date||fallback); return m&&m.to&&from&&m.to>from?{from:from,to:m.to}:null; }
   function note(el, msg, ok){ el.textContent=msg; el.hidden=false; el.classList.toggle('ok',!!ok); }
   function purOptions(sel){ return '<option value="">선택 안 함</option>'+ADMIN_PURPOSES.map(function(p){ return '<option value="'+p.id+'"'+(p.id===sel?' selected':'')+'>'+esc(p.label)+'</option>'; }).join('')+'<option value="other"'+(sel==='other'?' selected':'')+'>기타</option>'; }
 
@@ -362,7 +367,7 @@
         var time=[timeText(d,'–'),d.food_event?.location,serviceTime?window.MEGASPOT_FOOD_TIME.label(d.service_kind)+' '+serviceTime:''].filter(Boolean).join(' · ');
         return '<div class="tr'+(SEL[it.ref]?' sel':'')+'" data-ref="'+esc(it.ref)+'" tabindex="0"><span class="tr-chk"><input type="checkbox" data-sel="'+esc(it.ref)+'"'+(SEL[it.ref]?' checked':'')+' aria-label="'+esc(it.ref)+' 선택"></span><span><b class="ref">'+esc(it.ref)+'</b><small class="'+(late?'late':'')+'">'+esc(String(it.created_at||'').slice(5,16))+' · '+ago(it.created_at)+'</small></span>'
           +'<span><b>'+esc(d.name||it.name||'')+'</b>'+spaceTag(it.space_id)+(d.reserve?' <span class="tag-rv">예약 신청</span>':'')+'<small>'+esc(d.phone||it.phone||'')+'</small><small>'+chTag(d.channel||'web', d.channel_note)+(d.came_from&&d.came_from.label&&(d.channel||'web')==='web'?'<span class="came">'+esc(d.came_from.label)+' 유입</span>':'')+(famAsk(d)?'<span class="came fam">+ '+esc(famAsk(d))+'</span>':'')+(d.cocktail?'<span class="came cat">'+(d.cocktail.status==='cancelled'?'칵테일 취소':'출장 칵테일 '+esc(d.cocktail.cups)+'잔'+(d.cocktail.status==='confirmed'?' · 확정':''))+'</span>':'')+(d.catering?'<span class="came cat'+(d.catering.status?' s-'+esc(d.catering.status):'')+'">'+(d.catering.status&&CST[d.catering.status]?'출장뷔페 '+CST[d.catering.status][0]:'+ 출장뷔페')+'</span>':'')+'</small><small>'+esc(TYPE[d.inquiry_type]||'행사 대관')+(d.member_id?' · 회원':'')+'</small></span>'
-          +'<span>'+(d.inquiry_type==='partner'?esc(d.org||'제휴 제안'):esc(kd(d.date||it.event_date)))+'<small>'+esc([time, (d.headcount||it.headcount)?(d.headcount||it.headcount)+'명':'', PUR[d.purpose]||''].filter(Boolean).join(' · '))+'</small></span>'
+          +'<span>'+(d.inquiry_type==='partner'?esc(d.org||'제휴 제안'):esc(inquiryPeriod(d,it.event_date)?periodText(inquiryPeriod(d,it.event_date).from,inquiryPeriod(d,it.event_date).to):kd(d.date||it.event_date)))+'<small>'+esc([inquiryPeriod(d,it.event_date)?'연속 대관 '+periodDays(inquiryPeriod(d,it.event_date).from,inquiryPeriod(d,it.event_date).to)+'일':'',time, (d.headcount||it.headcount)?(d.headcount||it.headcount)+'명':'', PUR[d.purpose]||''].filter(Boolean).join(' · '))+'</small></span>'
           +'<span>'+stBadge(it.status)+(it.space_id==='food-only'&&['문의 접수','조건 확인','견적 발송','결제 대기'].includes(it.status)?foodPaymentBadge(it,false):'')+(it.status===DELETED&&d.deleted_at?'<small>삭제 '+esc(String(d.deleted_at).slice(5,16))+'</small>':'')+'</span>'
           +'<span>'+inquiryListAmount(it,d)+'</span>'
           +'<span class="inq-memo"><small class="inq-memo-label">운영 메모</small><span class="adm-operation-memo">'+esc(it.memo||'–')+'</span></span></div>';
@@ -2809,7 +2814,7 @@
     $('#bk-list').innerHTML=list.length?list.map(function(b){
       var st={confirmed:['예약 확정','st-ok'],completed:['이용 완료','st-done'],payment_review:['결제 완료 · 일정 확인 필요','st-quote'],cancelled:['취소','st-cancel']}[b.status]||[b.status,''];
       var food=b.space_id==='food-only', shortcuts=food?foodBookingShortcuts(b.inquiry_ref,b.status,b.booking_code,b.food_event):'';
-      return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st '+st[1]+'">'+st[0]+'</span>'+depositControl(b)+payoutBookingButton(b.booking_code)+'</div>'+(food&&b.status==='cancelled'?'':serviceChips(b))+paymentBadge(b,false)+settlementSummary(b)+'<div class="r2">'+esc(kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(won(b.amount))+'</b>':'')+'</div>'+(b.memo?'<div class="tiny muted">'+esc(b.memo)+'</div>':'')+'<div class="r3"><span>'+esc(b.booking_code)+(b.inquiry_ref?' · '+esc(b.inquiry_ref):'')+' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>'+(b.phone2?' · <a href="tel:'+esc(b.phone2)+'">'+esc(b.phone2)+'</a>':'')+'</span><span'+(food?' class="food-rs-actions"':'')+'>'+shortcuts+(['confirmed','completed'].includes(b.status)?(b.space_id==='food-only'?'':'<button type="button" class="btn btn-light btn-sm" data-refund-code="'+esc(b.booking_code)+'">보증금 환급</button> ')+cdBtn(b.booking_code, b.confirm_issued, 'btn-sm',b.space_id==='food-only')+' ':'')+(b.status==='payment_review'?'<button class="btn btn-primary btn-sm" type="button" data-bk="confirmed" data-code="'+esc(b.booking_code)+'">일정 검토 후 확정</button>':'')+(b.status==='confirmed'?(b.space_id==='food-only'?'':guideControl(b.booking_code,b.guide_status))+(b.multiday_to&&b.multiday_to>=todayIso()?' <span class="small" title="마지막 날 이후에 이용 완료로 바꿀 수 있습니다">연속 대관 ~'+esc(kd(b.multiday_to))+'</span>':' <button class="btn btn-light btn-sm" type="button" data-bk="completed" '+(b.space_id==='food-only'?'data-food-event ':'')+'data-code="'+esc(b.booking_code)+'">이용 완료</button>')+' <button class="btn btn-light btn-sm" type="button" data-bk="cancelled" data-code="'+esc(b.booking_code)+'">취소</button>':'')+'</span></div></div>';
+      return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st '+st[1]+'">'+st[0]+'</span>'+depositControl(b)+payoutBookingButton(b.booking_code)+'</div>'+(food&&b.status==='cancelled'?'':serviceChips(b))+paymentBadge(b,false)+settlementSummary(b)+'<div class="r2">'+esc(b.multiday_to&&b.multiday_to>b.date?periodText(b.date,b.multiday_to)+' · 연속 대관 '+periodDays(b.date,b.multiday_to)+'일':kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(won(b.amount))+'</b>':'')+'</div>'+(b.memo?'<div class="tiny muted">'+esc(b.memo)+'</div>':'')+'<div class="r3"><span>'+esc(b.booking_code)+(b.inquiry_ref?' · '+esc(b.inquiry_ref):'')+' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>'+(b.phone2?' · <a href="tel:'+esc(b.phone2)+'">'+esc(b.phone2)+'</a>':'')+'</span><span'+(food?' class="food-rs-actions"':'')+'>'+shortcuts+(['confirmed','completed'].includes(b.status)?(b.space_id==='food-only'?'':'<button type="button" class="btn btn-light btn-sm" data-refund-code="'+esc(b.booking_code)+'">보증금 환급</button> ')+cdBtn(b.booking_code, b.confirm_issued, 'btn-sm',b.space_id==='food-only')+' ':'')+(b.status==='payment_review'?'<button class="btn btn-primary btn-sm" type="button" data-bk="confirmed" data-code="'+esc(b.booking_code)+'">일정 검토 후 확정</button>':'')+(b.status==='confirmed'?(b.space_id==='food-only'?'':guideControl(b.booking_code,b.guide_status))+(b.multiday_to&&b.multiday_to>=todayIso()?' <span class="small" title="마지막 날 이후에 이용 완료로 바꿀 수 있습니다">연속 대관 ~'+esc(kd(b.multiday_to))+'</span>':' <button class="btn btn-light btn-sm" type="button" data-bk="completed" '+(b.space_id==='food-only'?'data-food-event ':'')+'data-code="'+esc(b.booking_code)+'">이용 완료</button>')+' <button class="btn btn-light btn-sm" type="button" data-bk="cancelled" data-code="'+esc(b.booking_code)+'">취소</button>':'')+'</span></div></div>';
     }).join(''):emptyMsg(service?'현재 예약 상태에 해당하는 식음료 이용 확정 건이 없습니다. 예약 상태나 식음료 필터를 변경해 주세요.':'해당하는 예약이 없습니다.');
   }
   $('#bk-channel-filter').addEventListener('change',drawBookings);
@@ -2946,11 +2951,12 @@
       return '<div class="rs-group"><div class="rs-ghead"><b>'+(+mk.slice(0,4))+'년 '+(+mk.slice(5,7))+'월</b><span>확정 '+gb.length+'건 · '+esc(won(gs))+(gp.length?' · 예약 문의 '+gp.length+'건':'')+'</span></div>'
         +mo.order.map(function(dk){
           var rows=mo.days[dk].slice().sort(function(a,b){ if(a.kind!==b.kind) return a.kind==='booking'?-1:1; if(a.kind==='pending') return (a.wait?.no??Number.MAX_SAFE_INTEGER)-(b.wait?.no??Number.MAX_SAFE_INTEGER); return (a.start_h==null?99:a.start_h)-(b.start_h==null?99:b.start_h); });
+          var mdEnd=rows.reduce(function(e,it){ return it.multiday_to&&it.multiday_to>e?it.multiday_to:e; },'');   // 연속 대관이 있는 날은 머리에 기간을 함께 적습니다
           var x=day[dk]||{bk:0,pend:0}, dt=new Date(dk+'T12:00:00'), dow=dt.getDay(), off=E&&E.isOff(dk), past=dk<RS.today, clash=spClash(x);
           var pk=(E0&&E0.peakOf)?E0.peakOf(dk):null;   // 성수기 표시는 1호 요금표 기준 (12월·1월은 두 공간이 같고 10/30·31만 1호)
           var vn=(RS.visits||[]).filter(function(v){ return v.date===dk && v.status!=='done' && (!$('#rs-space')||!$('#rs-space').value||spKey(v.space_id)===$('#rs-space').value); }).length;
           return '<div class="rs-day'+(clash?' clash':'')+(past?' past':'')+(dk===RS.today?' is-today':'')+'">'
-            +'<div class="rs-dhead"><b class="rs-date'+(off||dow===0?' off':'')+(dow===6?' sat':'')+'">'+(+dk.slice(5,7))+'.'+(+dk.slice(8,10))+' ('+DOWK[dow]+')</b>'+dLabel(dk)+(pk?'<span class="rs-peak">성수기</span>':'')
+            +'<div class="rs-dhead"><b class="rs-date'+(off||dow===0?' off':'')+(dow===6?' sat':'')+'">'+(+dk.slice(5,7))+'.'+(+dk.slice(8,10))+' ('+DOWK[dow]+')'+(mdEnd>dk?' ~ '+esc(kdShort(mdEnd).replace('(',' (')):'')+'</b>'+(mdEnd>dk?'<span class="rs-peak">연속 대관 '+periodDays(dk,mdEnd)+'일</span>':'')+dLabel(dk)+(pk?'<span class="rs-peak">성수기</span>':'')
             +'<span class="rs-dsum">'+(x.bk?'<span class="st st-ok">확정 '+x.bk+'</span>':'')+(x.pend?'<span class="st st-new">대기 '+x.pend+'</span>':'')+(x.cancelled?'<span class="st st-done">대기 취소 '+x.cancelled+'</span>':'')+'</span>'
             +(clash?'<span class="rs-clash">'+(x.bk?'확정 예약이 있는 날 · 대기 '+x.pend+'명':'같은 날 대기 '+x.pend+'명')+'</span>':'')
             +(vn&&!foodFilter('rs-food-filter')?'<button type="button" class="rs-vchip" data-vday="'+esc(dk)+'" title="이날 현장답사 일정 보기">현장답사 '+vn+'건 →</button>':'')
@@ -3001,7 +3007,7 @@
     var chs=it.channel==='online'?'<span class="ch-tag ch-online">온라인 결제</span>':(it.channel?chTag(it.channel, it.channel_note):'<span class="muted">—</span>');
     return '<tr class="rs-row '+(isB?'booking':'pending')+(waitCancelled?' cancelled wait-cancelled':it.status==='cancelled'?' cancelled':'')+(past?' past':'')+'" data-date="'+esc(it.date)+'" data-space="'+esc(spKey(it.space_id))+'"'+(it.ref?' data-ref="'+esc(it.ref)+'" tabindex="0"':'')+'>'
       +'<td data-th="구분">'+kind+(!isB && !waitCancelled && it.space_id!=='food-only' && x.sp && x.sp[spKey(it.space_id)] && x.sp[spKey(it.space_id)].bk?'<small class="rs-taken">이 날 확정 예약 있음</small>':'')+'</td>'
-      +'<td data-th="시간">'+esc(resvTime(it))+(it.food_event?.location?'<small>'+esc(it.food_event.location)+'</small>':'')+(resvHours(it)?'<small>'+esc(resvHours(it))+'</small>':'')+'</td>'
+      +'<td data-th="시간">'+(it.multiday_to&&it.multiday_to>it.date?'<b class="rs-period">'+esc(periodText(it.date,it.multiday_to))+'</b><small>연속 대관 '+periodDays(it.date,it.multiday_to)+'일 · '+esc(resvTime(it))+'</small>':esc(resvTime(it)))+(it.food_event?.location?'<small>'+esc(it.food_event.location)+'</small>':'')+(resvHours(it)?'<small>'+esc(resvHours(it))+'</small>':'')+'</td>'
       +'<td data-th="예약자"><b>'+esc(it.name||'')+'</b>'+spaceTag(it.space_id)+'<small>'+esc(it.phone||'')+(it.purpose&&PUR[it.purpose]?' · '+esc(PUR[it.purpose]):'')+'</small>'+(famAsk(it)?'<small class="rs-fam">+ '+esc(famAsk(it))+'</small>':'')+(it.space_id==='food-only'&&it.status==='cancelled'?'':serviceChips(it))+(it.catering?'<small class="rs-cat">출장뷔페 '+esc(won(it.catering.total||0))+'</small>':'')+'</td>'
       +'<td data-th="경로">'+chs+'</td>'
       +'<td data-th="인원">'+(it.headcount?it.headcount+'명':'—')+'</td>'
@@ -3510,17 +3516,52 @@
         calendarSettlement(item,onlyFood)+paymentBadge(item,true)+'</i>';
     }
     var label=function(x){ return room(x)+' · '; };
-    var byCode={}; bookings.forEach(function(b){ if(b.booking_code) byCode[b.booking_code]=b; });
+    // 연속 대관: 확정 예약·견적 문의·가예약을 기간 전체에 이어진 띠로 그립니다. 날짜 칸 맨 위에 두어 줄이 맞습니다 (2026-12-15)
+    var bands={}, mdCodes={}, mdRefs={}, HOLD='연속 대관 가예약 · ', monthEnd=calMonth+'-'+M.pad2(days);
+    function mdDates(from,to){ var out=[],c=new Date(from+'T12:00:00Z'); while(out.length<62){ var iso=c.toISOString().slice(0,10); if(iso>to)break; out.push(iso); c.setUTCDate(c.getUTCDate()+1); } return out; }
+    function nextIso(iso,step){ var c=new Date(iso+'T12:00:00Z'); c.setUTCDate(c.getUTCDate()+step); return c.toISOString().slice(0,10); }
+    function addBand(dates,key,cls,ref,title,render){
+      var set={}; dates.forEach(function(iso){ set[iso]=1; });
+      dates.forEach(function(iso,k){
+        if(iso.slice(0,7)!==calMonth)return;
+        var dow=new Date(iso+'T12:00:00Z').getUTCDay(), prev=nextIso(iso,-1), next=nextIso(iso,1);
+        var jl=set[prev]&&dow!==0&&iso.slice(8)!=='01', jr=set[next]&&dow!==6&&iso!==monthEnd;
+        (bands[iso]=bands[iso]||[]).push({key:key,html:'<i class="ev md-band '+cls+(set[prev]?'':' md-first')+(set[next]?'':' md-last')+(jl?' md-jl':'')+(jr?' md-jr':'')+'"'+(ref?' data-ref="'+esc(ref)+'"':'')+' title="'+esc(title)+'">'+render(iso,k,dates.length)+'</i>'});
+      });
+    }
+    function bandDay(k,n){ return (k+1)+'/'+n+'일'; }
+    bookings.forEach(function(b){
+      if(!(b.multiday_to&&b.multiday_to>b.date&&b.space_id!=='food-only'&&['confirmed','completed'].includes(b.status)))return;
+      mdCodes[b.booking_code]=1;
+      var dates=mdDates(b.date,b.multiday_to), person=(b.customer_name||'')+(b.headcount?' '+b.headcount+'명':''), done=b.status==='completed';
+      var known=Number.isInteger(b.start_h)&&Number.isInteger(b.end_h)&&b.start_h<b.end_h, time=known?M.pad2(b.start_h%24)+':00–'+M.pad2(b.end_h%24)+':00':'';
+      addBand(dates,b.date+' '+b.booking_code,done?'completed':'bk cal-booked',b.inquiry_ref,label(b)+(done?'이용 완료':'예약 확정')+' · 연속 대관 '+periodText(b.date,b.multiday_to)+' · '+person,function(iso,k,n){
+        return calendarEventHeading(b,room(b)+(done?' 완료':' 확정'),bandDay(k,n))+'<span class="cal-event-details">'+esc(person)+(k===0&&time?'<br>'+esc('첫날 '+time):'')+'</span>'+(k===0?calendarSettlement(b)+paymentBadge(b,true):'');
+      });
+    });
+    inqs.forEach(function(i){
+      var m=i.data&&i.data.multiday, from=m&&(m.from||i.data.date||i.event_date);
+      if(!(m&&m.to&&from&&m.to>from&&i.space_id!=='food-only'))return;
+      mdRefs[i.ref]=1;
+      addBand(mdDates(from,m.to),from+' '+i.ref,i.status==='대기 취소'?'wait-cancelled':'inq',i.ref,label(i)+i.status+' · 연속 대관 '+periodText(from,m.to)+' · '+(i.name||''),function(iso,k,n){
+        return calendarEventHeading(i,label(i)+i.status,bandDay(k,n))+'<span class="cal-event-details">'+esc(i.name||'')+(k===0?'<br>연속 대관 가예약':'')+'</span>'+(k===0?paymentBadge(i,true):'');
+      });
+    });
+    var holdGroups={};
+    blocks=blocks.filter(function(b){
+      var memo=String(b.memo||'');
+      if(b.state==='full'&&memo.indexOf('예약 ')===0&&mdCodes[memo.slice(3)])return false;
+      if(memo.indexOf(HOLD)===0){ var ref=memo.slice(HOLD.length); if(mdRefs[ref])return false; var g=holdGroups[b.space_id+' '+ref]=holdGroups[b.space_id+' '+ref]||{ref:ref,b:b,dates:[]}; g.dates.push(b.date); return false; }
+      return true;
+    });
+    Object.keys(holdGroups).forEach(function(key){
+      var g=holdGroups[key], dates=g.dates.sort();
+      addBand(dates,dates[0]+' '+g.ref,'hold',g.ref,label(g.b)+'연속 대관 가예약 · '+g.ref,function(iso,k,n){
+        return '<span class="cal-booked-label">'+esc(label(g.b)+'가예약')+'</span> '+esc(bandDay(k,n))+'<span class="cal-event-details">'+esc(g.ref)+'</span>';
+      });
+    });
     blocks.forEach(function(b){
       var full=b.state==='full',memo=b.memo&&b.memo.indexOf('예약 ')!==0?' · '+b.memo:'';
-      // 연속 대관 확정 예약의 둘째 날부터: 첫날 예약 이름으로 보여 줍니다 (2026-12-15)
-      var own=full&&b.memo&&b.memo.indexOf('예약 ')===0?byCode[b.memo.slice(3)]:null;
-      if(own&&own.date!==b.date&&own.status==='confirmed'){
-        var n=Math.round((Date.parse(b.date)-Date.parse(own.date))/864e5)+1, oref=own.inquiry_ref?' data-ref="'+esc(own.inquiry_ref)+'"':'';
-        add(b.date,'<i class="ev bk cal-booked"'+oref+' title="'+esc(label(b)+'연속 대관 '+n+'일째 · '+(own.customer_name||''))+'">'+calendarEventHeading(own,room(b)+' 확정','연속 대관 '+n+'일째')+
-          '<span class="cal-event-details">'+esc(own.customer_name||'')+'</span></i>',b);
-        return;
-      }
       if(full){
         add(b.date,'<i class="ev full cal-booked" title="'+esc(label(b)+'종일 마감'+memo)+'"><span class="cal-booked-label">'+room(b)+' 마감</span><span>'+esc('종일'+memo)+'</span></i>',b);
       }else add(b.date,'<i class="ev hold">'+label(b)+'확보'+esc(memo)+'</i>',b);
@@ -3531,6 +3572,7 @@
       var person=(b.customer_name||'')+(b.headcount?' '+b.headcount+'명':'');
       var ref=b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'';
       if(b.space_id==='food-only'){add(b.date,foodCalendarItem(b,person,ref),b);return;}
+      if(mdCodes[b.booking_code])return;
       if(b.status==='confirmed'){
         var known=Number.isInteger(b.start_h)&&Number.isInteger(b.end_h)&&b.start_h>=0&&b.end_h<=48&&b.start_h<b.end_h;
         var time=known?hour(b.start_h)+'–'+hour(b.end_h):'시간 확인 필요';
@@ -3545,7 +3587,7 @@
     });
     inqs.forEach(function(i){
       var d=i.data?.date||i.event_date, ref=' data-ref="'+esc(i.ref)+'"';
-      if(!d)return;
+      if(!d||mdRefs[i.ref])return;
       if(i.space_id==='food-only'){add(d,foodCalendarItem(i,i.name||'',ref),i);return;}
       add(d,'<i class="ev '+(i.status==='대기 취소'?'wait-cancelled':'inq')+'"'+ref+'>'+calendarEventHeading(i,label(i)+i.status)+
         '<span class="cal-event-details">'+esc(i.name||'')+calendarFoodStarts(i)+'</span>'+paymentBadge(i,true)+'</i>',i);
@@ -3556,7 +3598,7 @@
       if(d<1 || d>days){ h+='<div class="dc empty" aria-hidden="true"></div>'; continue; }
       if(loading){ h+='<div class="dc cal-skeleton" aria-hidden="true"><span class="cal-sk-date"></span><span class="cal-sk-event"></span><span class="cal-sk-event short"></span></div>'; continue; }
       var iso=calMonth+'-'+M.pad2(d), off=E&&E.isOff(iso), dow=cell%7;
-      h+='<div class="dc'+(iso===t?' today':'')+(iso<t?' past':'')+(off||dow===0?' off':'')+(dow===6?' sat':'')+'" data-day="'+iso+'"><b>'+d+'</b>'+['1호','2호','식음료'].map(function(group){var entries=by[iso]&&by[iso][group],title=group==='식음료'?'식음료 단독':group+'점';return entries&&entries.length?'<section class="cal-space-group" aria-label="'+title+' 일정"><span class="cal-space-title">'+title+'</span>'+entries.join('')+'</section>':'';}).join('')+'</div>';
+      h+='<div class="dc'+(iso===t?' today':'')+(iso<t?' past':'')+(off||dow===0?' off':'')+(dow===6?' sat':'')+'" data-day="'+iso+'"><b>'+d+'</b>'+(bands[iso]?'<div class="cal-md">'+bands[iso].sort(function(a,b){return a.key<b.key?-1:1;}).map(function(x){return x.html;}).join('')+'</div>':'')+['1호','2호','식음료'].map(function(group){var entries=by[iso]&&by[iso][group],title=group==='식음료'?'식음료 단독':group+'점';return entries&&entries.length?'<section class="cal-space-group" aria-label="'+title+' 일정"><span class="cal-space-title">'+title+'</span>'+entries.join('')+'</section>':'';}).join('')+'</div>';
     }
     $('#cal-grid').innerHTML=h;
   }
