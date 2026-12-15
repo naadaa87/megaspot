@@ -108,3 +108,22 @@ test('관리자 화면 연결: 메뉴·스크립트·표 정의', () => {
     assert.match(readFileSync(new URL('../functions/api/_lib.js', import.meta.url), 'utf8'), new RegExp("'" + t + "'"));
   }
 });
+
+test('연속 대관: 이용 중에는 완납 확인(이용 중), 끝난 뒤에는 마지막 날부터 지난 날로 이용 후 미수, 앞 달 시작도 포함', async () => {
+  const f = fixture({ booking: true });
+  const add = (code, ref, offsets, amount) => {
+    const days = offsets.map(o => ({ date: kstToday(o), start: 10, end: 19 }));
+    f.db.prepare('INSERT INTO inquiries(ref,space_id,status,name,phone,event_date,headcount,data,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+      .run(ref, 'megaspot-gundae-2', '예약 확정', '고객', '010-1111-2222', days[0].date, 250, JSON.stringify({ multiday: { from: days[0].date, to: days[days.length - 1].date, days } }), kstToday(-90));
+    f.db.prepare('INSERT INTO bookings(booking_code,space_id,inquiry_ref,customer_name,phone,phone_last4,date,headcount,status,amount,start_h,end_h,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(code, 'megaspot-gundae-2', ref, '고객 ' + code, '010-1111-2222', '2222', days[0].date, 250, 'confirmed', amount, 10, 19, kstToday(-90));
+  };
+  add('BK-MD-NOW', 'MD-NOW', [-1, 0, 1, 2], 1000000);   // 어제 시작, 모레 끝
+  add('BK-MD-DONE', 'MD-DONE', [-4, -3, -2], 800000);   // 그저께 끝
+  add('BK-MD-OLD', 'MD-OLD', [-62, -61, -60, -59], 500000);   // 60일 창보다 먼저 시작했지만 마지막 날은 창 안
+  const by = Object.fromEntries((await f.api('collections')).items.map(x => [x.code, x]));
+  assert.equal(by['BK-MD-NOW'].bucket, 'due'); assert.equal(by['BK-MD-NOW'].in_progress, true); assert.equal(by['BK-MD-NOW'].d, 0);
+  assert.equal(by['BK-MD-NOW'].multiday_to, kstToday(2)); assert.equal(by['BK-MD-NOW'].multiday_days, 4);
+  assert.equal(by['BK-MD-DONE'].bucket, 'past'); assert.equal(by['BK-MD-DONE'].d, -2); assert.equal(by['BK-MD-DONE'].in_progress, false);
+  assert.equal(by['BK-MD-OLD'].bucket, 'past'); assert.equal(by['BK-MD-OLD'].d, -59);
+});

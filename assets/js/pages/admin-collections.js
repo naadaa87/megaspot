@@ -24,7 +24,9 @@
   function md(d){ if(!d) return ''; var t=new Date(d+'T00:00:00Z'); return (t.getUTCMonth()+1)+'/'+t.getUTCDate()+'('+WD[t.getUTCDay()]+')'; }
   function hm(h){ if(h==null) return ''; var x=Number(h); return (x>=24?'다음 날 ':'')+('0'+Math.floor(x%24)).slice(-2)+':'+('0'+Math.round((x%1)*60)).slice(-2); }
   function kst(at){ var t=Date.parse(String(at||'').replace(' ','T')+'Z'); if(!isFinite(t)) return ''; var d=new Date(t+9*36e5); return (d.getUTCMonth()+1)+'/'+d.getUTCDate()+' '+('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2); }
-  function dlabel(d){ return d===0?'오늘 이용':d>0?'D-'+d:'이용 '+(-d)+'일 지남'; }
+  function dlabel(d,x){ if(x&&x.in_progress) return '연속 대관 이용 중'; return d===0?'오늘 이용':d>0?'D-'+d:'이용 '+(-d)+'일 지남'; }
+  // 연속 대관은 '2월 11일(목) ~ 2월 14일(일) (4일)'처럼 기간으로 적습니다 (2026-12-15)
+  function useWhen(x){ return x.multiday_to?kd(x.date)+' ~ '+kd(x.multiday_to)+' ('+x.multiday_days+'일) 매일 '+hm(x.start_h)+'~'+hm(x.end_h):kd(x.date)+' '+hm(x.start_h)+'~'+hm(x.end_h); }
   function navCount(n){ var b=document.querySelector('#adm-nav button[data-view="collections"]'); if(!b) return; var em=b.querySelector('em.co-count'); if(!em){ em=document.createElement('em'); em.className='co-count'; b.appendChild(em); } em.textContent=n>0?String(n):''; em.hidden=!(n>0); }
   function inTab(x){
     if(tab==='todo') return ['notice','due','past','unpriced'].indexOf(x.bucket)>=0 && !(x.bucket==='notice' && noticeDone(x));
@@ -68,8 +70,8 @@
     else if(x.bucket==='due'||x.bucket==='past') chips.push('<span class="co-chip co-warn">결제 요청 기록 없음</span>');
     var ex=x.exception?'<p class="co-ex"><b>예외 · '+esc(x.exception.type_label)+'</b>'+(x.exception.note?' — '+esc(x.exception.note):'')+' <span class="muted">('+esc(kst(x.exception.at))+')</span></p>':(x.note?'<p class="co-ex co-note">비고 — '+esc(x.note)+'</p>':'');
     return '<article class="adm-card co-row co-b-'+esc(x.bucket)+(x.overdue?' is-overdue':'')+'" data-co="'+esc(x.code)+'">'
-      +'<div class="co-top"><span class="co-d'+(x.d<=0?' is-today':'')+'">'+esc(dlabel(x.d))+'</span><div class="co-who"><b>'+esc(x.name)+'</b>'+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')
-      +'<p class="small muted">'+esc(kd(x.date))+' '+esc(hm(x.start_h))+'~'+esc(hm(x.end_h))+' · '+esc(x.space)+(x.headcount?' · '+esc(x.headcount)+'명':'')+' · '+esc(x.code)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a></p></div>'
+      +'<div class="co-top"><span class="co-d'+(x.d<=0?' is-today':'')+'">'+esc(dlabel(x.d,x))+'</span><div class="co-who"><b>'+esc(x.name)+'</b>'+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')
+      +'<p class="small muted">'+esc(useWhen(x))+' · '+esc(x.space)+(x.headcount?' · '+esc(x.headcount)+'명':'')+' · '+esc(x.code)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a></p></div>'
       +'<div class="co-money"><span>이용료 '+won(x.amount)+'</span><span>받은 금액 '+won(x.received)+'</span><b>'+(x.amount==null?'금액 미정':x.balance>0?'남은 금액 '+won(x.balance):'완납')+'</b></div></div>'
       +'<div class="co-mid">'+due+dep+chips.join('')+'</div>'+ex
       +'<div class="co-acts"><button type="button" class="btn '+(['notice','due','past'].indexOf(x.bucket)>=0?'btn-primary':'btn-light')+' btn-sm" data-act="msg">'+(x.bucket==='notice'?'사전고지 안내문':['due','past'].indexOf(x.bucket)>=0?'결제 요청 안내문':'안내문')+'</button>'
@@ -81,10 +83,10 @@
   }
   function msgKind(x){ return x.bucket==='notice'?'notice':x.bucket==='past'?'past':x.overdue?'overdue':'request'; }
   function message(x, kind){
-    var bank=data.bank, who=x.name+'님', when=kd(x.date)+' '+hm(x.start_h)+'~'+hm(x.end_h)+' '+x.space, bal=won(x.balance), acct='· 입금 계좌: '+bank.name+' '+bank.account+' ('+bank.holder+')';
+    var bank=data.bank, who=x.name+'님', when=useWhen(x)+' '+x.space, bal=won(x.balance), acct='· 입금 계좌: '+bank.name+' '+bank.account+' ('+bank.holder+')';
     var tail='\n\n예약 내용과 결제 현황은 megaspot.kr/my-booking/ 에서 이용일과 휴대폰 뒷 4자리로 확인하실 수 있습니다.\n감사합니다.';
     if(kind==='notice') return '[메가스팟] 이용료 잔금 안내\n\n'+who+', 안녕하세요. 메가스팟입니다.\n'+when+' 예약의 남은 이용료를 미리 안내드립니다.\n\n· 남은 이용료: '+bal+'\n· 납부 기한: '+kd(x.due_date)+'까지\n'+acct+'\n\n보증금은 이용료와 따로 안내드립니다.'+tail;
-    if(kind==='request') return '[메가스팟] 이용료 결제 요청\n\n'+who+', 안녕하세요. 메가스팟입니다.\n'+when+' 이용일이 '+(x.d>0?x.d+'일 남아':'오늘이라')+' 남은 이용료 결제를 요청드립니다.\n\n· 남은 이용료: '+bal+'\n· 납부 기한: '+(x.due_today?'오늘('+kd(x.due_date)+')까지':kd(x.due_date)+'까지')+'\n'+acct+'\n\n입금하신 뒤 입금자명을 알려 주시면 바로 확인해 드리겠습니다. 다른 결제 방법이 필요하시면 말씀해 주세요.'+tail;
+    if(kind==='request') return '[메가스팟] 이용료 결제 요청\n\n'+who+', 안녕하세요. 메가스팟입니다.\n'+when+' 이용일이 '+(x.in_progress?'진행 중이라':x.d>0?x.d+'일 남아':'오늘이라')+' 남은 이용료 결제를 요청드립니다.\n\n· 남은 이용료: '+bal+'\n· 납부 기한: '+(x.due_today?'오늘('+kd(x.due_date)+')까지':kd(x.due_date)+'까지')+'\n'+acct+'\n\n입금하신 뒤 입금자명을 알려 주시면 바로 확인해 드리겠습니다. 다른 결제 방법이 필요하시면 말씀해 주세요.'+tail;
     if(kind==='overdue') return '[메가스팟] 이용료 입금 확인 요청\n\n'+who+', 안녕하세요. 메가스팟입니다.\n'+when+' 예약의 납부 기한('+kd(x.due_date)+')이 지났는데 남은 이용료 '+bal+'이 아직 확인되지 않아 연락드립니다.\n\n'+acct+'\n\n이미 입금하셨다면 입금자명과 입금일을 알려 주세요. 확인하고 바로 반영하겠습니다. 결제 일정 조정이 필요하시면 편하게 말씀해 주세요.'+tail;
     return '[메가스팟] 남은 이용료 안내\n\n'+who+', 안녕하세요. 메가스팟입니다.\n'+when+' 이용해 주셔서 감사합니다. 아직 남은 이용료 '+bal+'이 확인되지 않아 안내드립니다.\n\n'+acct+'\n\n이미 입금하셨다면 입금자명과 입금일을 알려 주세요. 확인하고 바로 반영하겠습니다.'+tail;
   }

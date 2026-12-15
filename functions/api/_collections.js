@@ -11,7 +11,8 @@ import { settlementsFor } from './_settlement.js';
 import { defaultBalanceDue, shiftDay } from './_booking_payment_schedule.js';
 import { refundBooking, initialDepositAmount } from './_deposit_refunds.js';
 import { RENTAL_BANK, bankCopy } from './_business.js';
-import { ledgerSummaries } from './_ledger.js';   // 수납 장부 (2026-11-28) — 장부 기준 받은 금액을 함께 보여 줍니다
+import { ledgerSummaries } from './_ledger.js';
+import { multidayOfRow } from './_multiday.js';   // 연속 대관 기간 (2026-12-15)   // 수납 장부 (2026-11-28) — 장부 기준 받은 금액을 함께 보여 줍니다
 
 export const RULES = { notice_from: 20, notice_to: 16, due_days: 15, past_days: 60 };
 export const EXCEPTION_TYPES = { onsite: '현장 결제', sameday: '당일 결제', schedule: '결제 일정 별도 협의', other: '기타' };
@@ -46,11 +47,13 @@ async function inList(env, sql, codes) {
 export async function collectionList(env, { today = kstToday() } = {}) {
   const from = shiftDay(today, -RULES.past_days), to = shiftDay(today, 45), spaces = Object.keys(SPACES);
   const { results } = await env.DB.prepare(`SELECT b.booking_code, b.space_id, b.inquiry_ref, b.customer_name, b.phone, b.date, b.start_h, b.end_h, b.headcount, b.status, b.created_at,
-      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.org') END AS org
+      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.org') END AS org,
+      CASE WHEN json_valid(i.data) THEN json_extract(i.data, '$.multiday') END AS multiday
     FROM bookings b LEFT JOIN inquiries i ON i.ref = b.inquiry_ref
-    WHERE b.space_id IN (${spaces.map(() => '?').join(',')}) AND b.date BETWEEN ? AND ?
+    WHERE b.space_id IN (${spaces.map(() => '?').join(',')})
+      AND (b.date BETWEEN ? AND ? OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data, '$.multiday.to') >= ?))
       AND (b.status = 'confirmed' OR (b.status = 'completed' AND b.date < ?))
-    ORDER BY b.date, b.start_h, b.id`).bind(...spaces, from, to, today).all();
+    ORDER BY b.date, b.start_h, b.id`).bind(...spaces, from, to, from, from, today).all();
   const rows = results || [], codes = rows.map(r => r.booking_code);
   const [settle, sched, state, marks, logs, notes] = await Promise.all([
     settlementsFor(env, codes),
@@ -66,7 +69,10 @@ export async function collectionList(env, { today = kstToday() } = {}) {
   for (const r of logs) (L[r.booking_code] = L[r.booking_code] || []).push(r);
   const items = [];
   for (const b of rows) {
-    const s = settle[b.booking_code] || {}, mark = K[b.booking_code], d = dday(b.date, today);
+    // 연속 대관: 시작 전에는 첫날까지 남은 날, 이용 중에는 0(오늘 이용과 같은 완납 확인 묶음), 끝난 뒤에는 마지막 날부터 지난 날로 셉니다
+    const md = multidayOfRow(b), dFirst = dday(b.date, today), dLast = md ? dday(md.to, today) : dFirst;
+    const inProgress = !!md && dFirst < 0 && dLast >= 0, d = !md || dFirst >= 0 ? dFirst : inProgress ? 0 : dLast;
+    const s = settle[b.booking_code] || {}, mark = K[b.booking_code];
     const due = S[b.booking_code]?.due_date || defaultBalanceDue({ ...b, confirmed_at: J[b.booking_code]?.confirmed_at || null });
     const amount = s.amount ?? null, balance = amount == null ? null : s.balance;
     const bucket = bucketOf({ d, balance, amount, exception: !!(mark && mark.exception) });
@@ -78,6 +84,7 @@ export async function collectionList(env, { today = kstToday() } = {}) {
     items.push({
       code: b.booking_code, inquiry_ref: b.inquiry_ref || '', name: b.customer_name, org: b.org || '', phone: b.phone, space_id: b.space_id, space: SPACES[b.space_id],
       date: b.date, start_h: b.start_h, end_h: b.end_h, headcount: b.headcount, status: b.status, d,
+      ...(md ? { multiday_to: md.to, multiday_days: md.days.length, in_progress: inProgress } : {}),
       amount, received: amount == null ? null : (s.net ?? null), balance, due_date: due, due_custom: !!S[b.booking_code]?.due_date,
       overdue: bucket === 'due' && today > due, due_today: bucket === 'due' && today === due,
       bucket, exception: mark && mark.exception ? { type: mark.exception_type, type_label: EXCEPTION_TYPES[mark.exception_type] || '예외', note: mark.note, at: mark.updated_at } : null,
