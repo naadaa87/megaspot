@@ -19,7 +19,7 @@
     RECIPIENT_REPLIED: '회신이 와서 멈춤', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈춤', recipient_opted_out: '수신거부로 멈춤',
     RECIPIENT_BOUNCED: '반송으로 멈춤', RECIPIENT_AUTO_REPLIED: '자동 응답으로 멈춤', PERMISSION_BLOCKED: '발송 차단으로 멈춤',
     ADMIN_CANCELED: '관리자 취소', OPPORTUNITY_PROGRESSED: '진행 상태가 바뀌어 멈춤', FOLLOWUP_THREAD_ACTIVITY: '대화에 새 메일이 있어 멈춤',
-    PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈춤',
+    PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', GMAIL_NOT_SENT: 'Gmail에 발송 기록 없음', FOLLOWUP_OUTSIDE_REPLY: '고객이 다른 메일로 연락해 멈춤', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈춤',
     SEND_PERMISSION_CHANGED: '발송 조건이 바뀌어 멈춤', SENDER_DISCONNECTED: '발신 계정 연결 해제', SENDER_UNCONFIGURED: '발신자 정보 설정 필요'
   };
   const permissionLabels = { allowed: '발송 가능', blocked: '발송 차단' };

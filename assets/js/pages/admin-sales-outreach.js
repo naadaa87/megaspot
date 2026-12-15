@@ -11,7 +11,7 @@
   const endpoint = '/sales-crm/outreach';
   const sendScope = 'https://www.googleapis.com/auth/gmail.send';
   const readScope = 'https://www.googleapis.com/auth/gmail.readonly';
-  const maxApproval = 50;
+  const maxApproval = 100;
   const scheduleDays = 30;
   const crmEndpoint = '/sales-crm';
   // One simple stage per customer; each covers these stored statuses, and the first is what a change writes.
@@ -20,11 +20,11 @@
   const replyCheck = '메일 회신 확인';
   const replyGroups = { open: '미처리', done: '처리됨', auto: '수신거부·반송·자동 회신' };
   const followupLabels = { planned: '계획', approved: '승인 · 앞 메일 발송 대기', queued: '발송 예약', sent: '발송 완료', canceled: '취소' };
-  const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송할 수 없는 주소라 멈췄습니다.', PERMISSION_EXPIRES: '발송 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '고객 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈췄습니다.' };
+  const stopNotes = { RECIPIENT_REPLIED: '회신이 와서 멈췄습니다.', RECIPIENT_UNSUBSCRIBED: '수신거부로 멈췄습니다.', recipient_opted_out: '수신거부로 멈췄습니다.', RECIPIENT_BOUNCED: '반송으로 멈췄습니다.', RECIPIENT_AUTO_REPLIED: '자동 회신이 와서 멈췄습니다.', PERMISSION_BLOCKED: '발송 차단으로 멈췄습니다.', PERMISSION_REQUIRED: '발송할 수 없는 주소라 멈췄습니다.', PERMISSION_EXPIRES: '발송 기한이 지나 멈췄습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', OPPORTUNITY_PROGRESSED: '고객 진행 상태가 바뀌어 멈췄습니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 멈췄습니다.', FOLLOWUP_READ_SCOPE: '회신 읽기 연결이 없어 멈췄습니다.', FOLLOWUP_THREAD_UNAVAILABLE: 'Gmail 대화를 확인하지 못해 멈췄습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', PREVIOUS_STEP_STOPPED: '앞 메일이 발송되지 않아 멈췄습니다.', GMAIL_REJECTED: 'Gmail이 거부해 멈췄습니다.', GMAIL_NOT_SENT: '앞 메일이 Gmail에 없어 멈췄습니다.', FOLLOWUP_OUTSIDE_REPLY: '고객이 다른 메일로 연락해 멈췄습니다.', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈췄습니다.' };
   const templateVariables = '{업체명} {상위기관} {담당부서} {담당자} {행사명} {행사유형}';
   const permissions = { allowed: '발송 가능', blocked: '발송 차단' };
   const jobLabels = { scheduled: '발송 예약', sending: '발송 중', sent: '발송 처리 완료', failed: '발송 실패', uncertain: '보낸편지함 확인 필요', canceled: '예약 취소', blocked: '발송 차단' };
-  const jobNotes = { FOLLOWUP_THREAD_RETRY: 'Gmail 대화를 다시 확인한 뒤 보냅니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 보내지 않았습니다.', RECIPIENT_REPLIED: '회신이 와서 보내지 않았습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', GMAIL_REJECTED: 'Gmail에서 발송 요청을 거부했습니다.', GMAIL_RESULT_UNKNOWN: '발신 계정의 보낸편지함에서 발송 여부를 확인해 주세요.', PERMISSION_BLOCKED: '수신 주소의 발송 설정이 변경됐습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', SENDER_UNCONFIGURED: '발신자 정보 설정을 확인해 주세요.', recipient_opted_out: '수신자가 수신을 거부했습니다.' };
+  const jobNotes = { FOLLOWUP_THREAD_RETRY: 'Gmail 대화를 다시 확인한 뒤 보냅니다.', FOLLOWUP_THREAD_ACTIVITY: 'Gmail 대화에 새 메일이 있어 보내지 않았습니다.', RECIPIENT_REPLIED: '회신이 와서 보내지 않았습니다.', ADMIN_CANCELED: '관리자가 취소했습니다.', GMAIL_REJECTED: 'Gmail에서 발송 요청을 거부했습니다.', GMAIL_RESULT_UNKNOWN: 'Gmail 보낸편지함에서 발송 여부를 자동으로 확인하고 있습니다.', GMAIL_NOT_SENT: 'Gmail에 발송 기록이 없어 보내지 않은 것으로 정리했습니다. 다시 승인할 수 있습니다.', GMAIL_RATE_LIMITED: 'Gmail 발송 속도 제한으로 잠시 뒤 다시 보냅니다.', GMAIL_DAILY_LIMIT: 'Gmail 하루 한도에 걸려 다음 발송 시간에 보냅니다.', GMAIL_REAUTHORIZE: 'Gmail 계정을 다시 연결하면 보냅니다.', GMAIL_TOKEN_UNAVAILABLE: 'Google 인증 서버에 연결하지 못해 잠시 뒤 다시 보냅니다.', FOLLOWUP_OUTSIDE_REPLY: '고객이 다른 메일로 연락해 보내지 않았습니다.', PERMISSION_BLOCKED: '수신 주소의 발송 설정이 변경됐습니다.', SENDER_DISCONNECTED: '발신 계정 연결이 해제됐습니다.', SENDER_UNCONFIGURED: '발신자 정보 설정을 확인해 주세요.', recipient_opted_out: '수신자가 수신을 거부했습니다.' };
   const replyLabels = { reply: '회신', bounce: '반송', auto_reply: '자동 회신', unsubscribe: '수신 거부' };
   const oauthNotices = {
     connected: 'Gmail 계정을 연결했습니다.',
@@ -525,7 +525,7 @@
     return `<div class="so-status${read ? '' : ' so-status-warn'}" role="status">
       <span><strong>${esc(sender.email)}</strong> · ${read ? '회신 읽기 연결됨' : '회신 읽기 미연결(후속 메일·회신함을 쓰려면 연결)'}</span>
       <span class="so-usage" title="하루 ${esc(limit)}통까지 보냅니다. 넘는 예약은 다음 발송 시간에 이어서 나갑니다."><strong>오늘 발송 ${esc(used)} / ${esc(limit)}</strong> · 오늘 예약 ${esc(queued)} · 오늘 더 보낼 수 있는 수 ${esc(Math.max(0, limit - used - queued))}</span>
-      <span class="so-usage">${esc(windowLabel())} 발송${bounce.sent ? ` · 반송률 ${esc(percent(bounce.bounced, bounce.sent))} (${esc(bounce.bounced)}/${esc(bounce.sent)}통, ${esc(bounce.days)}일)` : ''}</span>
+      <span class="so-usage">${esc(windowLabel())}에 고르게 나눠 발송${bounce.sent ? ` · 반송률 ${esc(percent(bounce.bounced, bounce.sent))} (${esc(bounce.bounced)}/${esc(bounce.sent)}통, ${esc(bounce.days)}일)` : ''}</span>
       ${read ? '' : button('회신 읽기 연결', 'connect-read', sender.id, !configuration.configured)}
     </div>${unapproved ? `<p class="so-status-warn so-followup-warn" role="status">1차 메일만 승인되고 후속 메일은 승인되지 않은 고객이 ${esc(unapproved)}곳 있습니다. 승인하지 않은 후속 메일은 나가지 않습니다. 고객 상세 → 메일 탭에서 승인할 수 있습니다.</p>` : ''}`;
   }
@@ -537,7 +537,7 @@
   // e.g. "평일 9–18시" — campaign mail waits outside this window and goes at the next opening.
   function windowLabel() {
     const win = data.configuration.sendWindow || { start: 9, end: 18, weekends: false };
-    return `${win.weekends ? '매일' : '평일'} ${win.start}–${win.end}시`;
+    return `${win.weekends ? '매일' : '평일'} ${win.start}–${win.end}시${(win.holidays || []).length ? '(공휴일 제외)' : ''}`;
   }
 
   // Walks the send window from the scheduled time: each open day takes up to the daily limit, and the
@@ -555,7 +555,7 @@
       const weekday = date.getUTCDay();
       const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
       const dayStart = ms - (date.getTime() % 864e5);
-      const open = win.weekends || (weekday > 0 && weekday < 6);
+      const open = (win.weekends || (weekday > 0 && weekday < 6)) && !(win.holidays || []).includes(date.toISOString().slice(0, 10));
       if (!open || minutes >= win.end * 60) { ms = dayStart + 864e5 + win.start * 3600e3; continue; }
       const from = Math.max(minutes, win.start * 60);
       const key = date.toISOString().slice(0, 10);

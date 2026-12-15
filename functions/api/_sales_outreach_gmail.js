@@ -32,13 +32,60 @@ const oauthFailures = {
 };
 
 export class GmailProviderError extends Error {
-  constructor(message, code = 'GMAIL_ERROR', { status = 502, definite = true } = {}) {
+  // definite: Gmail refused this message for good. retry: the message was not sent and may be tried again
+  // later; backoffMs pauses the whole account, reauthorize means the account must be connected again.
+  constructor(message, code = 'GMAIL_ERROR', { status = 502, definite = true, retry = false, backoffMs = 0, reauthorize = false } = {}) {
     super(message);
     this.name = 'GmailProviderError';
     this.code = code;
     this.status = status;
     this.definite = definite;
+    this.retry = retry;
+    this.backoffMs = backoffMs;
+    this.reauthorize = reauthorize;
   }
+}
+
+const RATE_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'quotaExceeded', 'RATE_LIMIT_EXCEEDED']);
+const DAILY_REASONS = new Set(['dailyLimitExceeded', 'quotaExceeded']);
+
+function errorReasons(body) {
+  const error = body?.error || {};
+  return [...(Array.isArray(error.errors) ? error.errors : []), ...(Array.isArray(error.details) ? error.details : [])]
+    .map(item => String(item?.reason || '')).concat(String(error.status || '')).filter(Boolean);
+}
+
+function retryAfterMs(headers) {
+  const value = String(headers?.get?.('retry-after') || '').trim();
+  if (!value) return 0;
+  const ms = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return Number.isFinite(ms) ? Math.min(Math.max(ms, 60e3), 864e5) : 0;
+}
+
+// What a failed send request means for the message. Rate and quota limits (429, or 403 with a limit
+// reason) and an authorization failure (401, other 403) are refused before Gmail sends anything, so the
+// mail can wait and go later. A server error (5xx) may or may not have sent it. Only a malformed or
+// oversized message (400, 404, 413, 422) is a definite rejection.
+export function sendFailure(status, body, headers) {
+  const reasons = errorReasons(body);
+  if (status === 429 || (status === 403 && reasons.some(reason => RATE_REASONS.has(reason)))) {
+    const daily = reasons.some(reason => DAILY_REASONS.has(reason));
+    return new GmailProviderError(daily ? 'Gmail 하루 발송 한도에 걸렸습니다.' : 'Gmail 발송 속도 제한에 걸렸습니다.',
+      daily ? 'GMAIL_DAILY_LIMIT' : 'GMAIL_RATE_LIMITED',
+      { status: 429, definite: false, retry: true, backoffMs: retryAfterMs(headers) || (daily ? 'day' : 15 * 60e3) });
+  }
+  if (status === 401 || status === 403) {
+    return new GmailProviderError('Gmail이 발송 권한을 받아들이지 않았습니다. 계정을 다시 연결해 주세요.', 'GMAIL_SEND_UNAUTHORIZED',
+      { status: 409, definite: false, retry: true, reauthorize: true });
+  }
+  if (status >= 500) {
+    return new GmailProviderError('Gmail 서버 오류로 발송 결과를 확인하지 못했습니다.', 'GMAIL_SERVER_ERROR',
+      { definite: false, backoffMs: retryAfterMs(headers) || 10 * 60e3 });
+  }
+  if ([400, 404, 413, 422].includes(status)) {
+    return new GmailProviderError('Gmail이 발송 요청을 거절했습니다.', 'GMAIL_SEND_REJECTED', { status: 409 });
+  }
+  return new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
 }
 
 function base64(bytes) {
@@ -476,7 +523,17 @@ export function buildMime(from, { to, subjectText, messageBody, id, inReplyTo, r
 
 export async function sendGmail(env, account, draft) {
   const content = outgoing(draft);
-  const { accessToken, email } = await accessFor(env, account, SEND_SCOPE);
+  let access;
+  try {
+    access = await accessFor(env, account, SEND_SCOPE);
+  } catch (error) {
+    // Nothing was sent: the message waits. A refused refresh token already set the account to
+    // reauthorization; an unreachable token server pauses the account briefly.
+    const reauthorize = ['GMAIL_REAUTHORIZE', 'GMAIL_ACCOUNT_DISCONNECTED', 'GMAIL_SCOPE_REQUIRED', 'GMAIL_CREDENTIAL_INVALID'].includes(error?.code);
+    throw new GmailProviderError(error?.message || 'Gmail 연결을 확인하지 못했습니다.', error?.code || 'GMAIL_TOKEN_UNAVAILABLE',
+      { status: 409, definite: false, retry: true, reauthorize, backoffMs: reauthorize ? 0 : 10 * 60e3 });
+  }
+  const { accessToken, email } = access;
   const mime = buildMime(email, content, fromDisplayName(env));
   // A message with an attachment goes through the media upload endpoint as message/rfc822, which avoids
   // the JSON request size limit and a second base64 pass over the whole message.
@@ -496,11 +553,7 @@ export async function sendGmail(env, account, draft) {
   } catch {
     throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
   }
-  if (!response.ok) {
-    const definite = [400, 401, 403, 404, 413, 422, 429].includes(response.status);
-    if (definite) throw new GmailProviderError('Gmail이 발송 요청을 거절했습니다.', 'GMAIL_SEND_REJECTED', { status: 409 });
-    throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
-  }
+  if (!response.ok) throw sendFailure(response.status, await response.json().catch(() => null), response.headers);
   const responseBody = await response.json().catch(() => null);
   if (!PROVIDER_ID.test(responseBody?.id || '') || !PROVIDER_ID.test(responseBody?.threadId || '')) {
     throw new GmailProviderError('Gmail 발송 결과를 확인하지 못했습니다.', 'GMAIL_SEND_UNCERTAIN', { definite: false });
@@ -615,14 +668,18 @@ function allText(part, out = [], depth = 0) {
   return out;
 }
 
-export async function readGmailMessage(env, account, messageId) {
+const METADATA_QUERY = ['From', 'Subject', 'Message-ID', 'In-Reply-To', 'References', 'Auto-Submitted']
+  .map(name => `metadataHeaders=${name}`).join('&');
+
+// format=metadata reads only the headers and snippet: enough to tell who wrote and whether it is an auto-reply.
+export async function readGmailMessage(env, account, messageId, { metadata = false } = {}) {
   if (!PROVIDER_ID.test(messageId || '')) {
     throw new GmailProviderError('Gmail 메일 번호를 확인해 주세요.', 'GMAIL_MESSAGE_INVALID', { status: 400 });
   }
   const { accessToken } = await accessFor(env, account, READ_SCOPE, { reuse: true });
   let response;
   try {
-    response = await fetch(`${BASE_URL}/messages/${encodeURIComponent(messageId)}?format=full`, {
+    response = await fetch(`${BASE_URL}/messages/${encodeURIComponent(messageId)}?${metadata ? `format=metadata&${METADATA_QUERY}` : 'format=full'}`, {
       headers: { authorization: `Bearer ${accessToken}` }, redirect: 'manual', signal: AbortSignal.timeout(12000)
     });
   } catch {

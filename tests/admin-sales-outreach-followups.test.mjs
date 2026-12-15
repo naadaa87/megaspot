@@ -50,6 +50,8 @@ function setup(t, { scopes = `openid email ${sendScope} ${readScope}` } = {}) {
     if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/threads/thread-1?format=full') {
       return Response.json({ messages: mail.thread });
     }
+    // Mailbox searches (new mail, bounces, mail from the customer outside the thread) find nothing here.
+    if (url.startsWith('https://gmail.googleapis.com/gmail/v1/users/me/messages?')) return Response.json({});
     assert.fail(`Unexpected request ${url}`);
   });
 
