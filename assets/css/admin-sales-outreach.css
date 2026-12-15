@@ -231,3 +231,6 @@
 .so-snippet p { margin: 2px 0 0; }
 .so-snippet-edit { display: grid; gap: 6px; margin: 0 0 10px; padding: 0 0 10px; border: 0; border-bottom: 1px dashed var(--concrete-2); }
 .so-snippets-form .so-actions { justify-content: space-between; }
+
+/* Narrow screens: the usage lines wrap instead of widening the page. */
+@media (max-width: 600px) { .so-usage { white-space: normal; } }

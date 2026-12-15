@@ -75,13 +75,14 @@ export async function outreachUnsubscribeLink(env, id) {
 export async function campaignGmailContent(env, { id, subject, body }, { proposalLink = false } = {}) {
   const identity = outreachPublicIdentity(env);
   const link = await outreachUnsubscribeLink(env, id);
-  const advertised = subject.startsWith('(광고)') ? subject : `(광고) ${subject}`;
+  // The subject goes as written: proposal mail has no '(광고)' prefix since 2026-12-15. Follow-ups of an
+  // older thread keep the subject that thread was sent with.
   // A body that already carries the detailed proposal link (most follow-up copy does) gets no second one.
   const linked = body.includes(`${identity.origin}${PROPOSAL.detail.path}`);
   const proposal = proposalLink && !(linked && proposalLink !== 'first')
     ? `\n\n${proposalLinkLine(identity.origin, proposalLink === 'first' ? 'first' : 'followup')}` : '';
   const footer = `${identity.name}\n${identity.contact}\n\n무료 수신거부 및 수신동의 철회\n${link}`;
-  return { subject: advertised, body: `${body.trimEnd()}${proposal}\n\n\n${footer}` };
+  return { subject, body: `${body.trimEnd()}${proposal}\n\n\n${footer}` };
 }
 
 async function verifiedJobId(env, token) {
