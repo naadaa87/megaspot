@@ -87,6 +87,13 @@ export async function linkedBookingChanges(env, ref, next) {
 export async function bookingStatusStatements(env, code, status) {
   const b = await env.DB.prepare('SELECT booking_code, inquiry_ref, status, start_h, end_h FROM bookings WHERE booking_code = ?').bind(code).first();
   if (!b) return { error: err('예약을 찾을 수 없습니다.', 404, 'NOT_FOUND') };
+  // 연속 대관은 마지막 날 운영이 끝난 뒤에만 이용 완료(설문 알림톡이 나감)로 바꿀 수 있습니다.
+  if (status === 'completed' && b.status !== 'completed' && b.inquiry_ref) {
+    let data = null; try { data = JSON.parse((await env.DB.prepare('SELECT data FROM inquiries WHERE ref = ?').bind(b.inquiry_ref).first())?.data || 'null'); } catch {}
+    const md = multidayOf(data), last = md && md.days[md.days.length - 1];
+    if (last && Number.isInteger(last.end) && Date.parse(last.date + 'T00:00:00+09:00') + last.end * 36e5 > Date.now())
+      return { error: err('연속 대관은 마지막 날(' + last.date + ') 이용이 끝난 뒤에 이용 완료로 바꿀 수 있습니다.', 409, 'MULTIDAY_NOT_ENDED') };
+  }
   const review=b.status==='payment_review'&&status==='confirmed';
   if(review&&(!Number.isFinite(b.start_h)||!Number.isFinite(b.end_h)||b.start_h<0||b.end_h>47||b.end_h<=b.start_h))return {error:err('이용 시작·종료 시간을 확인해 주세요.',409,'BOOKING_REVIEW')};
   const available=bookingAvailableSql({space:'bookings.space_id',date:'bookings.date',start:'bookings.start_h',end:'bookings.end_h',exclude:'bookings.booking_code'});

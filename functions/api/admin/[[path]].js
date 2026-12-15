@@ -974,7 +974,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if (d.status === '예약 확정' && !(linked || []).length) return err('예약 확정 버튼에서 일시·금액을 확인한 뒤 확정해 주세요.', 409, 'USE_CONFIRM');
         if ((linked || []).length && !['예약 확정', '이용 완료', '취소·환불'].includes(d.status)) return err('확정 예약은 취소 처리한 뒤 문의 상태를 변경해 주세요.', 409, 'HAS_BOOKING');
         const bookingStatus = { '예약 확정': 'confirmed', '이용 완료': 'completed', '취소·환불': 'cancelled' }[d.status];
-        for (const booking of linked || []) { const update = await bookingStatusStatements(env, booking.booking_code, bookingStatus); statusStatements.push(...update.statements); if(bookingStatus==='confirmed' && update.previous!=='confirmed') reconfirmed.push(booking.booking_code); }
+        for (const booking of linked || []) { const update = await bookingStatusStatements(env, booking.booking_code, bookingStatus); if (update.error) return update.error; statusStatements.push(...update.statements); if(bookingStatus==='confirmed' && update.previous!=='confirmed') reconfirmed.push(booking.booking_code); }
       }
       if (d.status !== undefined) { if (!STATUSES.includes(d.status)) return err('상태 값이 올바르지 않습니다.'); sets.push('status = ?'); b.push(d.status); if (d.status === '취소·환불') statusStatements.push(releaseMultidayHolds(env, ref, true)); }
       if (d.memo !== undefined) { sets.push('memo = ?'); b.push(str(d.memo, 2000)); }
@@ -1193,7 +1193,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const { results } = await env.DB.prepare(`SELECT booking_code, space_id, inquiry_ref, customer_name, phone, ${bookingPhone2Sql()} AS phone2, date, slot, headcount, memo, status, ${bookingAmountSql()} AS amount, start_h, end_h, created_at, ${confirmIssuedSql()} AS confirm_issued,
         CASE WHEN b.inquiry_ref IS NOT NULL THEN (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = b.inquiry_ref)
              ELSE (SELECT dc.paid FROM booking_deposit_checks dc WHERE dc.booking_code = b.booking_code) END AS deposit_paid, ${DEPOSIT_REFUNDED_SQL} AS deposit_refunded, ${depositMethodSql('b.booking_code')} AS deposit_method, CASE WHEN EXISTS(SELECT 1 FROM orders oc WHERE oc.booking_code=b.booking_code) THEN 'online' ELSE COALESCE((SELECT NULLIF(json_extract(ic.data,'$.channel'),'') FROM inquiries ic WHERE ic.ref=b.inquiry_ref),CASE WHEN NULLIF(b.inquiry_ref,'') IS NOT NULL THEN 'web' ELSE '' END) END AS channel,
-        (SELECT json_extract(ic.data,'$.channel_note') FROM inquiries ic WHERE ic.ref=b.inquiry_ref) AS channel_note, ${ORDER_OF_BOOKING} AS cat_ord, ${foodEventSql()} AS food_event,
+        (SELECT json_extract(ic.data,'$.channel_note') FROM inquiries ic WHERE ic.ref=b.inquiry_ref) AS channel_note, ${ORDER_OF_BOOKING} AS cat_ord, ${foodEventSql()} AS food_event, (SELECT json_extract(mdi.data,'$.multiday.to') FROM inquiries mdi WHERE mdi.ref=b.inquiry_ref AND json_valid(mdi.data)) AS multiday_to,
         (SELECT ${SERVICE_DATA_SQL} FROM inquiries i WHERE i.ref=b.inquiry_ref) AS service_data
         FROM bookings b ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY date DESC, created_at DESC, id DESC LIMIT 301 OFFSET ?`).bind(...args).all();
       const items=(results || []).slice(0,300).map(x=>x.space_id===FOOD_SPACE?{...x,food_event:foodEvent(x.food_event)}:x), guides=await guideSummary(env,items.map(x=>x.booking_code)),settlements=await settlementsFor(env,items.map(x=>x.booking_code));
@@ -1248,7 +1248,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const f = from || '0000-01-01', t = to || '9999-12-31';
       const page = Math.max(0, Math.min(100000, num(url.searchParams.get('page')) || 0)), offset = page * 1000;
       const latestQ = "(SELECT q.total FROM quotes q WHERE q.inquiry_ref = b.inquiry_ref ORDER BY q.id DESC LIMIT 1)";
-      const { results: bks } = await env.DB.prepare(`SELECT b.booking_code, b.space_id, b.inquiry_ref, b.customer_name, b.phone, ${bookingPhone2Sql()} AS phone2, b.date, b.slot, b.headcount, CASE WHEN i.ref IS NOT NULL THEN COALESCE(i.memo, '') ELSE COALESCE(b.memo, '') END AS operation_memo, b.status, b.amount, b.start_h, b.end_h, b.created_at, ${confirmIssuedSql('b.confirm_doc')} AS confirm_issued,
+      const { results: bks } = await env.DB.prepare(`SELECT CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday.to') END AS multiday_to, b.booking_code, b.space_id, b.inquiry_ref, b.customer_name, b.phone, ${bookingPhone2Sql()} AS phone2, b.date, b.slot, b.headcount, CASE WHEN i.ref IS NOT NULL THEN COALESCE(i.memo, '') ELSE COALESCE(b.memo, '') END AS operation_memo, b.status, b.amount, b.start_h, b.end_h, b.created_at, ${confirmIssuedSql('b.confirm_doc')} AS confirm_issued,
           CASE WHEN b.inquiry_ref IS NOT NULL THEN (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = b.inquiry_ref)
                ELSE (SELECT dc.paid FROM booking_deposit_checks dc WHERE dc.booking_code = b.booking_code) END AS deposit_paid, ${DEPOSIT_REFUNDED_SQL} AS deposit_refunded, ${depositMethodSql('b.booking_code')} AS deposit_method,
           o.oid AS order_oid, o.price AS order_price, o.status AS order_status, ${latestQ} AS quote_total,
@@ -1275,7 +1275,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       for (const b of (bks || []).slice(0, 1000)) {
         const buffet = orderBrief(b.cat_ord), foodOnly = b.space_id === FOOD_SPACE;
         const services = reservationServices(b.service_data,buffet,foodOnly);
-        items.push({ family: jarr(b.family), kind: 'booking', code: b.booking_code, space_id: b.space_id || '', ref: b.inquiry_ref, name: b.customer_name, phone: b.phone, phone2:b.phone2||'', date: b.date, slot: b.slot,
+        items.push({ family: jarr(b.family), kind: 'booking', multiday_to: b.multiday_to || '', code: b.booking_code, space_id: b.space_id || '', ref: b.inquiry_ref, name: b.customer_name, phone: b.phone, phone2:b.phone2||'', date: b.date, slot: b.slot,
         start_h: b.start_h ?? b.inq_start ?? null, end_h: b.end_h ?? b.inq_end ?? null, headcount: b.headcount, memo: b.operation_memo, status: b.status, purpose: b.purpose || '', channel: b.order_oid ? 'online' : (b.channel || (b.inquiry_ref ? 'web' : '')), channel_note: b.channel_note || '',
         amount: b.effective_amount, deposit_paid: b.deposit_paid, deposit_refunded: b.deposit_refunded, deposit_method: b.deposit_method,
         food_event: foodEvent(b.food_event), confirm_issued: b.confirm_issued || '', amount_src: b.amount_override ? 'adjusted' : (b.amount != null ? 'booking' : (b.order_price != null && b.order_status !== 'failed' ? 'order' : (b.quote_total != null ? 'quote' : (b.inq_total != null ? 'estimate' : '')))), order: b.order_oid || '', services, catering: foodOnly&&!services.some(service=>service.kind==='catering')?null:buffet, catering_req: b.cat_req || '' });

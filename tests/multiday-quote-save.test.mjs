@@ -162,3 +162,20 @@ test('2단계: 연속 대관 예약의 둘째 날 이후에 하루 예약을 확
   assert.deepEqual(Array.from(eventTime(row).hours), [10, 19]);
   assert.equal(refundDate(row), '2027-02-17');
 });
+
+test('연속 대관은 마지막 날 이용이 끝나기 전에는 이용 완료로 바꿀 수 없음', async () => {
+  const quote = engine(), { db, api } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const realNow = Date.now;
+  try {
+    Date.now = () => Date.parse('2027-02-12T12:00:00+09:00');
+    assert.equal((await api('bookings/' + r.booking_code, 'PATCH', { status: 'completed' }, 409)).code, 'MULTIDAY_NOT_ENDED');
+    assert.equal((await api('inquiries/' + saved.ref, 'PATCH', { status: '이용 완료' }, 409)).code, 'MULTIDAY_NOT_ENDED');
+    const list = await api('reservations?range=all');
+    assert.equal(list.items.find(x => x.code === r.booking_code)?.multiday_to, '2027-02-14');
+    Date.now = () => Date.parse('2027-02-14T19:30:00+09:00');
+    await api('bookings/' + r.booking_code, 'PATCH', { status: 'completed' });
+    assert.equal(db.prepare('SELECT status FROM bookings WHERE booking_code=?').get(r.booking_code).status, 'completed');
+  } finally { Date.now = realNow; }
+});
