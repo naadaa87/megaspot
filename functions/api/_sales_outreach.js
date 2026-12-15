@@ -90,7 +90,7 @@ const can = (account, scope) => account?.status === 'connected' && scopesOf(acco
 const runnerReady = (env) => typeof env.SALES_OUTREACH_RUNNER_SECRET === 'string' && env.SALES_OUTREACH_RUNNER_SECRET.length >= 32;
 const rows = async (query) => (await query.all()).results || [];
 const jobSelect = 'SELECT j.id, j.mode, j.step, j.opportunity_id AS opportunityId, j.customer_id AS customerId, j.recipient, j.subject, j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id';
-const replySelect = `SELECT r.id, r.job_id AS jobId, r.kind, r.sender, r.subject, r.snippet, r.received_at AS receivedAt, r.handled_at AS handledAt,
+const replySelect = `SELECT r.id, r.job_id AS jobId, r.kind, r.sender, r.provider_message_id AS messageId, a.email AS accountEmail, r.subject, r.snippet, r.received_at AS receivedAt, r.handled_at AS handledAt,
   j.step, j.customer_id AS customerId, j.opportunity_id AS opportunityId, c.name AS customerName, o.title, o.status AS opportunityStatus,
   o.next_contact_date AS nextContactDate, o.next_action AS nextAction, o.updated_at AS opportunityUpdatedAt,
   a.scopes AS accountScopes, a.status AS accountStatus FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
@@ -1298,6 +1298,7 @@ export async function runSalesOutreach(env, { jobId = '', syncOnly = false } = {
   const settled = jobId ? 0 : await settleUncertain(env);
   const replySync = jobId ? { received: 0, synced: 0, syncErrors: 0 } : await syncReplies(env, syncOnly);
   if (!jobId && !syncOnly) await advanceFollowups(env);
+  if (!jobId && !syncOnly) await sendDailySummary(env).catch(() => {});
   let claimed = 0, sent = 0;
   const window = sendWindow(env);
   const campaignOpen = inSendWindow(window);
@@ -2039,11 +2040,159 @@ async function applyDrafts(env, payload) {
 // Fills the "public business address" basis for many addresses at once. The proof is the page where each
 // address was published. Blocked addresses (opt-outs, sites that refuse collection) are never changed.
 
+
+// ---------- 운영자 일일 요약 메일 · 저장 답장 문안 · 성과 ----------
+// Settings live in the key-value `settings` table, so none of this needs a new table.
+const SUMMARY_KEY = 'sales_outreach_daily_summary';
+const SNIPPETS_KEY = 'sales_outreach_reply_snippets';
+const SUMMARY_MINUTE = 9 * 60;
+const MAX_SNIPPETS = 20;
+const ADVANCED = ['답사 협의', '답사 완료', '견적 발송', '예약 확정', '행사 완료', '재문의'];
+
+async function summarySettings(db) {
+  const value = await settingValue(db, SUMMARY_KEY);
+  return { enabled: value.enabled === true, lastSentOn: typeof value.lastSentOn === 'string' ? value.lastSentOn : '' };
+}
+
+// One mail to the sending account's own address on weekday mornings from 09:00 KST, when switched on.
+// It is not a job: it does not count toward the daily limit and is never sent to a customer. The day is
+// claimed in the settings row before sending, so two runs cannot both send it.
+export async function sendDailySummary(env, { force = false } = {}) {
+  const db = env.DB;
+  const raw = await db.prepare('SELECT value FROM settings WHERE key=?').bind(SUMMARY_KEY).first();
+  const current = await summarySettings(db);
+  if (!current.enabled && !force) return 'off';
+  const now = outreachClock.now();
+  const { weekday, minutes, date } = kstClock(now);
+  if (!force) {
+    if (weekday === 0 || weekday === 6 || holidayList(env).includes(date) || minutes < SUMMARY_MINUTE) return 'later';
+    if (current.lastSentOn === date) return 'done';
+  }
+  const sender = (await rows(db.prepare(`SELECT * FROM sales_outreach_accounts WHERE status='connected' ORDER BY updated_at DESC`)))
+    .find(item => can(item, SEND_SCOPE) && email(item.email));
+  if (!sender) return 'no-account';
+  if (!force) {
+    const claimed = await db.prepare('UPDATE settings SET value=?,updated_at=? WHERE key=? AND value=?')
+      .bind(JSON.stringify({ ...current, lastSentOn: date }), iso(), SUMMARY_KEY, raw?.value ?? '').run();
+    if (!Number(claimed.meta?.changes ?? claimed.changes)) return 'done';
+  }
+  const dayStart = Date.parse(`${date}T00:00:00+09:00`);
+  const [today, yesterday] = await Promise.all([
+    outreachToday(env),
+    db.prepare(`SELECT COUNT(*) AS n FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+      WHERE j.mode='campaign' AND r.kind='reply' AND r.received_at>=? AND r.received_at<?`)
+      .bind(new Date(dayStart - DAY_MS).toISOString(), new Date(dayStart).toISOString()).first(),
+  ]);
+  const origin = outreachPublicIdentity(env)?.origin || 'https://megaspot.kr';
+  const lines = [
+    `메가스팟 영업 메일 요약 (${date})`, '',
+    `· 어제 받은 회신: ${yesterday?.n || 0}건`,
+    `· 처리하지 않은 회신: ${today.openReplies || 0}건`,
+    `· 오늘 발송 예정: ${today.scheduledToday || 0}통 (하루 한도 ${today.dailyLimit}통)`,
+    `· 메일 확인 필요: ${today.attention || 0}건`,
+    `· 바로 보낼 수 있는 초안: ${today.readyToSend || 0}건`,
+  ];
+  if (today.alerts?.length) lines.push('', '경고', ...today.alerts.map(item => `· ${item.text}`));
+  lines.push('', `관리자 화면: ${origin}/admin/#sales-crm`, '', '이 메일은 관리자 고객·영업 화면의 ‘일일 요약 메일’ 설정으로 발신 계정 본인에게만 보냅니다.');
+  try {
+    await sendGmail(env, sender, {
+      recipient: email(sender.email), subject: `[메가스팟] 영업 메일 요약 ${date} · 미처리 회신 ${today.openReplies || 0}건`,
+      body: lines.join('\n'), rfcMessageId: `<summary-${crypto.randomUUID()}@megaspot.kr>`,
+    });
+  } catch (error) {
+    // Certainly not sent (token or rate trouble): give the day back so a later run tries again.
+    if (!force && error?.retry) await saveSetting(db, SUMMARY_KEY, { ...current, lastSentOn: current.lastSentOn }).run();
+    throw error;
+  }
+  return 'sent';
+}
+
+async function saveSummarySettings(env, payload) {
+  if (typeof payload.enabled !== 'boolean') bad('일일 요약 메일 설정을 확인해 주세요.');
+  const current = await summarySettings(env.DB);
+  await saveSetting(env.DB, SUMMARY_KEY, { ...current, enabled: payload.enabled }).run();
+  return json({ ok: true, summary: { ...current, enabled: payload.enabled } });
+}
+
+async function snippetList(db) {
+  const value = await settingValue(db, SNIPPETS_KEY);
+  return Array.isArray(value.items) ? value.items : [];
+}
+
+// Reply snippets are only copied from the admin screen; nothing here sends them.
+async function saveSnippets(env, payload) {
+  if (!Array.isArray(payload.items) || payload.items.length > MAX_SNIPPETS) bad(`답장 문안은 ${MAX_SNIPPETS}개까지 저장할 수 있습니다.`);
+  const items = payload.items.map(item => {
+    const title = field(item?.title, 60);
+    const body = field(item?.body, 4000);
+    if (!title || !body) bad('답장 문안의 이름과 내용을 모두 적어 주세요.');
+    return { id: /^[A-Za-z0-9-]{1,64}$/.test(item.id || '') ? item.id : crypto.randomUUID(), title, body };
+  });
+  await saveSetting(env.DB, SNIPPETS_KEY, { items }).run();
+  return json({ ok: true, items });
+}
+
+// A template subject such as "{행사유형|기업행사} 장소로 …" matches the subjects it produced.
+function subjectPattern(subject) {
+  const parts = String(subject || '').split(/\{[^{}]*\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return parts.join('') ? new RegExp(`^${parts.join('.+?')}$`) : null;
+}
+
+// Results of first mails sent in the last 7, 30 or 90 days, by template and by customer type.
+async function outreachStats(env, url) {
+  const db = env.DB;
+  const days = [7, 30, 90].includes(Number(url.searchParams.get('days'))) ? Number(url.searchParams.get('days')) : 30;
+  const since = iso(-days * DAY_MS);
+  const [items, templates] = await Promise.all([
+    rows(db.prepare(`SELECT o.id, c.type, o.status,
+      (SELECT f.subject FROM sales_outreach_jobs f WHERE f.opportunity_id=o.id AND f.mode='campaign' AND f.step=1 AND f.status='sent' ORDER BY f.sent_at LIMIT 1) AS subject,
+      SUM(j.step=1) AS s1, SUM(j.step=2) AS s2, SUM(j.step=3) AS s3,
+      (SELECT MIN(rj.step) FROM sales_outreach_replies r JOIN sales_outreach_jobs rj ON rj.id=r.job_id WHERE rj.opportunity_id=o.id AND r.kind='reply') AS replyStep,
+      (EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs rj ON rj.id=r.job_id WHERE rj.opportunity_id=o.id AND r.kind='unsubscribe')
+        OR EXISTS(SELECT 1 FROM sales_outreach_permissions p WHERE p.status='blocked' AND p.reason LIKE '수신거부%'
+          AND p.email IN (SELECT pj.recipient FROM sales_outreach_jobs pj WHERE pj.opportunity_id=o.id AND pj.mode='campaign'))) AS unsubscribed,
+      (EXISTS(SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs rj ON rj.id=r.job_id WHERE rj.opportunity_id=o.id AND r.kind='bounce')
+        OR EXISTS(SELECT 1 FROM sales_outreach_jobs fj WHERE fj.opportunity_id=o.id AND fj.mode='campaign' AND fj.status='failed' AND fj.error_code='GMAIL_REJECTED')) AS bounced
+      FROM sales_outreach_jobs j JOIN sales_opportunities o ON o.id=j.opportunity_id JOIN sales_customers c ON c.id=o.customer_id
+      WHERE j.mode='campaign' AND j.status='sent' AND o.id IN (SELECT s.opportunity_id FROM sales_outreach_jobs s
+        WHERE s.mode='campaign' AND s.step=1 AND s.status='sent' AND s.sent_at>=?)
+      GROUP BY o.id`).bind(since)),
+    rows(db.prepare('SELECT id, name, subject FROM sales_outreach_templates ORDER BY updated_at DESC')),
+  ]);
+  const patterns = templates.map(item => ({ key: item.id, label: item.name, pattern: subjectPattern(item.subject) })).filter(item => item.pattern);
+  const empty = (key, label) => ({ key, label, customers: 0, sent: { 1: 0, 2: 0, 3: 0 }, replied: 0, repliedBy: { 1: 0, 2: 0, 3: 0 }, unsubscribed: 0, bounced: 0, advanced: 0 });
+  const byTemplate = new Map(), byType = new Map(), total = empty('all', '전체');
+  const add = (group, item) => {
+    group.customers++;
+    for (const step of [1, 2, 3]) group.sent[step] += Number(item[`s${step}`]) || 0;
+    if (item.replyStep) { group.replied++; group.repliedBy[item.replyStep] = (group.repliedBy[item.replyStep] || 0) + 1; }
+    if (item.unsubscribed) group.unsubscribed++;
+    if (item.bounced) group.bounced++;
+    if (ADVANCED.includes(item.status)) group.advanced++;
+  };
+  for (const item of items) {
+    const subject = String(item.subject || '').replace(/^\(광고\)\s*/, '');
+    const template = patterns.find(entry => entry.pattern.test(subject)) || { key: 'other', label: '직접 작성·기타' };
+    if (!byTemplate.has(template.key)) byTemplate.set(template.key, empty(template.key, template.label));
+    const type = item.type === 'agency' ? ['agency', '대행사'] : ['direct', '직접 고객'];
+    if (!byType.has(type[0])) byType.set(type[0], empty(...type));
+    add(byTemplate.get(template.key), item);
+    add(byType.get(type[0]), item);
+    add(total, item);
+  }
+  const order = (list) => [...list.values()].sort((a, b) => b.customers - a.customers);
+  return json({ ok: true, days, since, total, byTemplate: order(byTemplate), byType: order(byType) });
+}
+
 export async function salesOutreachAdmin({ env, request, url, path, method }) {
   try {
     if (method === 'GET') {
       if (path === ROOT) return await overview(env, url);
       if (path === `${ROOT}/alerts`) return json({ ok: true, alerts: await outreachAlerts(env) });
+      if (path === `${ROOT}/stats`) return await outreachStats(env, url);
+      if (path === `${ROOT}/assistant`) {
+        return json({ ok: true, summary: await summarySettings(env.DB), snippets: await snippetList(env.DB) });
+      }
       if (path === `${ROOT}/oauth/callback`) return await finishGmailOAuth({ env, url, request });
       const reply = path.match(/^sales-crm\/outreach\/replies\/([A-Za-z0-9_-]{1,72})\/body$/);
       if (reply) return await replyBody(env, reply[1]);
@@ -2081,6 +2230,13 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         case `${ROOT}/drafts/preview`: return await previewDrafts(env, payload);
         case `${ROOT}/drafts/apply`: return await applyDrafts(env, payload);
         case `${ROOT}/drafts/compose`: return await composeDrafts(env, payload);
+        case `${ROOT}/summary`: return await saveSummarySettings(env, payload);
+        case `${ROOT}/summary/test`: {
+          const result = await sendDailySummary(env, { force: true });
+          if (result === 'no-account') bad('발송 권한이 있는 본인 Gmail 계정을 연결해 주세요.', 409, 'OUTREACH_SEND_SCOPE');
+          return json({ ok: true, result });
+        }
+        case `${ROOT}/snippets`: return await saveSnippets(env, payload);
       }
     }
     return err('영업 자동화 기능을 찾을 수 없습니다.', 404, 'OUTREACH_ROUTE');

@@ -8,6 +8,17 @@
 
   const endpoint = '/sales-crm';
   const esc = admin.esc;
+  const sortLabels = { '': '우선 연락·다음 연락', next: '다음 연락일', sent: '최근 발송일', name: '이름', created: '최근 등록' };
+  const pageSizes = [20, 50, 100];
+  const pageSizeKey = 'megaspot.salesCrm.pageSize';
+  function pageSize() {
+    try {
+      const saved = Number(window.localStorage.getItem(pageSizeKey));
+      return pageSizes.includes(saved) ? saved : 20;
+    } catch {
+      return 20;
+    }
+  }
 
   // Short results (saved, approved, N changed) at the bottom centre. It sits in the top layer so it shows
   // over an open dialog, stays clear of bars stuck to the bottom, and stays longer for longer text.
@@ -132,6 +143,8 @@
   let dirty = false;
   let pane = 'customers';
   let mailToday = null;
+  let countsRequest = 0;
+  let countsAt = 0;
   let saving = false;
   let importFileVersion = 0;
   let importBatches = [];
@@ -171,6 +184,10 @@
         <div class="sc-search-row">
           <label>고객 검색<input class="input" name="q" type="search" maxlength="120" placeholder="고객명·기관·부서·행사·이메일"></label>
           <button type="submit" class="btn btn-light">조회</button>
+        </div>
+        <div class="sc-list-tools">
+          ${picker('정렬', 'sort', Object.entries(sortLabels), '')}
+          ${picker('한 페이지', 'limit', pageSizes.map((size) => [String(size), `${size}곳`]), String(pageSize()))}
         </div>
         <div class="sc-filter-panel" role="group" aria-labelledby="sc-filter-heading">
           <h3 id="sc-filter-heading">분류·진행 필터</h3>
@@ -474,9 +491,11 @@
       ...['미발송', '발송함', '회신', '상담 중'].map((stage) => [stage, stage, by[stage] || 0, status === stage && !due]),
       ['due', '오늘까지 연락', counts.due || 0, due && !status]
     ];
+    const hints = { 미발송: '아직 메일을 보내지 않은 고객입니다. 이메일이나 초안이 없는 곳도 포함합니다.' };
+    const ready = mailToday?.readyToSend;
     summary.innerHTML = entries.map(([key, title, count, active]) =>
-      `<button type="button" class="sc-stat" data-crm-summary-filter="${esc(key)}" aria-pressed="${active}"><span>${esc(title)}</span><strong>${esc(count)}</strong></button>`
-    ).join('');
+      `<button type="button" class="sc-stat" data-crm-summary-filter="${esc(key)}" aria-pressed="${active}"${hints[key] ? ` title="${esc(hints[key])}"` : ''}><span>${esc(title)}</span><strong>${esc(Number(count).toLocaleString('ko-KR'))}</strong></button>`
+    ).join('') + (ready === undefined ? '' : `<button type="button" class="sc-stat sc-stat-link" data-crm-today="ready" title="문안과 보낼 주소가 있어 바로 검토·예약할 수 있는 초안입니다. 메일 발송 탭으로 갑니다."><span>발송 가능 초안</span><strong>${esc(Number(ready).toLocaleString('ko-KR'))}</strong><span class="sc-meta">메일 발송 →</span></button>`);
     if (focused) Array.from(summary.children).find((button) => button.dataset.crmSummaryFilter === focused)?.focus();
   }
 
@@ -699,8 +718,9 @@
       contactCoverage: controls.contactCoverage.value, priority: controls.priority.checked ? 'high' : '', mail: controls.mail.value,
       organizerCategoryId: controls.organizerCategoryId.value,
       eventCategoryId: controls.eventCategoryId.value,
-      page: String(page), limit: '20'
+      page: String(page), limit: controls.limit.value || '20', sort: controls.sort.value
     });
+    try { window.localStorage.setItem(pageSizeKey, controls.limit.value); } catch { /* private mode */ }
     activeFilters();
     notice(error, '');
     setBusy(list, true);
@@ -713,8 +733,9 @@
       if (request !== listRequest) return;
       catalog = Object.fromEntries(Object.keys(defaults).map((key) => [key, Array.isArray(data[key]) && data[key].length ? data[key] : defaults[key]]));
       refreshStatusOptions();
-      summaryButtons(data.counts || {});
+      countsAt = Date.now();
       mailToday = data.mailToday || null;
+      summaryButtons(data.counts || {});
       renderToday(data.counts || {});
       const total = Number(data.total) || 0;
       lastPage = Math.max(0, Math.ceil(total / (Number(data.limit) || 20)) - 1);
@@ -740,6 +761,15 @@
     } finally {
       if (request === listRequest) setBusy(list, false);
     }
+  }
+
+  // Associations, foundations and cooperatives host their own events, so they are direct customers and get
+  // the C template. A company whose name merely contains 협회, such as (주)…협회컨설팅, is not flagged.
+  function looksLikeGroup(name = '') {
+    return /협회|\(사\)|㈔|사단법인|재단|연합회|협의회|학회|조합|연맹/.test(name) && !/\(주\)|㈜|주식회사|\(유\)|유한회사/.test(name);
+  }
+  function groupAgencies(customers) {
+    return customers.filter((customer) => customer.type === 'agency' && looksLikeGroup(customer.name));
   }
 
   function parseImport(value) {
@@ -789,7 +819,7 @@
       size += bytes;
     }
     if (batch.length) batches.push(batch);
-    return { batches, total: customers.length, totals };
+    return { batches, total: customers.length, totals, groups: groupAgencies(customers) };
   }
 
   function importRecordSummary(totals) {
@@ -810,7 +840,9 @@
       const parsed = parseImport(JSON.parse((await file.text()).replace(/^\uFEFF/, '')));
       if (version !== importFileVersion) return;
       importBatches = parsed.batches;
-      notice(message, `가져오기 대상 고객 ${parsed.total}곳 · ${importRecordSummary(parsed.totals)}`, 'info');
+      const groups = parsed.groups.map((customer) => customer.name.trim());
+      notice(message, `가져오기 대상 고객 ${parsed.total}곳 · ${importRecordSummary(parsed.totals)}${groups.length
+        ? `\n확인 필요: 유형이 ‘대행사’인데 이름이 협회·법인·조합인 곳 ${groups.length}곳 (${groups.slice(0, 5).join(', ')}${groups.length > 5 ? ` 외 ${groups.length - 5}곳` : ''}). 직접 주최하는 단체라면 파일에서 type을 direct로 바꿔 주세요. 대행사 유형은 기본형(대행사) 문안을 받습니다.` : ''}`, groups.length ? 'warn' : 'info');
       button.disabled = false;
     } catch (err) {
       if (version === importFileVersion) notice(message, err instanceof SyntaxError ? 'JSON 파일 형식을 확인해 주세요.' : err.message);
@@ -1519,6 +1551,11 @@
     if (saving) return;
     const button = form.querySelector('[type="submit"]');
     const formNotice = form.querySelector('[data-crm-form-message]');
+    if (form.dataset.crmForm === 'customer' && form.elements.type?.value === 'agency' && looksLikeGroup(form.elements.name?.value)
+      && !window.confirm('이름이 협회·법인·조합인데 유형이 ‘대행사’입니다.\n직접 행사를 여는 단체라면 ‘직접 고객’으로 바꿔 주세요. 대행사 유형은 기본형(대행사) 문안을 받습니다.\n\n대행사로 저장할까요?')) {
+      form.elements.type.focus?.();
+      return;
+    }
     let editable = [];
     let completed = false;
     saving = true;
@@ -1829,6 +1866,29 @@
       });
     }
   });
+
+  // Today's numbers and the reply badge go stale while the screen stays open, for instance after a reply is
+  // handled on another computer. Reload only them every 90 seconds and on coming back, never in a hidden tab.
+  async function refreshCounts() {
+    if (document.hidden || !admin.visible() || admin.current() !== 'sales-crm' || !mailToday) return;
+    const request = ++countsRequest;
+    countsAt = Date.now();
+    try {
+      const data = await admin.A(`${endpoint}?limit=1`);
+      if (request !== countsRequest) return;
+      mailToday = data.mailToday || null;
+      summaryButtons(data.counts || {});
+      renderToday(data.counts || {});
+    } catch (err) {
+      admin.guard(err);
+    }
+  }
+  setInterval(refreshCounts, 90000);
+  const comeBack = () => {
+    if (!document.hidden && Date.now() - countsAt > 15000) refreshCounts();
+  };
+  document.addEventListener('visibilitychange', comeBack);
+  window.addEventListener('focus', comeBack);
 
   refreshStatusOptions();
   admin.register('sales-crm', loadList);

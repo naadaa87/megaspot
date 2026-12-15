@@ -383,3 +383,15 @@
 .sc-snackbar-close{flex:none;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:8px;background:none;color:inherit;font:inherit;font-size:15px;cursor:pointer;opacity:.85}
 .sc-snackbar-close:hover,.sc-snackbar-close:focus-visible{background:#ffffff1f;opacity:1}
 @media(max-width:639px){.sc-snackbar{bottom:calc(12px + var(--sc-snack-offset,0px) + env(safe-area-inset-bottom));max-width:calc(100vw - 20px)}}
+.sc-message[data-kind="warn"]{color:#7a4a00;background:#fff6e0;white-space:pre-line}
+/* Sendable drafts sit beside the stage counts and open the mail tab. */
+.sc-summary{grid-template-columns:repeat(7,minmax(0,1fr))}
+.sc-stat-link{border-color:#c9d8f5;background:#f5f8ff}
+.sc-stat-link .sc-meta{font-size:12px;font-weight:600;color:#1a4fa3}
+@media(max-width:1099px){.sc-summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:639px){.sc-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.sc-stat-link{grid-column:1/-1;grid-template-columns:auto auto 1fr;align-items:baseline;min-height:0;gap:8px}.sc-stat-link .sc-meta{justify-self:end}}
+/* List order and page size. */
+.sc-list-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px}
+.sc-list-tools label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink-2);font-weight:700}
+.sc-list-tools .select{min-height:38px;width:auto}
+@media(max-width:639px){.sc-list-tools{justify-content:stretch}.sc-list-tools label{flex:1;min-width:0}.sc-list-tools .select{flex:1;min-width:0;min-height:44px}}
