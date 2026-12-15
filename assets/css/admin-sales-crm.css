@@ -104,10 +104,19 @@
 .sc-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;padding:16px 20px;border-bottom:1px solid var(--concrete-2);background:var(--white)}
 .sc-dialog-head h2{margin:0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
 .sc-dialog-main{padding:15px 20px 20px}
-.sc-detail-tabs,.sc-links{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px}
-.sc-detail-tabs{margin-bottom:14px}
-.sc-detail-tabs .btn{min-height:40px}
-.sc-detail-tabs [aria-pressed="true"]{background:var(--cobalt-soft);color:var(--cobalt-2);border-color:var(--cobalt)}
+.sc-links{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px}
+.sc-dialog-actions{display:flex;flex:none;align-items:center;gap:8px}
+.sc-edit-button span{font-size:14px;line-height:1}
+/* Detail tabs: an underlined bar sitting on the body it switches. */
+.sc-detail-tabs{display:flex;align-items:flex-end;gap:2px;margin:4px 0 16px;border-bottom:1px solid var(--concrete-2)}
+.sc-detail-tab{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-bottom:-1px;padding:10px 14px 9px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:inherit;font-size:15px;font-weight:600;white-space:nowrap;cursor:pointer}
+.sc-detail-tab:hover{color:var(--ink)}
+.sc-detail-tab[aria-selected="true"]{border-bottom-color:var(--cobalt);color:var(--cobalt-2);font-weight:800}
+.sc-detail-tab:focus-visible{outline:2px solid var(--cobalt);outline-offset:-2px;border-radius:6px 6px 0 0}
+.sc-tab-count.sc-tab-count-muted{background:var(--concrete-3);color:var(--ink-2)}
+.sc-edit-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin:0 0 14px}
+.sc-edit-bar h3{margin:0;font-size:16px}
+.sc-edit-bar-actions{display:flex;gap:8px;margin-left:auto}
 .sc-contact-card{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;margin-bottom:10px;color:var(--ink-2);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .sc-contact-card .sc-case{flex:1 0 100%;margin:0}
 .sc-contact-card .sc-meta{margin-right:4px}
@@ -214,9 +223,9 @@
   .sc-stat strong{font-size:20px}
   .sc-head .sc-more-menu{right:auto;left:0}
   .sc-more-menu{max-width:calc(100vw - 32px)}
-  .sc-detail-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-14px;padding-inline:14px}
+  .sc-detail-tabs{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;margin-inline:-14px;padding-inline:14px}
   .sc-detail-tabs::-webkit-scrollbar{display:none}
-  .sc-detail-tabs .btn{flex:none}
+  .sc-detail-tab{flex:none}
   .sc-dialog .linkish,.sc-dialog .sc-text-link{display:inline-flex;align-items:center;min-height:36px}
   .sc-import-controls .input{font-size:13px}
   .sc-head{flex-wrap:wrap}
@@ -232,8 +241,9 @@
   .sc-dialog-head h2{font-size:20px}
   .sc-dialog-main{padding:12px 14px max(16px,env(safe-area-inset-bottom))}
   .sc-form{gap:9px 8px}
-  .sc-detail-tabs{gap:6px}
-  .sc-detail-tabs .btn{padding-inline:8px}
+  .sc-detail-tab{padding-inline:11px;font-size:14px}
+  .sc-dialog-actions{gap:6px}
+  .sc-edit-button{padding-inline:10px}
 }
 
 @media(max-width:440px){
@@ -327,3 +337,6 @@
 /* Dashboard: sales mail warnings above the day's numbers (admin.js loadMailAlerts) */
 .adm-dash-alerts{display:grid;justify-items:start;gap:6px;margin-bottom:14px;padding:12px 14px;border:1px solid #e8b4ad;border-radius:8px;background:#fff0ee;color:#842f25;font-size:14px;line-height:1.5}
 .adm-dash-alerts ul{margin:0;padding-left:18px}
+.sc-followup-switch{padding:4px 12px 10px;border:1px solid var(--concrete-2);border-radius:8px;background:var(--concrete-3)}
+.sc-followup-switch label.sc-check{font-weight:700}
+.sc-followup-switch .sc-meta{margin:0 0 0 23px}

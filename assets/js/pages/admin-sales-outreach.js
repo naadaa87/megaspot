@@ -165,7 +165,7 @@
       <label class="so-row-pick" role="cell"><input type="checkbox" value="${id}" data-so-select aria-label="${esc(draft.customerName)} 선택"${selected.has(draft.opportunityId) ? ' checked' : ''}${allowed ? '' : ' disabled'}></label>
       <button type="button" class="so-row-main" role="cell" data-so-action="focus" data-so-id="${id}" aria-pressed="${draft.opportunityId === focusId}"><strong>${esc(draft.customerName)}</strong><span class="sc-meta">${esc(draft.subject)}</span></button>
       <span class="so-row-to" role="cell">${address ? esc(address.email) : '<span class="sc-meta">이메일 없음</span>'}${draft.recipients.length > 1 ? ` <span class="sc-meta">외 ${draft.recipients.length - 1}</span>` : ''}</span>
-      <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 링크">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}</span>
+      <span class="so-row-flags" role="cell">${draft.attachProposal ? '<span title="공간 제안서 링크">📎</span>' : ''}${planned.length ? `<span class="sc-meta" title="계획된 후속 메일">${planned.join('·')}차</span>` : ''}${draft.followupSwitch === 'off' ? '<span class="so-flag-off">후속 끔</span>' : ''}</span>
       <span role="cell">${address ? `<span class="sc-badge${allowed ? ' sc-badge-good' : ''}">${esc(permissions[address.permissionStatus] || permissions.allowed)}</span>` : ''}</span>
     </div>`;
   }
@@ -413,6 +413,7 @@
       ${review.items.map(({ draft, email, followups }) => `<details class="so-preview" open><summary>${esc(draft.customerName)} · ${esc(email)}</summary><p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
         <p class="so-attachment">${draft.attachProposal ? `첨부 없음 · 제안서 링크: <a href="${esc(proposal().summaryUrl)}" target="_blank" rel="noopener">요약본</a> · <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">상세본</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
         <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
+        ${draft.followupSwitch === 'off' ? '<p class="sc-meta"><span class="so-flag-off">후속 끔</span> 1차만 보냅니다. 후속 메일은 고객 상세 메일 탭에서 다시 켤 수 있습니다.</p>' : ''}
         ${plannedSteps(draft).length ? `<label class="so-check"><input type="checkbox" data-so-followups value="${esc(draft.opportunityId)}"${followups ? ' checked' : ''}${canReadReplies() ? '' : ' disabled'}><span>후속 메일 ${plannedSteps(draft).length}건도 함께 승인${canReadReplies() ? '' : ' (회신 읽기 연결 필요)'}</span></label>
         ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 Gmail 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && !step.body.includes(proposal().detailUrl) && 'followup'))}</span></div>`).join('')}` : ''}</details>`).join('')}
       <div class="so-actions">${button('돌아가기', 'close-review')}${button(`${review.items.length}건 예약 발송 승인`, 'approve', '', false, true)}</div>
@@ -428,7 +429,8 @@
     const plan = sendPlan(items.length, review.scheduledAt, review.account);
     const delayed = plan.first && plan.first > Date.parse(review.scheduledAt) + 60e3;
     const lastDay = plan.last ? monthDay(new Date(plan.last).toISOString()) : '';
-    return [`${items.length}건`, attached && `제안서 링크 ${attached}건`, followups && `후속 메일 ${followups}건`, `${time(review.scheduledAt)} 예약`,
+    const off = items.filter(({ draft }) => draft.followupSwitch === 'off').length;
+    return [`${items.length}건`, attached && `제안서 링크 ${attached}건`, followups && `후속 메일 ${followups}건`, off && `후속 끔 ${off}건`, `${time(review.scheduledAt)} 예약`,
       delayed && `${windowLabel()}에만 발송해 ${time(new Date(plan.first).toISOString())}부터 나감`,
       plan.days > 1 ? `하루 ${limit}통·${windowLabel()} 기준 ${plan.days}일에 나눠 ${lastDay}까지 발송` : '그날 모두 발송'].filter(Boolean).join(' · ');
   }
@@ -460,7 +462,7 @@
       ${filterBar()}
       <div class="so-groups" role="group" aria-label="초안 묶음" data-so-groups>${groupTabs()}</div>
       <div class="so-drafts" data-so-drafts>${draftRows()}</div>
-      <div class="so-actions so-draft-foot"${currentGroup() === 'sent' ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</div>
+      <div class="so-actions so-draft-foot"${currentGroup() === 'sent' ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span><span class="so-foot-actions"><span data-so-bulk>${bulkMenu()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</span></div>
     </div>`;
   }
 
@@ -603,6 +605,18 @@
     return `${link}\n\n\n${data.configuration.senderName}\n${data.configuration.senderContact}\n\n무료 수신거부 및 수신동의 철회\n[주소별 링크 자동 추가]`;
   }
 
+  // Proposal link and follow-ups on or off, for the chosen drafts or for everything the filters find.
+  const bulkSettings = [['attach|1', '제안서 링크 넣기 켜기'], ['attach|0', '제안서 링크 넣기 끄기'], ['followups|1', '후속 메일 켜기'], ['followups|0', '후속 메일 끄기']];
+
+  function bulkMenu() {
+    const total = pageInfo().total;
+    const group = (scope, title, count) => `<p class="sc-meta so-menu-title">${esc(title)}</p>${bulkSettings.map(([value, label]) => button(label, 'bulk-set', `${scope}|${value}`, !count)).join('')}`;
+    return `<details class="so-menu so-bulk-menu"><summary class="btn btn-light btn-sm">일괄 설정 ▾</summary><div class="so-menu-list">
+      ${group('sel', selected.size ? `선택한 ${selected.size}건` : '선택한 초안 없음', selected.size)}
+      ${group('all', `필터 결과 전체 ${total.toLocaleString('ko-KR')}건`, total)}
+    </div></details>`;
+  }
+
   function selectionLabel() {
     return `${selected.size} / ${maxApproval}건 선택`;
   }
@@ -611,6 +625,8 @@
     const count = main.querySelector('[data-so-count]');
     if (!count) return;
     count.textContent = selectionLabel();
+    const bulk = main.querySelector('[data-so-bulk]');
+    if (bulk && !bulk.querySelector('details[open]')) bulk.innerHTML = bulkMenu();
     main.querySelector('[data-so-action="review"]').disabled = !canReview();
     const menu = main.querySelector('[data-so-action="tool"][data-so-id="template"]');
     if (menu) menu.textContent = selected.size ? `선택한 ${selected.size}건에 시퀀스 템플릿 적용` : '초안에 시퀀스 템플릿 적용';
@@ -772,6 +788,27 @@
       await post('/templates/delete', { id });
       if (templateEdit === id) templateEdit = null;
       message = '템플릿을 삭제했습니다.';
+      break;
+    }
+    case 'bulk-set': {
+      const [scope, setting, value] = id.split('|');
+      const on = value === '1';
+      const all = scope === 'all';
+      const count = all ? pageInfo().total : selected.size;
+      const label = bulkSettings.find(([key]) => key === `${setting}|${value}`)?.[1] || '';
+      main.querySelector('.so-bulk-menu')?.removeAttribute('open');
+      if (!count || (all && !window.confirm(`필터 결과 전체 ${count.toLocaleString('ko-KR')}건에 다음 설정을 적용할까요?\n\n${label}\n\n예약·발송된 메일은 건너뜁니다.`))) return;
+      const response = await post('/drafts/settings', {
+        [setting === 'attach' ? 'attach' : 'followups']: on, refreshIds: Array.from(selected.keys()),
+        ...(all ? { all: true, filters: { q: search, type: filters.type, organizer: filters.organizer, subject: filters.subject, group: currentGroup() } }
+          : { opportunityIds: Array.from(selected.keys()) })
+      });
+      for (const draft of response.drafts || []) {
+        const current = selected.get(draft.opportunityId);
+        if (current) selected.set(draft.opportunityId, { draft, email: current.email });
+      }
+      const reasons = Object.entries(response.reasons || {}).map(([reason, n]) => `${reason} ${n}`).join(', ');
+      message = `${label}: ${response.changed}건 변경 · ${response.skipped}건 건너뜀${reasons ? ` (${reasons})` : ''}`;
       break;
     }
     case 'draft-apply': {
