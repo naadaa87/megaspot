@@ -57,11 +57,15 @@ test('proposal drafts are made for picked customers from a template, skipping th
   assert.equal(made[0].status, '미접촉');
   assert.equal(made[0].subject, '[메가스팟] 가상 대행사 행사 공간 제안');
   assert.equal(made[0].body, '가상 대행사 기획팀께\n\n제안서 발송 공간을 제안드립니다.');
-  const plan = f.db.prepare('SELECT step,delay_days,body,status FROM sales_outreach_followups WHERE opportunity_id=? ORDER BY step').all(made[0].id);
+  // Each company gets the first mail only: the template's follow-ups are kept, switched off.
+  const plan = f.db.prepare('SELECT step,delay_days,body,status,cancel_reason FROM sales_outreach_followups WHERE opportunity_id=? ORDER BY step').all(made[0].id);
   assert.deepEqual(plan.map(item => ({ ...item })), [
-    { step: 2, delay_days: 4, body: '가상 대행사 다시 연락드립니다.', status: 'planned' },
-    { step: 3, delay_days: 7, body: '마지막 안내입니다.', status: 'planned' }
+    { step: 2, delay_days: 4, body: '가상 대행사 다시 연락드립니다.', status: 'canceled', cancel_reason: 'FOLLOWUP_OFF' },
+    { step: 3, delay_days: 7, body: '마지막 안내입니다.', status: 'canceled', cancel_reason: 'FOLLOWUP_OFF' }
   ]);
+  const switched = await post('drafts/settings', { followups: true, opportunityIds: [made[0].id] });
+  assert.equal(switched.changed, 1, 'switching follow-ups on brings the template plan back');
+  assert.deepEqual(f.db.prepare("SELECT DISTINCT status FROM sales_outreach_followups WHERE opportunity_id=?").all(made[0].id).map(row => row.status), ['planned']);
   // An open record without text is reused, and its own title fills {행사명}; the fallback covers an empty field.
   const reused = f.db.prepare("SELECT subject,body FROM sales_opportunities WHERE id='record-o'").get();
   assert.equal(reused.body, '가상 대학 총학생회께\n\n신입생 환영회 공간을 제안드립니다.');

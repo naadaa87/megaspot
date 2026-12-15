@@ -103,7 +103,7 @@ export const OUTREACH_ATTENTION_SQL = `(j.status='uncertain' OR (j.status='faile
 const REPLY_CHECK_ACTION = '메일 회신 확인';
 
 // Every business address may be mailed unless it was blocked (unsubscribe, refusal of collection, manual stop).
-// Proposal mail carries the (광고) subject, the sender's details and an unsubscribe link instead of a
+// Proposal mail carries the sender's details and an unsubscribe link instead of a
 // per-address send basis; a stored reason or proof is kept only as a note.
 function permissionStatus(row) {
   return row?.status === 'blocked' ? 'blocked' : 'allowed';
@@ -2042,6 +2042,8 @@ async function composeDrafts(env, payload) {
     const problems = new Set();
     const subject = fillTemplate(template.subject, values, problems);
     const body = fillTemplate(template.body, values, problems);
+    // Each company gets the first mail only, so a new draft's follow-ups are kept switched off
+    // (canceled with FOLLOWUP_OFF): '후속 메일 켜기' brings them back.
     const plan = steps.map(step => ({ ...step, body: fillTemplate(step.body, values, problems) }));
     if (problems.size) { skip([...problems].join(', ')); continue; }
     const recordId = record?.id || `SO-${crypto.randomUUID()}`;
@@ -2054,8 +2056,8 @@ async function composeDrafts(env, payload) {
         statements.push(db.prepare(`DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled') AND ${applied}`)
           .bind(record.id, record.id, stamp));
         for (const step of plan) {
-          statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
-            SELECT ?,?,?,?,?,?,'planned',?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, record.id, customerId,
+          statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,cancel_reason,created_at,updated_at)
+            SELECT ?,?,?,?,?,?,'canceled','FOLLOWUP_OFF',?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, record.id, customerId,
             step.step, step.delayDays, step.body, stamp, stamp, record.id, stamp));
         }
       }
@@ -2064,8 +2066,8 @@ async function composeDrafts(env, payload) {
       statements.push(db.prepare(`INSERT INTO sales_opportunities(id,customer_id,title,subject,body,attach_proposal,created_at,updated_at)
         VALUES(?,?,?,?,?,?,?,?)`).bind(recordId, customerId, COMPOSE_TITLE, subject, body, template.attach_proposal, time, time));
       for (const step of plan) {
-        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
-          VALUES(?,?,?,?,?,?,'planned',?,?)`).bind(`SF-${crypto.randomUUID()}`, recordId, customerId, step.step, step.delayDays, step.body, time, time));
+        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,cancel_reason,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,'canceled','FOLLOWUP_OFF',?,?)`).bind(`SF-${crypto.randomUUID()}`, recordId, customerId, step.step, step.delayDays, step.body, time, time));
       }
       created++;
     }

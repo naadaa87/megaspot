@@ -124,7 +124,7 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   assert.match(second.mime, new RegExp(`In-Reply-To: ${gmailMessageId}`));
   assert.match(second.mime, /References: <CAgmail-first@mail\.gmail\.com>/);
   const secondJob = f.db.prepare('SELECT * FROM sales_outreach_jobs WHERE step=2').get();
-  assert.equal(secondJob.subject, '(광고) 첫 메일 제목');
+  assert.equal(secondJob.subject, '첫 메일 제목', 'no (광고) prefix since 2026-12-15');
   assert.match(secondJob.body, /^두 번째 안내\n\n공간 소개 자료 \(PDF 13\.7MB\)\nhttps:\/\/megaspot\.kr\/proposal\/megaspot-space-proposal-detail\.pdf\n\n[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
   assert.doesNotMatch(secondJob.body, /요약본/, 'follow-ups link only the detailed proposal');
   assert.equal(secondJob.attachment, '', 'follow-ups link the proposal and do not attach it');

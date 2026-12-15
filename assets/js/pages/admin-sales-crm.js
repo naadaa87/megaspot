@@ -1082,7 +1082,7 @@
     const subject = form.elements.subject.value.trim();
     const attach = select('[data-crm-attach]')?.checked ?? true;
     const proposal = outreach().settings?.proposal || {};
-    preview.querySelector('[data-crm-preview-subject]').textContent = subject ? (subject.startsWith('(광고)') ? subject : `(광고) ${subject}`) : '(제목 없음)';
+    preview.querySelector('[data-crm-preview-subject]').textContent = subject || '(제목 없음)';
     preview.querySelector('[data-crm-preview-attachment]').textContent = attach && proposal.detailUrl ? '첨부 없음 · 공간 제안서 링크 포함' : '첨부 없음 · 제안서 링크 없음';
     preview.querySelector('[data-crm-preview-body]').textContent = `${form.elements.body.value.trimEnd()}${mailFooter(attach)}`;
     select('[data-crm-action="copy-body"]').hidden = !form.elements.body.value.trim();
@@ -1103,7 +1103,7 @@
     if (/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(address) && subject && body.trim()) {
       const compose = new URL('https://mail.google.com/mail/');
       compose.search = new URLSearchParams({ view: 'cm', fs: '1', to: address,
-        su: subject.startsWith('(광고)') ? subject : `(광고) ${subject}`, body: `${body.trimEnd()}${footer}` }).toString();
+        su: subject, body: `${body.trimEnd()}${footer}` }).toString();
       url = compose.href;
     }
     const tooLong = url.length > 7500;

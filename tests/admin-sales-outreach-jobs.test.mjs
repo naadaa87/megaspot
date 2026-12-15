@@ -70,7 +70,7 @@ test('campaign approval uses current individual drafts and address proof, with i
   assert.equal((await post('approve', submission)).existing, 1);
   assert.equal((await post('approve', approval('batch-two', 'account'), 409)).code, 'OUTREACH_ACTIVE_RECIPIENT');
   const job = db.prepare('SELECT * FROM sales_outreach_jobs').get();
-  assert.equal(job.subject, '(광고) 고유 메일 제목');
+  assert.equal(job.subject, '고유 메일 제목', 'the subject goes as written, without (광고)');
   assert.match(job.body, /^개별 메일 본문[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
   await post('permission', permission('blocked'));
   assert.equal(db.prepare('SELECT status FROM sales_outreach_jobs WHERE id=?').get(job.id).status, 'blocked');

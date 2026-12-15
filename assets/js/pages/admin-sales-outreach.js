@@ -194,7 +194,7 @@
   // Why a draft has or lacks follow-ups: planned steps, switched off, or no plan at all.
   function followupFlag(draft, planned = plannedSteps(draft).map((item) => item.step)) {
     if (planned.length) return `<span class="so-flag so-flag-on" title="계획된 후속 메일">${planned.join('·')}차</span>`;
-    if (draft.followupSwitch === 'off') return '<span class="so-flag so-flag-off" title="1차만 보냅니다. 고객 상세 메일 탭에서 다시 켤 수 있습니다.">후속 끔</span>';
+    if (draft.followupSwitch === 'off') return '<span class="so-flag so-flag-off" title="1차만 보냅니다.">후속 끔</span>';
     if (draft.followupSwitch === 'on') return '';
     return '<span class="so-flag so-flag-none" title="후속 메일 계획이 없습니다. 고객 상세 메일 탭에서 ‘후속 메일 보내기’를 켜면 템플릿의 2·3차로 만듭니다.">후속 없음</span>';
   }
@@ -441,7 +441,7 @@
       ${review.items.map(({ draft, email, followups }) => `<details class="so-preview" open><summary>${esc(draft.customerName)} · ${esc(email)}</summary><p><strong>${esc(campaignSubject(draft.subject))}</strong></p>
         <p class="so-attachment">${draft.attachProposal ? `첨부 없음 · 제안서 링크: <a href="${esc(proposal().summaryUrl)}" target="_blank" rel="noopener">요약본</a> · <a href="${esc(proposal().detailUrl)}" target="_blank" rel="noopener">상세본</a>` : '첨부 없음 · 제안서 링크 없음'}</p>
         <div class="so-message-text">${esc(draft.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && 'first'))}</span></div>
-        ${draft.followupSwitch === 'off' ? '<p class="sc-meta"><span class="so-flag-off">후속 끔</span> 1차만 보냅니다. 후속 메일은 고객 상세 메일 탭에서 다시 켤 수 있습니다.</p>' : ''}
+        ${draft.followupSwitch === 'off' ? '<p class="sc-meta"><span class="so-flag-off">후속 끔</span> 1차만 보냅니다.</p>' : ''}
         ${plannedSteps(draft).length ? `<label class="so-check"><input type="checkbox" data-so-followups value="${esc(draft.opportunityId)}"${followups ? ' checked' : ''}${canReadReplies() ? '' : ' disabled'}><span>후속 메일 ${plannedSteps(draft).length}건도 함께 승인${canReadReplies() ? '' : ' (회신 읽기 연결 필요)'}</span></label>
         ${plannedSteps(draft).map((step) => `<p class="sc-meta">${esc(step.step)}차 · 앞 메일 ${esc(step.delayDays)}일 뒤 · 같은 Gmail 대화에 답장</p><div class="so-message-text">${esc(step.body.trimEnd())}<span class="so-mail-footer">${esc(campaignFooter(draft.attachProposal && !step.body.includes(proposal().detailUrl) && 'followup'))}</span></div>`).join('')}` : ''}</details>`).join('')}
       <div class="so-actions">${button('돌아가기', 'close-review')}${button(`${review.items.length}건 예약 발송 승인`, 'approve', '', false, true)}</div>
@@ -467,7 +467,7 @@
   function reviewFollowupNote() {
     const skipped = review.items.filter((item) => plannedSteps(item.draft).length && !item.followups).length;
     if (!skipped) return '';
-    return `<p class="so-status-warn" role="status">후속 메일을 승인하지 않은 고객이 ${esc(skipped)}곳 있습니다. 승인하지 않은 후속 메일은 나가지 않습니다.${canReadReplies() ? '' : ' 후속 메일은 회신 읽기를 연결해야 승인할 수 있습니다.'}</p>`;
+    return `<p class="sc-meta" role="status">${esc(skipped)}곳은 1차만 보냅니다. 후속 메일도 보내려면 아래에서 체크해 주세요.${canReadReplies() ? '' : ' (회신 읽기 연결 필요)'}</p>`;
   }
 
   function templateMenu() {
@@ -684,8 +684,9 @@
     return !!(data.configuration.campaignReady && checkedAccount() && selected.size);
   }
 
+  // Proposal mail goes out under its own subject (no '(광고)' prefix since 2026-12-15).
   function campaignSubject(subject) {
-    return (subject.startsWith('(광고)') ? subject : `(광고) ${subject}`).trim();
+    return subject.trim();
   }
 
   function proposal() {
@@ -834,7 +835,8 @@
       return;
     }
     review = { batchId: crypto.randomUUID(), account, scheduledAt: date.toISOString(),
-      items: items.map((item) => ({ ...item, followups: plannedSteps(item.draft).length > 0 && hasScope(account, readScope) })) };
+      // Only the first mail goes by default: each company gets one proposal mail.
+      items: items.map((item) => ({ ...item, followups: false })) };
     notice();
     render();
     main.querySelector('[data-so-action="approve"]').focus();
