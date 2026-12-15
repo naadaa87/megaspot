@@ -1,3 +1,4 @@
+import { multidayOfRow } from './_multiday.js';
 import {spacecloudControlReady} from './_spacecloud_control.js';
 import { bookingHourSql } from './_booking_availability.js';
 import { err, isDate, json, kstToday, log, now, readJson, sha256, SPACES } from './_lib.js';
@@ -52,11 +53,11 @@ async function productBlock(booking, segment, product, productName) {
 export async function spacecloudWorklist(env, instant) {
   const upcoming = await env.DB.prepare(`SELECT b.booking_code,b.space_id,b.status,b.date,
     ${bookingHourSql('b','i','start_h')} AS start_h,${bookingHourSql('b','i','end_h')} AS end_h,
-    ${channel} AS channel
+    ${channel} AS channel, i.data AS idata
     FROM bookings b LEFT JOIN inquiries i ON i.ref=b.inquiry_ref
     WHERE b.space_id IN ('megaspot-gundae','megaspot-gundae-2')
-      AND b.date >= ? AND b.status IN ('confirmed','completed','payment_review')
-    ORDER BY b.date,b.start_h,b.booking_code`).bind(kstToday(-2)).all();
+      AND (b.date >= ? OR (json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?)) AND b.status IN ('confirmed','completed','payment_review')
+    ORDER BY b.date,b.start_h,b.booking_code`).bind(kstToday(-2), kstToday(-2)).all();
   const tracked = await env.DB.prepare(`SELECT key,value,updated_at FROM settings
     WHERE key GLOB 'spacecloud_block:*' AND json_valid(value) AND json_extract(value,'$.state') IN ('blocked','covered')`).all();
   const blocked = new Map();
@@ -71,7 +72,11 @@ export async function spacecloudWorklist(env, instant) {
     // Marketplace reservations already occupy SpaceCloud's own calendar.
     if (booking.channel === 'spacecloud') { preserve.add(booking.booking_code); continue; }
     if (booking.status !== 'confirmed') { preserve.add(booking.booking_code); continue; }
-    const segments = spacecloudSegments(booking.date, booking.start_h, booking.end_h);
+    // 연속 대관은 밤에도 설치물을 두고 잠가 두므로 첫날 시작부터 마지막 날 끝까지 이어서 막습니다.
+    const md = multidayOfRow(booking);
+    const segments = md && md.days[0].date === booking.date && Number.isInteger(booking.start_h)
+      ? md.days.map((day, i) => spacecloudSegments(day.date, i === 0 ? booking.start_h : 0, i === md.days.length - 1 ? day.end : 24)).flat()
+      : spacecloudSegments(booking.date, booking.start_h, booking.end_h);
     if (!segments.length) {
       preserve.add(booking.booking_code);
       if (booking.date >= kstToday()) review.push({code:booking.booking_code, date:booking.date, space_id:booking.space_id, space_name:SPACES[booking.space_id]});

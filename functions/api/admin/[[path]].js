@@ -31,7 +31,7 @@ import {collectionsAdmin} from '../_collections.js';   // 수납 관리 (사전�
 import {ledgerAdmin} from '../_ledger.js';   // 수납 장부 (고객별 수납 내역·수납방법·수납일자 · 2026-11-28)
 import {eventCasesAdmin} from '../_event_cases.js';   // 행사 사례 (주최 측 동의를 받은 사례만 공개 · 2026-11-25)
 import {talentAdmin} from '../_talent.js';
-import {multidayQuotesAdmin,releaseMultidayHolds} from '../_multiday_quotes.js';   // 연속 대관 견적 저장·달력 가예약 (2026-12-15)   // MC·아나운서·강사·레크리에이션 섭외 (진행자 연락처는 관리자 API 에서만 · 2026-11-25)
+import {multidayQuotesAdmin,releaseMultidayHolds,multidayOf,multidayLabel,multidayConfirmStatements} from '../_multiday_quotes.js';   // 연속 대관 견적 저장·달력 가예약 (2026-12-15)   // MC·아나운서·강사·레크리에이션 섭외 (진행자 연락처는 관리자 API 에서만 · 2026-11-25)
 import {cancellationAdmin} from '../_cancellation.js';
 import {refundAmountSql} from '../_payapp_refund_history.js';
 import {S,preserveLegacyPayments,settlementFor,settlementsFor,settlementAdmin,settlementRevisionSql} from '../_settlement.js';
@@ -1121,6 +1121,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
       const active = await env.DB.prepare("SELECT booking_code FROM bookings WHERE inquiry_ref = ? AND status <> 'cancelled' LIMIT 1").bind(ref).first();
       if (active) return err('이미 예약(' + active.booking_code + ')으로 확정된 문의입니다.', 409, 'ALREADY_BOOKED');
       const previous=(await env.DB.prepare("SELECT booking_code,date,amount FROM bookings WHERE inquiry_ref=? AND status='cancelled' ORDER BY id DESC").bind(ref).all()).results||[];
+      // 연속 대관(data.multiday): 첫날로 예약 1건을 만들고 기간 전체를 그 예약의 마감으로 막습니다 (2026-12-15, 2단계)
+      const md = multidayOf(data);
+      if (md && previous.length) return err('취소된 예약이 있는 연속 대관 문의는 다시 확정할 수 없습니다. 새 문의로 연속 대관 견적을 저장한 뒤 확정해 주세요.', 409, 'MULTIDAY_RECONFIRM');
+      if (md && d.date && str(d.date, 10) !== md.from) return err('연속 대관은 첫날(' + md.from + ')로 확정합니다. 기간을 바꾸려면 연속 대관 견적을 다시 저장해 주세요.', 409, 'MULTIDAY_DATE');
+      if (md) { d.date = md.from; if (hourOk(d.start_h) === null || hourOk(d.end_h) === null) { d.start_h = md.days[0].start; d.end_h = md.days[0].end; } }
       if(previous.length){const selected=d.reconfirm_booking_code?previous.find(b=>b.booking_code===d.reconfirm_booking_code):previous.length===1?previous[0]:null;if(!selected)return json({ok:false,code:'RECONFIRM_CHOOSE',error:'복원할 기존 예약을 선택해 주세요. 수납 기록은 선택한 예약에 유지됩니다.',bookings:previous},409);return reconfirmBooking(env,selected.booking_code,d,waitUntil,{legacy:d.expected_revision===undefined});}
       const date = str(d.date, 10) || row.event_date || data.date || '';
       if (!isDate(date)) return err('이용일을 정해 주세요.');
@@ -1142,11 +1147,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
         const offset = (Date.parse(x.date + 'T00:00:00Z') - Date.parse(date + 'T00:00:00Z')) / 36e5;
         return overlaps(bs, be, x.start_h + offset, x.end_h + offset);
       });
+      // 기간 전체(연속 대관)와, 다른 연속 대관 예약이 차지한 날짜까지 확인합니다.
+      for (const day of md ? md.days : [{ date, start: bs, end: be }]) for (const b of await bookingClashes(env, space_id, day.date, day.start, day.end)) if (!clash.some(x => x.booking_code === b.booking_code)) clash.push(b);
       if (clash.length && !force) return json({ ok: false, error: bs === null ? '이 날짜에 이미 확정된 예약이 있습니다. 이용 시간을 정하거나, 시간이 겹치지 않는지 확인한 뒤 다시 확정해 주세요.' : '이용 시간이 겹치는 확정 예약이 있습니다. 시간을 확인한 뒤 다시 확정해 주세요.', code: 'DATE_HAS_BOOKING', bookings: clash }, 409);
       const code = await uniqueRef(env, 'bookings', 'booking_code', 'MS');
       const slot = bs !== null ? (SLOT_OF[bs + '-' + be] || 'custom') : (/^pkg-/.test(data.slot || '') ? data.slot : 'custom');
       const packageValid = fullDayFits(space_id, date, bs, be);
-      const memo = str(d.memo, 2000) || [data.amount_note || '', chText(data.channel || 'web', data.channel_note)].filter(Boolean).join(' · ');
+      const memo = [md ? '연속 대관 ' + multidayLabel(md, false) : '', str(d.memo, 2000) || [data.amount_note || '', chText(data.channel || 'web', data.channel_note)].filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
       const occupancy = confirmedOccupancyFreeSql({space:'span.space_id',date:'span.date',start:'span.start_h',end:'span.end_h'});
       // A cancellation, move or concurrent confirmation may have committed after the initial read.
       const stmts = [
@@ -1161,7 +1168,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
           WHERE ref=? AND EXISTS(SELECT 1 FROM bookings WHERE booking_code=?)`)
           .bind(date, headcount, phone2, date, headcount, bs, be, packageValid ? 1 : 0, bs === null ? '' : hl(bs).replace('다음 날 ', ''), be === null ? '' : hl(be).replace('다음 날 ', ''), amount, now(), ref, code)
       ];
-      if (d.block_calendar === true) stmts.push(env.DB.prepare(`INSERT INTO calendar_blocks (space_id,date,state,memo)
+      if (md) stmts.push(...multidayConfirmStatements(env, space_id, ref, code, md));
+      else if (d.block_calendar === true) stmts.push(env.DB.prepare(`INSERT INTO calendar_blocks (space_id,date,state,memo)
         SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM bookings WHERE booking_code=?)
         ON CONFLICT(space_id,date) DO UPDATE SET state=excluded.state,memo=excluded.memo`).bind(space_id, date, 'full', '예약 ' + code, code));
       const results = await batch(env, stmts);
@@ -1169,7 +1177,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
       if (changes === 0 || (changes == null && !await env.DB.prepare('SELECT 1 FROM bookings WHERE booking_code=?').bind(code).first()))
         return err('문의 상태나 예약 현황이 변경되었습니다. 최신 내용을 확인한 뒤 다시 확정해 주세요.',409,'STALE');
       await log(env, 'booking.created', code, 'admin', { space_id, date, from: ref });
-      await log(env, 'inquiry.confirmed', ref, 'admin', { booking_code: code, date, amount });
+      await log(env, 'inquiry.confirmed', ref, 'admin', { booking_code: code, date, amount, ...(md ? { multiday: { from: md.from, to: md.to, days: md.days.length } } : {}) });
       await confirmedGuide(env, code, waitUntil);
       const others = await waitList(env, date, space_id);
       return json({ ok: true, booking_code: code, date, others: others.length, same_day: (same || []).length });

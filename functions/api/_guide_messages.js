@@ -3,6 +3,7 @@ import {noAutomaticArrivalSql} from './_arrival_guard.js';
 import {JOURNEY_TEMPLATES,journeyButtons,arrivalGuideUrl} from './_booking_journey_templates.js';
 import {mobilePhone,contactPhones,bookingPhone2Sql} from './_contacts.js';
 import {customerFallback,customerFallbackResult} from './_customer_alimtalk.js';
+import {multidaySql,multidayOfRow,multidayLabel} from './_multiday.js';
 // Reservation guide Alimtalk. No credentials or public sending routes live in the browser.
 import { json, err, now, readJson, str, sha256, SPACES } from './_lib.js';
 import {keyReady} from './_deposit_refunds.js';
@@ -63,7 +64,7 @@ export const guidePhone=mobilePhone;
 function hours(b) { return b.start_h != null && b.end_h != null ? [Number(b.start_h), Number(b.end_h)] : NORMAL_SLOTS[b.slot] || []; }
 function hour(h) { return (h >= 24 ? '다음날 ' : '') + String(Math.floor(h % 24)).padStart(2,'0') + ':' + String(Math.round((h % 1) * 60)).padStart(2,'0'); }
 export function guideMessage(b,template=GUIDE_TEMPLATE) {
-  const [s,e] = hours(b), vars = { 예약번호:b.booking_code||'TEST', 고객명: String(b.customer_name || '').replace(/[\r\n\t]/g, ' ').trim(), 공간명: SPACES[b.space_id] || '', 이용일: String(b.date || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1년 $2월 $3일'), 이용시간: s == null ? '' : hour(s) + '~' + hour(e) };
+  const [s,e] = hours(b), vars = { 예약번호:b.booking_code||'TEST', 고객명: String(b.customer_name || '').replace(/[\r\n\t]/g, ' ').trim(), 공간명: SPACES[b.space_id] || '', 이용일: multidayOfRow(b) ? multidayLabel(multidayOfRow(b)) : String(b.date || '').replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1년 $2월 $3일'), 이용시간: s == null ? '' : hour(s) + '~' + hour(e) };
   return template.replace(/#\{([^}]+)\}/g, (_,k) => vars[k]);
 }
 export function guideEligibility(b, settings, at = Date.now(), includeManual = false) {
@@ -131,7 +132,7 @@ async function ready(env,s) {
   return '';
 }
 async function booking(env,code) {
-  return env.DB.prepare(`SELECT b.*,${bookingPhone2Sql()} AS phone2,${REVISION} AS revision,COALESCE(gs.needs_review,0) AS needs_review,${MANUAL} AS guide_sent ${BOOKING_JOIN} WHERE b.booking_code=?`).bind(code).first();
+  return env.DB.prepare(`SELECT b.*,${multidaySql('b')} AS multiday,${bookingPhone2Sql()} AS phone2,${REVISION} AS revision,COALESCE(gs.needs_review,0) AS needs_review,${MANUAL} AS guide_sent ${BOOKING_JOIN} WHERE b.booking_code=?`).bind(code).first();
 }
 export async function guideInquiryChecks(env,ref,checks) {
   const any=await env.DB.prepare("SELECT 1 FROM bookings WHERE inquiry_ref=? AND status<>'cancelled' LIMIT 1").bind(ref).first();
@@ -419,7 +420,7 @@ export async function guideAdmin({env,request,url,path,method}) {
       const latest=`(SELECT gm.status FROM booking_guide_messages gm WHERE gm.booking_code=b.booking_code AND gm.mode='live' AND (gm.purpose=${PURPOSE} OR gm.purpose=(${SECONDARY_PURPOSE}) OR ((gm.purpose='reservation-guide-v1' OR gm.purpose GLOB 'reservation-guide-v1:r[0-9]*') AND gm.status IN ('sending','accepted','unknown'))) ORDER BY gm.created_at DESC,gm.rowid DESC LIMIT 1)`;
       conditions.push(latest+(statusFilter==='failed'?"='failed'":" IN ('queued','sending','accepted','unknown')"));
     }
-    const {results}=await env.DB.prepare(`SELECT b.*,${bookingPhone2Sql()} AS phone2,${REVISION} AS revision,COALESCE(gs.needs_review,0) AS needs_review,${MANUAL} AS guide_sent ${BOOKING_JOIN} WHERE ${conditions.join(' AND ')} ORDER BY b.date,b.start_h,b.id LIMIT 101 OFFSET ?`).bind(...args,page*100).all();
+    const {results}=await env.DB.prepare(`SELECT b.*,${multidaySql('b')} AS multiday,${bookingPhone2Sql()} AS phone2,${REVISION} AS revision,COALESCE(gs.needs_review,0) AS needs_review,${MANUAL} AS guide_sent ${BOOKING_JOIN} WHERE ${conditions.join(' AND ')} ORDER BY b.date,b.start_h,b.id LIMIT 101 OFFSET ?`).bind(...args,page*100).all();
     const rows=(results || []).slice(0,100), latest=await guideLatest(env,rows.map(x=>x.booking_code)),items=await Promise.all(rows.map(async b=>{
       const m=latest[b.booking_code],failed=m?.status==='failed',exclusion=guideEligibility(b,s),unsent=(await Promise.all(contactPhones(b).map(async p=>!await active(env,forRecipient(b,p))))).some(Boolean);
       return {booking_code:b.booking_code,name:b.customer_name,phone:b.phone,phone2:b.phone2||'',date:b.date,space_id:b.space_id,time:hours(b).map(hour).join('~'),guide_sent:!!b.guide_sent,message_status:m?.status || '',exclusion:exclusion || (m?.has_active&&!unsent?'이미 발송됐거나 처리 중인 안내가 있습니다.':''),revision:b.revision,needs_review:!!b.needs_review,change_note:b.needs_review?'예약 변경 · 최신 내용으로 재안내가 필요합니다.':'',

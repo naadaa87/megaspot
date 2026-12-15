@@ -44,7 +44,7 @@ function fixture() {
     return result;
   }
   const holds = () => db.prepare("SELECT date, state, memo FROM calendar_blocks WHERE space_id=? ORDER BY date").all(SPACE).map(r => ({ ...r }));
-  return { db, api, holds };
+  return { db, api, holds, env };
 }
 const body = (q, extra = {}) => ({ space_id: SPACE, customer: { name: '입주박람회 테스트', phone: '010-0000-0000', email: '' }, result: q.result, text: q.text, input: { 'md-from': q.result.from }, ...extra });
 
@@ -111,4 +111,54 @@ test('잘못된 기간·금액은 거절', async () => {
   const bad = JSON.parse(JSON.stringify(q)); bad.result.total = -1;
   assert.equal((await api('multiday-quotes', 'POST', body(bad), 400)).ok, false);
   assert.equal((await api('multiday-quotes', 'POST', body(q, { inquiry_ref: 'MS-NONE' }), 404)).code, 'NOT_FOUND');
+});
+
+test('2단계: 연속 대관 문의를 확정하면 첫날 예약 1건이 생기고 기간 전체가 그 예약의 마감으로 바뀜', async () => {
+  const quote = engine(), { db, api, holds } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  assert.equal(r.ok, true); assert.equal(r.date, '2027-02-11');
+  const b = db.prepare('SELECT * FROM bookings WHERE booking_code=?').get(r.booking_code);
+  assert.equal(b.start_h, 10); assert.equal(b.end_h, 19); assert.match(b.memo, /연속 대관 2월 11일\(목\) ~ 2월 14일\(일\) \(4일\)/);
+  assert.deepEqual(holds().map(h => [h.date, h.state, h.memo]), ['11', '12', '13', '14'].map(d => ['2027-02-' + d, 'full', '예약 ' + r.booking_code]));
+  // 다른 날짜로 확정하려 하면 거절
+  const other = await api('multiday-quotes', 'POST', body(quote('2027-03-02', '2027-03-03')));
+  assert.equal((await api('inquiries/' + other.ref + '/confirm', 'POST', { date: '2027-03-03' }, 409)).code, 'MULTIDAY_DATE');
+});
+
+test('2단계: 둘째 날 이후에 확정 예약이 있으면 확정하지 않음', async () => {
+  const quote = engine(), { db, api } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  db.prepare("INSERT INTO bookings (booking_code,space_id,customer_name,phone,phone_last4,date,status,start_h,end_h,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run('BK-LATE', SPACE, '나중 손님', '010', '0000', '2027-02-13', 'confirmed', 12, 15, '2026-12-15');
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', {}, 409);
+  assert.equal(r.ok, false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM bookings WHERE inquiry_ref=?").get(saved.ref).n, 0);
+});
+
+test('2단계: 확정한 연속 대관을 취소하면 기간 전체 마감이 풀리고, 날짜 변경은 막힘', async () => {
+  const quote = engine(), { db, api, holds } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-13')));
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 9000000 });
+  assert.equal(holds().length, 3);
+  const moved = await api('inquiries/' + saved.ref, 'PATCH', { edit: true, name: '입주박람회 테스트', phone: '010-0000-0000', date: '2027-02-12', start_h: 10, end_h: 19 }, 409);
+  assert.equal(moved.code, 'MULTIDAY_DATE');
+  await api('inquiries/' + saved.ref, 'PATCH', { status: '취소·환불' });
+  assert.equal(db.prepare('SELECT status FROM bookings WHERE booking_code=?').get(r.booking_code).status, 'cancelled');
+  assert.equal(holds().length, 0);
+});
+
+test('2단계: 연속 대관 예약의 둘째 날 이후에 하루 예약을 확정하려 하면 겹침으로 막고, 보증금 기준 종료일은 마지막 날', async () => {
+  const quote = engine(), { db, api, env } = fixture();
+  const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const { bookingClashes } = await import('../functions/api/_admin_booking.js');
+  assert.deepEqual(Array.from(await bookingClashes(env, SPACE, '2027-02-13', 12, 15), b => b.booking_code), [r.booking_code]);
+  assert.equal((await bookingClashes(env, SPACE, '2027-02-15', 12, 15)).length, 0);
+  const { eventTime, refundDate } = await import('../functions/api/_deposit_refunds.js');
+  const { multidaySql } = await import('../functions/api/_multiday.js');
+  const row = db.prepare(`SELECT b.*,${multidaySql('b')} AS multiday FROM bookings b WHERE booking_code=?`).get(r.booking_code);
+  assert.equal(eventTime(row).end_date, '2027-02-14');
+  assert.deepEqual(Array.from(eventTime(row).hours), [10, 19]);
+  assert.equal(refundDate(row), '2027-02-17');
 });

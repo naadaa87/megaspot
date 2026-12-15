@@ -5,9 +5,10 @@ import {settlementFor} from './_settlement.js';
 // GET  /api/confirm?c=예약번호&k=링크토큰       → 관리자가 보낸 링크로 바로 열기
 // POST /api/confirm { booking_code, phone_last4 } → 예약번호와 휴대폰 뒷 4자리로 열기 (같은 IP 10분에 10번까지)
 import { json, err, hasDb, readJson, str, clientIp, tooMany, hit } from './_lib.js';
+import { multidaySql } from './_multiday.js';
 import { confirmToken, tokenEq, parseDoc, publicDoc, withBuffetSettlement } from './_confirm.js';
 
-const COLS = `booking_code, space_id, customer_name, phone, phone_last4, date, slot, headcount, status, start_h, end_h, confirm_doc, ${foodEventSql()} AS food_event`;
+const COLS = `booking_code, space_id, customer_name, phone, phone_last4, date, slot, headcount, status, start_h, end_h, confirm_doc, ${foodEventSql()} AS food_event, ${multidaySql()} AS multiday`;
 async function answer(env, row) {
   if(row.status==='payment_review')return err('결제는 완료됐지만 일정 확인 중으로 예약이 확정되지 않았습니다. 운영팀에 문의해 주세요.',409,'BOOKING_REVIEW');
   const doc = parseDoc(row.confirm_doc);

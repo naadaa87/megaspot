@@ -3,6 +3,7 @@ import {depositDueDate,depositPaymentWindow,depositConfirmedSql,depositDueSql,de
 import {unpaidAdminPhones} from './_unpaid_admin_notices.js';
 import {contactPhones,bookingPhone2Sql} from './_contacts.js';
 import {customerFallback,customerFallbackResult} from './_customer_alimtalk.js';
+import {multidaySql} from './_multiday.js';
 // Information-only notices. DB triggers create an outbox in the booking transaction.
 import {json,err,now,str,readJson,sha256,SPACES,log} from './_lib.js';
 import {aligoProvider,guidePhone,guideDelivery} from './_guide_messages.js';
@@ -49,7 +50,7 @@ async function tested(env,kind,hashes){
  for(const prior of hashes.alternatives)if(prior.codes[kind]===hashes.codes[kind])acceptable.push(prior.hash);
  return !!await env.DB.prepare("SELECT id FROM deposit_notifications WHERE mode='test' AND kind=? AND status='delivered' AND config_hash IN ("+acceptable.map(()=>'?').join(',')+") LIMIT 1").bind(kind,...acceptable).first();
 }
-const BOOKING_SELECT=`SELECT b.*,(SELECT method FROM booking_deposit_methods WHERE booking_code=b.booking_code) AS deposit_method,${depositConfirmedSql()} AS confirmed_day,${bookingPhone2Sql()} AS phone2,r.state AS refund_state,r.account_cipher,r.purged_at,r.completion_id,r.paid_amount,r.deduction,r.completed_at,r.account_version,
+const BOOKING_SELECT=`SELECT b.*,${multidaySql('b')} AS multiday,(SELECT method FROM booking_deposit_methods WHERE booking_code=b.booking_code) AS deposit_method,${depositConfirmedSql()} AS confirmed_day,${bookingPhone2Sql()} AS phone2,r.state AS refund_state,r.account_cipher,r.purged_at,r.completion_id,r.paid_amount,r.deduction,r.completed_at,r.account_version,
  COALESCE(r.amount,json_extract(b.confirm_doc,'$.deposit'),(SELECT json_extract(q.data,'$.deposit') FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref ORDER BY q.id DESC LIMIT 1),150000) AS deposit_amount,
  CASE WHEN b.inquiry_ref IS NOT NULL THEN COALESCE(json_extract(ic.checks,'$.guarantee_paid'),0) ELSE COALESCE(dc.paid,0) END AS deposit_paid,
  COALESCE(json_extract(ic.checks,'$.guarantee_returned'),0) AS returned

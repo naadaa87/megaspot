@@ -1,3 +1,4 @@
+import {multidaySql,multidayOfRow} from './_multiday.js';
 // Deposit accounts never enter static assets, query strings, or event-log detail.
 import {depositPaidStatements} from './_admin_booking.js';
 import {purgeEnabled} from './_retention.js';
@@ -21,6 +22,9 @@ export async function seal(env,code,purpose,value){const iv=crypto.getRandomValu
 export async function unseal(env,code,purpose,value){const p=String(value||'').split('.');if(p.length!==3||p[0]!=='v1')throw Error('INVALID_CIPHERTEXT');return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(p[1]),additionalData:enc.encode('megaspot:deposit:v1:'+code+':'+purpose)},await key(env),un64(p[2]))));}
 export function eventTime(b){
  if(!isDate(b.date))return null;
+ // 연속 대관: 끝 시각은 마지막 날 운영 종료 (hours 는 첫날 그대로)
+ const md=multidayOfRow(b);
+ if(md){const first=md.days[0],last=md.days[md.days.length-1];if([first.start,first.end,last.end].every(Number.isInteger)&&last.end>0&&last.end<=48&&first.end>first.start){const end=Date.parse(last.date+'T00:00:00+09:00')+last.end*3600000;return {end,end_date:new Date(end+9*3600000).toISOString().slice(0,10),hours:b.start_h!=null&&b.end_h!=null?[Number(b.start_h),Number(b.end_h)]:[first.start,first.end],multiday:true};}}
  const h=b.start_h!=null&&b.end_h!=null?[Number(b.start_h),Number(b.end_h)]:slots[b.slot];
  if(!h||!h.every(Number.isFinite)||h[0]<0||h[1]<=h[0]||h[1]>48)return null;
  const end=Date.parse(b.date+'T00:00:00+09:00')+h[1]*3600000;
@@ -28,7 +32,7 @@ export function eventTime(b){
 }
 export function refundDate(b){const e=eventTime(b);if(!e)return null;const d=new Date(e.end_date+'T00:00:00Z'),day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day+9);return d.toISOString().slice(0,10);}
 export function initialDepositAmount(b){const doc=parse(b.confirm_doc),q=parse(b.quote_data);return money(doc.deposit)?doc.deposit:money(q.deposit)?q.deposit:150000;}
-const SELECT=`SELECT b.*,dm.method AS deposit_method,dm.merchant_userid AS deposit_merchant,dm.transaction_no AS deposit_transaction,dm.version AS deposit_method_version,
+const SELECT=`SELECT b.*,${multidaySql('b')} AS multiday,dm.method AS deposit_method,dm.merchant_userid AS deposit_merchant,dm.transaction_no AS deposit_transaction,dm.version AS deposit_method_version,
  EXISTS(SELECT 1 FROM booking_deposit_card_cancellations e WHERE e.merchant_userid=dm.merchant_userid AND e.transaction_no=dm.transaction_no) AS card_cancellation_received,
  r.booking_code AS refund_code,r.token_hash,r.link_cipher,r.link_expires_at,r.account_cipher,r.account_mask,r.bank_code,r.account_version,r.submitted_at,r.account_updated_at,r.state,r.amount AS deposit_amount,r.deduction,r.deduction_reason,r.deduction_notified,r.inspected,r.operator,r.note,r.revision,r.claimed_by,r.claimed_at,r.settlement_snapshot,r.completed_at,r.paid_amount,r.refund_date AS settled_refund_date,r.account_expires_at,r.purged_at,
  CASE WHEN b.inquiry_ref IS NOT NULL THEN COALESCE(json_extract(ic.checks,'$.guarantee_paid'),0) ELSE COALESCE(dc.paid,0) END AS deposit_paid,

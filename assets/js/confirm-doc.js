@@ -25,7 +25,16 @@
     if ((s == null || e == null) && SLOT[doc.slot]) { s = SLOT[doc.slot][0]; e = SLOT[doc.slot][1]; }
     return s != null && e != null && +e > +s ? [+s, +e] : null;
   }
+  // 연속 대관 (doc.period): 기간과 날짜별 시간
+  function md(iso){ var p=String(iso).split('-'), d=new Date(+p[0],+p[1]-1,+p[2]); return (+p[1])+'월 '+(+p[2])+'일 ('+DOW[d.getDay()]+')'; }
+  function periodDate(doc){ var P=doc.period; return P&&P.days&&P.days.length>1 ? dateText(P.from)+' ~ '+md(P.to)+' · '+P.days.length+'일 연속' : dateText(doc.date); }
+  function periodTimes(doc){
+    var P=doc.period; if(!(P&&P.days&&P.days.length>1)) return '';
+    var same=P.days.every(function(x){ return x.start===P.days[0].start&&x.end===P.days[0].end; });
+    return same ? '매일 '+hl(P.days[0].start)+' – '+hl(P.days[0].end) : P.days.map(function(x){ return md(x.date)+' '+hl(x.start)+'–'+hl(x.end); }).join(' / ');
+  }
   function timeText(doc){
+    if(periodTimes(doc)) return periodTimes(doc);
     if(doc.food_event){
       var a=doc.food_event.start,b=doc.food_event.end;
       return a&&b?a+'–'+(b<a?'다음 날 ':'')+b:a?a+' 시작':b?b+' 종료':'시간은 별도 안내';
@@ -151,8 +160,8 @@
     var sp0 = doc.space || {};
     row(doc.food_event?'행사 장소':'공간', sp0.name || '메가스팟 건대 1호', { w: 700, sub: sp0.sub || '' });
     if (sp0.address) row('주소', sp0.address);
-    row('이용일', dateText(doc.date), { w: 700 });
-    row('이용 시간', timeText(doc), { w: 700, sub: doc.time_note || (doc.food_event?'':'입장·세팅·정리·퇴장을 모두 포함한 시간입니다.') });
+    row(doc.period&&doc.period.days&&doc.period.days.length>1?'이용 기간':'이용일', periodDate(doc), { w: 700 });
+    row('이용 시간', timeText(doc), { w: 700, sub: doc.time_note || (doc.food_event?'':periodTimes(doc)?'운영 시간 외에는 설치물을 그대로 두고 공간을 잠가 둡니다.':'입장·세팅·정리·퇴장을 모두 포함한 시간입니다.') });
     if (doc.headcount) row('인원', doc.headcount + '명');
     if (doc.event) row('행사', doc.event);
     y += gap - Math.round(8 * k);
@@ -257,7 +266,7 @@
     L.push('');
     L.push('· 예약번호: ' + doc.code);
     if(doc.food_event)L.push('· 행사 장소: '+(doc.food_event.location||'미정'));
-    L.push('· 이용일: ' + dateText(doc.date));
+    L.push((periodTimes(doc)?'· 이용 기간: ':'· 이용일: ') + periodDate(doc));
     L.push('· 이용 시간: ' + timeText(doc));
     if (doc.headcount) L.push('· 인원: ' + doc.headcount + '명');
     if(window.MEGASPOT_FOOD_SERVICES)window.MEGASPOT_FOOD_SERVICES.documentRows(doc).forEach(function(r){L.push('· '+r[0]+': '+r[1]);});
@@ -284,5 +293,5 @@
       return 'unsupported';
     });
   }
-  window.MEGASPOT_CONFIRM = { render: render, settlementRows:settlementRows, receptionRows:receptionRows, pngBlob: pngBlob, pdfBlob: pdfBlob, download: download, share: share, kakaoText: kakaoText, fileName: fileName, dateText: dateText, timeText: timeText, paymentText:paymentText, PAY: PAY, size: { w: W * S, h: H * S } };
+  window.MEGASPOT_CONFIRM = { periodDate: periodDate, render: render, settlementRows:settlementRows, receptionRows:receptionRows, pngBlob: pngBlob, pdfBlob: pdfBlob, download: download, share: share, kakaoText: kakaoText, fileName: fileName, dateText: dateText, timeText: timeText, paymentText:paymentText, PAY: PAY, size: { w: W * S, h: H * S } };
 })();

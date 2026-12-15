@@ -4,6 +4,7 @@ import {S,settlementFor,settlementRevisionSql} from './_settlement.js';
 import {bookingAmountSql} from './_amounts.js';
 import {bookingClashes,conflictResponse} from './_admin_booking.js';
 import {confirmedGuide} from './_guide_messages.js';
+import {multidayOf} from './_multiday.js';
 const parse=x=>{try{return JSON.parse(x);}catch{return null;}};
 const hour=v=>v==null||v===''?null:Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=36?Number(v):NaN;
 const one=(env,code)=>env.DB.prepare(`SELECT b.*,${bookingAmountSql()} AS effective_amount FROM bookings b WHERE booking_code=?`).bind(code).first();
@@ -27,6 +28,7 @@ export async function reconfirmBooking(env,code,d,waitUntil,{legacy=false}={}){
  if(foodOnly&&(date!==row.date||start!=null||end!=null||people!==row.headcount||amount!==row.effective_amount||d.block_calendar===true))return err('식음료 예약은 현재 조건으로 재확정한 뒤 상세에서 변경해 주세요.');
  const signature=JSON.stringify({date,start_h:start,end_h:end,headcount:people,amount,memo,block_calendar:d.block_calendar===true});
  if(old){if(old.signature!==signature)return err('다른 재확정에 사용한 요청번호입니다.',409,'PAYMENT_CONFLICT');return json({ok:true,duplicate:true,reconfirmed:true,booking_code:code,date,settlement});}
+ if(row.inquiry_ref&&multidayOf(parse((await env.DB.prepare('SELECT data FROM inquiries WHERE ref=?').bind(row.inquiry_ref).first())?.data)))return err('연속 대관 예약은 재확정할 수 없습니다. 새 문의로 연속 대관 견적을 저장한 뒤 확정해 주세요.',409,'MULTIDAY_RECONFIRM');
  if(row.status!=='cancelled')return err('이미 확정되었거나 취소 상태가 아닌 예약입니다. 최신 예약을 확인해 주세요.',409,'ALREADY_BOOKED');
  const expected=d.expected_revision??(legacy?settlement.revision:null);if(expected!==settlement.revision)return stale();
  if(row.inquiry_ref){const active=await env.DB.prepare("SELECT booking_code FROM bookings WHERE inquiry_ref=? AND booking_code<>? AND status<>'cancelled' LIMIT 1").bind(row.inquiry_ref,code).first();if(active)return err('이 문의에 다른 확정 예약('+active.booking_code+')이 있습니다. 연결 예약을 먼저 확인해 주세요.',409,'ALREADY_BOOKED');}

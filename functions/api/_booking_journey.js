@@ -11,12 +11,13 @@ import {portalMessageLink} from './_booking_portal.js';
 import {portalGuideMessage} from './_guide_portal.js';
 import {paymentSchedule,dayAt,shiftDay} from './_booking_payment_schedule.js';
 import {JOURNEY_TEMPLATES,journeyButtons} from './_booking_journey_templates.js';
+import {multidaySql,multidayOfRow,multidayLabel} from './_multiday.js';
 export const journeyKind=kind=>Object.hasOwn(JOURNEY_TEMPLATES,kind);
 export async function journeyEnabled(env){return (await env.DB.prepare("SELECT json_extract(value,'$.enabled') AS enabled FROM settings WHERE key='booking_journey'").first())?.enabled===1;}
 const hour=h=>(h>=24?'다음날 ':'')+String(Math.floor(h%24)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
 export async function journeyContext(env,row,{preview=false}={}){
  if(!await journeyEnabled(env))return {hold:'예약 통합 알림 자동 발송 중지'};
- const b=await env.DB.prepare(`SELECT b.*,${bookingPhone2Sql()} AS phone2,s.amount_visible,s.confirmed_at,s.confirm_version FROM bookings b JOIN booking_journey_state s ON s.booking_code=b.booking_code WHERE b.booking_code=?`).bind(row.booking_code).first();
+ const b=await env.DB.prepare(`SELECT b.*,${multidaySql('b')} AS multiday,${bookingPhone2Sql()} AS phone2,s.amount_visible,s.confirmed_at,s.confirm_version FROM bookings b JOIN booking_journey_state s ON s.booking_code=b.booking_code WHERE b.booking_code=?`).bind(row.booking_code).first();
  const today=dayAt(Date.now());
  if(!b||b.status!=='confirmed'||b.date<today||!contactPhones(b).includes(String(row.receiver||'').replace(/\D/g,'')))return {cancel:'예약 상태 또는 연락처가 변경되었습니다.'};
  if(row.kind==='booking_confirmed'&&row.event_key!=='journey-confirm:'+b.booking_code+':'+b.confirm_version)return {cancel:'예약 확정 차수가 바뀌었습니다.'};
@@ -48,7 +49,7 @@ export async function journeyContext(env,row,{preview=false}={}){
   prepared.doc.show_amount=b.amount_visible!==0;
   await env.DB.prepare(`UPDATE bookings AS b SET confirm_doc=?,updated_at=? WHERE booking_code=? AND status='confirmed' AND confirm_doc IS NULL AND ${confirmationSourceSQL}=? AND ${settlementRevisionSql()}=?`).bind(JSON.stringify(prepared.doc),now(),b.booking_code,prepared.revision,s.revision).run();
  }
- const vars={고객명:String(b.customer_name||'').replace(/[\r\n]/g,' '),공간명:SPACES[b.space_id],예약번호:b.booking_code,이용일:b.date,이용시간:[b.start_h,b.end_h].map(hour).join('~'),잔금:Number(s.balance).toLocaleString('ko-KR'),수납액:Number(s.net).toLocaleString('ko-KR'),납부기한:schedule.due_date};
+ const vars={고객명:String(b.customer_name||'').replace(/[\r\n]/g,' '),공간명:SPACES[b.space_id],예약번호:b.booking_code,이용일:multidayOfRow(b)?multidayLabel(multidayOfRow(b)):b.date,이용시간:[b.start_h,b.end_h].map(hour).join('~'),잔금:Number(s.balance).toLocaleString('ko-KR'),수납액:Number(s.net).toLocaleString('ko-KR'),납부기한:schedule.due_date};
  const render=template=>row.kind==='booking_confirmed'?portalGuideMessage(b,[b.start_h,b.end_h]):template.content.replace(/#\{([^}]+)\}/g,(_,key)=>vars[key]);
  const buttonsFor=template=>journeyButtons(template,link.url,b.space_id),buttons=buttonsFor(JOURNEY_TEMPLATES[row.kind]);
  return {b,s,render,buttons,buttonsFor,link,booking_revision};
@@ -61,7 +62,7 @@ export async function bookingJourneyTick(env){
  try{
  await env.DB.prepare(`INSERT OR IGNORE INTO transaction_notifications(event_key,kind,audience,ref,booking_code,receiver,amount,occurred_at) SELECT n.event_key,n.kind,'customer',n.ref,n.booking_code,${bookingPhone2Sql()},n.amount,n.occurred_at FROM transaction_notifications n JOIN bookings b ON b.booking_code=n.booking_code WHERE n.kind IN ('booking_confirmed','balance_reminder','rental_paid','booking_arrival') AND n.event_key NOT LIKE 'overdue-balance:%' AND n.status='queued' AND b.status='confirmed' AND (${bookingPhone2Sql()})<>''`).run();
  const today=dayAt(Date.now()),hourKST=new Date(Date.now()+9*3600000).getUTCHours();
- const {results:rows}=await env.DB.prepare(`SELECT b.*,j.paid_state,j.paid_cycle,j.confirmed_at,j.confirm_version,(SELECT COUNT(*) FROM booking_payment_current e WHERE e.booking_code=b.booking_code AND e.state='active' AND e.kind='receipt')+(SELECT COUNT(*) FROM orders o WHERE o.booking_code=b.booking_code AND o.test=0 AND o.status IN ('paid','refunded')) AS receipt_count FROM bookings b JOIN booking_journey_state j ON j.booking_code=b.booking_code WHERE b.space_id<>'food-only' AND b.status='confirmed' AND b.date>=? ORDER BY j.checked_at,b.booking_code LIMIT 40`).bind(today).all();
+ const {results:rows}=await env.DB.prepare(`SELECT b.*,${multidaySql('b')} AS multiday,j.paid_state,j.paid_cycle,j.confirmed_at,j.confirm_version,(SELECT COUNT(*) FROM booking_payment_current e WHERE e.booking_code=b.booking_code AND e.state='active' AND e.kind='receipt')+(SELECT COUNT(*) FROM orders o WHERE o.booking_code=b.booking_code AND o.test=0 AND o.status IN ('paid','refunded')) AS receipt_count FROM bookings b JOIN booking_journey_state j ON j.booking_code=b.booking_code WHERE b.space_id<>'food-only' AND b.status='confirmed' AND b.date>=? ORDER BY j.checked_at,b.booking_code LIMIT 40`).bind(today).all();
  const staff=hourKST>=9&&hourKST<21?await unpaidAdminPhones(env):[];
  const settlements=await settlementsFor(env,(rows||[]).map(b=>b.booking_code));
  for(const b of rows||[]){

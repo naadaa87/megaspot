@@ -31,6 +31,16 @@ export function cleanMultiday(d) {
   return { days: clean, total, people, deposit: deposit != null && deposit >= 0 ? deposit : null, from: clean[0].date, to: clean[clean.length - 1].date };
 }
 
+export { multidayOf, multidayLabel } from './_multiday.js';
+
+// 연속 대관 예약 확정: 가예약을 풀고 모든 날짜를 그 예약의 마감(memo '예약 코드')으로 바꿉니다.
+// 예약 취소 때 기존 코드가 memo '예약 코드' 인 칸을 모두 지우므로 해제는 따로 할 필요가 없습니다.
+export function multidayConfirmStatements(env, space_id, ref, code, m) {
+  const out = [env.DB.prepare("DELETE FROM calendar_blocks WHERE space_id = ? AND state = 'hold' AND memo = ? AND EXISTS(SELECT 1 FROM bookings WHERE booking_code = ?)").bind(space_id, HOLD_PREFIX + ref, code)];
+  for (const day of m.days) out.push(env.DB.prepare("INSERT INTO calendar_blocks (space_id, date, state, memo) SELECT ?,?,'full',? WHERE EXISTS(SELECT 1 FROM bookings WHERE booking_code = ?) ON CONFLICT(space_id, date) DO NOTHING").bind(space_id, day.date, '예약 ' + code, code));
+  return out;
+}
+
 // 문의가 삭제·취소되면 그 문의의 연속 대관 가예약을 풉니다. statementOnly 면 batch 에 넣을 문장만 돌려줍니다.
 export function releaseMultidayHolds(env, ref, statementOnly) {
   const stmt = env.DB.prepare("DELETE FROM calendar_blocks WHERE state = 'hold' AND memo = ?").bind(HOLD_PREFIX + ref);

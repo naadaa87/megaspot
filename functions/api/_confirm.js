@@ -1,3 +1,4 @@
+import { multidayOfRow, publicPeriod } from './_multiday.js';
 import S from '../../assets/js/settlement.js';
 // 예약확정서 — 관리자가 발급한 확정서 내용(bookings.confirm_doc)을 정리하고, 고객용 링크 토큰을 만듭니다.
 // 고객 화면(/confirm/)은 링크의 토큰(k) 또는 예약번호 + 휴대폰 뒷 4자리로만 열 수 있습니다.
@@ -73,13 +74,13 @@ export function withBuffetSettlement(doc, settlement) {
 
 // 고객 화면·확정서 그림에 쓰는 값 (연락처는 가운데를 가립니다)
 export function publicDoc(row, doc) {
-  const d = doc || {};
+  const d = doc || {}, period = publicPeriod(multidayOfRow(row));
   const food = row.space_id===FOOD_SPACE ? foodDocumentEvent(row.food_event || foodEvent(row.idata)?.food_event || d.food_event, d.show_amount!==false) : null;
   const sp = food ? {name:food.location||'행사 장소 미정',address:'',sub:''} : SPACES[row.space_id] || { name: row.space_id || '메가스팟', address: '', sub: '' };
   return {
     doc_type:d.doc_type==='cancellation'?'cancellation':'confirmation', code: row.booking_code, status: row.status, issued_at: d.issued_at || '', updated_at: d.updated_at || '', issue_no: d.issue_no || 0,
     customer: d.customer || row.customer_name || '', phone: maskPhone(row.phone),
-    space: sp, ...(food ? {food_event:{...food,...(d.show_amount!==false&&d.settlement?{reservation_paid:!!d.settlement.food_reservation_paid}:{})}} : {}), date: row.date, start_h: row.start_h ?? null, end_h: row.end_h ?? null, slot: row.slot || '', headcount: row.headcount ?? null,
+    space: sp, ...(food ? {food_event:{...food,...(d.show_amount!==false&&d.settlement?{reservation_paid:!!d.settlement.food_reservation_paid}:{})}} : {}), date: row.date, ...(period ? { period } : {}), start_h: row.start_h ?? null, end_h: row.end_h ?? null, slot: row.slot || '', headcount: row.headcount ?? null,
     event: d.event || '', time_note: d.time_note || '', show_amount: d.show_amount !== false, amount: d.show_amount === false ? null : d.amount ?? null, amount_note: d.amount_note || '부가세 포함',
     ...(d.show_amount!==false&&d.settlement?.venue_reservation_fee>0?{reservation_fee:d.settlement.venue_reservation_fee,reservation_paid:!!d.settlement.venue_reservation_paid}:{}),
     settlement:d.show_amount===false?null:d.settlement?S.calculate(d.settlement):null,

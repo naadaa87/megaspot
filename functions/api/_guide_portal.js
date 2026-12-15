@@ -1,12 +1,13 @@
 import {SPACES} from './_lib.js';
 import {portalMessageLink,portalCustomer} from './_booking_portal.js';
+import {multidayOfRow,multidayLabel} from './_multiday.js';
 
 import {PORTAL_GUIDE_CODE,PORTAL_GUIDE_VARIANT,PORTAL_GUIDE_VERSION,PORTAL_GUIDE_URL,PORTAL_GUIDE_BUTTON,PORTAL_GUIDE_TEMPLATE} from './_booking_portal_template.js';
 export {PORTAL_GUIDE_CODE,PORTAL_GUIDE_VARIANT,PORTAL_GUIDE_VERSION,PORTAL_GUIDE_URL,PORTAL_GUIDE_BUTTON,PORTAL_GUIDE_TEMPLATE};
 const clean=x=>String(x||'').replace(/[\r\n\t]/g,' ').trim();
 const hour=h=>(h>=24?'다음날 ':'')+String(Math.floor(h%24)).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
 export function portalGuideMessage(b,time){
- const vars={고객명:clean(b.customer_name),공간명:SPACES[b.space_id]||'',이용일:clean(b.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1년 $2월 $3일'),이용시간:time.map(hour).join('~'),예약번호:clean(b.booking_code)};
+ const vars={고객명:clean(b.customer_name),공간명:SPACES[b.space_id]||'',이용일:multidayOfRow(b)?multidayLabel(multidayOfRow(b)):clean(b.date).replace(/^(\d{4})-(\d{2})-(\d{2})$/,'$1년 $2월 $3일'),이용시간:time.map(hour).join('~'),예약번호:clean(b.booking_code)};
  return PORTAL_GUIDE_TEMPLATE.replace(/#\{([^}]+)\}/g,(_,key)=>vars[key]);
 }
 export async function portalGuideSnapshot(env,b,snapshot,issue=false){

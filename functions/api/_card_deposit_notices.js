@@ -4,8 +4,9 @@ import {depositIntakeRecipients} from './_deposit_intake.js';
 import {guidePhone} from './_guide_messages.js';
 import {dayAt,shiftDay} from './_booking_payment_schedule.js';
 import {now,SPACES} from './_lib.js';
+import {multidaySql} from './_multiday.js';
 
-const SELECT=`SELECT b.*,dm.transaction_no,dm.amount AS card_amount,r.amount AS deposit_amount,r.state AS refund_state,
+const SELECT=`SELECT b.*,${multidaySql('b')} AS multiday,dm.transaction_no,dm.amount AS card_amount,r.amount AS deposit_amount,r.state AS refund_state,
  COALESCE(json_extract(ic.checks,'$.guarantee_returned'),0) AS returned,
  CASE WHEN b.inquiry_ref IS NOT NULL THEN json_extract(ic.checks,'$.guarantee_paid') ELSE dc.paid END AS deposit_paid,
  (SELECT q.data FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref ORDER BY q.id DESC LIMIT 1) AS quote_data

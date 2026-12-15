@@ -10,13 +10,13 @@
     try { if (k) history.replaceState(null, '', '/confirm/?c=' + encodeURIComponent(doc.code) + '&k=' + encodeURIComponent(k)); } catch (e) {}
     var hub = $('#cfd-hub'); if (hub) hub.href = k ? '/my-booking/#c=' + encodeURIComponent(doc.code) + '&k=' + encodeURIComponent(k) : '/my-booking/';
     $('#cfd-title').textContent = (doc.doc_type==='cancellation'?'취소·환불 정산서 · ':'예약번호 ') + doc.code;
-    $('#cfd-sub').textContent = ' · ' + X.dateText(doc.date) + ' · ' + X.timeText(doc);
+    $('#cfd-sub').textContent = ' · ' + (X.periodDate ? X.periodDate(doc) : X.dateText(doc.date)) + ' · ' + X.timeText(doc);
     form.hidden = true; errBox.hidden = true; view.hidden = false;
-    var esc = M.esc, rows = [['예약자', doc.customer], [doc.food_event?'행사 장소':'공간', (doc.space && doc.space.name) || '메가스팟 건대'], ['이용일', X.dateText(doc.date)], ['이용 시간', X.timeText(doc) + (doc.time_note ? ' · ' + doc.time_note : '')], ['인원', doc.headcount ? doc.headcount + '명' : ''], ['행사', doc.event]];
+    var esc = M.esc, rows = [['예약자', doc.customer], [doc.food_event?'행사 장소':'공간', (doc.space && doc.space.name) || '메가스팟 건대'], [doc.period && doc.period.days && doc.period.days.length > 1 ? '이용 기간' : '이용일', X.periodDate ? X.periodDate(doc) : X.dateText(doc.date)], ['이용 시간', X.timeText(doc) + (doc.time_note ? ' · ' + doc.time_note : '')], ['인원', doc.headcount ? doc.headcount + '명' : ''], ['행사', doc.event]];
     if (doc.doc_type!=='cancellation'&&doc.show_amount && doc.amount != null) rows.push(['확정 금액', doc.amount.toLocaleString('ko-KR') + '원' + (doc.amount_note ? ' (' + doc.amount_note + ')' : '') + ' · ' + X.paymentText(doc)]);
     rows=rows.concat(X.settlementRows(doc),X.receptionRows(doc),window.MEGASPOT_FOOD_SERVICES.documentRows(doc));
     $('#cfd-info').innerHTML = rows.filter(function(r){ return r[1]; }).map(function(r){ return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('');
-    nextCanvas.setAttribute('aria-label', '메가스팟 예약확정서 — 예약번호 ' + doc.code + ', ' + X.dateText(doc.date) + ' ' + X.timeText(doc));
+    nextCanvas.setAttribute('aria-label', '메가스팟 예약확정서 — 예약번호 ' + doc.code + ', ' + (X.periodDate ? X.periodDate(doc) : X.dateText(doc.date)) + ' ' + X.timeText(doc));
     canvas.replaceWith(nextCanvas); canvas = nextCanvas;
     document.title = (doc.doc_type==='cancellation'?'취소·환불 정산서 ':'예약확정서 ') + doc.code + ' · 메가스팟';
   }

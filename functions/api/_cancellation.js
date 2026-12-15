@@ -1,3 +1,4 @@
+import {multidaySql} from './_multiday.js';
 import {FOOD_SPACE,foodEventSql} from './_food_booking.js';
 import {json,err,readJson,str,now,log,randomToken,isDate} from './_lib.js';
 import {S,settlementFor,settlementRevisionSql} from './_settlement.js';
@@ -19,7 +20,7 @@ export function cancellationDocument(row,state,settlement){
 const stale=()=>err('예약·수납·취소 정산이 변경됐습니다. 최신 내역을 다시 확인해 주세요.',409,'PAYMENT_CHANGED');
 export async function cancellationAdmin({env,request,path,method,url}){
  const m=path.match(/^bookings\/([A-Z0-9-]+)\/cancellation(?:\/(document))?$/);if(!m)return null;
- const code=m[1],row=await env.DB.prepare(`SELECT b.*,${bookingAmountSql()} AS effective_amount,${foodEventSql()} AS food_event FROM bookings b WHERE booking_code=?`).bind(code).first();if(!row)return err('예약을 찾을 수 없습니다.',404);
+ const code=m[1],row=await env.DB.prepare(`SELECT b.*,${bookingAmountSql()} AS effective_amount,${foodEventSql()} AS food_event,${multidaySql('b')} AS multiday FROM bookings b WHERE booking_code=?`).bind(code).first();if(!row)return err('예약을 찾을 수 없습니다.',404);
  const event=parse(row.food_event),foodAgreement=event?.cancellation_terms?{...event.cancellation_terms,quote_no:event.quote_no}:null;
  const state=await cancellationState(env,code),settlement=await settlementFor(env,code);
  const restored=await env.DB.prepare('SELECT id,created_at,snapshot,show_amount FROM booking_reconfirmations WHERE booking_code=? ORDER BY id DESC LIMIT 1').bind(code).first();

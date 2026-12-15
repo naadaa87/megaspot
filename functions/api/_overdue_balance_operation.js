@@ -3,6 +3,7 @@ import {eventTime} from './_deposit_refunds.js';
 import {dayAt,paymentSchedule} from './_booking_payment_schedule.js';
 import {settlementsFor} from './_settlement.js';
 import {err,json,now,SPACES} from './_lib.js';
+import {multidaySql} from './_multiday.js';
 
 export const overdueBalancePrefix='overdue-balance:';
 export const overdueBalanceEvent=(b,today,due)=>[overdueBalancePrefix.slice(0,-1),b.booking_code,b.confirm_version,today,due].join(':');
@@ -15,7 +16,7 @@ export async function overdueBalanceOperation(env,d){
  const send=d.action==='queue_overdue_balance';
  if(send&&(d.confirm_send!==true||!Array.isArray(d.codes)||!d.codes.length||d.codes.length>30||d.codes.some(code=>!/^[A-Z0-9-]{1,40}$/.test(code))))return err('발송을 확인한 예약번호 목록이 필요합니다.');
  const selected=send?[...new Set(d.codes)]:[];
- const {results:bookings}=await env.DB.prepare(`SELECT b.*, ${bookingPhone2Sql()} AS phone2,j.confirm_version,j.confirmed_at,j.amount_visible
+ const {results:bookings}=await env.DB.prepare(`SELECT b.*,${multidaySql('b')} AS multiday, ${bookingPhone2Sql()} AS phone2,j.confirm_version,j.confirmed_at,j.amount_visible
   FROM bookings b JOIN booking_journey_state j ON j.booking_code=b.booking_code
   WHERE b.status='confirmed' AND b.date>=? AND b.booking_code NOT LIKE 'TEST-%'
   ${send?'AND b.booking_code IN ('+selected.map(()=>'?').join(',')+')':''} ORDER BY b.date,b.booking_code`).bind(today,...selected).all();

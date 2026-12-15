@@ -3089,7 +3089,7 @@
   }
   function confirmFromInquiry(){
     var it=cur.item, d=it.data||{}, h=inqHours(d), lastQ=(cur.quotes||[])[0];
-    return { ref:it.ref, space_id:it.space_id||d.space_id||'', name:d.name||it.name, phone:d.phone||it.phone, date:d.date||it.event_date||'', start_h:h[0], end_h:h[1], packageId:d.pkg, headcount:d.headcount||it.headcount||'', amount:currentAmount(it,lastQ)==null?'':currentAmount(it,lastQ), channel:d.channel||'web', channel_note:d.channel_note||'', status:it.status,reconfirm_candidates:(cur.bookings||[]).filter(function(b){return b.status==='cancelled';}), memo:[lastQ?'견적 '+lastQ.quote_no:'', d.amount_note||''].filter(Boolean).join(' · ') };
+    return { multiday:d.multiday&&(d.multiday.days||[]).length>1?d.multiday:null, ref:it.ref, space_id:it.space_id||d.space_id||'', name:d.name||it.name, phone:d.phone||it.phone, date:d.date||it.event_date||'', start_h:h[0], end_h:h[1], packageId:d.pkg, headcount:d.headcount||it.headcount||'', amount:currentAmount(it,lastQ)==null?'':currentAmount(it,lastQ), channel:d.channel||'web', channel_note:d.channel_note||'', status:it.status,reconfirm_candidates:(cur.bookings||[]).filter(function(b){return b.status==='cancelled';}), memo:[lastQ?'견적 '+lastQ.quote_no:'', d.amount_note||''].filter(Boolean).join(' · ') };
   }
   function confirmFromRs(it){
     var h=inqHours(it);
@@ -3100,6 +3100,7 @@
     useSpace(CF.space);
     $$('#cf-pkgs [data-cfpkg]').forEach(function(b){ var p=E&&E.findPkg(b.dataset.cfpkg); b.classList.toggle('on', !!p && !!sh && +sh===p.start && +eh===p.end); });
     if(!E||!date||sh===''||eh==='') return;
+    if(CF.multiday){ h.textContent='연속 대관은 하루 요금표 대신 저장한 연속 대관 견적 합계로 확정합니다.'; return; }
     var packageId=checkedFullDay(CF.packageId,date,sh,eh);
     var q=E.quote({ adminHours:true, date:date, start:+sh, end:+eh, packageId:packageId, people:Math.max(1,parseInt($('#cf-people').value,10)||D.people.base) }); if(!q) return;
     h.innerHTML=(packageId?'종일 대관 요금 ':'요금표 기준 ')+esc(won(q.total))+(q.peak?' (성수기)':'')+' · 옵션·할인 제외 <button type="button" class="linkish" id="cf-use-calc">넣기</button>';
@@ -3175,6 +3176,10 @@
     $('#cf-people').value=src.headcount||''; $('#cf-amount').value=src.amount===''||src.amount==null?'':src.amount; $('#cf-memo').value=src.memo||''; $('#cf-block').checked=false;
     $('#cf-msg').hidden=true; $('#cf-submit').textContent='예약 확정'; $('#cf-submit').disabled=false;
     var choices=src.reconfirm_candidates||[];$('#cf-reconfirm-wrap').hidden=!choices.length;$('#cf-reconfirm').innerHTML=(choices.length>1?'<option value="">기존 예약을 선택해 주세요</option>':'')+choices.map(function(b){return '<option value="'+esc(b.booking_code)+'">'+esc(b.booking_code)+' · '+esc(b.date||'')+'</option>';}).join('');
+    // 연속 대관: 첫날로 예약 1건을 만들고 기간 전체를 마감합니다. 날짜는 견적에서만 바꿉니다 (2026-12-15)
+    CF.multiday=src.multiday||null; $('#cf-date').readOnly=!!CF.multiday; $('#cf-block').closest('label')&&($('#cf-block').closest('label').hidden=!!CF.multiday);
+    var mdNote=$('#cf-multiday'); if(!mdNote){ mdNote=document.createElement('p'); mdNote.id='cf-multiday'; mdNote.className='small'; $('#cf-who').after(mdNote); }
+    mdNote.hidden=!CF.multiday; mdNote.innerHTML=CF.multiday?'<span class="tag">연속 대관</span> '+esc(kd(CF.multiday.from))+' – '+esc(kd(CF.multiday.to))+' ('+CF.multiday.days.length+'일) · 첫날로 예약 1건을 만들고 기간 전체를 달력에서 마감합니다. 금액은 연속 대관 견적 합계를 넣어 주세요.':'';
     cfReconfirmationPreview(); cfHint(); openDrawer('#adm-confirm'); cfLoadDay($('#cf-date').value);
     if(choices.length&&(choices.length===1||src.reconfirm_code)){ $('#cf-reconfirm').value=src.reconfirm_code||choices[0].booking_code; cfLoadReconfirmation($('#cf-reconfirm').value); }
     setTimeout(function(){ $('#cf-date').focus(); }, 50);
@@ -3490,8 +3495,17 @@
         calendarSettlement(item,onlyFood)+paymentBadge(item,true)+'</i>';
     }
     var label=function(x){ return room(x)+' · '; };
+    var byCode={}; bookings.forEach(function(b){ if(b.booking_code) byCode[b.booking_code]=b; });
     blocks.forEach(function(b){
       var full=b.state==='full',memo=b.memo&&b.memo.indexOf('예약 ')!==0?' · '+b.memo:'';
+      // 연속 대관 확정 예약의 둘째 날부터: 첫날 예약 이름으로 보여 줍니다 (2026-12-15)
+      var own=full&&b.memo&&b.memo.indexOf('예약 ')===0?byCode[b.memo.slice(3)]:null;
+      if(own&&own.date!==b.date&&own.status==='confirmed'){
+        var n=Math.round((Date.parse(b.date)-Date.parse(own.date))/864e5)+1, oref=own.inquiry_ref?' data-ref="'+esc(own.inquiry_ref)+'"':'';
+        add(b.date,'<i class="ev bk cal-booked"'+oref+' title="'+esc(label(b)+'연속 대관 '+n+'일째 · '+(own.customer_name||''))+'">'+calendarEventHeading(own,room(b)+' 확정','연속 대관 '+n+'일째')+
+          '<span class="cal-event-details">'+esc(own.customer_name||'')+'</span></i>',b);
+        return;
+      }
       if(full){
         add(b.date,'<i class="ev full cal-booked" title="'+esc(label(b)+'종일 마감'+memo)+'"><span class="cal-booked-label">'+room(b)+' 마감</span><span>'+esc('종일'+memo)+'</span></i>',b);
       }else add(b.date,'<i class="ev hold">'+label(b)+'확보'+esc(memo)+'</i>',b);

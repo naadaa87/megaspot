@@ -1,6 +1,7 @@
 import {saveBookingPhone2} from './_contacts.js';
 import { err, json, now, isDate } from './_lib.js';
 import { bookingAvailableSql } from './_booking_availability.js';
+import { multidayOf, multidayOfRow } from './_multiday.js';
 
 export async function batch(env, statements) {
   if (!statements.length) return;
@@ -27,7 +28,15 @@ export function depositPaidStatements(env, { ref, code, paid, at }, guard=null) 
 // Compare adjacent dates too: an overnight booking can extend to the next afternoon.
 export async function bookingClashes(env, space, date, start, end, exclude = []) {
   const { results } = await env.DB.prepare("SELECT booking_code, customer_name, date, start_h, end_h FROM bookings WHERE space_id = ? AND date BETWEEN date(?, '-1 day') AND date(?, '+1 day') AND status = 'confirmed'").bind(space, date, date).all();
-  return (results || []).filter(b => {
+  // 연속 대관 예약은 둘째 날부터의 날짜도 차지합니다 (문의 data.multiday.days).
+  const { results: spans } = await env.DB.prepare(`SELECT b.booking_code, b.customer_name, b.date AS first_date, i.data AS idata FROM bookings b JOIN inquiries i ON i.ref = b.inquiry_ref
+    WHERE b.space_id = ? AND b.status = 'confirmed' AND json_valid(i.data) AND json_extract(i.data, '$.multiday.from') <= date(?, '+1 day') AND json_extract(i.data, '$.multiday.to') >= date(?, '-1 day')`).bind(space, date, date).all();
+  const rows = [...(results || [])];
+  for (const r of spans || []) {
+    const md = multidayOfRow(r); if (!md || md.days[0].date !== r.first_date) continue;
+    for (const day of md.days.slice(1)) if (Math.abs(Date.parse(day.date) - Date.parse(date)) <= 864e5) rows.push({ booking_code: r.booking_code, customer_name: r.customer_name, date: day.date, start_h: day.start, end_h: day.end });
+  }
+  return rows.filter(b => {
     if (exclude.includes(b.booking_code)) return false;
     if (start == null || end == null || b.start_h == null || b.end_h == null) return b.date === date;
     const shift = (Date.parse(b.date + 'T00:00:00Z') - Date.parse(date + 'T00:00:00Z')) / 36e5;
@@ -47,6 +56,11 @@ export async function linkedBookingChanges(env, ref, next) {
   if (String(next.phone || '').replace(/\D/g, '').length < 9) return { error: err('확정 예약의 연락처를 확인해 주세요.') };
   if (bookings.some(b => b.space_id !== next.space_id)) return { error: err('확정 예약의 공간은 취소 후 다시 확정해 주세요.', 409, 'HAS_BOOKING') };
   const scheduleChanged = bookings.some(b => b.date !== next.date || b.start_h !== next.start_h || b.end_h !== next.end_h);
+  // 연속 대관 예약은 날짜를 옮기면 다른 날짜의 마감이 따라오지 않으므로 이용일 변경을 막습니다.
+  if (bookings.some(b => b.date !== next.date)) {
+    let data = null; try { data = JSON.parse((await env.DB.prepare('SELECT data FROM inquiries WHERE ref = ?').bind(ref).first())?.data || 'null'); } catch {}
+    if (multidayOf(data)) return { error: err('연속 대관 예약은 이용일을 바꿀 수 없습니다. 예약을 취소하고 연속 대관 견적을 다시 저장한 뒤 확정해 주세요.', 409, 'MULTIDAY_DATE') };
+  }
   if (scheduleChanged) {
     const clashes = await bookingClashes(env, next.space_id, next.date, next.start_h, next.end_h, bookings.map(b => b.booking_code));
     if (clashes.length) return { error: conflictResponse(clashes) };
