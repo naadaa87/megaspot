@@ -1269,7 +1269,6 @@
     returnTab = tab;
     tab = 'customer';
     renderDetail();
-    dialogMain.scrollTop = 0;
     select('[data-crm-form="customer"] [name="name"]')?.focus();
   }
 
@@ -1291,12 +1290,11 @@
     editButton.hidden = !customer.id || editing;
     const views = { timeline: timelineView, mail: mailView, history: historyView, contacts: contactsView };
     const body = customer.id && views[tab] ? `<div class="sc-tab-panel" role="tabpanel" id="sc-detail-panel" aria-labelledby="sc-tab-${tab}">${views[tab]()}</div>`
-      : editing ? `<div class="sc-edit-bar"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">← 돌아가기</button><h3>고객 정보 수정</h3>
-        <span class="sc-edit-bar-actions"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">취소</button>
-        <button type="submit" class="btn btn-primary btn-sm" form="sc-customer-form">저장</button></span></div>${customerForm(customer)}`
-        : customerForm(customer);
+      : customerForm(customer);
+    // Head, summary, status card and tabs stay put; only the tab body scrolls, and save buttons stick to its bottom.
+    const editBar = editing ? '<div class="sc-edit-bar"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">← 돌아가기</button><h3>고객 정보 수정</h3></div>' : '';
     const showSummary = !['contacts', 'customer'].includes(tab) && customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent);
-    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' ? statusCard() : ''}${customer.id ? detailTabs() : ''}${body}`;
+    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' && !editing ? statusCard() : ''}${customer.id ? detailTabs() : ''}${editBar}<div class="sc-detail-scroll" data-crm-detail-scroll>${body}</div>`;
     dirty = false;
     updateMailPreview();
   }
