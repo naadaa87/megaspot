@@ -185,3 +185,16 @@
 .so-form > .so-check { grid-column: 1 / -1; }
 
 .so-followup-warn { margin: -4px 0 14px; }
+
+/* Bulk settings in the selection bar: the menu opens upward from the sticky bar. */
+.so-foot-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.so-bulk-menu .so-menu-list { top: auto; bottom: 100%; margin: 0 0 4px; }
+.so-menu-title { margin: 4px 6px 0; font-weight: 700; }
+.so-menu-title ~ .so-menu-title { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--concrete-2); }
+.so-flag-off { display: inline-block; padding: 1px 6px; border-radius: 999px; background: var(--concrete-3); color: var(--ink-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 639px) {
+  .so-draft-foot { flex-wrap: wrap; }
+  .so-foot-actions { width: 100%; }
+  .so-foot-actions > .btn { flex: 1; }
+  .so-bulk-menu .so-menu-list { right: auto; left: 0; }
+}

@@ -20,6 +20,7 @@
     RECIPIENT_BOUNCED: '반송으로 멈춤', RECIPIENT_AUTO_REPLIED: '자동 응답으로 멈춤', PERMISSION_BLOCKED: '발송 차단으로 멈춤',
     ADMIN_CANCELED: '관리자 취소', OPPORTUNITY_PROGRESSED: '진행 상태가 바뀌어 멈춤', FOLLOWUP_THREAD_ACTIVITY: '대화에 새 메일이 있어 멈춤',
     PREVIOUS_STEP_STOPPED: '앞 메일이 나가지 않아 멈춤', GMAIL_REJECTED: 'Gmail이 거부', GMAIL_NOT_SENT: 'Gmail에 발송 기록 없음', FOLLOWUP_OUTSIDE_REPLY: '고객이 다른 메일로 연락해 멈춤', ATTACHMENT_UNAVAILABLE: '첨부 파일 확인 실패', FOLLOWUP_VARIABLE: '비어 있는 변수가 있어 멈춤',
+    FOLLOWUP_OFF: '후속 메일 끔', FOLLOWUP_OFF_APPROVED: '후속 메일 끔',
     SEND_PERMISSION_CHANGED: '발송 조건이 바뀌어 멈춤', SENDER_DISCONNECTED: '발신 계정 연결 해제', SENDER_UNCONFIGURED: '발신자 정보 설정 필요'
   };
   const permissionLabels = { allowed: '발송 가능', blocked: '발송 차단' };
@@ -65,7 +66,9 @@
   let listRequest = 0;
   let detailRequest = 0;
   let detail = null;
+  // The detail view: one of the four tabs, or 'customer' for the customer form (editing, or a new customer).
   let tab = 'customer';
+  let returnTab = 'timeline';
   let opportunityId = '';
   let editingStage = false;
   // Customers picked in the list for proposal drafts, kept across pages: id → name.
@@ -153,7 +156,9 @@
     </div>
     <section class="sc-mail-pane" data-crm-pane="mail" aria-label="메일 발송·회신함" hidden></section>
     <dialog class="sc-dialog sc-customer-dialog" aria-labelledby="sc-dialog-title">
-      <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div>
+      <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div>
+        <div class="sc-dialog-actions"><button class="btn btn-light btn-sm sc-edit-button" type="button" data-crm-action="edit-customer" hidden><span aria-hidden="true">✎</span> 정보 수정</button>
+        <button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div></div>
       <div class="sc-dialog-main" data-crm-dialog-main></div>
     </dialog>
     <dialog class="sc-dialog sc-taxonomy-dialog" aria-labelledby="sc-taxonomy-title">
@@ -815,7 +820,7 @@
   }
 
   function customerForm(customer) {
-    return `<form class="sc-form" data-crm-form="customer">
+    return `<form class="sc-form" data-crm-form="customer" id="sc-customer-form">
       ${input('기관·브랜드명', 'name', customer.name, { required: true })}
       ${picker('고객 유형', 'type', Object.entries(types), customer.type || 'direct')}
       ${taxonomyFieldsHtml('organizer', customer.organizerCategoryId)}
@@ -837,7 +842,9 @@
       ${input('대표 행사 출처', 'representativeEventUrl', customer.representativeEventUrl, { type: 'url', max: 2048 })}
       ${input('추가 조사 출처', 'sourceUrl', customer.sourceUrl, { type: 'url', max: 2048 })}
       ${textarea('조사·고객 메모', 'notes', customer.notes, 4, 5000)}
-      ${formFooter(customer.id ? '고객 정보 저장' : '고객 등록')}
+      ${customer.id ? `<div class="sc-form-foot sc-wide"><p class="sc-message" data-crm-form-message role="status" hidden></p>
+        <button class="btn btn-light" type="button" data-crm-action="end-edit">취소</button><button class="btn btn-primary" type="submit">고객 정보 저장</button></div>`
+        : formFooter('고객 등록')}
     </form>`;
   }
 
@@ -1034,15 +1041,23 @@
     const plan = outreach().plans[opp.id] || { version: '', steps: [] };
     const byStep = new Map(plan.steps.map((step) => [step.step, step]));
     const locked = plan.steps.some((step) => ['approved', 'queued'].includes(step.status));
+    const off = plan.switch === 'off';
     const followupFields = [2, 3].map((number) => {
       const current = byStep.get(number);
+      if (off && current) {
+        return `<div class="sc-wide sc-followup-fixed"><p class="sc-meta">${number}차 · 앞 메일 ${esc(current.delayDays)}일 뒤 · ${esc(current.status === 'sent' ? '발송 완료' : '꺼 둠')}</p><div class="sc-mail-text">${esc(current.body)}</div></div>`;
+      }
       if (current && (locked || current.status === 'sent')) {
         return `<div class="sc-wide sc-followup-fixed"><p class="sc-meta">${number}차 · 앞 메일 ${esc(current.delayDays)}일 뒤 · ${esc(current.status === 'sent' ? '발송 완료' : '승인됨(고치려면 남은 후속 메일 취소)')}</p><div class="sc-mail-text">${esc(current.body)}</div></div>`;
       }
       return `${input(`${number}차 · 앞 메일 며칠 뒤`, `delay${number}`, current?.delayDays || '', { type: 'number', placeholder: number === 2 ? '3' : '7' })}
         ${textarea(`${number}차 본문 (같은 Gmail 대화에 답장으로 보냅니다)`, `body${number}`, current?.body || '', 4, 20000)}`;
     }).join('');
-    const later = opp.id ? '' : '<p class="sc-meta">1차 문안을 저장하면 제안서 링크 넣기와 2·3차 후속 메일을 정할 수 있습니다.</p>';
+    const later = opp.id ? '' : '<p class="sc-meta">1차 문안을 저장하면 2·3차 후속 메일을 정할 수 있습니다.</p>';
+    const attachOn = opp.attachProposal !== 0 && opp.attachProposal !== false;
+    const switchHint = off ? '꺼 둔 상태입니다. 켜면 아래 계획을 다시 씁니다.'
+      : plan.switch === 'on' ? (locked ? '켜져 있습니다. 끄면 예약·승인된 후속 메일도 보내지 않습니다.' : '켜져 있습니다. 1차와 함께 승인하면 보냅니다.')
+      : '계획이 없습니다. 켜면 고객 유형 템플릿의 후속 문안으로 계획을 만듭니다.';
     return `<div class="sc-mail-layout">
         <div class="sc-mail-editor">
           <form class="sc-form" data-crm-form="mail">
@@ -1050,14 +1065,15 @@
             ${started ? '<p class="sc-meta sc-wide">1차 메일이 예약·발송됐습니다. 여기서 고쳐도 이미 승인한 메일은 바뀌지 않습니다.</p>' : ''}
             ${input('메일 제목', 'subject', opp.subject, { wide: true, max: 250 })}
             ${textarea('메일 본문', 'body', opp.body, 10, 20000)}
+            <label class="sc-check sc-attach sc-wide"><input type="checkbox" name="attachProposal" data-crm-attach${attachOn ? ' checked' : ''}${started ? ' disabled' : ''}> 공간 제안서 링크 넣기 <span class="sc-meta">1차: 요약본·상세본 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ' · 문안과 함께 저장'}</span></label>
             ${formFooter('문안 저장')}
           </form>
-          ${later || `<label class="sc-check sc-attach"><input type="checkbox" data-crm-attach${opp.attachProposal === 0 ? '' : ' checked'}${started ? ' disabled' : ''}> 공간 제안서 링크 넣기 <span class="sc-meta">1차: 요약본·상세본 링크 · 후속 메일: 상세본 링크 · 파일 첨부 없음${started ? ' · 예약·발송 뒤에는 바꿀 수 없음' : ''}</span></label>
-          <form class="sc-form" data-crm-form="followups">
-            <div class="sc-section-head sc-wide"><h3>후속 메일</h3>${locked ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}</div>
-            <p class="sc-meta sc-wide">회신·수신거부·반송이 없으면 앞 메일 며칠 뒤 같은 대화에 답장으로 보냅니다. 승인은 메일 발송 검토에서 1차와 함께, 또는 후속 메일 탭에서 합니다. 비워 둔 단계는 저장하지 않습니다.</p>
+          ${later || `<form class="sc-form" data-crm-form="followups">
+            <div class="sc-section-head sc-wide"><h3>후속 메일</h3>${locked && !off ? `<button type="button" class="btn btn-light btn-sm" data-crm-action="cancel-followups" data-crm-id="${esc(opp.id)}">남은 후속 메일 취소</button>` : ''}</div>
+            <div class="sc-followup-switch sc-wide"><label class="sc-check"><input type="checkbox" data-crm-followup-switch aria-describedby="sc-followup-switch-hint"${plan.switch === 'on' ? ' checked' : ''}> 후속 메일 보내기(2·3차)</label><p class="sc-meta" id="sc-followup-switch-hint">${esc(switchHint)}</p></div>
+            ${off ? '' : '<p class="sc-meta sc-wide">회신·수신거부·반송이 없으면 앞 메일 며칠 뒤 같은 대화에 답장으로 보냅니다. 승인은 메일 발송 검토에서 1차와 함께, 또는 후속 메일 탭에서 합니다. 비워 둔 단계는 저장하지 않습니다.</p>'}
             ${followupFields}
-            ${locked ? '' : formFooter('후속 메일 저장')}
+            ${locked || off ? '' : formFooter('후속 메일 저장')}
           </form>`}
         </div>
         <section class="sc-mail-preview" data-crm-mail-preview aria-label="받는 사람이 보는 모습">
@@ -1223,18 +1239,64 @@
     </div>`;
   }
 
+  const detailTabList = [['timeline', '타임라인'], ['mail', '메일'], ['contacts', '연락 채널'], ['history', '행사 실적']];
+
+  // The mail tab shows unhandled replies, or else how many of the planned mails went out.
+  function mailTabBadge() {
+    const data = outreach();
+    const open = data.replies.filter((reply) => reply.kind === 'reply' && !reply.handledAt).length;
+    if (open) return `<span class="sc-tab-count" aria-label="미처리 회신 ${open}건">${open}</span>`;
+    const opp = currentOpportunity();
+    if (!opp.id) return '';
+    const sent = data.jobs.filter((job) => job.opportunityId === opp.id && job.status === 'sent').length;
+    const total = 1 + (data.plans[opp.id]?.steps || []).filter((step) => step.status !== 'canceled').length;
+    return sent ? `<span class="sc-tab-count sc-tab-count-muted" aria-label="${total}통 중 ${sent}통 발송">${sent}/${Math.max(total, sent)}</span>` : '';
+  }
+
+  // Underlined tabs above the body. While the customer form is open no tab is selected; the first one
+  // still takes focus from the keyboard.
+  function detailTabs() {
+    const focusable = detailTabList.some(([id]) => id === tab) ? tab : detailTabList[0][0];
+    return `<div class="sc-detail-tabs" role="tablist" aria-label="고객 상세 보기">${detailTabList.map(([id, label]) => {
+      const selected = id === tab;
+      return `<button class="sc-detail-tab" type="button" role="tab" id="sc-tab-${id}" data-crm-tab="${id}" aria-selected="${selected}"
+        ${selected ? 'aria-controls="sc-detail-panel"' : ''} tabindex="${id === focusable ? 0 : -1}">${label}${id === 'mail' ? mailTabBadge() : ''}</button>`;
+    }).join('')}</div>`;
+  }
+
+  function startEdit() {
+    if (tab === 'customer' || !canLeave()) return;
+    returnTab = tab;
+    tab = 'customer';
+    renderDetail();
+    dialogMain.scrollTop = 0;
+    select('[data-crm-form="customer"] [name="name"]')?.focus();
+  }
+
+  function endEdit() {
+    if (tab !== 'customer' || !canLeave()) return;
+    tab = returnTab || 'timeline';
+    renderDetail();
+    select('[data-crm-action="edit-customer"]')?.focus();
+  }
+
   function renderDetail() {
     const customer = detail.customer;
     select('#sc-dialog-title').textContent = customer.name || '고객 추가';
     select('[data-crm-caption]').textContent = customer.id
       ? [types[customer.type], customer.parentOrganization, customer.organizationUnit, customer.region, categoryLabel('organizer', customer.organizerCategoryId)].filter(Boolean).join(' · ')
       : '';
-    const tabs = [['timeline', '타임라인'], ['mail', '메일'], ['contacts', '연락 채널'], ['history', '행사 실적'], ['customer', '고객 정보 수정']];
-    const navigation = customer.id ? `<div class="sc-detail-tabs" role="group" aria-label="고객 상세 보기">${tabs.map(([id, label]) => `<button class="btn btn-light btn-sm" data-crm-tab="${id}" type="button" aria-pressed="${id === tab}">${label}</button>`).join('')}</div>` : '';
+    const editing = Boolean(customer.id) && tab === 'customer';
+    const editButton = select('[data-crm-action="edit-customer"]');
+    editButton.hidden = !customer.id || editing;
     const views = { timeline: timelineView, mail: mailView, history: historyView, contacts: contactsView };
-    const body = customer.id && views[tab] ? views[tab]() : customerForm(customer);
+    const body = customer.id && views[tab] ? `<div class="sc-tab-panel" role="tabpanel" id="sc-detail-panel" aria-labelledby="sc-tab-${tab}">${views[tab]()}</div>`
+      : editing ? `<div class="sc-edit-bar"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">← 돌아가기</button><h3>고객 정보 수정</h3>
+        <span class="sc-edit-bar-actions"><button type="button" class="btn btn-light btn-sm" data-crm-action="end-edit">취소</button>
+        <button type="submit" class="btn btn-primary btn-sm" form="sc-customer-form">저장</button></span></div>${customerForm(customer)}`
+        : customerForm(customer);
     const showSummary = !['contacts', 'customer'].includes(tab) && customer.id && (customer.email || customer.phone || customer.websiteUrl || customer.contactUrl || customer.representativeEvent);
-    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' ? statusCard() : ''}${navigation}${body}`;
+    dialogMain.innerHTML = `${showSummary ? contactSummary(customer) : ''}${customer.id && tab !== 'mail' ? statusCard() : ''}${customer.id ? detailTabs() : ''}${body}`;
     dirty = false;
     updateMailPreview();
   }
@@ -1276,8 +1338,10 @@
     tab = historyId ? 'history' : id ? 'timeline' : 'customer';
     dirty = false;
     detail = null;
+    returnTab = 'timeline';
     select('#sc-dialog-title').textContent = id ? '고객 상세' : '고객 추가';
     select('[data-crm-caption]').textContent = '';
+    select('[data-crm-action="edit-customer"]').hidden = true;
     if (!dialog.open) dialog.showModal();
     if (id) {
       dialogMain.innerHTML = '<p class="sc-empty small">고객 정보를 불러오는 중입니다.</p>';
@@ -1352,10 +1416,13 @@
     body.customerId = detail.customer.id;
     if (kind === 'mail') {
       const opportunity = currentOpportunity();
+      // The proposal link setting is saved right after the text; it cannot change once the first mail is scheduled.
+      const box = form.querySelector('[data-crm-attach]');
+      const attach = box && !box.disabled ? box.checked : undefined;
       if (!opportunity.id) {
-        return { url: '/opportunities', method: 'POST', body: { customerId: body.customerId, title: recordTitle, subject: body.subject, body: body.body } };
+        return { url: '/opportunities', method: 'POST', attach, body: { customerId: body.customerId, title: recordTitle, subject: body.subject, body: body.body } };
       }
-      return { url: `/opportunities/${encodeURIComponent(opportunity.id)}`, method: 'PATCH',
+      return { url: `/opportunities/${encodeURIComponent(opportunity.id)}`, method: 'PATCH', attach,
         body: { customerId: body.customerId, subject: body.subject, body: body.body, expectedUpdatedAt: opportunity.updatedAt } };
     }
     if (kind === 'stage') {
@@ -1413,6 +1480,13 @@
       editable = Array.from(form.elements).filter((control) => !control.disabled);
       editable.forEach((control) => { control.disabled = true; });
       const response = await admin.A(endpoint + req.url, { method: req.method, body: req.body });
+      if (req.attach !== undefined) {
+        const saved = response.opportunity || {};
+        const current = saved.attachProposal ?? currentOpportunity().attachProposal;
+        if (saved.id && req.attach !== (current !== 0 && current !== false)) {
+          await admin.A(`${endpoint}/outreach/attachment`, { method: 'POST', body: { opportunityId: saved.id, attach: req.attach, expectedUpdatedAt: saved.updatedAt } });
+        }
+      }
       completed = true;
       dirty = false;
       const id = response.customer?.id || detail.customer.id;
@@ -1421,8 +1495,11 @@
       if (response.contact?.id) contactEditorId = response.contact.id;
       if (form.dataset.crmForm === 'permission') permissionEditor = '';
       if (form.dataset.crmForm === 'stage') editingStage = false;
+      // A saved customer form returns to the tab it was opened from; a new customer opens on its timeline.
+      const customerSaved = form.dataset.crmForm === 'customer';
+      if (customerSaved) tab = returnTab || 'timeline';
       const rendered = await loadDetail(id);
-      const savedMessage = rendered ? select('[data-crm-form-message]') : null;
+      const savedMessage = rendered && !customerSaved ? select('[data-crm-form-message]') : null;
       if (savedMessage) notice(savedMessage, '저장했습니다.', 'success');
       else if (rendered) window.MEGASPOT.toast('저장했습니다.');
       else if (dialog.open) notice(formNotice, '저장했습니다. 다시 열어 현재 내용을 확인해 주세요.', 'info');
@@ -1464,17 +1541,30 @@
     renderDetail();
   }
 
-  async function setAttachment(control) {
+  // Turns follow-ups on or off at once; queued ones are canceled only after the user agrees.
+  async function switchFollowups(control) {
     const opportunity = currentOpportunity();
+    const plan = outreach().plans[opportunity.id] || { version: '', steps: [] };
+    const on = control.checked;
+    const queued = plan.steps.some((step) => step.status === 'queued');
+    const approved = plan.steps.some((step) => step.status === 'approved');
+    if ((!on && (queued || approved) && !window.confirm(queued
+      ? '예약된 후속 메일이 있습니다. 끄면 예약을 취소하고 남은 후속 메일을 보내지 않습니다. 끌까요?'
+      : '승인된 후속 메일이 있습니다. 끄면 보내지 않습니다. 끌까요?')) || !canLeave()) {
+      control.checked = !on;
+      return;
+    }
+    dirty = false;
     control.disabled = true;
     try {
-      await admin.A(`${endpoint}/outreach/attachment`, { method: 'POST', body: { opportunityId: opportunity.id, attach: control.checked, expectedUpdatedAt: opportunity.updatedAt } });
-      window.MEGASPOT.toast(control.checked ? '공간 제안서를 넣습니다.' : '공간 제안서를 빼고 보냅니다.');
-      if (!dirty) await loadDetail(detail.customer.id);
+      await admin.A(`${endpoint}/outreach/followups/switch`, { method: 'POST', body: { opportunityId: opportunity.id, on, expectedVersion: plan.version } });
+      window.MEGASPOT.toast(on ? '후속 메일을 켰습니다.' : '후속 메일을 껐습니다.');
+      await loadDetail(detail.customer.id);
+      select('[data-crm-followup-switch]')?.focus();
+      loadList();
     } catch (err) {
-      control.checked = !control.checked;
-      updateMailPreview();
-      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '제안서 설정을 바꾸지 못했습니다.');
+      if (control.isConnected) control.checked = !on;
+      if (!admin.guard(err)) window.MEGASPOT.toast(err.message || '후속 메일 설정을 바꾸지 못했습니다.');
     } finally {
       if (control.isConnected) control.disabled = false;
     }
@@ -1505,7 +1595,7 @@
   view.addEventListener('change', (event) => {
     const control = event.target;
     if (control.matches('[data-crm-import-file]')) return readImport(control.files[0]);
-    if (control.matches('[data-crm-attach]')) return setAttachment(control);
+    if (control.matches('[data-crm-followup-switch]')) return switchFollowups(control);
     if (control.matches('[data-crm-pick]')) return pick(control.value, control.checked);
     if (control.matches('[data-crm-pick-all]')) {
       for (const item of pageItems) control.checked ? picked.set(item.id, item.name) : picked.delete(item.id);
@@ -1532,8 +1622,20 @@
   });
 
   dialog.addEventListener('input', (event) => {
-    if (event.target.form?.dataset.crmForm) dirty = true;
+    if (event.target.form?.dataset.crmForm && !event.target.matches('[data-crm-followup-switch]')) dirty = true;
     if (event.target.form?.dataset.crmForm === 'mail' || event.target.matches('[data-crm-attach]')) updateMailPreview();
+  });
+
+  // Arrow keys, Home and End move between the detail tabs and open the one reached.
+  dialog.addEventListener('keydown', (event) => {
+    const current = event.target.closest('[role="tab"][data-crm-tab]');
+    if (!current || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const ids = detailTabList.map(([id]) => id);
+    const index = ids.indexOf(current.dataset.crmTab);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1
+      : (index + (event.key === 'ArrowRight' ? 1 : -1) + ids.length) % ids.length;
+    transitionTo(ids[next]);
   });
 
   dialog.addEventListener('cancel', (event) => {
@@ -1625,9 +1727,11 @@
     if (action === 'new-contact') setContactEditor('');
     if (action === 'cancel-contact') setContactEditor(null);
     if (action === 'edit-primary-contact') {
-      transitionTo('customer');
+      startEdit();
       if (tab === 'customer') dialogMain.querySelector('[name="email"]')?.focus();
     }
+    if (action === 'edit-customer') startEdit();
+    if (action === 'end-edit') endEdit();
     if (action === 'close' && canLeave()) dialog.close();
     const target = event.target.closest('[data-crm-action]');
     if (action === 'open-outreach' && canLeave()) {

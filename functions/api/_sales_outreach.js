@@ -240,7 +240,8 @@ async function draftRows(db, where = '', bindings = [], limit = DRAFT_PAGE, offs
     }
     const plan = plans.get(draft.opportunityId) || [];
     return {
-      ...draft, attachProposal: draft.attachProposal === 1, followups: plan.map(followupView), followupVersion: followupVersion(plan), recipients: [...unique.values()].map(entry => {
+      ...draft, attachProposal: draft.attachProposal === 1, followups: plan.map(followupView), followupVersion: followupVersion(plan),
+      followupSwitch: followupSwitch(plan), recipients: [...unique.values()].map(entry => {
         const grant = permissions.get(entry.email);
         return { ...entry, permissionStatus: permissionStatus(grant), permissionReason: grant?.reason || '',
           permissionProof: grant?.proof || '', permissionExpiresOn: grant?.expires_on || '' };
@@ -281,7 +282,7 @@ export async function customerOutreach(env, customerId, addresses) {
     jobs, replies,
     plans: Object.fromEntries(opportunityIds.map(opportunityId => {
       const plan = plans.get(opportunityId) || [];
-      return [opportunityId, { version: followupVersion(plan), steps: plan.map(followupView) }];
+      return [opportunityId, { version: followupVersion(plan), steps: plan.map(followupView), switch: followupSwitch(plan) }];
     })),
     permissions: emails.map(address => {
       const grant = byEmail.get(address);
@@ -460,6 +461,8 @@ async function approve(env, payload) {
   const scheduledAt = scheduledTime(payload.scheduledAt);
   const time = iso();
   const plans = await followupPlans(db, items.filter(item => item.followups).map(item => item.opportunityId));
+  // Follow-ups switched off stay off even when the review approves follow-ups for the batch.
+  for (const item of items) if (item.followups && followupSwitch(plans.get(item.opportunityId) || []) === 'off') item.followups = false;
   for (const item of items.filter(entry => entry.followups)) {
     const plan = plans.get(item.opportunityId) || [];
     if (!plan.some(row => row.status === 'planned') || plan.some(row => ['approved', 'queued'].includes(row.status))) {
@@ -1565,6 +1568,146 @@ async function approveFollowups(env, payload) {
   return json({ ok: true, queued: await advanceFollowups(env) });
 }
 
+// Follow-ups switched off keep their rows, canceled with FOLLOWUP_OFF (a planned step) or
+// FOLLOWUP_OFF_APPROVED (an approved or queued one), so switching on restores them as they were.
+const OFF_REASONS = ['FOLLOWUP_OFF', 'FOLLOWUP_OFF_APPROVED'];
+const MAX_SETTINGS = 2000;
+
+export function followupSwitch(plan) {
+  if (plan.some(row => ['planned', 'approved', 'queued'].includes(row.status))) return 'on';
+  if (plan.some(row => row.status === 'canceled' && OFF_REASONS.includes(row.cancel_reason))) return 'off';
+  return 'none';
+}
+
+// The newest template with follow-up text for the customer's type. Templates have no type of their own,
+// so a template named with 대행 counts as the agencies' one and any other as the direct customers' one.
+function templateFor(templates, type) {
+  return templates.find(item => templateSteps(item.followups).length && /대행/.test(item.name) === (type === 'agency')) || null;
+}
+
+// Turns one opportunity's follow-ups on or off. Returns '' when changed, or why it was left alone.
+async function switchFollowups(db, opportunity, on, templates) {
+  const time = iso();
+  const plan = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  const state = followupSwitch(plan);
+  if (!on) {
+    if (state !== 'on') return state === 'off' ? '이미 꺼져 있음' : '후속 메일 없음';
+    await db.batch([
+      db.prepare(`UPDATE sales_outreach_jobs SET status='canceled',error_code='FOLLOWUP_OFF',updated_at=?
+        WHERE mode='campaign' AND step>1 AND status='scheduled' AND opportunity_id=?`).bind(time, opportunity.id),
+      db.prepare(`UPDATE sales_outreach_followups SET status='canceled',
+        cancel_reason=CASE WHEN status='planned' THEN 'FOLLOWUP_OFF' ELSE 'FOLLOWUP_OFF_APPROVED' END,job_id='',updated_at=?
+        WHERE opportunity_id=? AND status IN ('planned','approved','queued')`).bind(time, opportunity.id),
+      db.prepare(`UPDATE sales_opportunities SET next_contact_date='',next_action='',updated_at=? WHERE id=? AND next_action LIKE ?`)
+        .bind(time, opportunity.id, `%${FOLLOWUP_MARK}`),
+    ]);
+    return '';
+  }
+  if (state === 'on') return '이미 켜져 있음';
+  const answered = await db.prepare(`SELECT 1 FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
+    WHERE j.opportunity_id=? AND j.mode='campaign' LIMIT 1`).bind(opportunity.id).first();
+  if (answered || !['미접촉', '연락 완료'].includes(opportunity.status)) return '회신이 왔거나 진행 중인 고객';
+  if (state === 'off') {
+    await db.prepare(`UPDATE sales_outreach_followups SET status=CASE WHEN cancel_reason='FOLLOWUP_OFF_APPROVED' THEN 'approved' ELSE 'planned' END,
+      cancel_reason='',job_id='',updated_at=? WHERE opportunity_id=? AND status='canceled' AND cancel_reason IN ('FOLLOWUP_OFF','FOLLOWUP_OFF_APPROVED')`)
+      .bind(time, opportunity.id).run();
+    return '';
+  }
+  // No plan, or one stopped for another reason: a new plan from the customer type's template, for the
+  // steps after the last mail that went out. Delays count from that mail when the plan is approved.
+  const customer = await db.prepare('SELECT type FROM sales_customers WHERE id=?').bind(opportunity.customer_id).first();
+  const template = templateFor(templates, customer?.type);
+  const sentStep = Math.max(1, ...plan.filter(row => row.status === 'sent').map(row => row.step));
+  // Without a template of the type, the text of the stopped plan is used again.
+  const source = template ? templateSteps(template.followups)
+    : plan.filter(row => row.status === 'canceled').map(row => ({ step: row.step, delayDays: row.delay_days, body: row.body }));
+  if (!source.length) return '후속 문안이 있는 템플릿 없음';
+  const steps = source.filter(step => step.step > sentStep);
+  if (!steps.length) return '남은 후속 단계 없음';
+  const values = await templateValues(db, opportunity.id);
+  const problems = new Set();
+  const filled = steps.map(step => ({ ...step, body: fillTemplate(step.body, values, problems) }));
+  if (problems.size) return `변수 확인 필요: ${[...problems].join(', ')}`;
+  await db.batch([
+    db.prepare(`DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status='canceled'
+      AND step IN (SELECT value FROM json_each(?))`).bind(opportunity.id, JSON.stringify(filled.map(step => step.step))),
+    ...filled.map(step => db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
+      VALUES(?,?,?,?,?,?,'planned',?,?)`).bind(`SF-${crypto.randomUUID()}`, opportunity.id, opportunity.customer_id,
+      step.step, step.delayDays, step.body, time, time)),
+  ]);
+  return '';
+}
+
+async function templatesByDate(db) {
+  return rows(db.prepare('SELECT id,name,followups FROM sales_outreach_templates ORDER BY updated_at DESC,id'));
+}
+
+async function setFollowupSwitch(env, payload) {
+  const db = env.DB;
+  const opportunity = await opportunityRow(db, payload.opportunityId);
+  if (typeof payload.on !== 'boolean') bad('후속 메일 켜기·끄기를 확인해 주세요.');
+  const before = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  if (typeof payload.expectedVersion === 'string' && payload.expectedVersion !== followupVersion(before)) {
+    bad('다른 화면에서 바뀐 후속 메일입니다. 새로 불러온 뒤 다시 바꿔 주세요.', 409, 'OUTREACH_FOLLOWUP_CHANGED');
+  }
+  const skipped = await switchFollowups(db, opportunity, payload.on, await templatesByDate(db));
+  if (skipped) bad(`후속 메일을 ${payload.on ? '켜지' : '끄지'} 못했습니다: ${skipped}`, 409, 'OUTREACH_FOLLOWUP_SWITCH');
+  await log(env, payload.on ? 'outreach.followups.on' : 'outreach.followups.off', opportunity.id, 'admin');
+  const plan = (await followupPlans(db, [opportunity.id])).get(opportunity.id) || [];
+  return json({ ok: true, followups: plan.map(followupView), followupVersion: followupVersion(plan), followupSwitch: followupSwitch(plan) });
+}
+
+// One setting (proposal link, or follow-ups on/off) for chosen drafts, or for every draft the filters
+// find. Drafts whose first mail is already scheduled or sent are skipped; the result counts both.
+async function draftSettings(env, payload) {
+  const db = env.DB;
+  const attach = typeof payload.attach === 'boolean' ? payload.attach : null;
+  const followups = typeof payload.followups === 'boolean' ? payload.followups : null;
+  if ((attach === null) === (followups === null)) bad('바꿀 설정을 하나 골라 주세요.');
+  let ids;
+  if (payload.all === true) {
+    const filters = draftFilters(payload.filters && typeof payload.filters === 'object' ? payload.filters : {});
+    const where = draftWhere(filters);
+    ids = (await rows(db.prepare(`SELECT o.id ${DRAFT_FROM}${where.sql} AND ${DRAFT_GROUP_SQL}=? LIMIT ?`)
+      .bind(...where.bindings, filters.group, MAX_SETTINGS + 1))).map(row => row.id);
+    if (ids.length > MAX_SETTINGS) bad(`한 번에 ${MAX_SETTINGS}건까지 바꿀 수 있습니다. 필터를 좁혀 주세요.`);
+  } else {
+    ids = Array.isArray(payload.opportunityIds) ? [...new Set(payload.opportunityIds.map(id))] : [];
+    if (!ids.length || ids.length > MAX_SETTINGS || ids.includes('')) bad(`초안을 1~${MAX_SETTINGS}건 골라 주세요.`);
+  }
+  const started = new Set((await rows(db.prepare(`SELECT DISTINCT opportunity_id AS id FROM sales_outreach_jobs WHERE mode='campaign'
+    AND status IN ('scheduled','sending','uncertain','sent') AND opportunity_id IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(ids)))).map(row => row.id));
+  const opportunities = new Map((await rows(db.prepare('SELECT * FROM sales_opportunities WHERE id IN (SELECT value FROM json_each(?))')
+    .bind(JSON.stringify(ids)))).map(row => [row.id, row]));
+  const templates = followups === null ? [] : await templatesByDate(db);
+  const reasons = {};
+  let changed = 0;
+  for (const opportunityId of ids) {
+    const opportunity = opportunities.get(opportunityId);
+    let reason = !opportunity ? '초안 없음' : started.has(opportunityId) ? '예약·발송됨' : '';
+    if (!reason && attach !== null) {
+      if (opportunity.attach_proposal === (attach ? 1 : 0)) reason = '이미 같은 설정';
+      else {
+        const done = await db.prepare(`UPDATE sales_opportunities AS o SET attach_proposal=?,updated_at=? WHERE o.id=? AND ${FRESH_OPPORTUNITY_SQL}
+          AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=o.id AND j.mode='campaign'
+            AND j.status IN ('scheduled','sending','uncertain','sent')) RETURNING id`)
+          .bind(attach ? 1 : 0, new Date(Math.max(Date.now(), Date.parse(opportunity.updated_at) + 1)).toISOString(), opportunityId).first();
+        if (!done) reason = '예약·발송됨';
+      }
+    } else if (!reason) {
+      reason = await switchFollowups(db, opportunity, followups, templates);
+    }
+    if (reason) reasons[reason] = (reasons[reason] || 0) + 1;
+    else changed++;
+  }
+  await log(env, 'outreach.drafts.settings', '', 'admin', { attach, followups, changed, skipped: ids.length - changed });
+  // The drafts the screen has chosen for review come back fresh, so the review sends their new versions.
+  const refresh = Array.isArray(payload.refreshIds) ? [...new Set(payload.refreshIds.map(id))].filter(Boolean).slice(0, MAX_APPROVAL) : [];
+  const drafts = refresh.length ? await draftRows(db, ' AND o.id IN (SELECT value FROM json_each(?))', [JSON.stringify(refresh)], MAX_APPROVAL, 0) : [];
+  return json({ ok: true, changed, skipped: ids.length - changed, reasons, drafts });
+}
+
 async function cancelFollowups(env, payload) {
   const db = env.DB;
   const opportunity = await opportunityRow(db, payload.opportunityId);
@@ -1930,6 +2073,8 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         case `${ROOT}/followups/save`: return await saveFollowups(env, payload);
         case `${ROOT}/followups/approve`: return await approveFollowups(env, payload);
         case `${ROOT}/followups/cancel`: return await cancelFollowups(env, payload);
+        case `${ROOT}/followups/switch`: return await setFollowupSwitch(env, payload);
+        case `${ROOT}/drafts/settings`: return await draftSettings(env, payload);
         case `${ROOT}/attachment`: return await setAttachment(env, payload);
         case `${ROOT}/templates/save`: return await saveTemplate(env, payload);
         case `${ROOT}/templates/delete`: return await deleteTemplate(env, payload);
