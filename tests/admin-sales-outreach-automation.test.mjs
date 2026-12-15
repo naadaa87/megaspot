@@ -3,7 +3,8 @@ import test from 'node:test';
 import { fixture } from './helpers/admin-fixture.mjs';
 import { assets } from './helpers/outreach-mail.mjs';
 import {
-  inSendWindow, nextSendStart, outreachAlerts, outreachClock, outreachToday, recordRunnerResult, runSalesOutreach, sendWindow,
+  inSendWindow, nextSendStart, outreachAlerts, outreachClock, outreachPacing, outreachToday, pacedLimit, recordRunnerResult,
+  runSalesOutreach, sendWindow,
 } from '../functions/api/_sales_outreach.js';
 import { onRequest as tick } from '../functions/api/sales-outreach-tick.js';
 
@@ -15,12 +16,12 @@ const readScope = 'https://www.googleapis.com/auth/gmail.readonly';
 const scopes = `openid email ${sendScope} ${readScope}`;
 const updatedAt = '2026-12-12T00:00:00.000Z';
 const kst = (text) => Date.parse(`${text}+09:00`);
-const inWindow = () => Date.parse('2026-12-14T02:00:00Z');
+const inWindow = () => Date.parse('2026-12-14T08:55:00Z');
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
 function setup(t) {
   const f = fixture();
-  t.after(() => { f.db.close(); outreachClock.now = inWindow; });
+  t.after(() => { f.db.close(); outreachClock.now = inWindow; outreachPacing.domainGapMs = 0; });
   Object.assign(f.env, {
     SALES_OUTREACH_GMAIL_CLIENT_ID: 'mock-client.apps.googleusercontent.com',
     SALES_OUTREACH_GMAIL_CLIENT_SECRET: 'mock-secret',
@@ -73,10 +74,11 @@ async function connect({ env, handle, api }) {
 }
 
 test('the send window defaults to weekdays 09–18 KST, stays inside the legal hours and finds the next opening', () => {
-  assert.deepEqual(sendWindow({}), { start: 9, end: 18, weekends: false });
-  assert.deepEqual(sendWindow({ SALES_OUTREACH_SEND_HOURS: '8-21', SALES_OUTREACH_SEND_DAYS: 'all' }), { start: 8, end: 21, weekends: true });
-  assert.deepEqual(sendWindow({ SALES_OUTREACH_SEND_HOURS: '0-24' }), { start: 9, end: 18, weekends: false }, 'night hours are refused');
-  assert.deepEqual(sendWindow({ SALES_OUTREACH_SEND_HOURS: '18-9' }), { start: 9, end: 18, weekends: false });
+  const hours = ({ start, end, weekends }) => ({ start, end, weekends });
+  assert.deepEqual(hours(sendWindow({})), { start: 9, end: 18, weekends: false });
+  assert.deepEqual(hours(sendWindow({ SALES_OUTREACH_SEND_HOURS: '8-21', SALES_OUTREACH_SEND_DAYS: 'all' })), { start: 8, end: 21, weekends: true });
+  assert.deepEqual(hours(sendWindow({ SALES_OUTREACH_SEND_HOURS: '0-24' })), { start: 9, end: 18, weekends: false }, 'night hours are refused');
+  assert.deepEqual(hours(sendWindow({ SALES_OUTREACH_SEND_HOURS: '18-9' })), { start: 9, end: 18, weekends: false });
   const win = sendWindow({});
   assert.equal(inSendWindow(win, kst('2026-12-14T08:59:00')), false);
   assert.equal(inSendWindow(win, kst('2026-12-14T09:00:00')), true);
@@ -90,7 +92,7 @@ test('the send window defaults to weekdays 09–18 KST, stays inside the legal h
   assert.equal(nextSendStart(win, kst('2026-12-20T00:05:00')), kst('2026-12-21T09:00:00'));
 });
 
-test('campaign mail due at night waits for the window, then goes out', async t => {
+test('campaign mail due at night waits for the window; an unusable Gmail token puts it back in the queue', async t => {
   const { db, env } = setup(t);
   t.mock.method(globalThis, 'fetch', async () => { throw new Error('offline'); });
   db.prepare(`INSERT INTO sales_outreach_accounts(id,email,status,scopes,refresh_cipher,created_at,updated_at)
@@ -102,8 +104,12 @@ test('campaign mail due at night waits for the window, then goes out', async t =
   assert.equal((await runSalesOutreach(env)).claimed, 0);
   assert.equal(db.prepare("SELECT status FROM sales_outreach_jobs WHERE id='night'").get().status, 'scheduled');
   outreachClock.now = () => kst('2026-12-15T09:00:00');
-  assert.equal((await runSalesOutreach(env)).claimed, 1, 'the next opening sends what waited');
-  assert.notEqual(db.prepare("SELECT status FROM sales_outreach_jobs WHERE id='night'").get().status, 'scheduled');
+  assert.equal((await runSalesOutreach(env)).claimed, 1, 'the next opening takes what waited');
+  // The stored Gmail token is unusable, so nothing was sent: the mail waits and the account asks to be connected again.
+  assert.deepEqual({ ...db.prepare("SELECT status, error_code AS code FROM sales_outreach_jobs WHERE id='night'").get() },
+    { status: 'scheduled', code: 'GMAIL_REAUTHORIZE' });
+  assert.equal(db.prepare("SELECT status FROM sales_outreach_accounts WHERE id='account'").get().status, 'reauthorization');
+  assert.equal((await runSalesOutreach(env)).claimed, 0, 'nothing more goes from that account until it is connected again');
 });
 
 test('one Gmail search finds new mail and bounces; a bounce blocks the address, a delay notice does not', async t => {
@@ -168,7 +174,8 @@ test('one Gmail search finds new mail and bounces; a bounce blocks the address, 
 
   const overview = await api(root);
   assert.deepEqual(overview.bounceRate, { sent: 2, bounced: 2, days: 30 });
-  assert.deepEqual(overview.configuration.sendWindow, { start: 9, end: 18, weekends: false });
+  assert.equal(overview.configuration.sendWindow.start, 9);
+  assert.ok(overview.configuration.sendWindow.holidays.includes('2027-02-09'));
 });
 
 test('a bounce inside the original thread blocks the address too', async t => {

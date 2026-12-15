@@ -1,8 +1,11 @@
-import { outreachClock } from '../../functions/api/_sales_outreach.js';
+import { outreachClock, outreachPacing } from '../../functions/api/_sales_outreach.js';
 
 // Campaign mail only goes out inside the send window (weekdays 09–18 KST). Tests that send run as if it
-// were a Monday 11:00 KST, whatever the wall clock says; the send-window test sets its own times.
-outreachClock.now = () => Date.parse('2026-12-14T02:00:00Z');
+// were a Monday 17:55 KST, whatever the wall clock says: inside the window, where the paced daily limit is
+// the full limit. The send-window and pacing tests set their own times.
+outreachClock.now = () => Date.parse('2026-12-14T08:55:00Z');
+// Older tests send several mails to example.test in a row; the same-domain gap is off unless a test turns it on.
+outreachPacing.domainGapMs = 0;
 import { readFileSync } from 'node:fs';
 
 export const SEND_URL = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';

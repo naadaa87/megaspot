@@ -56,7 +56,11 @@ function setup(t) {
       assert.equal(init.headers.authorization, 'Bearer test-access-token');
       state.mime = Buffer.from(JSON.parse(init.body).raw, 'base64url').toString('utf8');
       if (state.sendResult === 'unavailable') throw new Error('provider network dropped');
-      if (state.sendResult === 'rejected') return new Response('sensitive mock details', { status: 403 });
+      if (state.sendResult === 'rejected') return new Response('sensitive mock details', { status: 400 });
+      if (state.sendResult === 'rate') return new Response('{}', { status: 429, headers: { 'retry-after': '120' } });
+      if (state.sendResult === 'quota') return Response.json({ error: { code: 403, errors: [{ reason: 'dailyLimitExceeded' }] } }, { status: 403 });
+      if (state.sendResult === 'unauthorized') return new Response('{}', { status: 401 });
+      if (state.sendResult === 'server') return new Response('{}', { status: 503 });
       return Response.json({ id: 'test-message', threadId: 'test-thread' });
     }
     if (url === 'https://gmail.googleapis.com/gmail/v1/users/me/threads/test-thread?format=full') {
@@ -212,10 +216,20 @@ test('sending rejects injected headers, preserves UTF-8, and marks an ambiguous 
   f.state.sendResult = 'unavailable';
   await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SEND_UNCERTAIN', definite: false });
   f.state.sendResult = 'rejected';
-  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SEND_REJECTED', definite: true });
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SEND_REJECTED', definite: true, retry: false });
+  // Limits and authorization are refused before anything is sent: the mail may wait and go later.
+  f.state.sendResult = 'rate';
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_RATE_LIMITED', definite: false, retry: true, backoffMs: 120e3 });
+  f.state.sendResult = 'quota';
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_DAILY_LIMIT', definite: false, retry: true, backoffMs: 'day' });
+  f.state.sendResult = 'unauthorized';
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SEND_UNAUTHORIZED', definite: false, retry: true, reauthorize: true });
+  // A server error may or may not have sent it: the result stays unknown and the account pauses.
+  f.state.sendResult = 'server';
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_SERVER_ERROR', definite: false, retry: false, backoffMs: 600e3 });
   await disconnectGmail(f.env, saved.id);
   assert.equal(account(f).refresh_cipher, '');
   const requestsBeforeDisconnect = f.state.requests.length;
-  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_ACCOUNT_DISCONNECTED', definite: true });
+  await assert.rejects(sendGmail(f.env, saved, draft), { code: 'GMAIL_ACCOUNT_DISCONNECTED', definite: false, retry: true, reauthorize: true });
   assert.equal(f.state.requests.length, requestsBeforeDisconnect);
 });

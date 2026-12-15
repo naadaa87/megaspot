@@ -10,7 +10,7 @@ export { cancelFollowupStatements };
 const ROOT = 'sales-crm/outreach';
 const SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send';
 const READ_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-const MAX_APPROVAL = 50;
+const MAX_APPROVAL = 100;
 // Mails one Gmail account may start per KST day. SALES_OUTREACH_DAILY_LIMIT overrides the default;
 // a consumer Gmail account stops sending at about 500 a day, so the setting is capped well below that.
 const DEFAULT_PER_ACCOUNT_DAY = 20;
@@ -28,6 +28,28 @@ const BOUNCE_READS_PER_RUN = 10;
 const BOUNCE_MATCH_DAYS = 14;
 const RUNNER_STALE_MS = 20 * 60e3;
 const RUNNER_KEY = 'sales_outreach_runner';
+const BACKOFF_KEY = 'sales_outreach_backoff';
+// Sent mail is tracked for replies this long; the oldest threads are re-checked once a day (SYNC_TIERS).
+const TRACK_DAYS = 90;
+const DOMAIN_GAP_MS = 15 * 60e3;
+const INBOUND_READS_PER_RUN = 20;
+const UNCERTAIN_PER_RUN = 10;
+const UNCERTAIN_CHECK_MS = 10 * 60e3;
+const UNCERTAIN_SETTLE_MS = 60 * 60e3;
+// Free mail services: one address there says nothing about who else at the same domain is the customer.
+const PERSONAL_DOMAINS = ['gmail.com', 'googlemail.com', 'naver.com', 'daum.net', 'hanmail.net', 'kakao.com', 'nate.com',
+  'hotmail.com', 'outlook.com', 'outlook.kr', 'live.com', 'live.co.kr', 'msn.com', 'yahoo.com', 'yahoo.co.kr', 'icloud.com',
+  'me.com', 'mac.com', 'korea.com', 'empas.com', 'paran.com', 'dreamwiz.com', 'hanmir.com', 'chol.com', 'lycos.co.kr',
+  'proton.me', 'protonmail.com', 'aol.com', 'zoho.com', 'yandex.com', 'qq.com', '163.com'];
+// Korean public holidays (KST dates) on which campaign mail does not go out, substitute holidays included
+// (2027: 한국천문연구원 calendar data for the 월력요항, with 노동절 and 제헌절).
+// SALES_OUTREACH_HOLIDAYS replaces this list ("2027-05-01,2027-06-03", or "none").
+const DEFAULT_HOLIDAYS = ['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09',
+  '2027-03-01', '2027-05-01', '2027-05-03', '2027-05-05', '2027-05-13', '2027-06-06', '2027-07-17', '2027-07-19',
+  '2027-08-15', '2027-08-16', '2027-09-14', '2027-09-15', '2027-09-16', '2027-10-03', '2027-10-04', '2027-10-09',
+  '2027-10-11', '2027-12-25', '2027-12-27'];
+const domainOf = (address) => String(address || '').slice(String(address || '').lastIndexOf('@') + 1).toLowerCase();
+const DOMAIN_SQL = (column) => `LOWER(substr(${column},instr(${column},'@')+1))`;
 const DISCOVERY_KEY = 'sales_outreach_discovery';
 const STALE_CLAIM_MS = 15 * 60e3;
 const ACTIVE_JOB_SQL = "('scheduled','sending','uncertain')";
@@ -310,10 +332,10 @@ async function overview(env, url) {
   const runnerConfigured = runnerReady(env);
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
   const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates, alerts, bounces, followupWaiting] = await Promise.all([
-    // usedToday counts what the daily limit counts (claimed today); queuedToday is what is still due before midnight.
+    // usedToday counts what the daily limit counts (customer mail claimed today); queuedToday is what is still due before midnight.
     rows(db.prepare(`SELECT a.id,a.email,a.scopes,a.status,
-      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
-      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status='scheduled' AND j.scheduled_at<?) AS queuedToday
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.mode='campaign' AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.mode='campaign' AND j.status='scheduled' AND j.scheduled_at<?) AS queuedToday
       FROM sales_outreach_accounts a ORDER BY a.updated_at DESC,a.id`).bind(dayStart.toISOString(), new Date(dayStart.getTime() + DAY_MS).toISOString())),
     draftPage(db, draftFilters(url.searchParams)),
     rows(db.prepare(jobSelect + ' ORDER BY j.created_at DESC,j.id DESC LIMIT 100')),
@@ -513,22 +535,42 @@ export function dailyLimit(env) {
 // SALES_OUTREACH_SEND_HOURS="9-18" (start 8–20, end 9–21) and SALES_OUTREACH_SEND_DAYS="weekdays"|"all".
 // A job due outside the window waits and goes at the next opening. Test mail to the sender's own address is exempt.
 export const outreachClock = { now: () => Date.now() };
+// The wait between two customer mails to the same company domain.
+export const outreachPacing = { domainGapMs: DOMAIN_GAP_MS };
 
 export function sendWindow(env) {
   const match = /^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(String(env?.SALES_OUTREACH_SEND_HOURS ?? ''));
   let [start, end] = match ? [Number(match[1]), Number(match[2])] : [9, 18];
   if (!(start >= 8 && end <= 21 && start < end)) [start, end] = [9, 18];
-  return { start, end, weekends: String(env?.SALES_OUTREACH_SEND_DAYS || '').trim().toLowerCase() === 'all' };
+  return { start, end, weekends: String(env?.SALES_OUTREACH_SEND_DAYS || '').trim().toLowerCase() === 'all', holidays: holidayList(env) };
+}
+
+function holidayList(env) {
+  const value = env?.SALES_OUTREACH_HOLIDAYS;
+  if (typeof value !== 'string' || !value.trim()) return DEFAULT_HOLIDAYS;
+  if (value.trim().toLowerCase() === 'none') return [];
+  return [...new Set(value.split(/[\s,]+/).filter(item => /^\d{4}-\d{2}-\d{2}$/.test(item)))].sort();
 }
 
 const kstClock = (ms) => {
   const date = new Date(ms + 9 * 3600e3);
-  return { weekday: date.getUTCDay(), minutes: date.getUTCHours() * 60 + date.getUTCMinutes(), dayStart: ms - (date.getTime() % DAY_MS) };
+  return { weekday: date.getUTCDay(), minutes: date.getUTCHours() * 60 + date.getUTCMinutes(), dayStart: ms - (date.getTime() % DAY_MS),
+    date: date.toISOString().slice(0, 10) };
 };
 
 export function inSendWindow(window, ms = outreachClock.now()) {
-  const { weekday, minutes } = kstClock(ms);
-  return (window.weekends || (weekday > 0 && weekday < 6)) && minutes >= window.start * 60 && minutes < window.end * 60;
+  const { weekday, minutes, date } = kstClock(ms);
+  return (window.weekends || (weekday > 0 && weekday < 6)) && !(window.holidays || []).includes(date)
+    && minutes >= window.start * 60 && minutes < window.end * 60;
+}
+
+// How many campaign mails an account may have started by `ms` today: the daily limit spread evenly over
+// the send window, one run ahead, so the day's last run can reach the full limit. A batch approved late
+// in the day catches up at the run speed (SENDS_PER_RUN every five minutes).
+export function pacedLimit(window, limit, ms = outreachClock.now()) {
+  const span = (window.end - window.start) * 60;
+  const elapsed = Math.min(Math.max(kstClock(ms).minutes - window.start * 60, 0), span);
+  return Math.min(limit, Math.ceil(limit * Math.min(span, elapsed + POLL_INTERVAL_MS / 60e3) / span));
 }
 
 // The first moment at or after `ms` when campaign mail may go out.
@@ -536,29 +578,62 @@ export function nextSendStart(window, ms = outreachClock.now()) {
   if (inSendWindow(window, ms)) return ms;
   let { dayStart, minutes } = kstClock(ms);
   if (minutes >= window.end * 60) dayStart += DAY_MS;
-  for (let day = 0; day < 8; day++, dayStart += DAY_MS) {
+  for (let day = 0; day < 31; day++, dayStart += DAY_MS) {
     const opening = dayStart + window.start * 3600e3;
     if (inSendWindow(window, opening)) return Math.max(opening, ms);
   }
   return ms;
 }
 
-async function claim(db, jobId, limit = DEFAULT_PER_ACCOUNT_DAY, { campaignOpen = true } = {}) {
+// Takes the next due job. Campaign mail counts against the account's paced daily limit (test mail does
+// not), skips accounts paused after a Gmail limit, and waits DOMAIN_GAP_MS after the last mail to the same
+// company domain so one organization does not get a burst. Free mail domains have no gap.
+async function claim(db, jobId, { cap = DEFAULT_PER_ACCOUNT_DAY, campaignOpen = true, paused = [] } = {}) {
   const time = iso();
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`).toISOString();
   const eligible = jobId ? "AND pending.id=? AND pending.mode='test'" : campaignOpen ? '' : "AND pending.mode='test'";
-  const bindings = [time, time, time, dayStart, limit];
+  const bindings = [time, time, time, JSON.stringify(paused), dayStart, cap, JSON.stringify(PERSONAL_DOMAINS), iso(-outreachPacing.domainGapMs)];
   if (jobId) bindings.push(jobId);
   return await db.prepare(`UPDATE sales_outreach_jobs SET status='sending',claimed_at=?,updated_at=?
     WHERE id=(SELECT pending.id FROM sales_outreach_jobs pending
       JOIN sales_outreach_accounts sender ON sender.id=pending.account_id AND sender.status='connected'
       WHERE pending.status='scheduled' AND pending.scheduled_at<=?
-      AND (SELECT COUNT(*) FROM sales_outreach_jobs attempted WHERE attempted.account_id=pending.account_id
-        AND attempted.status IN ('sending','sent','uncertain') AND attempted.claimed_at>=?)<?
+      AND pending.account_id NOT IN (SELECT value FROM json_each(?))
+      AND (pending.mode='test' OR ((SELECT COUNT(*) FROM sales_outreach_jobs attempted WHERE attempted.account_id=pending.account_id
+        AND attempted.mode='campaign' AND attempted.status IN ('sending','sent','uncertain') AND attempted.claimed_at>=?)<?
+        AND (${DOMAIN_SQL('pending.recipient')} IN (SELECT value FROM json_each(?)) OR NOT EXISTS(SELECT 1 FROM sales_outreach_jobs recent
+          WHERE recent.mode='campaign' AND recent.status IN ('sending','sent','uncertain') AND recent.claimed_at>=?
+          AND ${DOMAIN_SQL('recent.recipient')}=${DOMAIN_SQL('pending.recipient')}))))
       AND (pending.mode='test' OR NOT EXISTS(SELECT 1 FROM sales_outreach_jobs prior
         WHERE prior.opportunity_id=pending.opportunity_id AND prior.mode='campaign' AND prior.status='sending'))
       ${eligible} ORDER BY pending.scheduled_at,pending.created_at,pending.id LIMIT 1)
     AND status='scheduled' RETURNING *`).bind(...bindings).first();
+}
+
+// A mail Gmail refused before sending (limit, authorization) goes back to the queue in its place.
+async function requeue(db, job, reason) {
+  await db.prepare(`UPDATE sales_outreach_jobs SET status='scheduled',claimed_at='',error_code=?,updated_at=?
+    WHERE id=? AND status='sending'`).bind(reason, iso(), job.id).run();
+  return 'deferred';
+}
+
+// Accounts whose sending is paused after a Gmail rate, quota or server error, until the time saved.
+async function pausedAccounts(db) {
+  const state = await settingValue(db, BACKOFF_KEY);
+  return Object.entries(state).filter(([, item]) => Date.parse(item?.until) > Date.now()).map(([accountId]) => accountId);
+}
+
+async function pauseAccount(env, accountId, error) {
+  const db = env.DB;
+  const window = sendWindow(env);
+  // A daily quota pauses until the next day's send window opens.
+  const wait = error.backoffMs === 'day'
+    ? nextSendStart(window, kstClock(outreachClock.now()).dayStart + DAY_MS) - outreachClock.now()
+    : Number(error.backoffMs) || 0;
+  if (wait <= 0) return;
+  const state = Object.fromEntries(Object.entries(await settingValue(db, BACKOFF_KEY)).filter(([, item]) => Date.parse(item?.until) > Date.now()));
+  state[accountId] = { until: iso(wait), code: String(error.code || '').slice(0, 60), at: iso() };
+  await saveSetting(db, BACKOFF_KEY, state).run();
 }
 
 async function jobOutcome(db, job, status, reason) {
@@ -600,6 +675,78 @@ async function stopJob(db, job, reason) {
   return 'blocked';
 }
 
+// Every saved address of a customer: its main email and its email channels.
+const CUSTOMER_ADDRESSES = `SELECT LOWER(TRIM(c.email)) AS address FROM sales_customers c WHERE c.id=? AND TRIM(c.email)<>''
+  UNION SELECT LOWER(TRIM(ch.normalized_value)) FROM sales_contact_channels ch WHERE ch.customer_id=? AND ch.channel='email'
+  AND TRIM(ch.normalized_value)<>''`;
+
+// The one customer whose saved addresses use this company domain, or '' when none or several do
+// (a university or federation domain shared by many customers says nothing about which one wrote).
+async function domainOwner(db, domain) {
+  if (!domain || PERSONAL_DOMAINS.includes(domain)) return '';
+  const owners = await rows(db.prepare(`SELECT DISTINCT id FROM (
+    SELECT c.id FROM sales_customers c WHERE TRIM(c.email)<>'' AND ${DOMAIN_SQL('TRIM(c.email)')}=?
+    UNION SELECT ch.customer_id FROM sales_contact_channels ch WHERE ch.channel='email' AND ${DOMAIN_SQL('TRIM(ch.normalized_value)')}=?) LIMIT 2`)
+    .bind(domain, domain));
+  return owners.length === 1 ? owners[0].id : '';
+}
+
+// The latest customer mail this inbound sender answers: the same address, another saved address of
+// the same customer, or the customer's own company domain.
+async function customerJobFor(db, accountId, address) {
+  const latest = `SELECT j.* FROM sales_outreach_jobs j WHERE j.account_id=? AND j.mode='campaign' AND j.status='sent' AND j.sent_at>=?`;
+  const since = iso(-TRACK_DAYS * DAY_MS);
+  const same = await db.prepare(`${latest} AND (j.recipient=? OR j.customer_id IN (
+      SELECT c.id FROM sales_customers c WHERE LOWER(TRIM(c.email))=?
+      UNION SELECT ch.customer_id FROM sales_contact_channels ch WHERE ch.channel='email' AND LOWER(TRIM(ch.normalized_value))=?))
+    ORDER BY j.sent_at DESC LIMIT 1`).bind(accountId, since, address, address, address).first();
+  if (same) return same;
+  const owner = await domainOwner(db, domainOf(address));
+  return owner ? await db.prepare(`${latest} AND j.customer_id=? ORDER BY j.sent_at DESC LIMIT 1`).bind(accountId, since, owner).first() : null;
+}
+
+function replyKind(message, job) {
+  if (message.autoSubmitted && String(message.autoSubmitted).toLowerCase() !== 'no') return 'auto_reply';
+  return job.mode === 'campaign' && looksLikeOptOut(message) ? 'unsubscribe' : 'reply';
+}
+
+// Reads an inbound mail outside every tracked thread and saves it as the customer's reply when the
+// sender matches a customer who got campaign mail. Returns whether a reply was saved.
+async function matchOutsideReply(env, sender, messageId) {
+  const db = env.DB;
+  const message = await readGmailMessage(env, sender, messageId, { metadata: true });
+  const from = email(message.from);
+  const date = Date.parse(message.receivedAt);
+  const labels = Array.isArray(message.labels) ? message.labels : [];
+  if (!from || from === email(sender.email) || /^(?:mailer-daemon|postmaster)@/i.test(from) || !Number.isFinite(date)
+    || labels.includes('SENT') || labels.includes('SPAM') || labels.includes('TRASH')) return false;
+  const job = await customerJobFor(db, sender.id, from);
+  if (!job || date < Date.parse(job.claimed_at) - 15e3) return false;
+  return saveReply(db, message, job, '', { sender: from, kind: replyKind(message, job), receivedAt: new Date(date).toISOString() });
+}
+
+// Searches the mailbox, right before a follow-up, for mail from the customer since the first mail:
+// any of its saved addresses, or its company domain when no other customer shares it.
+async function outsideReply(env, job, sender) {
+  const db = env.DB;
+  const first = await db.prepare(`SELECT MIN(claimed_at) AS at FROM sales_outreach_jobs WHERE opportunity_id=? AND mode='campaign'
+    AND status='sent'`).bind(job.opportunity_id).first();
+  const since = Date.parse(first?.at);
+  if (!Number.isFinite(since)) return null;
+  const terms = new Set([job.recipient, ...(await rows(db.prepare(CUSTOMER_ADDRESSES).bind(job.customer_id, job.customer_id))).map(row => row.address)]);
+  const domain = domainOf(job.recipient);
+  if (await domainOwner(db, domain) === job.customer_id) terms.add(`@${domain}`);
+  const list = [];
+  for (const term of terms) {
+    if (!/^[^\s()"]+$/.test(term) || `${list.join(' OR ')} OR ${term}`.length > 360) continue;
+    list.push(term);
+  }
+  if (!list.length) return null;
+  const found = await listGmailMessages(env, sender, `after:${Math.floor(since / 1000) - 60} -in:sent -in:drafts -in:chats `
+    + `-from:(mailer-daemon OR postmaster) from:(${list.join(' OR ')})`, 5);
+  return found.find(item => item.threadId !== job.thread_id) || null;
+}
+
 // Reads the Gmail thread right before a follow-up: any message that is not ours (a reply, auto-reply or
 // bounce, even one the periodic sync has not stored yet) stops the follow-up. The thread also gives the
 // Message-ID Gmail actually used, for In-Reply-To and References.
@@ -607,17 +754,31 @@ async function prepareFollowup(env, job, sender) {
   const db = env.DB;
   if (!can(sender, READ_SCOPE)) return stopJob(db, job, 'FOLLOWUP_READ_SCOPE');
   if (!await followupAllowed(env, job)) return stopJob(db, job, 'SEND_PERMISSION_CHANGED');
-  let messages;
-  try {
-    messages = await readGmailThread(env, sender, job.thread_id);
-  } catch {
+  const retry = async () => {
     if (job.error_code === 'FOLLOWUP_THREAD_RETRY') return stopJob(db, job, 'FOLLOWUP_THREAD_UNAVAILABLE');
     await db.prepare(`UPDATE sales_outreach_jobs SET status='scheduled',claimed_at='',scheduled_at=?,
       error_code='FOLLOWUP_THREAD_RETRY',updated_at=? WHERE id=? AND status='sending'`).bind(iso(FOLLOWUP_RETRY_MS), iso(), job.id).run();
     return 'retry';
+  };
+  let messages;
+  try {
+    messages = await readGmailThread(env, sender, job.thread_id);
+  } catch {
+    return retry();
   }
   const own = email(sender.email);
   if (!messages.length || messages.some(message => message.from !== own)) return stopJob(db, job, 'FOLLOWUP_THREAD_ACTIVITY');
+  // A reply written as a new mail, or from a colleague at the same company, is outside the thread.
+  let outside;
+  try {
+    outside = await outsideReply(env, job, sender);
+  } catch {
+    return retry();
+  }
+  if (outside) {
+    await matchOutsideReply(env, sender, outside.id).catch(() => false);
+    return stopJob(db, job, 'FOLLOWUP_OUTSIDE_REPLY');
+  }
   const previous = await db.prepare(`SELECT provider_message_id FROM sales_outreach_jobs
     WHERE opportunity_id=? AND mode='campaign' AND step=? AND status='sent'`).bind(job.opportunity_id, job.step - 1).first();
   const idsOf = value => (String(value || '').match(/<[^<>\s]+>/g) || []).map(item => item.slice(1, -1));
@@ -722,6 +883,16 @@ async function sendClaim(env, job) {
     });
   } catch (error) {
     if (error?.code === 'GMAIL_DISPATCH_BLOCKED') return await stopJob(db, job, 'SEND_PERMISSION_CHANGED');
+    if (error?.retry) {
+      // Not sent: the mail waits in the queue. The account is paused or marked for reconnection.
+      if (error.reauthorize) {
+        await db.prepare(`UPDATE sales_outreach_accounts SET status='reauthorization',updated_at=? WHERE id=? AND status='connected'`)
+          .bind(iso(), job.account_id).run();
+      }
+      if (error.backoffMs) await pauseAccount(env, job.account_id, error);
+      return await requeue(db, job, error.reauthorize ? 'GMAIL_REAUTHORIZE' : String(error.code || 'GMAIL_RETRY').slice(0, 60));
+    }
+    if (error?.backoffMs) await pauseAccount(env, job.account_id, error);
     if (error?.definite) {
       await jobOutcome(db, job, 'failed', 'GMAIL_REJECTED');
       if (followup) await db.batch(cancelFollowupStatements(db, { opportunityId: job.opportunity_id, reason: 'GMAIL_REJECTED', time: iso() }));
@@ -756,11 +927,11 @@ async function sendTest(env, payload) {
   });
   const inserted = await insertJob(db, job, { limitTest: true }).first();
   if (!inserted) bad('직전 시험 발송을 확인한 뒤 다시 시도해 주세요.', 429, 'OUTREACH_TEST_LIMIT');
-  const result = await runSalesOutreach(env, { jobId: job.id });
-  if (!result.claimed) {
-    await db.prepare(`UPDATE sales_outreach_jobs SET status='blocked',error_code='TEST_SEND_LIMIT',updated_at=?
-      WHERE id=? AND status='scheduled'`).bind(iso(), job.id).run();
-  }
+  await runSalesOutreach(env, { jobId: job.id });
+  // A test that did not go now (not claimed, or put back after a Gmail limit) is closed, not sent later.
+  await db.prepare(`UPDATE sales_outreach_jobs SET status='blocked',
+    error_code=CASE WHEN error_code<>'' THEN error_code ELSE 'TEST_SEND_LIMIT' END,updated_at=?
+    WHERE id=? AND status='scheduled'`).bind(iso(), job.id).run();
   return json({ ok: true, job: await db.prepare(jobSelect + ' WHERE j.id=?').bind(job.id).first() }, 201);
 }
 
@@ -891,26 +1062,39 @@ async function discoverInbound(env, accounts) {
   const db = env.DB;
   const state = await settingValue(db, DISCOVERY_KEY);
   const now = Date.now();
-  let bounces = 0;
+  let bounces = 0, replies = 0;
   for (const sender of accounts) {
     const since = Math.max(Date.parse(state[sender.id] || '') - DISCOVERY_OVERLAP_MS || 0, now - 2 * DAY_MS);
     const after = `after:${Math.floor(since / 1000)}`;
     try {
       const inbound = await listGmailMessages(env, sender, `${after} -in:sent -in:drafts -in:chats`, 200);
       const threads = [...new Set(inbound.map(item => item.threadId))];
+      const tracked = new Set();
       if (threads.length) {
         await db.prepare(`UPDATE sales_outreach_jobs SET next_sync_at=? WHERE account_id=? AND status='sent'
           AND provider_thread_id IN (SELECT value FROM json_each(?))`).bind(iso(), sender.id, JSON.stringify(threads)).run();
+        for (const row of await rows(db.prepare(`SELECT DISTINCT provider_thread_id AS t FROM sales_outreach_jobs
+          WHERE account_id=? AND provider_thread_id IN (SELECT value FROM json_each(?))`).bind(sender.id, JSON.stringify(threads)))) tracked.add(row.t);
       }
+      // Mail outside every tracked thread may still be a customer's reply (a new mail, or a colleague's).
+      // Each is read once; when more arrive than one pass reads, the checkpoint stays until all are read.
+      const seen = new Set(state.seen?.[sender.id] || []);
+      const unread = inbound.filter(item => !tracked.has(item.threadId) && !seen.has(item.id)).reverse();
+      for (const item of unread.slice(0, INBOUND_READS_PER_RUN)) {
+        if (await matchOutsideReply(env, sender, item.id).catch(() => false)) replies++;
+        seen.add(item.id);
+      }
+      const complete = unread.length <= INBOUND_READS_PER_RUN;
       const notices = await listGmailMessages(env, sender, `${after} from:(mailer-daemon OR postmaster)`, 50);
       bounces += await matchBounces(env, sender, notices);
-      state[sender.id] = new Date(now).toISOString();
+      state.seen = { ...state.seen, [sender.id]: complete ? inbound.map(item => item.id) : [...seen].slice(-1000) };
+      if (complete) state[sender.id] = new Date(now).toISOString();
     } catch {
       // The next pass searches from the same point again.
     }
   }
   await saveSetting(db, DISCOVERY_KEY, state).run();
-  return bounces;
+  return bounces + replies;
 }
 
 async function matchBounces(env, sender, notices) {
@@ -954,7 +1138,7 @@ async function syncReplies(env, force) {
   const time = iso();
   const accounts = await rows(db.prepare(`SELECT * FROM sales_outreach_accounts WHERE status='connected' AND instr(' '||scopes||' ',?)>0
     AND EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.account_id=sales_outreach_accounts.id AND j.status='sent'
-      AND j.provider_thread_id<>'' AND j.sent_at>=?)`).bind(` ${READ_SCOPE} `, iso(-30 * DAY_MS)));
+      AND j.provider_thread_id<>'' AND j.sent_at>=?)`).bind(` ${READ_SCOPE} `, iso(-TRACK_DAYS * DAY_MS)));
   if (!accounts.length) return { received: 0, synced: 0, syncErrors: 0 };
   const bounced = await discoverInbound(env, accounts);
   const senders = new Map(accounts.map(item => [item.id, item]));
@@ -965,7 +1149,7 @@ async function syncReplies(env, force) {
     WHERE j.status='sent' AND j.provider_thread_id<>'' AND j.sent_at>=? AND instr(' '||a.scopes||' ',?)>0
   ) SELECT * FROM tracked WHERE (?=1 OR next_sync_at<=? OR has_due=1)
     ORDER BY has_due DESC, next_sync_at, sent_at DESC LIMIT ?`).bind(
-    time, iso(-30 * DAY_MS), ` ${READ_SCOPE} `, force ? 1 : 0, time, threadsPerRun(env)));
+    time, iso(-TRACK_DAYS * DAY_MS), ` ${READ_SCOPE} `, force ? 1 : 0, time, threadsPerRun(env)));
   let received = bounced, synced = 0, syncErrors = 0;
   for (const job of candidates) {
     const claimed = await db.prepare(`UPDATE sales_outreach_jobs SET next_sync_at=?
@@ -1066,24 +1250,68 @@ async function advanceFollowups(env) {
   return queued;
 }
 
+// A mail whose send result is unknown is looked up in the sender's mailbox by its own Message-ID.
+// Found (in Sent, or anywhere): it went out, and is recorded as sent. Still absent an hour after the
+// attempt: Gmail never took it, so it is closed as not sent and the first mail's draft can be approved
+// again. It is never re-sent automatically: a copy Gmail sent but that is no longer in the mailbox
+// would otherwise reach the customer twice.
+async function settleUncertain(env) {
+  const db = env.DB;
+  const time = iso();
+  const pending = await rows(db.prepare(`SELECT j.* FROM sales_outreach_jobs j JOIN sales_outreach_accounts a ON a.id=j.account_id
+    WHERE j.status='uncertain' AND j.next_sync_at<=? AND a.status='connected' AND instr(' '||a.scopes||' ',?)>0
+    ORDER BY j.updated_at LIMIT ?`).bind(time, ` ${READ_SCOPE} `, UNCERTAIN_PER_RUN));
+  let settled = 0;
+  for (const job of pending) {
+    const sender = await db.prepare('SELECT * FROM sales_outreach_accounts WHERE id=?').bind(job.account_id).first();
+    const messageId = String(job.rfc_message_id || '').replace(/^\s*<|>\s*$/g, '');
+    let found = null;
+    try {
+      if (!/^[^\s<>()"]+@[^\s<>()"]+$/.test(messageId)) throw new Error('message id');
+      found = (await listGmailMessages(env, sender, `in:anywhere rfc822msgid:${messageId}`, 5))[0] || null;
+    } catch {
+      await db.prepare(`UPDATE sales_outreach_jobs SET next_sync_at=? WHERE id=? AND status='uncertain'`).bind(iso(UNCERTAIN_CHECK_MS), job.id).run();
+      continue;
+    }
+    if (found) {
+      await recordSent(db, job, found);
+      settled++;
+    } else if (Date.now() - Date.parse(job.updated_at) >= UNCERTAIN_SETTLE_MS) {
+      await db.prepare(`UPDATE sales_outreach_jobs SET status='failed',error_code='GMAIL_NOT_SENT',next_sync_at='',updated_at=?
+        WHERE id=? AND status='uncertain'`).bind(iso(), job.id).run();
+      settled++;
+    } else {
+      await db.prepare(`UPDATE sales_outreach_jobs SET next_sync_at=? WHERE id=? AND status='uncertain'`).bind(iso(UNCERTAIN_CHECK_MS), job.id).run();
+    }
+  }
+  return settled;
+}
+
 export async function runSalesOutreach(env, { jobId = '', syncOnly = false } = {}) {
   if (!gmailConfiguration(env).configured) return { claimed: 0, sent: 0, received: 0, synced: 0, syncErrors: 0 };
   const db = env.DB;
   await db.prepare(`UPDATE sales_outreach_jobs SET status='uncertain',error_code='GMAIL_RESULT_UNKNOWN',updated_at=?
     WHERE status='sending' AND claimed_at<?`).bind(iso(), iso(-STALE_CLAIM_MS)).run();
+  const settled = jobId ? 0 : await settleUncertain(env);
   const replySync = jobId ? { received: 0, synced: 0, syncErrors: 0 } : await syncReplies(env, syncOnly);
   if (!jobId && !syncOnly) await advanceFollowups(env);
   let claimed = 0, sent = 0;
-  const campaignOpen = inSendWindow(sendWindow(env));
+  const window = sendWindow(env);
+  const campaignOpen = inSendWindow(window);
+  const cap = pacedLimit(window, dailyLimit(env));
   if (!syncOnly && (jobId || runnerReady(env))) {
+    const paused = await pausedAccounts(db);
     for (let index = 0; index < (jobId ? 1 : SENDS_PER_RUN); index++) {
-      const job = await claim(db, jobId, dailyLimit(env), { campaignOpen });
+      const job = await claim(db, jobId, { cap, campaignOpen, paused });
       if (!job) break;
       claimed++;
-      if (await sendClaim(env, job) === 'sent') sent++;
+      const outcome = await sendClaim(env, job);
+      if (outcome === 'sent') sent++;
+      // A refused or paused account sends nothing more in this run.
+      if (outcome === 'deferred' || (await pausedAccounts(db)).includes(job.account_id)) paused.push(job.account_id);
     }
   }
-  return { claimed, sent, ...replySync };
+  return { claimed, sent, settled, ...replySync };
 }
 
 async function replyBody(env, replyId) {
@@ -1166,18 +1394,22 @@ async function bounceStats(db) {
 // Each names what stopped and what to do. Nothing here sends a message outside the admin screen.
 export async function outreachAlerts(env) {
   const db = env.DB;
-  const [accounts, work, stats, runner] = await Promise.all([
+  const [accounts, work, stats, runner, backoff, senders] = await Promise.all([
     rows(db.prepare(`SELECT a.email,a.status,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status='scheduled') AS waiting,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.status='sent' AND j.sent_at>=?) AS tracked
-      FROM sales_outreach_accounts a WHERE a.status<>'connected'`).bind(iso(-30 * DAY_MS))),
+      FROM sales_outreach_accounts a WHERE a.status<>'connected'`).bind(iso(-TRACK_DAYS * DAY_MS))),
     db.prepare(`SELECT
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE status='uncertain') AS uncertain,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j JOIN sales_outreach_accounts a ON a.id=j.account_id WHERE j.status='uncertain'
+        AND (a.status<>'connected' OR instr(' '||a.scopes||' ',?)=0)) AS uncertainManual,
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='scheduled') AS scheduled,
       (SELECT COUNT(*) FROM sales_outreach_followups WHERE status IN ('approved','queued')) AS followups,
-      (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS tracked`).bind(iso(-30 * DAY_MS)).first(),
+      (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS tracked`).bind(` ${READ_SCOPE} `, iso(-TRACK_DAYS * DAY_MS)).first(),
     bounceStats(db),
     settingValue(db, RUNNER_KEY),
+    settingValue(db, BACKOFF_KEY),
+    rows(db.prepare('SELECT id,email FROM sales_outreach_accounts')),
   ]);
   const alerts = [];
   for (const item of accounts) {
@@ -1198,8 +1430,16 @@ export async function outreachAlerts(env) {
       alerts.push({ code: 'RUNNER_FAILED', text: `예약 실행이 ${kstMinute(runner.lastErrorAt)}에 실패했습니다. 다음 실행에서 다시 시도합니다.` });
     }
   }
+  const causes = { GMAIL_DAILY_LIMIT: '하루 발송 한도', GMAIL_SERVER_ERROR: 'Gmail 서버 오류', GMAIL_TOKEN_UNAVAILABLE: 'Google 인증 서버 오류' };
+  for (const [accountId, item] of Object.entries(backoff)) {
+    if (!(Date.parse(item?.until) > Date.now())) continue;
+    const address = senders.find(row => row.id === accountId)?.email || '발신 계정';
+    alerts.push({ code: 'GMAIL_PAUSED', text: `${causes[item.code] || 'Gmail 발송 속도 제한'} 때문에 ${kstMinute(item.until)}까지 발송을 멈췄습니다(${address}). 그 뒤 자동으로 이어서 보냅니다.` });
+  }
   if (work.uncertain) {
-    alerts.push({ code: 'UNCERTAIN', text: `발송 결과를 확인하지 못한 메일이 ${work.uncertain}건 있습니다. Gmail 보낸편지함에서 확인해 주세요.` });
+    alerts.push({ code: 'UNCERTAIN', text: work.uncertainManual
+      ? `발송 결과를 확인하지 못한 메일이 ${work.uncertain}건 있습니다. 그중 ${work.uncertainManual}건은 회신 읽기 연결이 없어 Gmail 보낸편지함에서 직접 확인해야 합니다.`
+      : `발송 결과를 확인하지 못한 메일이 ${work.uncertain}건 있습니다. Gmail 보낸편지함을 자동으로 확인해 1시간 안에 정리합니다.` });
   }
   if (stats.bounced1 >= 5 || (stats.sent7 >= 20 && stats.bounced7 / stats.sent7 >= 0.05)) {
     alerts.push({ code: 'BOUNCE_SURGE', text: `반송이 많습니다(최근 7일 ${stats.bounced7}/${stats.sent7}통, 24시간 ${stats.bounced1}통). 수신 주소 목록을 확인해 주세요.` });
@@ -1222,7 +1462,7 @@ export async function outreachToday(env) {
       (SELECT COUNT(*) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id WHERE j.mode='campaign' AND r.kind='reply' AND r.handled_at='') AS openReplies,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('scheduled','sending') AND j.scheduled_at<?) AS scheduledToday,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('scheduled','sending')) AS scheduled,
-      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
       (SELECT COUNT(DISTINCT j.opportunity_id) FROM sales_outreach_jobs j WHERE j.mode='campaign' AND ${OUTREACH_ATTENTION_SQL}) AS attention,
       (SELECT COUNT(*) FROM sales_outreach_accounts a WHERE a.status='connected') AS accounts`)
       .bind(dayEnd, dayStart.toISOString()).first(),
