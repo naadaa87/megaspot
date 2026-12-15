@@ -109,12 +109,12 @@
     L.push('[' + r.spaceName + ' 연속 대관 견적] ' + r.version);
     if (customer) L.push('고객: ' + customer);
     L.push('기간: ' + E.kdateY(r.from) + ' – ' + E.kdate(r.to) + ' (' + r.dayCount + '일)');
-    L.push('인원: 최대 동시 ' + E.fmt(r.people) + '명');
+    L.push('인원: ' + r.peopleTier.label + ' 구간 (최대 동시 ' + E.fmt(r.people) + '명)');
     L.push('--------------------');
-    r.days.forEach(function(d){ L.push(d.label + ' ' + d.colLabel + ' · ' + E.hourLabel(d.start) + '–' + E.hourLabel(d.end) + (d.pkg ? ' · ' + d.pkg.label : '') + ' ' + won(d.fee)); });
+    // 고객 안내에서는 인원 구간 금액을 날짜별 대관료에 더해 보여 줍니다.
+    r.days.forEach(function(d){ L.push(d.label + ' 대관 ' + d.colLabel + ' · ' + E.hourLabel(d.start) + '–' + E.hourLabel(d.end) + ' ' + won(d.fee + r.peopleTier.amount)); });
     if (r.baseFee) L.push('기본료 (1건 1회) ' + won(r.baseFee));
     r.nights.forEach(function(n){ L.push('야간 보관 ' + n.label + ' (' + n.from + '–' + n.to + ') ' + won(n.amount)); });
-    L.push('단독 점유·인원 ' + peopleText(E, r) + ' = ' + won(r.peopleFee));
     if (r.cleaning) L.push('뒷정리·청소 지원 ' + won(r.cleaning));
     r.extras.forEach(function(x){ L.push(x.label + ' ' + won(x.amount)); });
     if (r.discount) L.push('할인' + (r.discountReason ? ' (' + r.discountReason + ')' : '') + ' −' + won(r.discount));

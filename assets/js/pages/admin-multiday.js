@@ -1,6 +1,6 @@
 /* 메가스팟 관리자 — 연속 대관 견적 (2026-12-15)
    박람회·전시처럼 여러 날 이어서 쓰는 대관을 계산합니다. 계산은 multiday-quote.js, 요금은 pricing-engine-v3.2.js 를 씁니다.
-   관리자 화면에서만 보이며, 저장하지 않고 안내문 복사·인쇄만 합니다. */
+   관리자 화면에서만 보이며, 저장하지 않고 안내문 복사·인쇄만 합니다. 견적서는 하루 대관과 같은 양식(#quote-print)으로 인쇄합니다. */
 (function(){
   'use strict';
   var X=window.MEGASPOT_ADMIN, M=window.MEGASPOT, P=window.MEGASPOT_PRICE, MD=window.MEGASPOT_MULTIDAY;
@@ -81,20 +81,54 @@
     if(!R||!R.ok) return; var t=MD.text(E(),R,$('#md-customer').value.trim());
     (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){ M.toast('견적 안내문을 복사했습니다.'); }).catch(function(){ window.prompt('아래 내용을 복사해 주세요.',t); });
   }
+  // 취소 시 환불 기준: 하루 대관 견적서와 같은 요금표 기준, 첫 이용일 기준
+  function refundRows(e,date){
+    var r=e.data().refund||[], t=e.todayIso(); if(r.length<6) return [];
+    var rows=[{k:r[0].k,rate:r[0].rate}], spans=[[r[1],null,15],[r[2],14,8],[r[3],7,6],[r[4],5,4],[r[5],3,0]];
+    spans.forEach(function(s){ var last=e.addDays(date,-s[2]), first=s[1]==null?null:e.addDays(date,-s[1]); if(last<t) return;
+      if(first==null) rows.push({k:e.kdate(last)+'까지',rate:s[0].rate}); else { var f=first<t?t:first; rows.push({k:f===last?e.kdate(f):e.kdate(f)+' ~ '+e.kdate(last),rate:s[0].rate}); } });
+    return rows;
+  }
+  // 하루 대관 견적서와 같은 양식(#quote-print · .qp)으로 그립니다.
+  function renderSheet(){
+    var e=E(), D=e.data(), C=M.CONFIG||{}, now=new Date(), stamp=now.getFullYear()+'.'+(now.getMonth()+1)+'.'+now.getDate();
+    var customer=$('#md-customer').value.trim(), contact=$('#md-contact').value.trim(), valid=e.addDays(e.todayIso(),+$('#md-valid').value||7);
+    var same=R.days.every(function(d){ return d.start===R.days[0].start&&d.end===R.days[0].end; });
+    var hours=same?'매일 '+e.hourLabel(R.days[0].start)+' – '+e.hourLabel(R.days[0].end)+' ('+R.days[0].hours+'시간)':'날짜별 운영 시간은 아래 표 참고';
+    var holidays=R.days.filter(function(d){ return d.holiday; }).map(function(d){ return d.label+' '+d.holiday; });
+    var line=function(a,b,c){ return '<tr><td>'+esc(a)+'</td><td>'+b+'</td><td>'+c+'</td></tr>'; }, won=e.won, rows='';
+    // 인원 구간 금액은 따로 적지 않고 날짜별 대관료에 더해 보여 줍니다 (2026-12-15 요청). 구간은 위 조건 표에 표시합니다.
+    R.days.forEach(function(d){ rows+=line(d.label+' 대관',esc(e.hourLabel(d.start)+' – '+e.hourLabel(d.end)+' ('+d.hours+'시간)')+' <span class="qp-tag">'+esc(d.colLabel)+' 요금</span>'+(d.pkg?'<br>'+esc(d.pkg.label)+' 기준':''),esc(won(d.fee+R.peopleTier.amount))); });
+    rows+=line('기본료',R.baseFeeIncluded?'패키지 금액에 포함':'예약 1건 기준 1회',R.baseFee?esc(won(R.baseFee)):'포함');
+    R.nights.forEach(function(n){ rows+=line('야간 보관 · '+n.label,esc(n.from+' – '+n.to)+' · 물품을 둔 채 문을 닫는 시간'+(n.high?' (금·토 밤)':''),esc(won(n.amount))); });
+    if(R.cleaning) rows+=line('뒷정리·청소 지원','마지막 날 행사 뒤 정리와 청소',esc(won(R.cleaning)));
+    R.extras.forEach(function(x){ rows+=line(x.label,'',x.amount<0?'−'+esc(won(-x.amount)):esc(won(x.amount))); });
+    if(R.discount) rows+=line('할인',esc(R.discountReason||''),'−'+esc(won(R.discount)));
+    var refund=refundRows(e,R.from).map(function(x){ return '<span>'+esc(x.k)+' <b>'+Math.round(x.rate*100)+'%</b></span>'; }).join('');
+    var notes=['운영 시간은 날마다 요일·공휴일·성수기 요금표로 계산했으며, 운영 시간이 패키지와 같은 날은 패키지 금액을 적용했습니다.','운영하지 않는 밤에는 행사 물품을 둔 채 문을 닫습니다. 야간 보관료는 1박 정액이며 이 시간에는 출입하지 않습니다.','대관료는 '+R.peopleTier.label+' 구간 기준입니다. 인원은 가장 붐비는 시간에 공간 안에 있는 최대 동시 인원이며, 하루 누적 방문객 수와 다릅니다.'].concat(R.warnings);
+    var note=$('#md-note').value.trim(); if(note) notes.push(note);
+    var space=X.spaceName?X.spaceName(e.space):R.spaceName;
+    $('#quote-print').innerHTML='<div class="qp qp-multiday">'
+      +'<header class="qp-head"><div><div class="qp-logo">MEGA<b>SPOT</b></div><div class="qp-sub">'+esc(space)+' · '+esc(D.address||'')+'</div></div><div class="qp-meta"><b>연속 대관 견적서</b><span>작성일 '+esc(stamp)+'</span><span>유효기간 '+esc(e.kdateY(valid))+'까지</span></div></header>'
+      +'<h1 class="qp-title">'+esc(customer?customer+' 귀하':space+' 연속 대관 견적')+'</h1>'
+      +'<table class="qp-cond"><tbody>'
+      +'<tr><th>이용 기간</th><td colspan="3">'+esc(e.kdateY(R.from)+' – '+e.kdate(R.to))+' <span class="qp-tag">'+R.dayCount+'일 연속</span>'+(holidays.length?' · '+esc(holidays.join(', ')):'')+'</td></tr>'
+      +'<tr><th>운영 시간</th><td>'+esc(hours)+'</td><th>인원</th><td>'+esc(R.peopleTier.label)+' 구간 <span class="qp-small">(최대 동시 '+esc(e.fmt(R.people))+'명)</span></td></tr>'
+      +(contact?'<tr><th>연락처</th><td colspan="3">'+esc(contact)+'</td></tr>':'')
+      +'</tbody></table>'
+      +'<table class="qp-lines"><thead><tr><th>항목</th><th>내용</th><th>금액</th></tr></thead><tbody>'+rows+'</tbody>'
+      +'<tfoot><tr><th colspan="2">합계 <small>'+esc(String(R.vatNote||'').replace('표시 금액은 ','').replace(' 기준입니다.',''))+'</small></th><th>'+esc(won(R.total))+'</th></tr><tr><td colspan="2">'+esc((D.deposit&&D.deposit.label)||'이용 보증금')+' (별도 · 이용 뒤 확인 후 반환)</td><td>'+esc(won(R.deposit))+'</td></tr></tfoot></table>'
+      +'<ul class="qp-notes">'+notes.map(function(n){ return '<li>'+esc(n).replace(/\n/g,'<br>')+'</li>'; }).join('')+'</ul>'
+      +'<div class="qp-grid"><div><h3>기본 제공 (무료)</h3><p>'+(D.included||[]).map(function(i){ return esc(i.label); }).join(' · ')+'</p><h3>취소 시 환불 기준 (첫 이용일 '+esc(e.kdate(R.from))+' 기준)</h3><p class="qp-refund">'+(refund||'—')+'</p><p class="qp-small">'+esc(D.refundNote||'')+' '+esc(D.corporate||'')+'</p></div>'
+      +'<div class="qp-contact"><h3>문의</h3><p>전화 '+esc(C.phone||'')+'<br>이메일 '+esc(C.email||'')+'<br>카카오톡 '+esc(String(C.kakaoChannel||'').replace(/^https?:\/\//,''))+'<br>홈페이지 megaspot.kr</p><img src="/assets/img/brand/kakao-qr.svg" alt="카카오톡 문의 채널 QR코드" width="88" height="88"></div></div>'
+      +'<footer class="qp-foot">이 견적은 유효기간까지 같은 조건으로 적용합니다. 예약금 결제가 끝나면 예약이 확정되며, 날짜·시간·인원이 바뀌면 금액을 다시 안내드립니다. '+esc(R.version)+(X.photographyNotice?X.photographyNotice():'')+'</footer></div>'
+      +(window.MEGASPOT_QUOTE_POLICY?window.MEGASPOT_QUOTE_POLICY.html(space):'');
+    return (D.fileTag||'메가스팟')+'_연속대관견적서_'+R.from+(customer?'_'+customer.split('·')[0].trim():'');
+  }
   function print(){
     if(!R||!R.ok) return;
-    var e=E(), customer=$('#md-customer').value.trim(), w=window.open('','_blank');
-    if(!w){ M.toast('팝업이 막혀 있습니다. 팝업을 허용한 뒤 다시 눌러 주세요.'); return; }
-    var title=(e.data().fileTag||'메가스팟')+'_연속대관견적_'+R.from+(customer?'_'+customer.split('·')[0].trim():'');
-    w.document.write('<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>'+esc(title)+'</title><style>'
-      +'body{font-family:"Pretendard","Apple SD Gothic Neo",sans-serif;color:#111;margin:40px;font-size:13px}h1{font-size:22px;margin:0 0 4px}.meta{color:#555;margin:0 0 20px}'
-      +'table{width:100%;border-collapse:collapse}th,td{padding:8px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}td{text-align:right;white-space:nowrap}th small{display:block;color:#666;font-weight:400;margin-top:2px}'
-      +'.md-total th,.md-total td{border-top:2px solid #111;font-size:15px}.note{color:#555;font-size:12px;margin-top:14px;line-height:1.6}@page{margin:16mm}</style></head><body>'
-      +'<h1>'+esc(R.spaceName)+' 연속 대관 견적서</h1><p class="meta">'+(customer?esc(customer)+' · ':'')+esc(e.kdateY(R.from))+' – '+esc(e.kdate(R.to))+' ('+R.dayCount+'일) · 최대 동시 인원 '+esc(e.fmt(R.people))+'명'+' · 작성일 '+esc(e.kdateY(e.todayIso()))+'</p>'
-      +result.querySelector('.md-table').outerHTML
-      +'<p class="note">보증금 '+esc(e.won(R.deposit))+' 별도 (이용 뒤 반환)<br>운영하지 않는 밤에는 물품을 둔 채 문을 닫으며, 야간 보관료는 1박 정액입니다.<br>'+esc(R.version)+'</p>'
-      +'</body></html>');
-    w.document.close(); w.focus(); setTimeout(function(){ w.print(); },200);
+    var name=renderSheet(), old=document.title; document.title=name;
+    setTimeout(function(){ window.print(); setTimeout(function(){ document.title=old; },500); },60);
   }
   X.register('multiday',init);
 })();

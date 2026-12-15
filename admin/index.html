@@ -332,7 +332,11 @@
       <div class="adm-quote">
         <form class="adm-card q-form" id="md-form" novalidate>
           <h3>고객</h3>
-          <div class="f"><label for="md-customer">이름 · 소속</label><input class="input" id="md-customer" placeholder="예: 홍길동 · ○○ 입주박람회"></div>
+          <div class="field-row three">
+            <div class="f"><label for="md-customer">이름 · 소속</label><input class="input" id="md-customer" placeholder="예: 홍길동 · ○○ 입주박람회"></div>
+            <div class="f"><label for="md-contact">연락처 (견적서에 표시)</label><input class="input" id="md-contact" placeholder="전화 · 이메일"></div>
+            <div class="f"><label for="md-valid">견적 유효기간</label><select class="select" id="md-valid"><option value="1">다음 날까지 (1일)</option><option value="3">3일</option><option value="7" selected>7일</option><option value="14">14일</option><option value="30">30일</option></select></div>
+          </div>
           <h3>기간과 운영 시간</h3>
           <div class="f"><label for="md-space">공간</label><select class="select" id="md-space"></select></div>
           <div class="field-row three">
@@ -370,6 +374,7 @@
             <div class="f"><label for="md-discount-why">할인 사유</label><input class="input" id="md-discount-why"></div>
             <div class="f"></div>
           </div>
+          <div class="f"><label for="md-note">고객 안내 메모 (견적서에 들어감)</label><textarea class="textarea" id="md-note" style="min-height:70px" placeholder="예: 설치는 2월 10일 18시부터 가능합니다. 예약금은 견적 금액의 30%입니다."></textarea></div>
         </form>
         <div class="q-result-wrap">
           <div class="adm-card" id="md-result" aria-live="polite"></div>
@@ -896,7 +901,7 @@
 <script src="/assets/js/quote-policy.js?v=792aecde65eb"></script>
 <script src="/assets/js/pages/admin-food-filter.js?v=e6689c0f6f74"></script>
 <script src="/assets/js/pages/admin-reservation-period.js?v=d19a2c8a0701"></script>
-<script src="/assets/js/pages/admin.js?v=20261215-mail-alerts1"></script>
+<script src="/assets/js/pages/admin.js?v=20261215-multiday-sheet1"></script>
 <script src="/assets/js/pages/admin-sales-crm.js?v=1c2a3d8e1d5d"></script>
 <script src="/assets/js/pages/admin-sales-outreach.js?v=9ecd46123a5f"></script>
 <script src="/assets/js/pages/admin-sales-promo-review.js?v=f400b6ab3cc0"></script>
@@ -951,8 +956,8 @@
 <script src="/assets/js/pages/admin-quote-image.js?v=36c17bb26976"></script>
 <script src="/assets/js/pages/admin-talent.js?v=df06fd9e49c7"></script>
 <script src="/assets/js/pages/admin-payment-links.js?v=e4b4288cf677"></script>
-<script src="/assets/js/multiday-quote.js?v=20261215-multiday3"></script>
-<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday3"></script>
+<script src="/assets/js/multiday-quote.js?v=20261215-multiday5"></script>
+<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday5"></script>
 <script src="/assets/js/pages/admin-navigation.js?v=20261215-multiday1"></script>
 <script src="/assets/js/pages/admin-booking-readiness.js?v=20261105readiness1"></script>
 <script src="/assets/js/pages/admin-contacts.js?v=6d34a1d37fb7"></script>

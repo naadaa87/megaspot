@@ -3822,7 +3822,7 @@
     if(quoteAmountSnapshot()){M.toast('저장 항목 금액 유지를 해제한 뒤 식음료 구성을 변경해 주세요.');return Promise.resolve(false);}
     setQuoteHistorical(false);Q.reception_revision=revision;Q[kind+'Excluded']=false;Q[kind+'Requested']=true;Q.extras=Q.extras.filter(function(x){return !window.MEGASPOT_FOOD_SERVICES.isRow(kind,x);});Q.extras.push(window.MEGASPOT_FOOD_SERVICES.extra(kind,value));invalidateQuote();fillForm();go('quote');return Promise.resolve(true);
   }
-  window.MEGASPOT_ADMIN={ A:A, esc:esc, guard:guard, fail:fail, note:note, ago:ago, kd:kd, emptyMsg:emptyMsg, setCount:setCount, spaceName:spaceName,
+  window.MEGASPOT_ADMIN={ A:A, esc:esc, guard:guard, fail:fail, note:note, ago:ago, kd:kd, emptyMsg:emptyMsg, setCount:setCount, spaceName:spaceName, photographyNotice:function(){ return quotePhotographyNotice(); },
     openInquiry:openInquiry,setFoodQuoteItem:setFoodQuoteItem,foodToQuote:foodToQuote, receptionToQuote:receptionToQuote, canSaveQuoteMealRevision:canSaveQuoteMealRevision, quoteInquiryRef:function(){ return Q.ref||''; },
     openDrawer:openDrawer, closeDrawer:closeDrawer, loadView:function(v){ if(LOAD[v]) return LOAD[v](); }, go:function(v){ go(v); }, register:function(view, fn){ var previous=LOAD[view];LOAD[view]=previous?function(){previous();fn();}:fn; },
     current:function(){ var v=location.hash.replace('#',''); return LOAD[v]?v:''; }, visible:function(){ return !app.hidden; } };
