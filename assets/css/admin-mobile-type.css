@@ -1,0 +1,115 @@
+/* 휴대폰(600px 이하)에서 12px보다 작게 정한 관리자 글자를 12px로 키웁니다 (2026-12-16 모바일 점검).
+   기존 관리자 CSS에서 12px 미만으로 정한 규칙의 선택자를 모은 목록이며, 원래 규칙과 같은 선택자를 뒤에서 덮어 우선순위는 그대로입니다.
+   달력·히트맵·차트 숫자처럼 칸이 촘촘한 곳은 일부러 빼 두었습니다. 한 선택자가 틀려도 나머지가 살도록 규칙을 하나씩 씁니다. */
+@media(max-width:600px){
+ .adm-badge{font-size:12px}
+ .adm-nav em{font-size:12px}
+ .adm-notify-btn em{font-size:12px}
+ .adm-notify-item-top small{font-size:12px}
+ .adm-notify-item>small{font-size:12px}
+ .tag-ch{font-size:12px}
+ .tag-rv{font-size:12px}
+ .deposit-state{font-size:12px}
+ .dr-checks .chk small{font-size:12px}
+ .q-table tfoot tr.sum small{font-size:12px}
+ .nw-lines td small{font-size:12px}
+ .rs-table td small{font-size:12px}
+ .rs-d{font-size:12px}
+ .rs-row td[data-th]::before{font-size:12px}
+ .ch-tag{font-size:12px}
+ .adm-table .came{font-size:12px}
+ .ch-num small{font-size:12px}
+ .rs-dsum .st{font-size:12px}
+ .rs-peak{font-size:12px}
+ .kind{font-size:12px}
+ .cat-pop{font-size:12px}
+ .cc-opt-name em{font-size:12px}
+ .cc-opt-price small{font-size:12px}
+ .tag-cat{font-size:12px}
+ .ct-c small{font-size:12px}
+ .ct-int thead td{font-size:12px}
+ .ct-fq em{font-size:12px}
+ .tag-sp{font-size:12px}
+ .pf-row .r1 .tag-k{font-size:12px}
+ .adm-nav-cap{font-size:12px}
+ .cat-st{font-size:12px}
+ .ct-tg small{font-size:12px}
+ .ct-target-k{font-size:12px}
+ .ct-st-o small{font-size:12px}
+ .gm-inline small{font-size:12px}
+ .rf-modal .rf-required{font-size:12px}
+ .fp-table small{font-size:12px}
+ .fp-table td::before{font-size:12px}
+ #payment-channels dt{font-size:12px}
+ #view-parking .pa-day-today{font-size:12px}
+ #view-parking .pa-batch-money>span{font-size:12px}
+ #view-parking .pa-batch-counts .pk-state{font-size:12px}
+ #view-parking .pa-vehicle-number small{font-size:12px}
+ #view-parking .pa-context{font-size:12px}
+ #view-parking .pa-buyer-phone{font-size:12px}
+ #view-parking .pa-payment-meta{font-size:12px}
+ #view-parking .pa-vehicle-state{font-size:12px}
+ .adm-nav-step{font-size:12px}
+ .page-admin .adm-nav .adm-group-count{font-size:12px}
+ #view-booking-readiness .br-table small{font-size:12px}
+ #view-booking-readiness .br-booking-status{font-size:12px}
+ #view-booking-readiness .br-table td:before{font-size:12px}
+ #view-revenue .rcomp-total small{font-size:12px}
+ #view-revenue .rcomp-category small{font-size:12px}
+ #view-revenue .rcomp-components caption{font-size:12px}
+ #view-revenue .rcomp-parking p{font-size:12px}
+ #view-revenue .rcomp-parking-metrics dt{font-size:12px}
+ #view-revenue .rcomp-part-details{font-size:12px}
+ .rcomp-booking-identity small{font-size:12px}
+ .rcomp-booking-identity > span{font-size:12px}
+ .rcomp-booking-selected small{font-size:12px}
+ .rcomp-booking-money dt{font-size:12px}
+ .rcomp-booking-parts p{font-size:12px}
+ .rcomp-policy-state{font-size:12px}
+ .rcomp-reference-unit{font-size:12px}
+ .rcomp-reference-note{font-size:12px}
+ .rcomp-reference-source{font-size:12px}
+ #view-revenue .rcomp-components thead th{font-size:12px}
+ #view-revenue .rcomp-components .rcomp-count{font-size:12px}
+ #view-revenue .rcomp-components tbody td:first-child{font-size:12px}
+ .rcomp-food-cost-table td::before{font-size:12px}
+ .hp-tier{font-size:12px}
+ .hp-flag{font-size:12px}
+ .hp-ext{font-size:12px}
+ .pla-tabs i{font-size:12px}
+ #view-kpi .kpi-tile-sub{font-size:12px}
+ #view-kpi .kpi-page a{font-size:12px}
+ #view-kpi .kpi-page small{font-size:12px}
+ .nc-sum-row em{font-size:12px}
+ .cr-msg small{font-size:12px}
+ #adm-nav em.cr-count{font-size:12px}
+ .sp-cols-axis{font-size:12px}
+ .sp-table td.sp-n small{font-size:12px}
+ #adm-nav em.lg-count{font-size:12px}
+ .apl-required{font-size:12px}
+ .apl-details summary span{font-size:12px}
+ .apl-preview-heading>span{font-size:12px}
+ .apl-customer-brand>span{font-size:12px}
+ .apl-preview-tags span{font-size:12px}
+ .apl-preview-note{font-size:12px}
+ .apl-preview-caption{font-size:12px}
+ .apl-status{font-size:12px}
+ .apl-link-dates{font-size:12px}
+ .tla-tag{font-size:12px}
+ .tla-private legend span{font-size:12px}
+ .mbr-tile small{font-size:12px}
+ .mbr-chip{font-size:12px}
+ .mbr-yes{font-size:12px}
+ .mbr-no{font-size:12px}
+ .mbr-phone small{font-size:12px}
+ .cmd-tile small{font-size:12px}
+ .cmd-tabs em{font-size:12px}
+ .cmd-chip{font-size:12px}
+ .cmd-facts dt{font-size:12px}
+ .cmd-tile span{font-size:12px}
+ .act-required-badge{font-size:12px}
+ #view-resv .rs-row td[data-th]::before{font-size:12px}
+ .rs-payment-current{font-size:12px}
+ .bn-content-title small{font-size:12px}
+ .rs-more-k{font-size:12px}
+}

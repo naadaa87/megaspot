@@ -94,3 +94,13 @@
  .page-admin #view-resv .adm-filter-panel .rs-filters>:is(#rs-tabs,#rs-search,label:has(#rs-status)){grid-column:1/-1}
  .page-admin #view-resv .rs-filters>.reservation-filter-reset{width:100%}
 }
+
+/* 모바일 점검 (2026-12-16): 손가락으로 누르기 어려운 작은 링크·버튼·접기 줄의 누르는 영역을 넓힙니다.
+   글줄 안의 링크는 위아래 여백을 늘리고 같은 만큼 바깥 여백을 줄여, 보이는 줄 간격은 그대로 두고 누르는 영역만 키웁니다. */
+@media(max-width:600px){
+ .page-admin .adm-view :is(a[href^="tel:"],.linkish,#view-search-perf a,#view-talent a,#view-event-cases a,#view-spacecloud-blocks a:not(.btn)){display:inline-block;padding-top:9px;padding-bottom:9px;margin-top:-9px;margin-bottom:-9px}
+ .page-admin .adm-view details:not(.adm-help)>summary{padding-top:10px;padding-bottom:10px}
+ .page-admin .deposit-state{min-height:36px;padding-left:10px;padding-right:10px}
+ .page-admin #view-revenue :is(.revenue-profit-toggle,.ch-name){min-height:40px}
+ .page-admin #view-revenue .rcomp-component-button{min-width:44px}
+}
