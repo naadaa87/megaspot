@@ -72,6 +72,10 @@ test('campaign approval uses current individual drafts and address proof, with i
   const job = db.prepare('SELECT * FROM sales_outreach_jobs').get();
   assert.equal(job.subject, '고유 메일 제목', 'the subject goes as written, without (광고)');
   assert.match(job.body, /^개별 메일 본문[\s\S]*수신거부[\s\S]*https:\/\/megaspot\.kr\//);
+  const shown = (await api(`${root}/jobs/${job.id}`)).job;
+  assert.deepEqual({ subject: shown.subject, body: shown.body, recipient: shown.recipient, customerName: shown.customerName },
+    { subject: job.subject, body: job.body, recipient: target, customerName: '테스트 고객' }, 'the scheduled list shows the mail as it will go out');
+  assert.equal((await api(`${root}/jobs/missing-job`, 'GET', undefined, 404)).code, 'OUTREACH_JOB');
   await post('permission', permission('blocked'));
   assert.equal(db.prepare('SELECT status FROM sales_outreach_jobs WHERE id=?').get(job.id).status, 'blocked');
   assert.equal(db.prepare('SELECT email_permission FROM sales_customers').get().email_permission, 1);
