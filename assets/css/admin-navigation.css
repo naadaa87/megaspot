@@ -251,3 +251,12 @@
  #view-calendar .adm-cal .dc.today .ev.md-band.md-jr{margin-right:-9px;padding-right:12px}
 }
 .page-admin .rs-period{display:block;word-break:keep-all}
+/* 화면 머리 설명은 '도움말'로 접어 둡니다 (admin-navigation.js tidyHead) */
+.page-admin .adm-help{margin-top:6px}
+.page-admin .adm-help>summary{display:inline-flex;align-items:center;gap:4px;min-height:32px;cursor:pointer;font-size:13px;font-weight:650;color:var(--ink-2);list-style:none}
+.page-admin .adm-help>summary::-webkit-details-marker{display:none}
+.page-admin .adm-help>summary::after{content:'';width:7px;height:7px;margin-left:2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg) translateY(-2px)}
+.page-admin .adm-help[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.page-admin .adm-help-body{margin:4px 0 0;max-width:72ch}
+/* 탭 묶음 메뉴: 각 화면의 숫자 대신 묶음 합계(.adm-set-count) 하나만 보입니다 */
+.page-admin #adm-nav button[data-tabset]>em:not(.adm-set-count){display:none}

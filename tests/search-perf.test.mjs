@@ -67,7 +67,7 @@ test('검색 성과: 관리자 화면 연결 — 새 메뉴만 더하고 KPI 화
   const html = read('admin/index.html'), nav = read('assets/js/pages/admin-navigation.js'), router = read('functions/api/admin/[[path]].js');
   assert.match(html, /admin-search-perf\.js\?v=[0-9a-f]{12}/); assert.match(html, /admin-search-perf\.css\?v=[0-9a-f]{12}/);
   assert.ok(html.indexOf('admin-search-perf.js') < html.indexOf('admin-navigation.js'), '메뉴를 만들기 전에 화면이 먼저 생겨야 합니다');
-  assert.match(nav, /getElementById\('view-search-perf'\)/);
+  assert.match(nav, /\['search-perf','검색 성과'\]/, '지표 묶음의 탭으로 들어갑니다');
   assert.match(router, /path==='search-perf'\|\|path\.startsWith\('search-perf\/'\)/);
   const js = read('assets/js/pages/admin-search-perf.js');
   assert.ok(!/\/api\/admin\/kpi|X\.A\('\/kpi/.test(js), 'KPI API 를 부르지 않습니다');
