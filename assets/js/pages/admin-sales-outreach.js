@@ -317,9 +317,10 @@
     blocked: ['발송 차단', '수신거부·차단된 주소입니다. 다른 주소가 없으면 보내지 않습니다.'],
     scheduled: ['예약', '아직 나가지 않은 메일입니다. 나갈 시각이 이른 순이고, 누르면 보낼 내용을 볼 수 있습니다.'],
     sent: ['발송됨', '실제로 나간 메일입니다. 최근 순이고, 반송·발송 실패·확인 필요는 표시가 붙습니다.'],
+    bounced: ['반송', '되돌아온 메일입니다. 반송이 늦게 온 순서이고, 반송 알림의 내용으로 이유를 확인할 수 있습니다. 반송된 주소는 자동으로 발송 차단됩니다.'],
   };
   // Groups that list mail instead of drafts.
-  const mailGroups = new Set(['scheduled', 'sent']);
+  const mailGroups = new Set(['scheduled', 'sent', 'bounced']);
 
   function currentGroup() {
     return draftGroup || 'ready';
@@ -333,6 +334,7 @@
     const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, Number(pageInfo().groups[key]) || 0]));
     counts.scheduled = Number(data.upcomingTotal ?? scheduledJobs().length) || 0;
     counts.sent = Number(data.sentTotal ?? data.threads.length) || 0;
+    counts.bounced = (data.bouncedMail || []).length;
     const active = currentGroup();
     return Object.entries(draftGroups).filter(([key]) => counts[key] || ['ready', 'scheduled', 'sent'].includes(key) || key === active)
       .map(([key, [label]]) => `<button class="btn btn-light btn-sm so-group so-group-${key}" type="button" data-so-action="draft-group" data-so-id="${key}" aria-pressed="${key === active}">${esc(label)} <strong>${counts[key]}</strong></button>`).join('');
@@ -348,6 +350,7 @@
     const note = `<p class="sc-meta so-group-note">${esc(draftGroups[group][1])}</p>`;
     if (group === 'scheduled') return note + renderScheduled();
     if (group === 'sent') return note + renderSent();
+    if (group === 'bounced') return note + renderBounced();
     const rows = groupDrafts();
     if (!rows.some((draft) => draft.opportunityId === focusId)) focusId = rows[0]?.opportunityId || '';
     const head = note + pager();
@@ -453,6 +456,24 @@
     return `<section class="so-stack" aria-labelledby="so-sent-heading"><h3 id="so-sent-heading">발송됨 <span class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건</span></h3>${moreNote(mail.length, total)}${jobs || empty('발송한 메일이 없습니다.')}</section>
       <details class="so-preview"><summary>후속 메일 관리 (1차 보낸 고객 ${esc(data.threads.length)}곳)</summary><div class="so-stack">${threads || empty('1차 발송한 메일이 없습니다.')}</div></details>
       <details class="so-preview"><summary>전체 발송 이력 (테스트 포함)</summary><div class="so-stack">${renderJobs()}</div></details>`;
+  }
+
+  // Bounced mail with the reason the receiving server gave, so the address list can be checked here.
+  function renderBounced() {
+    const mail = data.bouncedMail || [];
+    const domains = new Map();
+    for (const job of mail) {
+      const domain = String(job.recipient || '').split('@')[1] || '';
+      if (domain) domains.set(domain, (domains.get(domain) || 0) + 1);
+    }
+    const repeated = [...domains].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]);
+    const summary = repeated.length ? `<p class="sc-meta">같은 도메인에서 여러 건: ${repeated.map(([domain, n]) => `${esc(domain)} ${esc(n)}건`).join(', ')}</p>` : '';
+    const records = mail.map((job) => {
+      const reason = [job.bounceSubject, job.bounceSnippet].filter(Boolean).join(' · ');
+      return mailRecord(job, { when: `${job.sentAt ? `${time(job.sentAt)} 발송 · ` : ''}${time(job.bouncedAt)} 반송`, badge: sentBadge(job) })
+        .replace('</button>', `${reason ? `<span class="sc-meta so-bounce-reason">반송 내용: ${esc(reason)}</span>` : ''}</button>`);
+    }).join('');
+    return `<section class="so-stack" aria-labelledby="so-bounced-heading"><h3 id="so-bounced-heading">반송 <span class="sc-meta">${esc(mail.length.toLocaleString('ko-KR'))}건</span></h3>${summary}${records || empty('반송된 메일이 없습니다.')}</section>`;
   }
 
   function monthDay(value) {
@@ -822,7 +843,8 @@
       threads: response.threads || [], templates: response.templates || [],
       bounceRate: response.bounceRate || null, followupsUnapproved: response.followupsUnapproved || 0,
       upcoming: response.upcoming || null, upcomingTotal: response.upcomingTotal ?? null,
-      sentMail: response.sentMail || null, sentTotal: response.sentTotal ?? null
+      sentMail: response.sentMail || null, sentTotal: response.sentTotal ?? null,
+      bouncedMail: response.bouncedMail || []
     };
     loadedAt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date());
     if (!checkedAccount()) accountId = data.accounts.find((item) => hasScope(item, sendScope))?.id || '';
