@@ -1,4 +1,5 @@
 import {foodCancellationTerms} from '../_food_cancellation_terms.js';
+import {multidayOfRow,publicPeriod} from '../_multiday.js';
 import {paymentLinksAdmin} from '../_payment_links.js';
 import {venuePaymentTerms} from '../_venue_payment_terms.js';
 import {inquirySettlement,inquirySettlementAdmin} from '../_inquiry_receipts.js';
@@ -1370,7 +1371,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
         if(foodNeedsReissue) Object.assign(previewDoc,{...(row.space_id===FOOD_SPACE?{customer:row.customer_name}:{}),amount:row.effective_amount,
           paid:settlement.net,pay_status:settlement.status,issued_at:''});
         if(needs_reissue)previewDoc.items=stripFoodItems(withoutReceptionItems(previewDoc.items||[]));
-        return json({ ok: true, conditions_revision:confirmationConditions(row,idata), settlement, document_preferences:pref?{show_amount:!!pref.show_amount}:null, needs_reissue, reception:currentReception, food_services:currentFoods, booking: { code, space_id: row.space_id, name: row.customer_name, phone: row.phone, date: row.date, slot: row.slot, headcount: row.headcount, status: row.status, amount: row.effective_amount, start_h: row.start_h, end_h: row.end_h, order_status: row.order_status || '', paid_amount:settlement.net, ...(row.space_id===FOOD_SPACE ? {food_event:foodEvent(row.idata)?.food_event} : {}) },
+        return json({ ok: true, conditions_revision:confirmationConditions(row,idata), settlement, document_preferences:pref?{show_amount:!!pref.show_amount}:null, needs_reissue, reception:currentReception, food_services:currentFoods, booking: { code, space_id: row.space_id, name: row.customer_name, phone: row.phone, date: row.date, ...(publicPeriod(multidayOfRow(row))?{period:publicPeriod(multidayOfRow(row))}:{}), slot: row.slot, headcount: row.headcount, status: row.status, amount: row.effective_amount, start_h: row.start_h, end_h: row.end_h, order_status: row.order_status || '', paid_amount:settlement.net, ...(row.space_id===FOOD_SPACE ? {food_event:foodEvent(row.idata)?.food_event} : {}) },
           inquiry: inq, doc, preview: publicDoc(row, previewDoc), link: doc?.issued_at && !foodNeedsReissue ? link : '', token: k });
       }
       if (method === 'PUT') {

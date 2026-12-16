@@ -536,9 +536,10 @@
     }).catch(function(e){if(request===detailRequest&&!$('#adm-drawer').hidden)fail(body)(e);});
   }
   function kv(k,v){ return v?'<div class="kv"><span>'+esc(k)+'</span><b>'+v+'</b></div>':''; }
-  function detailWaitMarkup(wait){
+  function detailWaitMarkup(wait,period){
     if(!wait) return '';
-    return '<span class="kind kind-pd wait-no">대기 <b>'+esc(wait.no)+'</b>번</span><span>'+esc(spaceShort(wait.space_id))+' · '+esc(kd(wait.date))+' 예약 대기 '+esc(wait.total)+'건 가운데 '+esc(wait.no)+'번째입니다.</span>'
+    // 연속 대관은 기간을 보여 주고, 순번은 기간 중 가장 뒤인 날 기준입니다
+    return '<span class="kind kind-pd wait-no">대기 <b>'+esc(wait.no)+'</b>번</span><span>'+esc(spaceShort(wait.space_id))+' · '+esc(period?'연속 대관 '+periodText(period.from,period.to):kd(wait.date))+' 예약 대기 '+esc(wait.total)+'건 가운데 '+esc(wait.no)+'번째입니다.</span>'
       +(wait.total>1?'<button type="button" class="linkish" id="dr-wait-go">일자별 예약에서 순번 바꾸기 →</button>':'');
   }
   function openFoodQuote(q){
@@ -792,7 +793,7 @@
       +(venuePaymentRows.length?'<div class="dr-sec"><h3>이용료 수납·환불</h3>'+venuePaymentRows.map(function(row){return kv(row[0],esc(foodSettlementValue(row[1])));}).join('')+'</div>':'')
       +'<div class="dr-ch"><label for="dr-ch">문의 경로</label><select class="select" id="dr-ch">'+chOptions(d.channel||'web')+'</select><input class="input" id="dr-ch-note" maxlength="40" value="'+esc(d.channel_note||'')+'" placeholder="'+((d.channel||'web')==='other'?'기타 경로 (선택)':'세부 경로 (선택)')+'"'+(['other','sns'].indexOf(d.channel||'web')>=0?'':' hidden')+'><button class="btn btn-light btn-xs" type="button" id="dr-ch-save" hidden>경로 저장</button>'
       +((d.channel||'web')==='web'&&d.came_from?'<span class="dr-came">유입: <b>'+esc(d.came_from.label||'')+'</b>'+(d.came_from.host?' <small>('+esc(d.came_from.host)+')</small>':'')+(d.came_from.utm_campaign?' <small>캠페인 '+esc(d.came_from.utm_campaign)+'</small>':'')+(d.came_from.landing?' <small>첫 페이지 '+esc(d.came_from.landing)+'</small>':'')+'</span>':'')+'</div>'
-      +'<div class="dr-wait" id="dr-wait" role="status"'+(cur.wait?'':' hidden')+'>'+detailWaitMarkup(cur.wait)+'</div>'
+      +'<div class="dr-wait" id="dr-wait" role="status"'+(cur.wait?'':' hidden')+'>'+detailWaitMarkup(cur.wait,cur.waitPeriod=inquiryPeriod(d,it.event_date))+'</div>'
       +(famAsk(d)?'<div class="dr-fam"><span class="ch-tag">함께 알아보기</span> <b>'+esc(famAsk(d))+'</b> <small class="muted">고객이 같은 날 함께 쓰고 싶다고 체크했습니다. 해당 공간 일정을 확인해 함께 안내해 주세요.</small></div>':'')
       +'<div class="dr-actions"><button class="btn btn-primary btn-sm" type="button" id="dr-quote">현재 요금으로 견적 계산 →</button>'+((sentQuote&&sentQuote.data&&sentQuote.data.input)?'<button class="btn btn-light btn-sm" type="button" id="dr-saved-quote">저장한 견적 보기</button>':'')+'<button class="btn btn-light btn-sm" type="button" data-payment-editor="inquiry/'+esc(it.ref)+'">예약금·입금 상태</button><button class="btn btn-light btn-sm" type="button" data-inquiry-settlement="'+esc(it.ref)+'">수납·환불 기록 관리</button><button class="btn btn-light btn-sm" type="button" id="dr-cat">출장뷔페 계산</button><button class="btn btn-light btn-sm" type="button" id="dr-reception">테이블 케이터링 계산</button><button class="btn btn-light btn-sm" type="button" id="dr-cocktail">칵테일 계산·변경</button>'
       +(tel?'<a class="btn btn-light btn-sm" href="tel:'+esc(tel)+'">전화</a><a class="btn btn-light btn-sm" href="sms:'+esc(tel)+'">문자</a>':'')
@@ -830,7 +831,7 @@
           (cur.bookings||[]).forEach(function(b){ b.status={'예약 확정':'confirmed','이용 완료':'completed','취소·환불':'cancelled'}[v]||b.status; });
           cur.wait=r.wait||null;
           var waitBox=$('#dr-wait');
-          waitBox.innerHTML=detailWaitMarkup(cur.wait); waitBox.hidden=!cur.wait;
+          waitBox.innerHTML=detailWaitMarkup(cur.wait,cur.waitPeriod); waitBox.hidden=!cur.wait;
         }
         M.toast('상태를 "'+v+'"(으)로 바꿨습니다. 연결 예약에도 반영했습니다.'); refreshLists();
       }).catch(function(e){ select.value=it.status; if(!guard(e)) M.toast(e.message); }).finally(function(){ select.disabled=false; }); });
@@ -959,7 +960,7 @@
       savedAmount:currentAmount(it,lastQuote), roomAmount:inquiryRoomAmount(it,d,lastQuote),
       roomQuote:d.amount_mode==='quote'?snapshot?.data:null, roomCalculation:manual?'':d.estimate,
       spaceName:d.listing&&d.listing.name?d.listing.name:spaceName(it.space_id||d.space_id||DEFAULT_SPACE),
-      conditions:[d.date?kd(d.date):'행사일 미정',timeText(d,' – '),d.headcount?d.headcount+'명':'',optText(d.options)].filter(Boolean).join(' · '),
+      conditions:(inquiryPeriod(d,it.event_date)?(function(p){return [periodText(p.from,p.to)+' · 연속 대관 '+periodDays(p.from,p.to)+'일','매일 '+timeText(d,' – ')];})(inquiryPeriod(d,it.event_date)):[d.date?kd(d.date):'행사일 미정',timeText(d,' – ')]).concat([d.headcount?d.headcount+'명':'',optText(d.options)]).filter(Boolean).join(' · '),
       roomNote:manual?'운영자 수정 금액 · 식음료 별도':'현재 공간 금액 기준 · 식음료 별도', cocktailNames:names?names.names:{}
     });
   }
@@ -3307,7 +3308,7 @@
       $('#cd-policy-hint').textContent=bk.food_event?'행사 장소·시간·인원은 예약 상세에서 수정할 수 있습니다.':'이용일·시간·인원은 예약 내용을 그대로 씁니다(바꾸려면 예약을 먼저 고치세요). 취소·환불 기준은 이용일과 발급일로 자동 계산하고, 연락처는 가운데 4자리를 가려 표시합니다.';
       var stl={confirmed:'예약 확정',completed:'이용 완료',payment_review:'결제 완료 · 일정 확인 필요',cancelled:'취소'}[bk.status]||bk.status;
       $('#cd-sum').innerHTML='<div><b>'+esc(bk.name||'')+'</b> <span class="st '+(bk.status==='cancelled'?'st-cancel':bk.status==='completed'?'st-done':'st-ok')+'">'+esc(stl)+'</span></div>'
-        +'<div class="small">'+esc(CDX.dateText(bk.date))+' · '+esc(CDX.timeText(bk))+(bk.headcount?' · '+bk.headcount+'명':'')+'</div>'
+        +'<div class="small">'+esc(bk.period&&bk.period.to>bk.date?CDX.dateText(bk.date)+' ~ '+CDX.dateText(bk.period.to)+' ('+(Array.isArray(bk.period.days)?bk.period.days.length:bk.period.days)+'일 연속) ·':CDX.dateText(bk.date)+' ·')+' '+esc(CDX.timeText(bk))+(bk.headcount?' · '+bk.headcount+'명':'')+'</div>'
         +'<div class="tiny muted">예약번호 '+esc(bk.code)+(r.inquiry&&r.inquiry.ref?' · 문의 '+esc(r.inquiry.ref):'')+' · '+esc(bk.phone||'')+'</div>';
       cdFill(r.doc&&r.doc.issued_at?Object.assign({},r.doc,r.doc.food_needs_reissue&&bk.food_event?{customer:bk.name}:{},{items:r.needs_reissue?r.preview.items:r.doc.items,amount:bk.amount,paid:r.settlement.net,pay_status:r.settlement.status==='unpriced'?'pending':r.settlement.status}):cdDefaults(r)); cdDirty=!!r.needs_reissue; cdState();
       if(r.needs_reissue&&!r.doc?.food_needs_reissue)note($('#cd-msg'),'이전 확정서에 최신 식음료·수납 상세 기록이 없습니다. 저장·다운로드하면 선택한 구성과 금액을 넣어 다시 발급합니다.');
