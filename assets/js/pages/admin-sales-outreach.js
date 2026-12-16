@@ -52,6 +52,7 @@
   const choices = new Map();
   const selected = new Map();
   const replyBodies = new Map();
+  const jobBodies = new Map();
   let tab = 'send';
   let data = null;
   let busy = false;
@@ -397,10 +398,16 @@
 
   // Scheduled mail first, then every first mail already sent with where its follow-ups stand.
   function renderSent() {
-    const jobs = scheduledJobs().map((job) => `<article class="so-record">
-      <div><strong>${esc(job.customerName || job.recipient)}</strong><p class="sc-meta">${esc(job.step > 1 ? `후속 ${job.step}차` : '1차')} · ${esc(job.recipient)} · ${esc(time(job.scheduledAt))}</p>${jobNotes[job.errorCode] ? `<p class="sc-meta">${esc(jobNotes[job.errorCode])}</p>` : ''}</div>
+    // A row opens the mail as it will go out (loaded on first open).
+    const jobs = scheduledJobs().map((job) => {
+      const open = jobBodies.has(job.id);
+      const content = jobBodies.get(job.id);
+      return `<article class="so-record so-job${open ? ' is-open' : ''}">
+      <button type="button" class="so-job-toggle" data-so-action="job-body" data-so-id="${esc(job.id)}" aria-expanded="${open}"><strong>${esc(job.customerName || job.recipient)}</strong><span class="sc-meta">${esc(job.step > 1 ? `후속 ${job.step}차` : '1차')} · ${esc(job.recipient)} · ${esc(time(job.scheduledAt))}</span>${jobNotes[job.errorCode] ? `<span class="sc-meta">${esc(jobNotes[job.errorCode])}</span>` : ''}<span class="so-job-hint">${open ? '메일 내용 닫기 ▴' : '보낼 메일 내용 보기 ▾'}</span></button>
       <div class="so-actions"><span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>${job.status === 'scheduled' ? button('예약 취소', 'cancel-job', job.id) : ''}</div>
-    </article>`).join('');
+      ${open ? `<div class="so-job-body">${content ? `<p class="sc-meta">제목</p><p><strong>${esc(content.subject)}</strong></p><p class="sc-meta">받는 사람 ${esc(content.recipient)}${content.step > 1 ? ' · 1차 메일과 같은 Gmail 대화에 답장으로 갑니다' : ''}</p><div class="so-message-text">${esc(content.body.trimEnd())}</div>` : '<p class="sc-meta">불러오는 중입니다.</p>'}</div>` : ''}
+    </article>`;
+    }).join('');
     const threads = data.threads.map((item) => {
       const steps = item.followups || [];
       const locked = steps.some((step) => ['approved', 'queued'].includes(step.status));
@@ -851,6 +858,18 @@
 
   async function processAction(action, id) {
     if (action === 'connect-send' || action === 'connect-read') return openConnect(action.endsWith('send') ? 'send' : 'read', id);
+    if (action === 'job-body') {
+      if (jobBodies.has(id)) jobBodies.delete(id);
+      else {
+        jobBodies.set(id, null);
+        render();
+        try { jobBodies.set(id, (await admin.A(`${endpoint}/jobs/${encodeURIComponent(id)}`)).job); }
+        catch (error) { jobBodies.delete(id); throw error; }
+      }
+      render();
+      main.querySelector(`[data-so-action="job-body"][data-so-id="${CSS.escape(id)}"]`)?.focus();
+      return;
+    }
     if (action === 'reply-body') {
       if (replyBodies.has(id)) replyBodies.delete(id);
       else replyBodies.set(id, (await admin.A(`${endpoint}/replies/${encodeURIComponent(id)}/body`)).body || '');

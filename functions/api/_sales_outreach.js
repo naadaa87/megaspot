@@ -1318,6 +1318,15 @@ export async function runSalesOutreach(env, { jobId = '', syncOnly = false } = {
   return { claimed, sent, settled, ...replySync };
 }
 
+// The mail exactly as it was fixed at approval: subject, and body with the proposal links, sender
+// details and unsubscribe link, so the operator can read what will go out.
+async function jobContent(env, jobId) {
+  const job = await env.DB.prepare(`SELECT j.id,j.step,j.recipient,j.subject,j.body,j.status,j.scheduled_at AS scheduledAt,c.name AS customerName
+    FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id WHERE j.id=?`).bind(jobId).first();
+  if (!job) bad('메일을 찾을 수 없습니다.', 404, 'OUTREACH_JOB');
+  return json({ ok: true, job });
+}
+
 async function replyBody(env, replyId) {
   const db = env.DB;
   const reply = await db.prepare(`SELECT r.id,r.account_id,r.provider_message_id,j.provider_thread_id
@@ -2282,6 +2291,8 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
         return json({ ok: true, summary: await summarySettings(env.DB), snippets: await snippetList(env.DB) });
       }
       if (path === `${ROOT}/oauth/callback`) return await finishGmailOAuth({ env, url, request });
+      const job = path.match(/^sales-crm\/outreach\/jobs\/([A-Za-z0-9_-]{1,72})$/);
+      if (job) return await jobContent(env, job[1]);
       const reply = path.match(/^sales-crm\/outreach\/replies\/([A-Za-z0-9_-]{1,72})\/body$/);
       if (reply) return await replyBody(env, reply[1]);
     }

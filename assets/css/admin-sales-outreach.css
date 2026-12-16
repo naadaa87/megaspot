@@ -234,3 +234,11 @@
 
 /* Narrow screens: the usage lines wrap instead of widening the page. */
 @media (max-width: 600px) { .so-usage { white-space: normal; } }
+
+/* Scheduled mail: the row opens the mail as it will go out. */
+.so-job-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.so-job-toggle:focus-visible { outline: 2px solid var(--blue, #2f55d4); outline-offset: 3px; border-radius: 4px; }
+.so-job-hint { color: var(--blue, #2f55d4); font-size: 12px; }
+.so-job-body { grid-column: 1 / -1; min-width: 0; padding-top: 8px; border-top: 1px dashed var(--concrete-2); }
+.so-job-body p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.so-job-body .so-message-text { margin-top: 6px; }
