@@ -20,7 +20,7 @@
 
  view.querySelector('.adm-head').after(intakePanel);
 
- var modal=document.createElement('dialog');modal.className='rf-modal';modal.id='rf-dialog';modal.setAttribute('aria-labelledby','rf-title');modal.innerHTML='<div class="rf-modal-head"><h2 id="rf-title">보증금 환급 상세</h2><button class="btn btn-light btn-sm" type="button" id="rf-close">닫기 ×</button></div><div class="rf-detail" id="rf-detail"></div>';document.body.appendChild(modal);
+ var modal=document.createElement('dialog');modal.className='rf-modal adm-pop adm-pop-drawer';modal.id='rf-dialog';modal.setAttribute('aria-labelledby','rf-title');modal.innerHTML='<div class="rf-modal-head"><h2 id="rf-title">보증금 환급 상세</h2><button class="btn btn-light btn-sm" type="button" id="rf-close">닫기 ×</button></div><div class="rf-detail" id="rf-detail"></div>';document.body.appendChild(modal);
  var $=function(s){return document.querySelector(s);},won=function(n){return Number(n||0).toLocaleString('ko-KR')+'원';};
  function noticeApi(path,body){return X.A('/deposit-notifications/account-reminders'+path,body?{method:'POST',body:body}:{});}
  function api(path,body){return X.A('/deposit-refunds'+path,body?{method:'POST',body:body}:{});}
