@@ -73,7 +73,7 @@ test('관리자 화면에는 새 메뉴만 더한다', () => {
   const html = read('admin/index.html');
   assert.match(html, /admin-notify-center\.js\?v=[0-9a-f]{12}/);
   assert.ok(html.indexOf('admin-notify-center.js') < html.indexOf('admin-navigation.js'));
-  assert.match(read('assets/js/pages/admin-navigation.js'), /\['notify-center','알림 센터'\]/);
+  assert.match(read('assets/js/pages/admin-navigation.js'), /\['notify-center','전체 발송 기록'\]/);
   const js = read('assets/js/pages/admin-notify-center.js');
   assert.ok(!/method\s*:\s*['"](POST|PUT|PATCH|DELETE)/.test(js));
 });
