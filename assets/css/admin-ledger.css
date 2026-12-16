@@ -218,7 +218,7 @@
   .lg-book .lg-c-day,.lg-book .lg-who,.lg-book .lg-mid,.lg-book .lg-acts{grid-column:1/-1;min-width:0}
   .lg-book .lg-n{text-align:left;white-space:normal;overflow-wrap:anywhere}
   .lg-book .lg-n::before{content:attr(data-label);display:block;font-size:13px;font-weight:400;color:#6B7178}
-  .lg-book .lg-acts{display:flex;gap:6px;text-align:left}
+  .lg-book .lg-acts,.lg-book tr.lg-row>td.lg-acts{display:flex;gap:8px;text-align:left}
   .lg-book .lg-acts .btn{flex:1}
   .lg-book .lg-acts .btn+.btn{margin-left:0}
 }
