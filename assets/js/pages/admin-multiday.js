@@ -65,20 +65,21 @@
     $('#md-copy').disabled=$('#md-print').disabled=$('#md-save').disabled=!R.ok;
     if(!R.ok){ result.innerHTML='<h2>견적</h2><p class="small" role="alert">'+esc(R.error)+'</p>'; return; }
     var won=e.won, h='';
-    R.days.forEach(function(d){ h+=row(d.label+' 운영',d.colLabel+' · '+e.hourLabel(d.start)+'–'+e.hourLabel(d.end)+' ('+d.hours+'시간)'+(d.pkg?' · '+d.pkg.label:''),won(d.fee)); });
-    h+=row('기본료',R.baseFeeIncluded?'패키지 금액에 들어 있음':'예약 1건으로 보고 한 번만',R.baseFee?won(R.baseFee):'포함');
-    R.nights.forEach(function(n){ h+=row('야간 보관 '+n.label,n.from+'–'+n.to+(n.high?' · 금·토 밤':' · 평일 밤'),won(n.amount)); });
+    // 견적서와 같게 인원 구간 금액을 하루 금액에 녹여 계산식으로 보여 줍니다.
+    R.days.forEach(function(d){ h+=row(d.label+' 종일 대관',d.colLabel+' 요금 · '+R.dayPackageLabel+' '+won(d.fee)+' + 인원 구간 '+won(R.peopleTier.amount)+(d.pkg.pct?' (시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)':''),won(d.fee+R.peopleTier.amount)); });
+    h+=row('기본료','예약 1건으로 보고 한 번만',won(R.baseFee));
+    R.nights.forEach(function(n){ h+=row('야간 보관 '+n.label,'1박 정액'+(n.high?' · 금·토 밤':' · 평일 밤'),won(n.amount)); });
     if(!R.nights.length) h+=row('야간 보관','밤새 이어서 운영해 보관료 없음','0원');
-    h+=row('단독 점유·인원','최대 동시 '+e.fmt(R.people)+'명 · '+MD.peopleText(e,R),won(R.peopleFee));
     if(R.cleaning) h+=row('뒷정리·청소 지원','',won(R.cleaning));
     R.extras.forEach(function(x){ h+=row(x.label,'',won(x.amount)); });
     if(R.discount) h+=row('할인',R.discountReason,'−'+won(R.discount));
     h+=row('합계',R.vatNote,'<b>'+won(R.total)+'</b>','md-total');
     result.innerHTML='<h2>'+esc(R.spaceName)+' · '+esc(e.kdate(R.from))+' – '+esc(e.kdate(R.to))+' ('+R.dayCount+'일)</h2>'
+      +'<p class="small">인원: 최대 동시 '+esc(e.fmt(R.people))+'명 · '+esc(MD.peopleText(e,R))+' (하루 금액에 포함)</p>'
       +'<table class="md-table"><tbody>'+h+'</tbody></table>'
       +'<p class="small">보증금 '+esc(won(R.deposit))+' 별도 (이용 뒤 반환)</p>'
       +R.warnings.map(function(w){ return '<p class="small md-warn">'+esc(w)+'</p>'; }).join('')
-      +'<p class="tiny muted">'+esc(R.version)+' · 운영 시간은 날마다 요일·공휴일·성수기 요금표로 계산하고, 시간이 패키지와 같으면 패키지 금액을 씁니다.</p>';
+      +'<p class="tiny muted">'+esc(R.version)+' · 하루 대관료는 종일 대관으로, 그날 요일·공휴일·성수기 요금표의 올데이 패키지 금액을 씁니다. 운영 시간은 금액에 영향을 주지 않습니다.</p>';
   }
   function copy(){
     if(!R||!R.ok) return; var t=MD.text(E(),R,$('#md-customer').value.trim());
@@ -96,19 +97,18 @@
   function renderSheet(){
     var e=E(), D=e.data(), C=M.CONFIG||{}, now=new Date(), stamp=now.getFullYear()+'.'+(now.getMonth()+1)+'.'+now.getDate();
     var customer=$('#md-customer').value.trim(), contact=[$('#md-phone').value.trim(),$('#md-email').value.trim()].filter(Boolean).join(' · '), valid=e.addDays(e.todayIso(),+$('#md-valid').value||7);
-    var same=R.days.every(function(d){ return d.start===R.days[0].start&&d.end===R.days[0].end; });
-    var hours=same?'매일 '+e.hourLabel(R.days[0].start)+' – '+e.hourLabel(R.days[0].end)+' ('+R.days[0].hours+'시간)':'날짜별 운영 시간은 아래 표 참고';
     var holidays=R.days.filter(function(d){ return d.holiday; }).map(function(d){ return d.label+' '+d.holiday; });
     var line=function(a,b,c){ return '<tr><td>'+esc(a)+'</td><td>'+b+'</td><td>'+c+'</td></tr>'; }, won=e.won, rows='';
     // 인원 구간 금액은 따로 적지 않고 날짜별 대관료에 더해 보여 줍니다 (2026-12-15 요청). 구간은 위 조건 표에 표시합니다.
-    R.days.forEach(function(d){ rows+=line(d.label+' 대관',esc(e.hourLabel(d.start)+' – '+e.hourLabel(d.end)+' ('+d.hours+'시간)')+' <span class="qp-tag">'+esc(d.colLabel)+' 요금</span>'+(d.pkg?'<br>'+esc(d.pkg.label)+' 기준':''),esc(won(d.fee+R.peopleTier.amount))); });
-    rows+=line('기본료',R.baseFeeIncluded?'패키지 금액에 포함':'예약 1건 기준 1회',R.baseFee?esc(won(R.baseFee)):'포함');
-    R.nights.forEach(function(n){ rows+=line('야간 보관 · '+n.label,esc(n.from+' – '+n.to)+' · 물품을 둔 채 문을 닫는 시간'+(n.high?' (금·토 밤)':''),esc(won(n.amount))); });
+    // 하루 금액 = 그날 올데이 패키지 금액 + 인원 구간 금액. 계산식을 그대로 적습니다 (2026-12-16 요청).
+    R.days.forEach(function(d){ rows+=line(d.label+' 종일 대관','종일 대관 <span class="qp-tag">'+esc(d.colLabel)+' 요금</span><br>'+esc(R.dayPackageLabel+' '+won(d.fee)+' + 인원 구간 '+won(R.peopleTier.amount))+(d.pkg.pct?'<br><span class="qp-small">'+esc('(시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)')+'</span>':''),esc(won(d.fee+R.peopleTier.amount))); });
+    rows+=line('기본료','예약 1건 기준 1회',esc(won(R.baseFee)));
+    R.nights.forEach(function(n){ rows+=line('야간 보관 · '+n.label,'1박 정액 · 행사 물품을 둔 채 문을 닫는 밤'+(n.high?' (금·토 밤)':''),esc(won(n.amount))); });
     if(R.cleaning) rows+=line('뒷정리·청소 지원','마지막 날 행사 뒤 정리와 청소',esc(won(R.cleaning)));
     R.extras.forEach(function(x){ rows+=line(x.label,'',x.amount<0?'−'+esc(won(-x.amount)):esc(won(x.amount))); });
     if(R.discount) rows+=line('할인',esc(R.discountReason||''),'−'+esc(won(R.discount)));
     var refund=refundRows(e,R.from).map(function(x){ return '<span>'+esc(x.k)+' <b>'+Math.round(x.rate*100)+'%</b></span>'; }).join('');
-    var notes=['운영 시간은 날마다 요일·공휴일·성수기 요금표로 계산했으며, 운영 시간이 패키지와 같은 날은 패키지 금액을 적용했습니다.','운영하지 않는 밤에는 행사 물품을 둔 채 문을 닫습니다. 야간 보관료는 1박 정액이며 이 시간에는 출입하지 않습니다.','대관료는 '+R.peopleTier.label+' 구간 기준입니다. 인원은 가장 붐비는 시간에 공간 안에 있는 최대 동시 인원이며, 하루 누적 방문객 수와 다릅니다.'].concat(R.warnings);
+    var notes=['하루 대관료는 그날 요일·공휴일·성수기 요금표의 '+R.dayPackageLabel+' 금액을 종일 대관 금액으로 적용했으며, 인원 구간 금액이 포함되어 있습니다.','운영하지 않는 밤에는 행사 물품을 둔 채 문을 닫습니다. 야간 보관료는 1박 정액이며 이 시간에는 출입하지 않습니다.','대관료는 '+R.peopleTier.label+' 구간 기준입니다. 인원은 가장 붐비는 시간에 공간 안에 있는 최대 동시 인원이며, 하루 누적 방문객 수와 다릅니다.'].concat(R.warnings);
     var note=$('#md-note').value.trim(); if(note) notes.push(note);
     var space=X.spaceName?X.spaceName(e.space):R.spaceName;
     $('#quote-print').innerHTML='<div class="qp qp-multiday">'
@@ -116,7 +116,7 @@
       +'<h1 class="qp-title">'+esc(customer?customer+' 귀하':space+' 연속 대관 견적')+'</h1>'
       +'<table class="qp-cond"><tbody>'
       +'<tr><th>이용 기간</th><td colspan="3">'+esc(e.kdateY(R.from)+' – '+e.kdate(R.to))+' <span class="qp-tag">'+R.dayCount+'일 연속</span>'+(holidays.length?' · '+esc(holidays.join(', ')):'')+'</td></tr>'
-      +'<tr><th>운영 시간</th><td>'+esc(hours)+'</td><th>인원</th><td>'+esc(R.peopleTier.label)+' 구간 <span class="qp-small">(최대 동시 '+esc(e.fmt(R.people))+'명)</span></td></tr>'
+      +'<tr><th>운영 시간</th><td>종일 대관</td><th>인원</th><td>'+esc(R.peopleTier.label)+' 구간 <span class="qp-small">(최대 동시 '+esc(e.fmt(R.people))+'명)</span></td></tr>'
       +(contact?'<tr><th>연락처</th><td colspan="3">'+esc(contact)+'</td></tr>':'')
       +'</tbody></table>'
       +'<table class="qp-lines"><thead><tr><th>항목</th><th>내용</th><th>금액</th></tr></thead><tbody>'+rows+'</tbody>'

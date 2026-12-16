@@ -57,8 +57,8 @@ test('새 문의를 만들고 견적·달력 가예약을 함께 저장', async 
   assert.equal(inquiry.status, '견적 발송'); assert.equal(inquiry.event_date, '2027-02-11'); assert.equal(inquiry.headcount, 250);
   const data = JSON.parse(inquiry.data);
   assert.equal(data.multiday.to, '2027-02-14'); assert.equal(data.multiday.days.length, 4); assert.equal(data.quote_no, r.quote_no);
-  assert.equal(db.prepare('SELECT total FROM quotes WHERE quote_no=?').get(r.quote_no).total, 12960000);
-  assert.equal((await api('inquiries/' + r.ref)).item.effective_amount, 12960000, '문의 금액은 최신 견적 합계');
+  assert.equal(db.prepare('SELECT total FROM quotes WHERE quote_no=?').get(r.quote_no).total, 13850000);
+  assert.equal((await api('inquiries/' + r.ref)).item.effective_amount, 13850000, '문의 금액은 최신 견적 합계');
   assert.deepEqual(holds().map(h => [h.date, h.state, h.memo]), ['11', '12', '13', '14'].map(d => ['2027-02-' + d, 'hold', '연속 대관 가예약 · ' + r.ref]));
 });
 
@@ -116,7 +116,7 @@ test('잘못된 기간·금액은 거절', async () => {
 test('2단계: 연속 대관 문의를 확정하면 첫날 예약 1건이 생기고 기간 전체가 그 예약의 마감으로 바뀜', async () => {
   const quote = engine(), { db, api, holds } = fixture();
   const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
-  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 13850000 });
   assert.equal(r.ok, true); assert.equal(r.date, '2027-02-11');
   const b = db.prepare('SELECT * FROM bookings WHERE booking_code=?').get(r.booking_code);
   assert.equal(b.start_h, 10); assert.equal(b.end_h, 19); assert.match(b.memo, /연속 대관 2월 11일\(목\) ~ 2월 14일\(일\) \(4일\)/);
@@ -151,7 +151,7 @@ test('2단계: 확정한 연속 대관을 취소하면 기간 전체 마감이 �
 test('2단계: 연속 대관 예약의 둘째 날 이후에 하루 예약을 확정하려 하면 겹침으로 막고, 보증금 기준 종료일은 마지막 날', async () => {
   const quote = engine(), { db, api, env } = fixture();
   const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
-  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 13850000 });
   const { bookingClashes } = await import('../functions/api/_admin_booking.js');
   assert.deepEqual(Array.from(await bookingClashes(env, SPACE, '2027-02-13', 12, 15), b => b.booking_code), [r.booking_code]);
   assert.equal((await bookingClashes(env, SPACE, '2027-02-15', 12, 15)).length, 0);
@@ -166,7 +166,7 @@ test('2단계: 연속 대관 예약의 둘째 날 이후에 하루 예약을 확
 test('연속 대관은 마지막 날 이용이 끝나기 전에는 이용 완료로 바꿀 수 없음', async () => {
   const quote = engine(), { db, api } = fixture();
   const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
-  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  const r = await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 13850000 });
   const realNow = Date.now;
   try {
     Date.now = () => Date.parse('2027-02-12T12:00:00+09:00');
@@ -183,7 +183,7 @@ test('연속 대관은 마지막 날 이용이 끝나기 전에는 이용 완료
 test('공개 예약 달력은 연속 대관을 첫날 시작부터 마지막 날 종료까지 한 구간으로 보여 줌', async () => {
   const quote = engine(), { api, env } = fixture();
   const saved = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
-  await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 12960000 });
+  await api('inquiries/' + saved.ref + '/confirm', 'POST', { amount: 13850000 });
   const { onRequestGet } = await import('../functions/api/reservation-calendar.js');
   for (const [from, to] of [['2027-02-01', '2027-02-28'], ['2027-02-13', '2027-02-20']]) {
     const res = await (await onRequestGet({ env, request: new Request(`https://megaspot.test/api/reservation-calendar?from=${from}&to=${to}`) })).json();

@@ -334,7 +334,7 @@
 
     <!-- 연속 대관 견적 (2026-12-15, 관리자 전용) -->
     <section class="adm-view" id="view-multiday" hidden>
-      <header class="adm-head"><div><h1>연속 대관 견적</h1><p class="small muted">박람회·전시처럼 여러 날 이어서 쓰는 대관을 1건으로 계산합니다. 날마다 운영 시간은 요금표(요일·공휴일·성수기·패키지)로, 운영하지 않는 밤은 1박 보관료로, 인원은 최대 동시 인원 구간으로 하루 금액을 계산하고 기본료는 한 번만 더합니다. 저장하면 문의 관리·달력(가예약)에 함께 반영됩니다.</p></div></header>
+      <header class="adm-head"><div><h1>연속 대관 견적</h1><p class="small muted">박람회·전시처럼 여러 날 이어서 쓰는 대관을 1건으로 계산합니다. 하루 대관료는 종일 대관으로 그날 올데이 패키지 금액(요일·공휴일·성수기 요금표)을 쓰고, 운영하지 않는 밤은 1박 보관료로, 인원은 최대 동시 인원 구간으로 하루 금액을 더하며, 기본료는 한 번만 더합니다. 저장하면 문의 관리·달력(가예약)에 함께 반영됩니다.</p></div></header>
       <div class="adm-quote">
         <form class="adm-card q-form" id="md-form" novalidate>
           <div class="q-link md-link"><label for="md-ref" class="small">연결할 문의번호 (선택)</label><input class="input" id="md-ref" placeholder="비우면 저장할 때 새 문의를 만듭니다" maxlength="20" style="max-width:240px"><button class="btn btn-light btn-sm" type="button" id="md-load">문의 불러오기</button><button class="btn btn-light btn-sm" type="button" id="md-open" hidden>문의 열기</button></div>
@@ -361,7 +361,7 @@
             <div class="f"><span class="lbl">&nbsp;</span><button class="btn btn-light btn-sm" type="button" id="md-apply-all">모든 날에 다시 적용</button></div>
           </div>
           <div id="md-days" class="md-days"></div>
-          <p class="tiny muted">날짜별로 시간을 바꿀 수 있습니다. 종료가 다음 날 운영 시작과 같으면 밤새 운영으로 보고 보관료를 받지 않습니다.</p>
+          <p class="tiny muted">운영 시간은 금액에 영향을 주지 않고, 야간 보관 여부와 확정 예약과 겹치는지 확인하는 데만 씁니다. 종료가 다음 날 운영 시작과 같으면 밤새 운영으로 보고 보관료를 받지 않습니다.</p>
           <h3>인원</h3>
           <div class="field-row three">
             <div class="f"><label for="md-people">최대 동시 인원</label><input class="input" id="md-people" type="number" min="1" step="1" inputmode="numeric" value="100"><span class="hint">가장 붐비는 시간에 공간 안에 있는 인원 (누적 방문객 아님)</span></div>
@@ -972,8 +972,8 @@
 <script src="/assets/js/pages/admin-quote-image.js?v=36c17bb26976"></script>
 <script src="/assets/js/pages/admin-talent.js?v=75cb29b4b4ed"></script>
 <script src="/assets/js/pages/admin-payment-links.js?v=e4b4288cf677"></script>
-<script src="/assets/js/multiday-quote.js?v=20261215-multiday5"></script>
-<script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday-save1"></script>
+<script src="/assets/js/multiday-quote.js?v=20261216-multiday-allday1"></script>
+<script src="/assets/js/pages/admin-multiday.js?v=20261216-multiday-allday1"></script>
 <script src="/assets/js/pages/admin-navigation.js?v=c2720b65d17f"></script>
 <script src="/assets/js/pages/admin-booking-readiness.js?v=20261105readiness1"></script>
 <script src="/assets/js/pages/admin-contacts.js?v=11cc86e1a217"></script>
