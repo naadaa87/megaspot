@@ -239,4 +239,18 @@ test('alerts name a lapsed Gmail connection, a stopped or failing runner, unknow
   assert.deepEqual((await api(`${root}/alerts`)).alerts.map(item => item.code), codes);
   const crm = await api('sales-crm');
   assert.deepEqual(crm.mailToday.alerts.map(item => item.code), codes);
+
+  // "반송 확인함" leaves earlier bounces out of the warning; the shown bounce rate still counts them.
+  const seen = await api(`${root}/alerts/bounce-ack`, 'POST', {});
+  assert.deepEqual(seen.alerts.map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN']);
+  assert.deepEqual((await outreachToday(env)).alerts.map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN']);
+  assert.equal((await api(root)).bounceRate.bounced, 5);
+  // New bounces after it raise the warning again.
+  const later = new Date(Date.now() + 1000).toISOString();
+  for (let index = 5; index < 10; index++) {
+    db.prepare(`INSERT INTO sales_outreach_replies(id,account_id,job_id,provider_message_id,sender,kind,received_at,created_at)
+      VALUES (?,?,?,?,'mailer-daemon@example.test','bounce',?,?)`).run(`r-${index}`, 'account', `sent-${index}`, `m-${index}`, later, later);
+  }
+  assert.deepEqual((await outreachAlerts(env)).map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN', 'BOUNCE_SURGE']);
+  assert.match((await outreachAlerts(env)).at(-1).text, /24시간 5통/);
 });
