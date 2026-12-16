@@ -55,15 +55,22 @@
  .page-admin .adm-side{padding:10px 14px;gap:0}
  .page-admin .adm-brand{padding:0;min-height:38px;justify-content:space-between}
  .adm-menu-toggle{display:flex;align-items:center;gap:10px;max-width:60%;min-height:38px;padding:8px 12px;border:1px solid #ffffff35;border-radius:var(--radius-sm,6px);background:#ffffff0d;color:#fff;font:inherit;font-size:12px;cursor:pointer}
- .adm-menu-toggle:after{content:'☰';font-size:15px}
+ .adm-menu-toggle:after{content:'☰';font-size:15px;flex-shrink:0}
+ /* 좁은 휴대폰에서 머리줄이 두 줄로 꺾이지 않게: 관리자 표시는 한 줄, 메뉴 이름은 말줄임 */
+ .page-admin .adm-badge{white-space:nowrap;flex-shrink:0}
+ .adm-menu-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .adm-menu-toggle[aria-expanded=true]:after{content:'×';font-size:19px}
  .page-admin .adm-nav{display:none}
+ /* 내용이 짧은 화면(예: 증빙 요청 0건)에서 남는 높이가 위 머리줄로 나뉘어 머리줄이 길어지지 않게, 남는 높이는 본문이 가집니다. */
+ .page-admin .adm-app{grid-template-rows:auto 1fr}
  .page-admin .adm-menu-open .adm-nav{display:flex;max-height:65dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:10px;padding:4px 3px}
  .adm-channel-links{display:none}
  .page-admin .adm-head{flex-wrap:wrap}
  .page-admin .adm-head > div:first-child{flex-basis:100%}
- .adm-workspace-tabs{width:100%;gap:3px}
- .adm-workspace-tabs a{flex:1 1 auto;padding:8px 10px;font-size:12px}
+ /* 탭이 많으면 두 줄로 흩어지지 않고 한 줄에서 옆으로 밉니다. 지금 탭은 스크립트가 보이게 옮깁니다. */
+ .adm-workspace-tabs{width:100%;gap:3px;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .adm-workspace-tabs::-webkit-scrollbar{display:none}
+ .adm-workspace-tabs a{flex:1 0 auto;padding:8px 12px;font-size:12px;white-space:nowrap}
  .adm-context{margin-bottom:12px}
  .adm-refund-shortcut{align-items:flex-start;flex-direction:column}
  .page-admin .adm-notify-bar{gap:10px;padding-top:8px;padding-bottom:14px}
@@ -309,6 +316,10 @@
 .page-admin .dash-later{margin:8px 0 0}
 /* 스페이스클라우드 외부예약: 상품 일정 한 건 = 표 한 줄 (5단계 ④) */
 .page-admin .adm-card.sc-table-card{padding:0;overflow-x:auto}
+/* 자동 연동 안내 상자: 안내 문장·버튼·메모 사이 간격 */
+.page-admin #sc-auto{display:grid;gap:10px}
+.page-admin #sc-auto>p{margin:0}
+.page-admin #sc-auto>p:empty{display:none}
 .page-admin .sc-table{width:100%;border-collapse:collapse;font-size:14px}
 .page-admin .sc-table th,.page-admin .sc-table td{padding:12px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left;vertical-align:middle}
 .page-admin .sc-table thead th{font-size:13px;font-weight:600;color:var(--muted,#6b7280);background:#faf8f5;white-space:nowrap}

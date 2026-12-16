@@ -205,7 +205,7 @@
 @media (max-width:1000px){.lg-book .lg-mid{min-width:140px}}
 /* 좁은 화면: 줄을 카드처럼 세로로 */
 @media (max-width:600px){
-  .adm-card.lg-book-card{background:none;border:0;box-shadow:none;overflow:visible}
+  .page-admin .adm-card.lg-book-card{background:none;border:0;box-shadow:none;overflow:visible;padding:0}
   .lg-book-card .lg-table-wrap{overflow:visible}
   .lg-book thead{display:none}
   .lg-book,.lg-book tbody{display:block}
@@ -216,9 +216,9 @@
   .lg-book tr.is-late{border-left-color:#B3261E;background:#FFF8F6}
   .lg-book tr.lg-row>td{display:block;padding:0;border:0;box-shadow:none!important;background:none!important}
   .lg-book .lg-c-day,.lg-book .lg-who,.lg-book .lg-mid,.lg-book .lg-acts{grid-column:1/-1;min-width:0}
-  .lg-book .lg-n{text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .lg-book .lg-n{text-align:left;white-space:normal;word-break:keep-all;overflow-wrap:break-word}
   .lg-book .lg-n::before{content:attr(data-label);display:block;font-size:13px;font-weight:400;color:#6B7178}
-  .lg-book .lg-acts{display:flex;gap:6px;text-align:left}
+  .lg-book .lg-acts,.lg-book tr.lg-row>td.lg-acts{display:flex;gap:8px;text-align:left}
   .lg-book .lg-acts .btn{flex:1}
   .lg-book .lg-acts .btn+.btn{margin-left:0}
 }
