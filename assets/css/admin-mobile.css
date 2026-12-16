@@ -104,3 +104,16 @@
  .page-admin #view-revenue :is(.revenue-profit-toggle,.ch-name){min-height:40px}
  .page-admin #view-revenue .rcomp-component-button{min-width:44px}
 }
+
+/* 아이폰 안전 영역 (2026-12-16): viewport-fit=cover로 화면 끝까지 그리고, 노치·홈 막대 자리만큼 여백을 더합니다.
+   안전 영역이 없는 기기에서는 env() 값이 0이라 지금과 똑같이 보입니다. */
+@media(max-width:1000px){
+ body.page-admin .adm-side{padding-top:calc(10px + env(safe-area-inset-top,0px));padding-left:calc(14px + env(safe-area-inset-left,0px));padding-right:calc(14px + env(safe-area-inset-right,0px))}
+ body.page-admin .adm-main{padding-left:calc(16px + env(safe-area-inset-left,0px));padding-right:calc(16px + env(safe-area-inset-right,0px));padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+ body.page-admin :is(#adm-notify-panel,#pa-payment-alerts .adm-notify-panel){left:calc(12px + env(safe-area-inset-left,0px));right:calc(12px + env(safe-area-inset-right,0px))}
+}
+body.page-admin .to-top{right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+body.page-admin .toast{bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+body.page-admin .adm-drawer-panel{padding-right:env(safe-area-inset-right,0px);padding-top:env(safe-area-inset-top,0px)}
+body.page-admin dialog.adm-pop.adm-pop-drawer[open]{padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-top:env(safe-area-inset-top,0px)}
+body.page-admin dialog.adm-pop.adm-pop-confirm[open]{max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
