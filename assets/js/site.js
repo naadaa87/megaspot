@@ -212,6 +212,20 @@
     $$('[data-kakao-note]').forEach(function(el){ if(CONFIG.kakaoNote) el.textContent=CONFIG.kakaoNote; el.hidden=!CONFIG.kakaoChannel; });
     $$('[data-mailorder]').forEach(function(el){ if(CONFIG.mailOrderNo) el.textContent=CONFIG.mailOrderNo; }); $$('[data-mailorder-line]').forEach(function(el){ el.hidden=!CONFIG.mailOrderNo; });
     $$('[data-company]').forEach(function(el){ el.remove(); });   // 사업자 정보는 바로 위 .footer-biz 에 있어 중복 표시하지 않습니다
+    // 전화번호·사업자번호가 중간에서 줄바꿈되지 않게 묶습니다
+    $$('.footer-biz').forEach(function(box){
+      var w=document.createTreeWalker(box,4), list=[], n, re=/(\d{2,4}-\d{2,4}-\d{4,5})/;
+      while((n=w.nextNode())) if(re.test(n.nodeValue)) list.push(n);
+      list.forEach(function(t){
+        var frag=document.createDocumentFragment();
+        t.nodeValue.split(re).forEach(function(part,i){
+          if(!part) return;
+          if(i%2){ var s=document.createElement('span'); s.className='nowrap'; s.textContent=part; frag.appendChild(s); }
+          else frag.appendChild(document.createTextNode(part));
+        });
+        t.parentNode.replaceChild(frag,t);
+      });
+    });
     $$('[data-year]').forEach(function(el){ el.textContent=new Date().getFullYear(); });
   }
 

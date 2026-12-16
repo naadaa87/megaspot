@@ -114,7 +114,7 @@
 .home-brand-points{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .home-brand-points li{background:var(--chalk);border-radius:var(--radius-lg);padding:18px}
 .home-brand-points b{display:block;font-family:var(--font-body);font-size:30px;line-height:1;color:var(--cobalt);font-weight:700;font-variant-numeric:tabular-nums}
-.home-brand-points b small{font-family:var(--font-body);font-size:.42em;font-weight:700;color:var(--graphite);margin-left:3px}
+.home-brand-points b small{font-family:var(--font-body);font-size:14px;font-weight:700;color:var(--graphite);margin-left:3px}
 .home-brand-points span{display:block;margin-top:8px;font-size:14px;line-height:1.55;color:var(--ink-2)}
 @media (max-width:560px){
   .br-stat-grid,.home-brand-points{grid-template-columns:repeat(2,minmax(0,1fr))}
