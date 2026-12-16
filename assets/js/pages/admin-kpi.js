@@ -46,7 +46,7 @@
 
   /* ---------- 화면 틀 ---------- */
   const view=document.createElement('section'); view.id='view-kpi'; view.className='adm-view kpi-view'; view.hidden=true;
-  const JUMP=[['kpi-sum','요약'],['kpi-rev','매출'],['kpi-occ','예약률'],['kpi-ppl','이용 인원'],['kpi-cxl','취소·대기'],['kpi-add','부가서비스'],['kpi-web','홈페이지'],['kpi-plat','입점 플랫폼']];
+  const JUMP=[['kpi-sum','요약'],['kpi-occ','예약률'],['kpi-ppl','이용 인원'],['kpi-cxl','취소·대기'],['kpi-add','부가서비스'],['kpi-web','홈페이지'],['kpi-plat','입점 플랫폼']];
   view.innerHTML='<header class="adm-head"><div><h1>KPI 지표</h1><p class="small muted">본사 관리자용 경영 지표입니다. 지점과 기간을 고르면 지난 기간과 비교해 보여 드립니다. 각 항목의 ‘계산 기준’에서 숫자를 어떻게 셌는지 확인할 수 있습니다.</p></div>'
     +'<button type="button" class="btn btn-light btn-sm" id="kpi-reload">새로고침</button></header>'
     +'<form class="adm-card kpi-bar" id="kpi-form" novalidate>'
@@ -181,25 +181,9 @@
       +tile('평균 체류시간',Wb&&Wb.since?dur(wc.avg_dur):'집계 전',Wb&&Wb.since?'방문 1회 기준 · 이탈률 '+pct(wc.bounce_rate):'',Wb&&Wb.since?delta(wc.avg_dur,Wb.prev.avg_dur,{good:true}):'')
       +'</div>');
 
-    // 매출
-    const revRows=[...Object.keys(R.branches)].map(k=>{ const b=R.branches[k]; return [esc(BRANCH[k]||k),won(b.event.received),won(b.event.refunded),'<b>'+won(b.event.net)+'</b>',won(b.paid.net)]; });
-    // 결제일 기준은 오늘 이후 날짜가 아직 없으므로 선을 그리지 않습니다.
-    let dCats=R.daily.map(d=>md(d.d)), dFull=R.daily.map(d=>kdate(d.d)+' ('+wd(d.d)+')'), dEvent=R.daily.map(d=>d.event), dPaid=R.daily.map(d=>d.d>r.today?null:d.paid), dTitle='일별 순매출';
-    if(long){ const wk=[]; R.daily.forEach((d,i)=>{ const k=Math.floor(i/7); if(!wk[k]) wk[k]={from:d.d,to:d.d,event:0,paid:0}; wk[k].to=d.d; wk[k].event+=d.event; wk[k].paid+=d.paid; }); dCats=wk.map(w=>md(w.from)); dFull=wk.map(w=>kdate(w.from)+' ~ '+kdate(w.to)); dEvent=wk.map(w=>w.event); dPaid=wk.map(w=>w.from>r.today?null:w.paid); dTitle='주별 순매출'; }
-    const revSeries=[{label:'이용일 기준',color:C.a},{label:'결제일 기준',color:C.b}];
-    h+=section('kpi-rev','매출','직영 공간의 이용료·옵션 결제와 수기 수납에서 환불을 뺀 금액입니다. 보증금은 넣지 않습니다.',
-      '<div class="kpi-grid2">'
-      +card('월별 순매출',legend(revSeries)+chart('kpi-c-rev-m',{type:'bar',cats:mCats,full:mFulls,fmt:won,aria:'최근 12개월 월별 순매출',series:[{label:'이용일 기준',color:C.a,values:R.monthly.map(m=>m.event)},{label:'결제일 기준',color:C.b,values:R.monthly.map(m=>m.paid)}]})
-        +asTable(['월','이용일 기준','결제일 기준'],R.monthly.map(m=>[mFull(m.m),won(m.event),won(m.paid)]),1),{sub:'최근 12개월'})
-      +card(dTitle,legend(revSeries)+chart('kpi-c-rev-d',{type:'line',cats:dCats,full:dFull,fmt:won,aria:'조회 기간 '+dTitle,series:[{label:'이용일 기준',color:C.a,values:dEvent},{label:'결제일 기준',color:C.b,values:dPaid}]})
-        +asTable(['날짜','이용일 기준','결제일 기준'],dCats.map((c,i)=>[dFull[i],won(dEvent[i]),won(dPaid[i])]),1),{sub:'조회 기간'})
-      +'</div>'
-      +card('지점별 매출',table(['지점','수납 (이용일)','환불 (이용일)','순매출 (이용일)','순매출 (결제일)'],revRows,1)
-        +'<p class="small muted mt-2">조회 기간 이용일 기준 · 온라인 결제 '+won(R.source.online||0)+' · 수기 수납·환불 '+won(R.source.manual||0)+(PL&&!sp?' · 입점 이용료 순수납 '+won(PL.billing.net)+'(별도, 아래 입점 플랫폼 참고)':'')+'</p>',{wide:true}),
-      ['<b>이용일 기준</b>: 예약 이용일이 조회 기간에 들어가는 수납·환불을 모읍니다. ‘매출 현황’ 메뉴와 같은 기록·같은 계산입니다.',
-       '<b>결제일 기준</b>: 실제로 돈이 들어오거나 나간 날(한국 시각)로 모읍니다. 미리 받은 이용료는 결제한 달에 잡힙니다.',
-       '순매출 = 수납액 − 환불액. 보증금, 테스트 결제, 결제 확인용 1,000원 결제는 넣지 않습니다. 주차권처럼 지점이 없는 결제는 ‘공통·지점 미지정’으로 모입니다.',
-       '지난 기간 대비: 월별로 보면 바로 앞 달, 기간을 지정하면 바로 앞의 같은 일수와 비교합니다.']);
+    // 매출 (2026-12-16): 월별·일별·지점별 매출 그래프는 매출 화면에만 둡니다. KPI는 예약률·인원·취소율에 집중합니다.
+    h+=section('kpi-rev','매출','월별·일별·지점별 순매출 그래프와 표는 매출 화면에서 봅니다. 위 요약의 순매출 두 칸은 매출 화면과 같은 기록·같은 계산입니다.',
+      '<p class="kpi-rev-link"><button type="button" class="btn btn-light btn-sm" data-go="revenue">매출 화면에서 보기 →</button></p>');
 
     // 예약률
     const spTiles=Object.keys(O.spaces).map(k=>tile(esc(BRANCH[k]||k),pct(O.spaces[k].rate),num(O.spaces[k].booked)+'시간 / '+num(O.spaces[k].capacity)+'시간'+(r.opening&&r.opening[k]&&r.opening[k]>r.from?' · '+md(r.opening[k])+' 오픈':''))).join('');
