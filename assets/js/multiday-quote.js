@@ -1,15 +1,16 @@
 /* =====================================================================
    메가스팟 · 연속 대관 견적 계산 (관리자 전용, 2026-12-15)
    - 박람회·전시처럼 여러 날을 이어서 쓰는 대관을 1건으로 계산합니다.
-   - 날마다 운영 시간은 지금 요금표(pricing-engine-v3.2.js)로 계산합니다. 요일·공휴일·성수기·패키지가 그대로 적용됩니다.
-   - 기본료(시간제 1건당 가산액)는 예약 1건으로 보고 한 번만 더합니다. 패키지가 적용된 날이 있으면 패키지에 들어 있어 더하지 않습니다.
+   - 하루 대관료는 '종일 대관'으로, 그날 올데이 패키지 금액을 그대로 씁니다(2026-12-16 결정). 요일·공휴일·성수기는 요금표(pricing-engine-v3.2.js)를 따르고,
+     운영 시간은 금액에 영향을 주지 않습니다(야간 보관 여부와 일정 겹침 확인에만 씁니다).
+   - 기본료(1건당 가산액)는 예약 1건으로 보고 한 번만 따로 더합니다.
    - 운영이 끝난 뒤 다음 날 운영 전까지 비는 밤은 1박 보관료(정액)를 받습니다. 금·토 밤(다음 날이 쉬는 날인 밤)은 더 받습니다.
    - 인원은 '최대 동시 인원'(가장 붐비는 시간에 공간 안에 있는 인원) 구간으로 하루 금액을 정해 날마다 받습니다(2026-12-15 결정).
      박람회·게임 행사처럼 왔다 가는 사람이 많아 누적 인원을 세기 어려운 행사에 맞춘 방식입니다. 1명당 추가 요금은 쓰지 않습니다.
    ===================================================================== */
 (function(root){
   'use strict';
-  var DEFAULTS = { nightRate: 200000, nightRateHigh: 300000, deposit: 300000, maxDays: 14, defaultStart: 10, defaultEnd: 19,
+  var DEFAULTS = { nightRate: 200000, nightRateHigh: 300000, deposit: 300000, maxDays: 14, defaultStart: 10, defaultEnd: 24, dayPackage: 'allday',
     // 최대 동시 인원 구간별 하루 금액. 100명 50만 원·200명 150만 원은 평소 1명당 1만 원(기준 50명)으로 계산한 금액과 같습니다.
     peopleTiers: [
       { max: 100, amount: 500000 },
@@ -49,6 +50,7 @@
     var people = int(input.people, null);
     if (people == null || people < 1) return { ok: false, error: '인원을 1명 이상으로 입력해 주세요.' };
     var nightRate = Math.max(0, int(input.nightRate, DEFAULTS.nightRate)), nightRateHigh = Math.max(0, int(input.nightRateHigh, DEFAULTS.nightRateHigh));
+    var dayPackage = (D.packages || []).filter(function(p){ return p.id === DEFAULTS.dayPackage; })[0] || null;
 
     var days = [], nights = [];
     for (var i = 0; i < list.length; i++){
@@ -56,11 +58,12 @@
       if (!E.parse(d.date)) return { ok: false, error: (i + 1) + '일째 날짜가 올바르지 않습니다.' };
       if (i && d.date !== E.addDays(list[i - 1].date, 1)) return { ok: false, error: '날짜는 하루씩 이어져야 합니다. ' + E.kdate(list[i - 1].date) + ' 다음 날이 빠졌습니다.' };
       if (start == null || end == null || start < 0 || start > 23 || end <= start || end > 47) return { ok: false, error: E.kdate(d.date) + ' 운영 시간이 올바르지 않습니다.' };
-      var q = E.quote({ date: d.date, start: start, end: end, people: 1, adminHours: true });
-      if (!q || q.start !== start || q.end !== end) return { ok: false, error: E.kdate(d.date) + ' 요금을 계산하지 못했습니다.' };
+      // 종일 대관 금액 = 그날 올데이 패키지 금액 (운영 시간과 관계없음)
+      var q = dayPackage ? E.quote({ date: d.date, start: dayPackage.start, end: dayPackage.end, people: 1, adminHours: true }) : null;
+      if (!q || !q.pkg || q.pkg.id !== dayPackage.id) return { ok: false, error: E.kdate(d.date) + ' 올데이 패키지 금액을 찾지 못해 종일 대관 금액을 계산하지 못했습니다.' };
       days.push({
         date: d.date, label: E.kdate(d.date), colLabel: q.colLabel, col: q.col, start: start, end: end, hours: end - start, range: E.rangeLabel(start, end),
-        pkg: q.pkg ? { id: q.pkg.id, label: q.pkg.label } : null, fee: q.pkg ? q.pkg.price : q.time.fee, lines: q.pkg ? [] : q.time.lines,
+        pkg: { id: q.pkg.id, label: q.pkg.label, regular: q.pkg.regular, pct: q.pkg.pct || 0 }, fee: q.pkg.price,
         surcharge: q.surcharge, holiday: q.day.holiday || ''
       });
     }
@@ -73,8 +76,7 @@
     }
 
     var operating = days.reduce(function(s, d){ return s + d.fee; }, 0);
-    var anyPkg = days.some(function(d){ return !!d.pkg; });
-    var baseFee = anyPkg ? 0 : days[0].surcharge;
+    var baseFee = days[0].surcharge;
     var storage = nights.reduce(function(s, n){ return s + n.amount; }, 0);
     var tier = peopleTier(people), peopleFee = tier.amount * days.length;
     var cleanOpt = (D.options || []).filter(function(o){ return o.id === 'cleaning'; })[0];
@@ -92,7 +94,7 @@
     return {
       ok: true, space: E.space, spaceName: D.spaceName || '', version: D.version, vatNote: D.vatNote,
       from: days[0].date, to: days[days.length - 1].date, dayCount: days.length, people: people, peopleTier: tier,
-      days: days, nights: nights, operating: operating, baseFee: baseFee, baseFeeIncluded: anyPkg, storage: storage,
+      days: days, nights: nights, operating: operating, baseFee: baseFee, baseFeeIncluded: false, dayPackageLabel: dayPackage.label, storage: storage,
       peopleFee: peopleFee, cleaning: cleaning, extras: extras,
       discount: discount, discountReason: discountReason, subtotal: subtotal, total: total,
       deposit: Math.max(0, int(input.deposit, DEFAULTS.deposit)), nightRate: nightRate, nightRateHigh: nightRateHigh, warnings: warnings
@@ -112,9 +114,9 @@
     L.push('인원: ' + r.peopleTier.label + ' 구간 (최대 동시 ' + E.fmt(r.people) + '명)');
     L.push('--------------------');
     // 고객 안내에서는 인원 구간 금액을 날짜별 대관료에 더해 보여 줍니다.
-    r.days.forEach(function(d){ L.push(d.label + ' 대관 ' + d.colLabel + ' · ' + E.hourLabel(d.start) + '–' + E.hourLabel(d.end) + ' ' + won(d.fee + r.peopleTier.amount)); });
+    r.days.forEach(function(d){ L.push(d.label + ' 종일 대관 ' + d.colLabel + ' ' + won(d.fee + r.peopleTier.amount) + ' (' + r.dayPackageLabel + ' ' + won(d.fee) + ' + 인원 구간 ' + won(r.peopleTier.amount) + ')'); });
     if (r.baseFee) L.push('기본료 (1건 1회) ' + won(r.baseFee));
-    r.nights.forEach(function(n){ L.push('야간 보관 ' + n.label + ' (' + n.from + '–' + n.to + ') ' + won(n.amount)); });
+    r.nights.forEach(function(n){ L.push('야간 보관 ' + n.label + ' (1박 정액) ' + won(n.amount)); });
     if (r.cleaning) L.push('뒷정리·청소 지원 ' + won(r.cleaning));
     r.extras.forEach(function(x){ L.push(x.label + ' ' + won(x.amount)); });
     if (r.discount) L.push('할인' + (r.discountReason ? ' (' + r.discountReason + ')' : '') + ' −' + won(r.discount));

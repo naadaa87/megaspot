@@ -11,35 +11,38 @@ function load() {
 }
 const range = (MD, E, from, to, start, end) => MD.dateRange(E, from, to).map(date => ({ date, start, end }));
 
-test('입주박람회 예시: 2호 2/11(목)–14(일) 10–19시 최대 동시 250명 = 12,960,000원', () => {
+test('입주박람회 예시: 2호 2/11(목)–14(일) 종일 대관 최대 동시 250명 = 13,850,000원', () => {
   const { E, MD } = load();
   const r = MD.quote(E, { days: range(MD, E, '2027-02-11', '2027-02-14', 10, 19), people: 250 });
   assert.equal(r.ok, true);
-  assert.deepEqual(Array.from(r.days.map(d => d.fee), x => Array.isArray(x) ? Array.from(x) : x), [580000, 720000, 1310000, 1250000]);
-  assert.equal(r.operating, 3860000);
+  // 하루 대관료 = 그날 올데이 패키지 금액 (월–목 80만 · 금 100만 · 토 160만 · 일 135만)
+  assert.deepEqual(Array.from(r.days.map(d => d.fee), x => Array.isArray(x) ? Array.from(x) : x), [800000, 1000000, 1600000, 1350000]);
+  assert.deepEqual(Array.from(r.days.map(d => d.pkg.pct)), [42, 44, 39, 41]);
+  assert.equal(r.operating, 4750000);
   assert.equal(r.baseFee, 300000);
   assert.deepEqual(Array.from(r.nights.map(n => [n.high, n.amount]), x => Array.isArray(x) ? Array.from(x) : x), [[false, 200000], [true, 300000], [true, 300000]]);
   assert.equal(r.peopleFee, 8000000);
-  assert.equal(r.total, 12960000);
+  assert.equal(r.total, 13850000);
   assert.equal(r.deposit, 300000);
-  assert.match(MD.text(E, r, '테스트'), /합계 12,960,000원/);
+  assert.match(MD.text(E, r, '테스트'), /합계 13,850,000원/);
   const text = MD.text(E, r);
   assert.match(text, /인원: 201–300명 구간 \(최대 동시 250명\)/);
-  assert.match(text, /2월 11일\(목\) 대관 월–목 · 10:00–19:00 2,580,000원/);
-  assert.doesNotMatch(text, /단독 점유/);
+  assert.match(text, /2월 11일\(목\) 종일 대관 월–목 2,800,000원 \(올데이 패키지 800,000원 \+ 인원 구간 2,000,000원\)/);
+  assert.match(text, /야간 보관 2월 12일\(금\) 밤 \(1박 정액\) 300,000원/);
+  assert.doesNotMatch(text, /10:00–19:00|단독 점유/);
 });
 
-test('운영 시간이 패키지와 같으면 패키지 금액을 쓰고 기본료를 따로 더하지 않음', () => {
+test('운영 시간과 관계없이 하루 대관료는 올데이 패키지 금액이고 기본료는 따로 한 번', () => {
   const { E, MD } = load();
-  const day = MD.quote(E, { days: range(MD, E, '2027-02-11', '2027-02-14', 10, 17), people: 250 });
-  assert.equal(day.operating, 3200000); assert.equal(day.baseFee, 0); assert.equal(day.total, 12000000);
-  const all = MD.quote(E, { days: range(MD, E, '2027-02-11', '2027-02-14', 10, 24), people: 250 });
-  assert.equal(all.operating, 4750000); assert.equal(all.baseFee, 0); assert.equal(all.total, 13550000);
+  for (const [start, end] of [[10, 17], [9, 20], [10, 24], [8, 22]]) {
+    const r = MD.quote(E, { days: range(MD, E, '2027-02-11', '2027-02-14', start, end), people: 250 });
+    assert.equal(r.operating, 4750000, start + '–' + end); assert.equal(r.baseFee, 300000, start + '–' + end); assert.equal(r.total, 13850000, start + '–' + end);
+  }
 });
 
 test('최대 동시 인원 구간별 하루 금액 (100명까지 50만 · 200명 150만 · 300명 200만 · 400명 250만 · 500명 300만)', () => {
   const { E, MD } = load();
-  const days = range(MD, E, '2027-02-11', '2027-02-14', 10, 19), fixed = 3860000 + 300000 + 800000;
+  const days = range(MD, E, '2027-02-11', '2027-02-14', 10, 19), fixed = 4750000 + 300000 + 800000;
   for (const [people, perDay] of [[1, 500000], [100, 500000], [101, 1500000], [200, 1500000], [201, 2000000], [300, 2000000], [301, 2500000], [400, 2500000], [401, 3000000], [500, 3000000]]) {
     const r = MD.quote(E, { days, people });
     assert.equal(r.peopleFee, perDay * 4, people + '명');
@@ -55,7 +58,7 @@ test('청소·추가 항목·할인 반영', () => {
   const { E, MD } = load();
   const r = MD.quote(E, { days: range(MD, E, '2027-02-11', '2027-02-14', 10, 19), people: 250, cleaning: true,
     extras: [{ label: '설치일', amount: 220000 }], discount: { amount: 100000, reason: '테스트' } });
-  assert.equal(r.total, 3860000 + 300000 + 800000 + 8000000 + 200000 + 220000 - 100000);
+  assert.equal(r.total, 4750000 + 300000 + 800000 + 8000000 + 200000 + 220000 - 100000);
 });
 
 test('밤새 이어서 운영하면 그 밤은 보관료가 없고, 다음 날 시작보다 늦게 끝나면 오류', () => {
@@ -78,10 +81,10 @@ test('공휴일 전날 밤은 금·토 밤 보관료, 날짜가 끊기면 오류
   assert.equal(MD.quote(E, { days: [{ date: '2027-02-11', start: 10, end: 19 }], people: 50 }).ok, false);
 });
 
-test('성수기 날짜는 성수기 요금표로 계산', () => {
+test('성수기 날짜는 성수기 올데이 패키지 금액으로 계산', () => {
   const { E1, MD } = load();
   const r = MD.quote(E1, { days: range(MD, E1, '2027-01-14', '2027-01-17', 10, 19), people: 50 });
-  assert.deepEqual(Array.from(r.days.map(d => d.fee), x => Array.isArray(x) ? Array.from(x) : x), [635000, 850000, 1965000, 1625000]);
+  assert.deepEqual(Array.from(r.days.map(d => d.fee), x => Array.isArray(x) ? Array.from(x) : x), [880000, 1200000, 2850000, 2150000]);
   assert.equal(r.baseFee, 300000);
 });
 
