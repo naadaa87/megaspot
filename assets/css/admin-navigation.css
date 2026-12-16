@@ -61,6 +61,8 @@
  .adm-menu-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .adm-menu-toggle[aria-expanded=true]:after{content:'×';font-size:19px}
  .page-admin .adm-nav{display:none}
+ /* 내용이 짧은 화면(예: 증빙 요청 0건)에서 남는 높이가 위 머리줄로 나뉘어 머리줄이 길어지지 않게, 남는 높이는 본문이 가집니다. */
+ .page-admin .adm-app{grid-template-rows:auto 1fr}
  .page-admin .adm-menu-open .adm-nav{display:flex;max-height:65dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:10px;padding:4px 3px}
  .adm-channel-links{display:none}
  .page-admin .adm-head{flex-wrap:wrap}
