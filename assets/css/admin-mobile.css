@@ -11,7 +11,9 @@
 
 /* Mobile operator forms share touch targets and visible-viewport dialog bounds. */
 @media(max-width:600px),(pointer:coarse) and (max-height:600px){
- .page-admin :is(.btn,.btn-sm,.btn-xs,.chip,.adm-payment-badge){white-space:normal;line-height:1.5;text-align:center;max-width:100%}
+ .page-admin :is(.btn,.btn-sm,.btn-xs,.adm-payment-badge){white-space:normal;line-height:1.5;text-align:center;max-width:100%}
+ /* 칩은 높이가 정해져 있어 글자가 두 줄로 꺾이면 칩 밖으로 넘칩니다. 한 줄로 두고 넘치는 칩만 줄 바꿈합니다. */
+ .page-admin .chip{white-space:nowrap;line-height:1.5;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}
  .page-admin :is(.input,.select,.textarea),.page-admin .rf-modal :is(.input,.select,.textarea){font-size:16px;min-height:44px;min-width:0;max-width:100%;line-height:1.5}
  .page-admin .textarea{min-height:104px}
  .page-admin :is(.dr-actions,.rf-actions,.ape-actions,.gm-actions){gap:10px}

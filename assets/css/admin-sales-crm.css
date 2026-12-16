@@ -202,6 +202,11 @@
   .sc-customer:focus-visible{outline-offset:-2px}
 }
 
+/* 좁은 휴대폰: 상태 표시를 이름 오른쪽 좁은 칸 대신 이름 아래 한 줄로 둬서 이름 칸을 넓힙니다. */
+@container sales-customers (max-width:520px){
+  .sc-customer{grid-template-columns:minmax(0,1fr)}
+  .sc-customer-status{grid-column:1;grid-row:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;justify-items:start;text-align:left}
+}
 @container sales-customers (max-width:360px){
   .sc-import-controls{grid-template-columns:minmax(0,1fr)}
   .sc-import-controls .btn{justify-self:start}
