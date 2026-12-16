@@ -219,13 +219,13 @@
     </section>
     </div>
     <section class="sc-mail-pane" data-crm-pane="mail" aria-label="메일 발송·회신함" hidden></section>
-    <dialog class="sc-dialog sc-customer-dialog" aria-labelledby="sc-dialog-title">
+    <dialog class="sc-dialog sc-customer-dialog adm-pop adm-pop-drawer" aria-labelledby="sc-dialog-title">
       <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div>
         <div class="sc-dialog-actions"><button class="btn btn-light btn-sm sc-edit-button" type="button" data-crm-action="edit-customer" hidden><span aria-hidden="true">✎</span> 정보 수정</button>
         <button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div></div>
       <div class="sc-dialog-main" data-crm-dialog-main></div>
     </dialog>
-    <dialog class="sc-dialog sc-taxonomy-dialog" aria-labelledby="sc-taxonomy-title">
+    <dialog class="sc-dialog sc-taxonomy-dialog adm-pop adm-pop-drawer" aria-labelledby="sc-taxonomy-title">
       <div class="sc-dialog-head"><div><h2 id="sc-taxonomy-title">분류 기준</h2><p class="small muted">상위 분류의 숫자는 하위 분류를 포함합니다.</p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close-taxonomy">닫기</button></div>
       <div class="sc-dialog-main" data-crm-taxonomy-catalog></div>
     </dialog>`;
@@ -488,14 +488,14 @@
     const focused = summary.contains(document.activeElement) ? document.activeElement.dataset.crmSummaryFilter : '';
     const entries = [
       ['all', '전체 고객', counts.customers || 0, !status && !due],
-      ...['미발송', '발송함', '회신', '상담 중'].map((stage) => [stage, stage, by[stage] || 0, status === stage && !due]),
-      ['due', '오늘까지 연락', counts.due || 0, due && !status]
+      ...['미발송', '발송함', '회신', '상담 중'].map((stage) => [stage, stage, by[stage] || 0, status === stage && !due])
     ];
+    // 요약은 위쪽 '오늘 할 일' 한 줄에만 둡니다(2026-12-16). 여기는 단계별로 거르는 작은 칩 줄입니다.
+    // '오늘까지 연락'은 '연락할 고객', '발송 가능 초안'은 오늘 할 일 줄에 있습니다.
     const hints = { 미발송: '아직 메일을 보내지 않은 고객입니다. 이메일이나 초안이 없는 곳도 포함합니다.' };
-    const ready = mailToday?.readyToSend;
     summary.innerHTML = entries.map(([key, title, count, active]) =>
       `<button type="button" class="sc-stat" data-crm-summary-filter="${esc(key)}" aria-pressed="${active}"${hints[key] ? ` title="${esc(hints[key])}"` : ''}><span>${esc(title)}</span><strong>${esc(Number(count).toLocaleString('ko-KR'))}</strong></button>`
-    ).join('') + (ready === undefined ? '' : `<button type="button" class="sc-stat sc-stat-link" data-crm-today="ready" title="문안과 보낼 주소가 있어 바로 검토·예약할 수 있는 초안입니다. 메일 발송 탭으로 갑니다."><span>발송 가능 초안</span><strong>${esc(Number(ready).toLocaleString('ko-KR'))}</strong><span class="sc-meta">메일 발송 →</span></button>`);
+    ).join('');
     if (focused) Array.from(summary.children).find((button) => button.dataset.crmSummaryFilter === focused)?.focus();
   }
 
@@ -511,11 +511,14 @@
         ['scheduled', '오늘 예약 메일', mail.scheduledToday, '', `오늘 ${mail.usedToday}/${mail.dailyLimit}통`],
         ['attention', '메일 확인 필요', mail.attention, mail.attention ? 'warn' : '']
       );
+      if (mail.readyToSend !== undefined) items.push(['ready', '발송 가능 초안', mail.readyToSend, '', '메일 발송 →']);
       if (mail.alerts?.length) items.unshift(['alerts', '메일 자동 발송 경고', mail.alerts.length, 'danger']);
     }
     renderAlerts(mail?.alerts || []);
     today.hidden = false;
-    today.innerHTML = `<strong class="sc-today-title">오늘 할 일</strong>${items.map(([key, label, count, tone, note]) =>
+    // 0건인 할 일은 숨기고, 하나도 없으면 한 줄 안내만 둡니다.
+    const open = items.filter((item) => Number(item[2]) > 0);
+    today.innerHTML = `<strong class="sc-today-title">오늘 할 일</strong>${open.length ? '' : '<span class="sc-meta">오늘 처리할 일이 없습니다.</span>'}${open.map(([key, label, count, tone, note]) =>
       `<button type="button" class="sc-today-item${tone ? ` sc-today-${tone}` : ''}" data-crm-today="${key}"><span>${esc(label)}</span> <strong>${esc(count)}</strong>${note ? ` <span class="sc-meta">${esc(note)}</span>` : ''}</button>`).join('')}`;
     if (focused) Array.from(today.querySelectorAll('[data-crm-today]')).find((item) => item.dataset.crmToday === focused)?.focus();
     renderPaneTabs();

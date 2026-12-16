@@ -109,7 +109,7 @@
 #revenue-items td:nth-child(3) { min-width:160px; max-width:260px; }
 #revenue-items td:nth-child(4) { min-width:170px; }
 #revenue-items td:nth-child(5) { min-width:150px; }
-.revenue-classify-dialog { width:min(720px,calc(100% - 24px)); max-height:90dvh; padding:24px; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:var(--ink,#1c2430); box-shadow:0 24px 90px #16284d33; overflow-y:auto; }
+.revenue-classify-dialog { --adm-pop-w:720px; padding:24px; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:var(--ink,#1c2430); box-shadow:0 24px 90px #16284d33; overflow-y:auto; }
 .revenue-classify-dialog::backdrop { background:#10182880; }
 .revenue-classify-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:20px 0; }
 .revenue-classify-fields label { display:grid; gap:7px; font-size:12px; font-weight:650; }
@@ -244,7 +244,7 @@
  .revenue-booking-card { padding:12px 15px; gap:5px; }
 }
 
-.revenue-booking-dialog { width:min(1100px,calc(100% - 24px)); max-height:calc(100dvh - 40px); padding:24px; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:var(--ink,#1c2430); box-shadow:0 24px 90px #16284d33; overflow-y:auto; }
+.revenue-booking-dialog { --adm-pop-w:1100px; padding:24px; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:var(--ink,#1c2430); box-shadow:0 24px 90px #16284d33; overflow-y:auto; }
 .revenue-booking-dialog::backdrop { background:#10182880; }
 .revenue-booking-dialog-head { position:sticky; top:-24px; z-index:1; margin:-24px -24px 0; padding:20px 24px 12px; background:#fff; border-bottom:1px solid #e5e9f0; align-items:center; }
 .revenue-booking-dialog-head h2 { margin:0; font-size:18px; }

@@ -44,7 +44,7 @@
   document.querySelector('.adm-main').appendChild(view);
 
   const modal = document.createElement('dialog');
-  modal.className = 'rf-modal payout-modal';
+  modal.className = 'rf-modal payout-modal adm-pop adm-pop-drawer';
   modal.setAttribute('aria-labelledby', 'payout-title');
   modal.innerHTML = '<div class="rf-modal-head"><h2 id="payout-title">업체 지급 기록</h2><button class="btn btn-light btn-sm" type="button" id="payout-close">닫기</button></div>'
     + '<div class="rf-detail"><div id="payout-detail"></div><p id="payout-message" class="payout-message" role="status"></p></div>';
@@ -519,7 +519,9 @@
     if (!dashboard) return;
     try {
       const data = await X.A('/payout-tasks?summary=1');
-      dashboard.innerHTML = countButtons(data.counts, true);
+      // 오늘 할 일 칩: 0건인 칸은 보이지 않습니다.
+      dashboard.innerHTML = ['overdue', 'today', 'review', 'payable'].filter(key => Number(data.counts[key]) > 0).map(key =>
+        `<button type="button" class="dash-chip payout-count${key === 'overdue' ? ' hot' : ''}" data-payout-filter="${key}" data-payout-home data-lane="${key}">지급·환급 ${statuses[key]} <b>${esc(data.counts[key])}</b></button>`).join('');
     } catch (error) {
       if (!X.guard(error)) dashboard.textContent = '처리 건수를 불러오지 못했습니다.';
     }

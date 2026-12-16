@@ -97,7 +97,7 @@
 .sc-message{margin:6px 0;padding:8px 10px;border-radius:8px;background:#fff0ee;color:#842f25;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
 .sc-message[data-kind="info"]{color:var(--ink-2);background:var(--concrete-3)}
 .sc-message[data-kind="success"]{color:#206640;background:var(--ok-soft)}
-.sc-dialog{width:min(734px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--concrete-2);border-radius:14px;background:var(--white);color:var(--ink);box-shadow:0 18px 55px #171d263d}
+.sc-dialog{--adm-pop-w:734px;padding:0;overflow:auto;overscroll-behavior:contain;border:1px solid var(--concrete-2);border-radius:14px;background:var(--white);color:var(--ink);box-shadow:0 18px 55px #171d263d}
 .sc-dialog::backdrop{background:#1f293b75}
 .sc-dialog-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:1;padding:16px 20px;border-bottom:1px solid var(--concrete-2);background:var(--white)}
 .sc-dialog-head h2{margin:0;font-size:22px;line-height:1.25;overflow-wrap:anywhere}
@@ -228,7 +228,6 @@
   .sc-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sc-filter-taxonomies{grid-template-columns:minmax(0,1fr)}
   .sc-filter-chip{min-height:40px}
-  .sc-dialog{position:fixed;inset:0;width:100%;height:100%;max-height:100%;margin:0;border:0;border-radius:0}
   .sc-dialog-head{padding:12px 14px}
   .sc-dialog-head h2{font-size:20px}
   .sc-dialog-main{padding:12px 14px max(16px,env(safe-area-inset-bottom))}
@@ -264,8 +263,7 @@
 .sc-mail-more .sc-more-menu{min-width:250px}
 .sc-mail-more .sc-more-menu p{margin:2px 6px 4px;font-size:13px;line-height:1.45}
 /* Stage 2 UX: customer detail status card, timeline, mail tab, address permissions */
-.sc-customer-dialog{width:min(980px,calc(100% - 28px))}
-@media(max-width:600px){.sc-dialog.sc-customer-dialog{width:100%}}
+.sc-customer-dialog{--adm-pop-w:980px}
 .sc-status-card{display:grid;gap:7px;margin-bottom:13px;padding:12px 14px;border:1px solid #c9d5f3;border-radius:8px;background:#f8faff;font-size:14px;color:var(--ink-2)}
 .sc-status-card p{margin:0}
 .sc-status-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
@@ -332,7 +330,7 @@
 .sc-followup-switch label.sc-check{font-weight:700}
 .sc-followup-switch .sc-meta{margin:0 0 0 23px}
 /* Customer detail: one fixed height for every tab. Head, summary, status card and tabs stay; only the body scrolls. */
-.sc-dialog.sc-customer-dialog{height:min(860px,calc(100dvh - 28px));overflow:hidden}
+.page-admin dialog.sc-dialog.sc-customer-dialog.adm-pop.adm-pop-drawer[open]{overflow:hidden}
 .sc-dialog.sc-customer-dialog[open]{display:flex;flex-direction:column}
 .sc-customer-dialog .sc-dialog-head{flex:none}
 .sc-customer-dialog .sc-dialog-main{display:flex;flex:1;flex-direction:column;min-height:0;padding-bottom:0}
@@ -341,9 +339,8 @@
 .sc-customer-dialog .sc-edit-bar{margin:0;padding:0 0 12px;border-bottom:1px solid var(--concrete-2)}
 .sc-customer-dialog .sc-dialog-main > .sc-detail-scroll{flex:1;min-height:0;margin:0 -20px;padding:16px 20px 20px;overflow:auto;overscroll-behavior:contain}
 .sc-detail-scroll #sc-customer-form > .sc-form-foot{position:sticky;bottom:-20px;z-index:1;margin:6px -20px -20px;padding:12px 20px;border-top:1px solid var(--concrete-2);background:var(--white)}
-.sc-detail-scroll .sc-mail-preview{top:0;max-height:calc(min(860px,100dvh - 28px) - 250px);overflow:auto}
+.sc-detail-scroll .sc-mail-preview{top:0;max-height:calc(100dvh - 250px);overflow:auto}
 @media(max-width:600px){
-  .sc-dialog.sc-customer-dialog{height:100%}
   .sc-customer-dialog .sc-dialog-main > .sc-detail-scroll{margin:0 -14px;padding:12px 14px max(16px,env(safe-area-inset-bottom))}
   .sc-detail-scroll #sc-customer-form > .sc-form-foot{bottom:calc(-1 * max(16px,env(safe-area-inset-bottom)));margin:6px -14px calc(-1 * max(16px,env(safe-area-inset-bottom)));padding:10px 14px max(10px,env(safe-area-inset-bottom))}
 }
@@ -394,3 +391,10 @@
   .sc-customer-dialog .sc-glance-line:not(.sc-glance-sub){flex-wrap:wrap;height:auto;min-height:36px;white-space:normal;overflow:visible}
   .sc-customer-dialog .sc-glance-next{flex:1 1 auto;white-space:nowrap;overflow:visible;text-overflow:clip}
 }
+/* 요약 한 줄 (5단계 ⑤): 숫자 상자 6개 → 단계별로 거르는 작은 칩 줄. 요약 숫자는 위쪽 '오늘 할 일' 한 줄에만 둡니다. */
+.sc-summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.sc-stat{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;justify-items:initial}
+.sc-stat span{font-size:14px;font-weight:600}
+.sc-stat strong{font-size:14px;line-height:1.4;letter-spacing:0}
+@media(max-width:1000px){.sc-summary{display:flex}}
+@media(max-width:600px){.sc-summary{display:flex;gap:6px;margin-bottom:10px}.sc-stat{min-height:36px;padding:0 12px}.sc-stat strong{font-size:14px}}

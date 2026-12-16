@@ -108,11 +108,12 @@ test('상태 필터·검색·호점·기간은 예약 단위로 적용',async t=
 test('필터는 페이지를 자르기 전에 적용하고 집계는 전체 조회 범위 기준',async t=>{
  const f=setup(t);for(let n=0;n<51;n++)f.add('BK-'+String(n).padStart(3,'0'));
  const page0=await f.list(),page1=await f.list('filter=all&page=1');assert.equal(page0.total,52);assert.equal(page0.items.length,50);assert.equal(page0.has_more,true);assert.equal(page1.items.length,2);assert.equal(page1.has_more,false);
+ const wide=await f.list('filter=all&page_size=200');assert.equal(wide.page_size,200);assert.equal(wide.items.length,52);assert.equal(wide.has_more,false);
  f.message('BK-TEST','delivered');const only=await f.list('filter=guide&q=BK-TEST');assert.equal(only.total,0);assert.equal(only.summary.total,1);assert.equal(only.summary.guide,0);
 });
 
 test('잘못된 기간·필터·페이지는 거부',async t=>{
- const f=setup(t);for(const query of ['from=2026-02-30','from=2099-01-01&to=2098-12-31','from=2020-01-01&to=2099-01-01','space=unknown','scope=invalid','filter=invalid','page=-1','page=1x'])await f.api('booking-readiness?'+query,'GET',undefined,400);
+ const f=setup(t);for(const query of ['from=2026-02-30','from=2099-01-01&to=2098-12-31','from=2020-01-01&to=2099-01-01','space=unknown','scope=invalid','filter=invalid','page=-1','page=1x','page_size=1000','page_size=7'])await f.api('booking-readiness?'+query,'GET',undefined,400);
 });
 
 test('원문 링크·암호문·이전 발송 본문·환급 계좌는 응답에 포함하지 않음',async t=>{

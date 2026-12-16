@@ -62,15 +62,13 @@
   main.addEventListener('click', function(e){ var b=e.target.closest('[data-hp-reload]'); if(b) X.loadView(b.getAttribute('data-hp-reload')); });
 
   /* ---------- 요약 (메뉴 숫자 · 오늘 할 일 카드) ---------- */
-  var card=null;
   function summary(){
     H('/summary').then(function(s){
       X.setCount('hp-spaces', s.review); X.setCount('hp-assist', s.assist_new); X.setCount('hp-bookings', s.bookings_new); X.setCount('hp-addons', s.addons_new); X.setCount('hp-planning', s.planning_todo!=null?s.planning_todo:s.planning_new); X.setCount('hp-billing', s.billing_requested);
-      var kp=$('#dash-kpis'); if(!kp) return;
-      if(!card){ card=document.createElement('div'); card.className='adm-card hp-dash'; (kp.parentNode.querySelector('.adm-refund-shortcut')||kp).after(card); }
-      card.innerHTML='<div class="row between" style="margin-bottom:10px"><h2>입점 플랫폼</h2><span class="small muted">공개 중 '+s.live+'곳 · 호스트 '+s.hosts+'명'+(s.expiring?' · 14일 안에 기간이 끝나는 공간 '+s.expiring+'곳':'')+'</span></div><div class="adm-kpis" style="margin-bottom:0">'
-        +[['hp-spaces','입점 심사 대기',s.review],['hp-assist','공간 등록 대행 접수',s.assist_new],['hp-addons','본사 부가서비스 접수',s.addons_new],['hp-planning','행사 준비 요청',s.planning_todo!=null?s.planning_todo:s.planning_new],['hp-billing','이용료 입금·환불 처리',s.billing_requested]].map(function(k){
-          return '<button type="button" class="kpi'+(k[2]?' hot':'')+'" data-go="'+k[0]+'"><small>'+k[1]+'</small><b>'+(k[2]||0)+'</b></button>'; }).join('')+'</div>';
+      // 입점 플랫폼은 처리할 일이 있을 때만 오늘 할 일 칩으로 보입니다.
+      var box=$('#dash-hp-chips'); if(!box) return;
+      box.innerHTML=[['hp-spaces','입점 심사 대기',s.review],['hp-assist','공간 등록 대행 접수',s.assist_new],['hp-addons','본사 부가서비스 접수',s.addons_new],['hp-planning','행사 준비 요청',s.planning_todo!=null?s.planning_todo:s.planning_new],['hp-billing','이용료 입금·환불 처리',s.billing_requested]].filter(function(k){ return k[2]; }).map(function(k){
+        return '<button type="button" class="dash-chip" data-go="'+k[0]+'">'+esc(k[1])+' <b>'+k[2]+'</b></button>'; }).join('');
     }).catch(function(){});
   }
 

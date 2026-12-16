@@ -6,6 +6,8 @@
 /* Admin */
 .rf-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}.rf-toolbar .input,.rf-toolbar .select{max-width:220px}.rf-list{display:grid;gap:12px}.rf-row,.rf-detail{background:#fff;border:1px solid #dce0e5;padding:20px;border-radius:var(--radius-lg,12px)}.rf-row-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.rf-row h2{font-size:17px;margin:0}.rf-row p{font-size:13px;line-height:1.7;margin:7px 0;color:#606975}.rf-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.rf-tag{display:inline-block;font-size:12px;padding:3px 8px;border-radius:var(--radius-sm,6px);background:#edf1fa;color:#234caa}.rf-tag.warn{background:#fff1df;color:#885219}.rf-tag.ok{background:#e8f4ed;color:#256346}.rf-detail h2{font-size:21px}.rf-fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}.rf-fields label{font-size:14px}.rf-fields .input,.rf-fields .textarea{display:block;margin-top:6px;width:100%}.rf-wide{grid-column:1/-1}.rf-callout{padding:14px;background:#f3f5fa;border-radius:var(--radius,8px);font-size:14px;line-height:1.7;margin:14px 0}.rf-account-reveal{font-size:18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.rf-error{background:#fff0ed;color:#942d22;padding:13px;border-radius:var(--radius,8px);margin:14px 0}.rf-detail .chk{font-size:14px;line-height:1.6}.rf-small{font-size:13px;color:#606975;line-height:1.7}.rf-history{font-size:13px;line-height:1.7;white-space:pre-wrap;max-height:260px;overflow:auto}.rf-stats{display:flex;gap:20px;flex-wrap:wrap;font-size:14px}.rf-modal{width:min(720px,calc(100% - 24px));border:0;border-radius:var(--radius-lg,12px);padding:0;max-height:90dvh;box-shadow:0 20px 100px #0004}.rf-modal::backdrop{background:#18223590}.rf-modal form{padding:0}.rf-modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;background:#f3f5fa}.rf-modal-head h2{font-size:18px;margin:0}.rf-modal .rf-detail{border:0;border-radius:0}.rf-modal [hidden],[data-deposit-account] [hidden]{display:none!important}
 @media(max-width:600px){[data-deposit-account]{padding:20px 16px}[data-deposit-account] h3{font-size:19px}.drf-primary{width:100%}.drf-secondary{font-size:14px}.deposit-shell{padding:24px 16px 50px}.rf-fields{grid-template-columns:1fr}.rf-toolbar>*{flex:1 1 140px;max-width:100%!important}.rf-row{padding:16px}.rf-row-head{flex-wrap:wrap}.rf-detail{padding:16px}.rf-modal{max-height:94dvh}}
+/* 관리자 서랍으로 옮긴 상세 창(환급 상세·지급 기록·수납 정산·취소 정산)은 예전 폭 720px을 유지 */
+.rf-modal.adm-pop-drawer{--adm-pop-w:720px}
 /* Refund operator form: one spacing and control-size scale throughout the dialog. */
 .rf-modal{color:#262b2e;overflow:auto;overscroll-behavior:contain;scroll-padding-block:84px 20px}
 .rf-modal *{box-sizing:border-box;min-width:0}
@@ -56,7 +58,7 @@
 .rf-reminder-choice{display:flex;align-items:flex-start;gap:10px;min-height:44px;padding:10px 0;line-height:1.6;font-size:14px}
 .rf-reminder-choice input{width:20px;height:20px;min-width:20px;flex-shrink:0;margin-top:2px}
 #view-deposit-refunds [data-rf-remind],#rf-reminder-tools .btn{min-height:44px;white-space:normal}
-#rf-reminder-dialog{width:min(720px,calc(100% - 16px));max-width:calc(100% - 16px)}
+#rf-reminder-dialog{--adm-pop-w:600px}
 #rf-reminder-dialog .rf-modal-head h2{font-size:17px;line-height:1.5}
 #rf-reminder-dialog .rf-modal-head .btn{min-width:52px;flex-shrink:0}
 #rf-reminder-dialog .rf-reminder-preview{padding:16px 0;border-bottom:1px solid #dce0e5}

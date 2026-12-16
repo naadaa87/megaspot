@@ -1,0 +1,78 @@
+/* 예약 현황(일자별) 한 줄 정리 (2026-12-16)
+   한 줄 = 시간 · 고객 · 인원 · 금액 · 상태 · 준비 상태, 나머지는 '자세히' 줄에 모읍니다. */
+
+/* 준비 상태 필터 */
+.rs-ready-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 0 12px}
+.rs-ready-bar:empty{display:none}
+.rs-ready-cap{font-size:12px;font-weight:800;color:var(--ink-3);margin-right:2px}
+.rs-ready-bar .chip{height:32px;padding:0 12px;font-size:13px}
+.rs-ready-bar .chip b{margin-left:4px;font-weight:800}
+.rs-ready-bar .chip.is-hot:not(.on) b{color:#A2441E}
+.rs-ready-links{display:flex;flex-wrap:wrap;gap:4px 14px;margin-left:auto;font-size:12.5px}
+
+/* 준비 상태 칩 */
+.rs-ready{display:inline-block;max-width:100%;padding:2px 8px;margin:0 4px 3px 0;border-radius:var(--radius-sm,6px);font-size:12px;font-weight:700;line-height:1.5;white-space:normal;overflow-wrap:anywhere;background:var(--concrete-3);color:var(--ink-2)}
+.rs-ready.is-ok{background:#E2F2E8;color:var(--ok)}
+.rs-ready.is-todo{background:#FFF4E5;color:#80450D}
+.rs-ready.is-ext{background:#FDEBDD;color:#A2441E}
+.rs-ready.is-wait,.rs-ready.is-hold{background:var(--concrete-3);color:var(--ink-3);font-weight:600}
+
+/* 자세히 버튼 */
+.rs-more-btn{min-height:32px;padding:4px 10px;border:1px solid var(--concrete-2);border-radius:var(--radius-sm,6px);background:var(--white);color:var(--ink-2);font:700 12.5px/1.4 var(--font-body);white-space:nowrap;cursor:pointer}
+.rs-more-btn:hover{border-color:var(--ink-3)}
+.rs-more-btn span{display:inline-block;transition:transform .15s}
+.rs-row.is-open .rs-more-btn{background:var(--graphite);border-color:var(--graphite);color:#fff}
+.rs-row.is-open .rs-more-btn span{transform:rotate(180deg)}
+.rs-row.booking:not([data-ref]){cursor:pointer}
+
+/* 자세히 줄 */
+#view-resv .rs-table tr.rs-more-row[hidden]{display:none!important}
+#view-resv .rs-table tr.rs-more-row>td{padding:4px 10px 14px;background:var(--concrete-3)!important;border-bottom:1px solid var(--concrete-2)}
+.rs-more{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px 18px;padding-top:8px}
+.rs-more-item{min-width:0}
+.rs-more-wide{grid-column:1/-1}
+.rs-more-k{display:block;margin-bottom:3px;font-size:11.5px;font-weight:800;color:var(--ink-3)}
+.rs-more-v{font-size:13px;overflow-wrap:anywhere}
+.rs-more-v small{display:block;margin-top:2px}
+.rs-more-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--concrete-2)}
+.rs-more-acts .btn{margin:0}
+
+/* 넓은 화면: 7칸 표 */
+@media(min-width:1001px){
+ .page-admin #view-resv .rs-table.rs-compact{table-layout:fixed}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(1){width:14%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(2){width:24%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(3){width:7%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(4){width:11%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(5){width:14%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(6){width:21%}
+ .page-admin #view-resv .rs-table.rs-compact th:nth-child(7){width:9%}
+ .page-admin #view-resv .rs-compact .rs-row td{vertical-align:middle}
+ .page-admin #view-resv .rs-compact .rs-c-more{text-align:right}
+}
+
+/* 좁은 화면: 줄 카드 (이름·상태 / 시간·인원·금액 / 준비·자세히) */
+@media(max-width:1000px){
+ #view-resv .rs-compact tr.rs-row{display:grid!important;grid-template-columns:auto auto 1fr auto;grid-template-areas:"who who who st" "time n amt amt" "ready ready ready more";gap:4px 10px;align-items:center;padding:12px 14px}
+ #view-resv .rs-compact tr.rs-row>td{width:auto!important;padding:0!important}
+ #view-resv .rs-compact tr.rs-row>td::before{display:none!important}
+ #view-resv .rs-compact .rs-c-who{grid-area:who;min-width:0}
+ #view-resv .rs-compact .rs-c-st{grid-area:st;text-align:right!important}
+ #view-resv .rs-compact .rs-c-time{grid-area:time}
+ #view-resv .rs-compact .rs-c-n{grid-area:n;color:var(--ink-2)}
+ #view-resv .rs-compact .rs-c-amt{grid-area:amt;text-align:right!important}
+ #view-resv .rs-compact .rs-c-ready{grid-area:ready;min-width:0}
+ #view-resv .rs-compact .rs-c-more{grid-area:more;text-align:right}
+ #view-resv .rs-compact .rs-c-who small,#view-resv .rs-compact .rs-c-time small{display:inline;margin-left:6px}
+ #view-resv .rs-compact .rs-more-btn{min-height:40px}
+ #view-resv .rs-compact tr.rs-more-row>td{display:block;padding:2px 14px 14px!important}
+ .rs-more{grid-template-columns:1fr 1fr}
+ .rs-ready-links{margin-left:0;width:100%}
+}
+@media(max-width:600px){
+ .rs-more{grid-template-columns:1fr}
+}
+
+@media print{
+ .rs-ready-bar,.rs-more-btn,.rs-more-acts{display:none!important}
+}
