@@ -62,3 +62,35 @@
 .page-admin .inq-filter-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--concrete-2)}
 .page-admin #view-inq .inq-filter-panel #inq-filter-reset{width:auto;min-width:120px}
 @media(max-width:600px){.page-admin #view-inq .inq-filter-panel #inq-filter-reset{width:100%}}
+
+/* 모바일 점검 (2026-12-16): 글자 단위로 꺾이는 버튼, 폭이 제각각인 필터, 너무 긴 필터를 정리합니다. */
+/* 제목 옆 짧은 버튼은 줄지 않고 한 줄로 둡니다 (결제링크 새로고침, 설정 열기). */
+.page-admin :is(.apl-history-head,.adm-settings-row)>.btn{flex:none;white-space:nowrap}
+.page-admin :is(.apl-history-head,.adm-settings-row)>div{min-width:0}
+.page-admin #view-resv .rs-more-btn{white-space:nowrap}
+.page-admin #view-resv .rs-kpis .kpi b{white-space:nowrap}
+@media(max-width:600px){
+ /* 필터는 두 칸씩 같은 폭으로 맞춥니다. */
+ .page-admin :is(.mbr-f-row,.cmd-f-row,#nc-form,#fb-filter){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+ .page-admin :is(.mbr-f-row,.cmd-f-row,#nc-form,#fb-filter)>label{min-width:0;width:auto;margin:0}
+ .page-admin :is(.mbr-f-row,.cmd-f-row,#nc-form,#fb-filter)>label :is(.select,.input){width:100%;min-width:0;max-width:none}
+ .page-admin :is(.mbr-f-main,.cmd-f-main){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .page-admin :is(.mbr-f-main,.cmd-f-main)>.input{grid-column:1/-1;width:100%}
+ .page-admin :is(.mbr-f-main,.cmd-f-main)>.btn{width:100%}
+ .page-admin .mbr-f-row>label:has(.mbr-dates){grid-column:1/-1}
+ .page-admin .mbr-dates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
+ .page-admin .mbr-dates .input{width:100%}
+ .page-admin #nc-form>span{display:none}
+ .page-admin #nc-form>.nc-q{grid-column:1/-1;min-width:0}
+ .page-admin :is(#nc-form,#fb-filter)>.btn{grid-column:1/-1;width:100%}
+ .page-admin #fb-filter>label{display:grid;gap:6px}
+ .page-admin #fb-filter>label:has([name=q]){grid-column:1/-1}
+ .page-admin #view-deposit-refunds>.rf-toolbar>.select:first-child{flex:1 1 100%;max-width:none}
+ /* 예약 현황: 머리 버튼 2×2, 빠른 기간 3칸, 드롭다운 두 칸씩으로 필터 길이를 줄입니다. */
+ .page-admin #view-resv>.adm-head>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+ .page-admin #view-resv>.adm-head>.row>.btn{width:100%;margin:0}
+ .page-admin #view-resv .rs-range{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .page-admin #view-resv .adm-filter-panel .rs-filters{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;align-items:end}
+ .page-admin #view-resv .adm-filter-panel .rs-filters>:is(#rs-tabs,#rs-search,label:has(#rs-status)){grid-column:1/-1}
+ .page-admin #view-resv .rs-filters>.reservation-filter-reset{width:100%}
+}

@@ -12,6 +12,7 @@ import { INVITE_TEMPLATE } from './_invite_kakao.js';
 import { CONTRACT_TEMPLATE } from './_contracts.js';
 import { MEMBER_TEMPLATE } from './_membercrm.js';
 import { FEEDBACK_TEMPLATE } from './_feedback_template.js';
+import { TITLES as TRANSACTION_TITLES } from './_transaction_notifications.js';
 
 // 발송 기록이 있는 표와 관리자 화면에서 그 기록을 다루는 메뉴(view)
 export const SOURCES = [
@@ -64,7 +65,7 @@ const KIND_NAMES = {
 };
 export function kindName(source, kind) {
   const k = String(kind || '');
-  if (source === 'guide' || source === 'transaction') { const base = k.split(':')[0]; if (JOURNEY_TEMPLATES[base]) return JOURNEY_TEMPLATES[base].name + (k.includes(':admin') ? ' (운영자)' : ''); }
+  if (source === 'guide' || source === 'transaction') { const base = k.split(':')[0]; if (JOURNEY_TEMPLATES[base]) return JOURNEY_TEMPLATES[base].name + (k.includes(':admin') ? ' (운영자)' : ''); if (source === 'transaction' && TRANSACTION_TITLES[base]) return TRANSACTION_TITLES[base] + (k.includes(':admin') ? ' (운영자)' : ''); }
   if (source === 'deposit' && DEPOSIT_TEMPLATES[k]) return DEPOSIT_TEMPLATES[k].name;
   if (source === 'parking' && PARKING_TEMPLATES[k]) return PARKING_TEMPLATES[k].name;
   if (source === 'host' && HOST_TEMPLATES[k]) return HOST_TEMPLATES[k].name;
