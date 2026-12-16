@@ -559,7 +559,7 @@
       showPane('customers');
       refreshFilters();
     } else if (key === 'replies') showPane('replies');
-    else showPane('mail', { group: key === 'scheduled' ? 'sent' : key });
+    else showPane('mail', { group: key });
   }
 
   // Month/day in Korean time, e.g. 12/17.
