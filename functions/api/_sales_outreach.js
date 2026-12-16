@@ -1951,6 +1951,8 @@ async function draftChanges(db, request) {
     const problems = new Set();
     const plan = plans.get(row.id) || [];
     const planned = plan.filter(item => item.status === 'planned');
+    // Each company gets the first mail only: a new plan stays switched off unless the follow-ups were already on.
+    const followupsOn = followupSwitch(plan) === 'on';
     let subject = row.subject, body = row.body, attach = row.attach_proposal, matches = 0;
     const followups = [];
     let replacePlan = null;
@@ -1962,15 +1964,16 @@ async function draftChanges(db, request) {
       if (request.steps.length) {
         if (plan.some(item => ['approved', 'queued', 'sent'].includes(item.status))) problems.add('승인된 후속 메일이 있습니다');
         replacePlan = request.steps.map(step => ({ step: step.step, delayDays: step.delayDays, body: fillTemplate(step.body, row, problems) }));
-        const before = new Map(planned.map(item => [item.step, item]));
-        const same = replacePlan.length === planned.length && replacePlan.every(step =>
+        const current = followupsOn ? planned : plan.filter(item => item.status === 'canceled' && OFF_REASONS.includes(item.cancel_reason));
+        const before = new Map(current.map(item => [item.step, item]));
+        const same = replacePlan.length === current.length && replacePlan.every(step =>
           before.get(step.step)?.body === step.body && before.get(step.step)?.delay_days === step.delayDays);
         if (!same) {
           for (const step of replacePlan) {
             const old = before.get(step.step);
             followups.push({ step: step.step, delayDays: step.delayDays, before: old?.body || '', beforeDelayDays: old?.delay_days || 0, after: step.body });
           }
-          for (const old of planned) {
+          for (const old of current) {
             if (!replacePlan.some(step => step.step === old.step)) followups.push({ step: old.step, delayDays: 0, before: old.body, beforeDelayDays: old.delay_days, after: '' });
           }
         }
@@ -2001,7 +2004,7 @@ async function draftChanges(db, request) {
     return {
       opportunityId: row.id, customerName: row.customer_name, title: row.title, locked, problems: [...problems], changed, matches,
       before: { subject: row.subject, body: row.body, attachProposal: row.attach_proposal === 1 },
-      after: { subject, body, attachProposal: attach === 1 }, followups, replacePlan, hash, updatedAt: row.updated_at,
+      after: { subject, body, attachProposal: attach === 1 }, followups, replacePlan, followupsOn, hash, updatedAt: row.updated_at,
       customerId: row.customer_id,
     };
   }));
@@ -2135,9 +2138,11 @@ async function applyDrafts(env, payload) {
       statements.push(db.prepare(`DELETE FROM sales_outreach_followups WHERE opportunity_id=? AND status IN ('planned','canceled') AND ${applied}`)
         .bind(item.opportunityId, item.opportunityId, stamp));
       for (const step of item.replacePlan) {
-        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,created_at,updated_at)
-          SELECT ?,?,?,?,?,?,'planned',?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, item.opportunityId, item.customerId,
-          step.step, step.delayDays, step.body, stamp, stamp, item.opportunityId, stamp));
+        // Follow-ups that were on stay on; any other plan is kept switched off ('후속 메일 켜기' brings it back).
+        statements.push(db.prepare(`INSERT INTO sales_outreach_followups(id,opportunity_id,customer_id,step,delay_days,body,status,cancel_reason,created_at,updated_at)
+          SELECT ?,?,?,?,?,?,?,?,?,? WHERE ${applied}`).bind(`SF-${crypto.randomUUID()}`, item.opportunityId, item.customerId,
+          step.step, step.delayDays, step.body, item.followupsOn ? 'planned' : 'canceled', item.followupsOn ? '' : 'FOLLOWUP_OFF',
+          stamp, stamp, item.opportunityId, stamp));
       }
     } else {
       for (const followup of item.followups) {
