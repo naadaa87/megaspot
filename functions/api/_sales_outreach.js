@@ -26,6 +26,9 @@ const SYNC_TIERS = [[864e5, 60 * 60e3], [7 * 864e5, 6 * 3600e3], [Infinity, 24 *
 const DISCOVERY_OVERLAP_MS = 10 * 60e3;
 const BOUNCE_READS_PER_RUN = 10;
 const BOUNCE_MATCH_DAYS = 14;
+// Mail goes out from a Gmail address, so the Message-ID uses Gmail's own domain rather than megaspot.kr,
+// which has no mail records. Mail sent before this change still carries @megaspot.kr and is still matched.
+const MESSAGE_ID_DOMAIN = 'mail.gmail.com';
 const RUNNER_STALE_MS = 20 * 60e3;
 const RUNNER_KEY = 'sales_outreach_runner';
 const BACKOFF_KEY = 'sales_outreach_backoff';
@@ -436,7 +439,7 @@ function newJob({ batchId, accountId, customerId = null, opportunityId = null, r
   return {
     id: key, batch_id: batchId, account_id: accountId, customer_id: customerId, opportunity_id: opportunityId,
     recipient, subject, body, mode, scheduled_at: scheduledAt,
-    rfc_message_id: `<outreach-${key}@megaspot.kr>`, created_at: time,
+    rfc_message_id: `<outreach-${key}@${MESSAGE_ID_DOMAIN}>`, created_at: time,
     step, thread_id: threadId, in_reply_to: inReplyTo, reference_ids: referenceIds, attachment,
   };
 }
@@ -1139,7 +1142,7 @@ async function matchBounces(env, sender, notices) {
     const from = email(message.from);
     const date = Date.parse(message.receivedAt);
     if (!from || !isBounceNotice(from, message.subject) || !Number.isFinite(date)) continue;
-    const ids = [...new Set([...message.text.matchAll(/outreach-[0-9a-f-]{36}@megaspot\.kr/gi)].map(match => `<${match[0].toLowerCase()}>`))];
+    const ids = [...new Set([...message.text.matchAll(/outreach-[0-9a-f-]{36}@(?:megaspot\.kr|mail\.gmail\.com)/gi)].map(match => `<${match[0].toLowerCase()}>`))];
     const recipients = [...new Set([...message.text.matchAll(/(?:final-recipient|original-recipient|x-failed-recipients)\s*:\s*(?:rfc822\s*;)?\s*<?([^\s<>;,]+@[^\s<>;,]+)/gi)]
       .map(match => email(match[1])).filter(address => address && address !== own))];
     const job = (ids.length && await db.prepare(`SELECT * FROM sales_outreach_jobs WHERE account_id=? AND mode='campaign' AND status='sent'
@@ -2216,7 +2219,7 @@ export async function sendDailySummary(env, { force = false } = {}) {
   try {
     await sendGmail(env, sender, {
       recipient: email(sender.email), subject: `[메가스팟] 영업 메일 요약 ${date} · 미처리 회신 ${today.openReplies || 0}건`,
-      body: lines.join('\n'), rfcMessageId: `<summary-${crypto.randomUUID()}@megaspot.kr>`,
+      body: lines.join('\n'), rfcMessageId: `<summary-${crypto.randomUUID()}@${MESSAGE_ID_DOMAIN}>`,
     });
   } catch (error) {
     // Certainly not sent (token or rate trouble): give the day back so a later run tries again.

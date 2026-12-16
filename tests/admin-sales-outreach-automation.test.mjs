@@ -115,7 +115,7 @@ test('campaign mail due at night waits for the window; an unusable Gmail token p
 test('one Gmail search finds new mail and bounces; a bounce blocks the address, a delay notice does not', async t => {
   const f = setup(t);
   const { db, env, api } = f;
-  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@megaspot.kr>';
+  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@mail.gmail.com>';
   const reads = [];
   let bounces = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
