@@ -54,7 +54,7 @@
 <link rel="stylesheet" href="/assets/css/admin-settlement.css?v=2c1b85a2dc28">
 <link rel="stylesheet" href="/assets/css/admin-parking-alerts.css?v=20261118day-fold-readall2">
 <link rel="stylesheet" href="/assets/css/admin-parking.css?v=b762cd0ec2be">
-<link rel="stylesheet" href="/assets/css/admin-navigation.css?v=be36bd21a4c3">
+<link rel="stylesheet" href="/assets/css/admin-navigation.css?v=9d735724e667">
 <link rel="stylesheet" href="/assets/css/admin-multiday.css?v=20261215-multiday1">
 <link rel="stylesheet" href="/assets/css/admin-sales-crm.css?v=c0c262e8f5fc">
 <link rel="stylesheet" href="/assets/css/admin-sales-outreach.css?v=20261216-outreach23">
@@ -142,18 +142,20 @@
     <section class="adm-view" id="view-dash">
       <header class="adm-head"><div><h1>오늘 확인할 것</h1><p id="dash-date" class="small muted"></p></div><div class="row" style="gap:8px"><button class="btn btn-light btn-sm" type="button" data-go="inq-new">+ 문의 직접 등록</button><button class="btn btn-light btn-sm" type="button" id="dash-reload">새로고침</button></div></header>
       <div class="adm-dash-alerts" id="dash-alerts" role="alert" hidden></div>
-      <div class="adm-kpis" id="dash-kpis"></div>
-      <div class="adm-card adm-links-card"><h2>예약 채널 바로가기 <small>새 창으로 열립니다</small></h2><div id="dash-links" class="ch-links"></div></div>
-      <div class="adm-grid2">
-        <div class="adm-card"><h2>답변이 필요한 문의 <small>문의 접수 · 오래된 순</small></h2><div id="dash-todo" class="adm-list"></div></div>
-        <div class="adm-card"><h2>견적 후 연락이 필요한 문의 <small>견적 발송·결제 대기 2일 이상</small></h2><div id="dash-follow" class="adm-list"></div></div>
-        <div class="adm-card"><h2>날짜가 가까운데 아직 미확정 <small>14일 이내</small></h2><div id="dash-soon" class="adm-list"></div></div>
-        <div class="adm-card"><h2 class="row between" style="gap:8px"><span>다가오는 예약 <small>14일 이내</small></span><button class="btn btn-light btn-xs" type="button" data-go="resv">일자별 예약 전체 →</button></h2><div id="dash-upcoming" class="adm-list"></div></div>
+      <div class="dash-chips" id="dash-chips" role="group" aria-label="오늘 처리할 일"><span class="dash-chips-set" id="dash-kpis"></span><span class="dash-chips-set" id="dash-payout-counts" aria-live="polite"></span><span class="dash-chips-set" id="dash-hp-chips"></span><p class="dash-chips-empty small muted">오늘 처리할 일이 없습니다.</p></div>
+      <div class="adm-grid2 dash-groups">
+        <section class="adm-card dash-group" id="dash-todo-group"><h2>할 일</h2>
+          <h3>답변이 필요한 문의 <small>문의 접수 · 오래된 순</small></h3><div id="dash-todo" class="adm-list"></div>
+          <h3>견적 후 연락이 필요한 문의 <small>견적 발송·결제 대기 2일 이상</small></h3><div id="dash-follow" class="adm-list"></div>
+          <h3>날짜가 가까운데 아직 미확정 <small>14일 이내</small></h3><div id="dash-soon" class="adm-list"></div>
+        </section>
+        <section class="adm-card dash-group" id="dash-plan-group"><h2>오늘·이번 주 일정</h2>
+          <h3 class="row between"><span>이번 주 예약 <small>7일 이내</small></span><button class="btn btn-light btn-xs" type="button" data-go="resv">예약 현황 →</button></h3><div id="dash-upcoming" class="adm-list"></div>
+          <h3 class="row between"><span>다가오는 현장답사 <small>7일 이내 · 조율 중 포함</small></span><span class="row" style="gap:6px"><button class="btn btn-light btn-xs" type="button" data-go="visit-new">+ 현장답사 등록</button><button class="btn btn-light btn-xs" type="button" data-go="visits">현장답사 →</button></span></h3><div id="dash-visits" class="adm-list"></div>
+        </section>
       </div>
-      <div class="adm-card mt-3"><h2 class="row between" style="gap:8px;flex-wrap:wrap"><span>다가오는 현장답사 <small>7일 이내 · 조율 중 포함</small></span><span class="row" style="gap:6px"><button class="btn btn-light btn-xs" type="button" data-go="visit-new">+ 현장답사 등록</button><button class="btn btn-light btn-xs" type="button" data-go="visits">일자별 현장답사 전체 →</button></span></h2><div id="dash-visits" class="adm-list"></div></div>
-      <div class="adm-card mt-3"><h2 class="row between" style="gap:8px;flex-wrap:wrap"><span>문의 경로 <small>어디서 문의가 왔는지 · 문의 접수일 기준</small></span><span class="ch-range" id="ch-range" role="group" aria-label="기간"><button type="button" class="chip on" data-chr="month">이번 달</button><button type="button" class="chip" data-chr="last">지난 달</button><button type="button" class="chip" data-chr="90">최근 90일</button><button type="button" class="chip" data-chr="all">전체</button></span></h2><div id="dash-ch" class="ch-stats"></div><p class="tiny muted mt-2">확정은 지금 상태가 '예약 확정'·'이용 완료'인 문의입니다. 경로는 문의 상세에서 바로 바꿀 수 있고, 홈페이지 문의는 들어오기 전 어디에 있었는지(네이버·인스타그램 등)가 자동으로 함께 기록됩니다.</p></div>
-      <div class="adm-card mt-3"><h2>최근 온라인 결제 <small>결제 완료·실패</small></h2><div id="dash-orders" class="adm-list"></div></div>
-      <div class="adm-card mt-3"><h2>이번 달 요약</h2><div id="dash-month" class="adm-month"></div><p class="tiny muted mt-2">금액은 문의의 현재 관리 금액을 합산합니다. 견적 저장·직접 수정·예약 확정 금액이 반영되며, 보증금과 실제 온라인 결제 내역은 별도로 관리합니다.</p></div>
+      <p class="dash-more small muted">문의 경로 · 이번 달 요약 · 최근 온라인 결제는 <button type="button" class="linkish" data-go="revenue">매출 화면</button> 아래에 있습니다.</p>
+      <details class="dash-channels"><summary>예약 채널 바로가기</summary><div id="dash-links" class="ch-links"></div></details>
     </section>
 
     <section class="adm-view" id="view-transaction-notifications" hidden>
@@ -551,6 +553,11 @@
         <section class="adm-card mt-3"><h2>날짜별 매출</h2><p class="tiny muted">날짜를 선택하면 아래 거래 내역에서 해당 날짜만 볼 수 있습니다. 지점별 열은 순매출입니다.</p><div class="revenue-table-wrap" id="revenue-daily"></div></section>
         <section class="adm-card mt-3" id="revenue-detail"><div class="revenue-detail-head"><h2>거래 내역</h2><button class="btn btn-light btn-sm" type="button" id="revenue-clear-day" hidden>날짜 필터 해제</button></div><p class="tiny muted" id="revenue-detail-label" aria-live="polite"></p><div class="revenue-table-wrap" id="revenue-items"></div><div class="revenue-pagination" id="revenue-pagination" hidden><button type="button" class="btn btn-light btn-sm" id="revenue-prev">이전</button><span id="revenue-page" class="small"></span><button type="button" class="btn btn-light btn-sm" id="revenue-next">다음</button></div></section>
       </div>
+      <details class="adm-card mt-3 revenue-dash-moved" id="revenue-dash-moved"><summary>문의 경로 · 이번 달 요약 · 최근 온라인 결제</summary>
+        <section class="revenue-dash-sec"><h2 class="row between" style="gap:8px;flex-wrap:wrap"><span>문의 경로 <small>어디서 문의가 왔는지 · 문의 접수일 기준</small></span><span class="ch-range" id="ch-range" role="group" aria-label="기간"><button type="button" class="chip on" data-chr="month">이번 달</button><button type="button" class="chip" data-chr="last">지난 달</button><button type="button" class="chip" data-chr="90">최근 90일</button><button type="button" class="chip" data-chr="all">전체</button></span></h2><div id="dash-ch" class="ch-stats"></div><p class="tiny muted mt-2">확정은 지금 상태가 '예약 확정'·'이용 완료'인 문의입니다. 경로는 문의 상세에서 바로 바꿀 수 있고, 홈페이지 문의는 들어오기 전 어디에 있었는지(네이버·인스타그램 등)가 자동으로 함께 기록됩니다.</p></section>
+        <section class="revenue-dash-sec"><h2>이번 달 요약</h2><div id="dash-month" class="adm-month"></div><p class="tiny muted mt-2">금액은 문의의 현재 관리 금액을 합산합니다. 견적 저장·직접 수정·예약 확정 금액이 반영되며, 보증금과 실제 온라인 결제 내역은 별도로 관리합니다.</p></section>
+        <section class="revenue-dash-sec"><h2>최근 온라인 결제 <small>결제 완료·실패</small></h2><div id="dash-orders" class="adm-list"></div></section>
+      </details>
       <details class="adm-card mt-3 revenue-rules"><summary>집계 기준</summary><ul class="small muted"><li>2026년 11월 최준원·최시준 명의의 테스트 예약과 연결 거래는 예약금액·수납·잔금 및 수납 내역 분석에서 제외합니다.</li><li>순매출은 수납액에서 완료된 환불액을 뺀 금액입니다. 반환 보증금의 입금과 환급은 제외하며, 합산 입금은 이용료 부분만 집계합니다.</li><li>온라인 주문과 관리자 수납·환불 기록을 이용일 기준으로 집계합니다. 견적·미수금·테스트 결제·삭제 처리한 취소 건은 제외합니다. 기록일은 한국시간입니다.</li><li>결제 채널과 계좌는 확인된 기록만 사용합니다. 문의 유입 경로를 결제 채널로 간주하지 않습니다. ‘분류’는 분석용 정보만 저장합니다.</li><li>묶음 수납과 환불의 항목별 금액은 저장된 구성 비율로 배분하며, 원 단위 차이를 조정해 전체 합계와 일치시킵니다. 직접 분류한 구성은 우선 적용합니다.</li><li>이용일이 기본입니다. 실제 처리일 조회에서 수납·환불일이 없는 거래는 한국시간 기록일로 집계합니다. 이용일이 미정인 문의 수납은 처리일을 사용하며, 예약 확정 후 이용일과 연결됩니다. 기존 확정서 이관·기록일을 확인할 수 없는 거래는 ‘추정’으로 표시합니다. 공용 주차권은 ‘공통·지점 미지정’으로 집계합니다.</li></ul></details>
       <dialog id="revenue-booking-dialog" class="revenue-booking-dialog" aria-labelledby="revenue-booking-list-title">
         <div class="revenue-section-head revenue-booking-dialog-head"><div class="revenue-booking-dialog-heading"><button type="button" class="btn btn-light btn-sm" id="revenue-booking-detail-back" hidden>← 목록으로</button><h2 id="revenue-booking-list-title">예약 목록</h2></div><button type="button" class="btn btn-light btn-sm" id="revenue-booking-list-close">닫기</button></div>
@@ -906,7 +913,7 @@
 <script src="/assets/js/quote-policy.js?v=792aecde65eb"></script>
 <script src="/assets/js/pages/admin-food-filter.js?v=e6689c0f6f74"></script>
 <script src="/assets/js/pages/admin-reservation-period.js?v=d19a2c8a0701"></script>
-<script src="/assets/js/pages/admin.js?v=20261216-multiday-period2"></script>
+<script src="/assets/js/pages/admin.js?v=543884bffc0d"></script>
 <script src="/assets/js/pages/admin-sales-crm.js?v=2638e4f106b5"></script>
 <script src="/assets/js/pages/admin-sales-outreach.js?v=07e21f771f56"></script>
 <script src="/assets/js/pages/admin-sales-promo-review.js?v=f400b6ab3cc0"></script>
@@ -925,7 +932,7 @@
 <script src="/assets/js/pages/admin-guide-messages.js?v=302032d71c00"></script>
 <script src="/assets/js/pages/admin-deposit-refunds.js?v=d11184e6b30f"></script>
 <script src="/assets/js/pages/admin-deposit-notifications.js?v=f6faa06aa576"></script>
-<script src="/assets/js/pages/admin-payout-tasks.js?v=4ed343b9187b"></script>
+<script src="/assets/js/pages/admin-payout-tasks.js?v=fd49aecc0739"></script>
 <script src="/assets/js/pages/admin-booking-portal.js?v=20261103portal1"></script>
 <script src="/assets/js/admin-save-recovery.js?v=58c5ad522257"></script>
 <script src="/assets/js/pages/admin-food-operations.js?v=457514a15331"></script>
@@ -937,7 +944,7 @@
 <script src="/assets/js/pages/admin-revenue-services.js?v=20261216-multiday-split1"></script>
 <script src="/assets/js/pages/admin-revenue-composition.js?v=9aee48da1889"></script>
 <script src="/assets/js/pages/admin-revenue-profit.js?v=20261216-multiday1"></script>
-<script src="/assets/js/pages/admin-hostplat.js?v=3f5492dfe628"></script>
+<script src="/assets/js/pages/admin-hostplat.js?v=fba55af0562d"></script>
 <script src="/assets/js/planning-flow.js?v=77c0e4c46eaa"></script>
 <script src="/assets/js/pages/admin-planning.js?v=8501a363ca1d"></script>
 <script src="/assets/js/pages/admin-kpi.js?v=79450659ef4c"></script>
@@ -959,11 +966,11 @@
 <script src="/assets/js/pages/admin-collections.js?v=fec3f04b1b87"></script>
 <script src="/assets/js/pages/admin-ledger.js?v=49915c718fc2"></script>
 <script src="/assets/js/pages/admin-quote-image.js?v=36c17bb26976"></script>
-<script src="/assets/js/pages/admin-talent.js?v=df06fd9e49c7"></script>
+<script src="/assets/js/pages/admin-talent.js?v=a6bef605d446"></script>
 <script src="/assets/js/pages/admin-payment-links.js?v=e4b4288cf677"></script>
 <script src="/assets/js/multiday-quote.js?v=20261215-multiday5"></script>
 <script src="/assets/js/pages/admin-multiday.js?v=20261215-multiday-save1"></script>
-<script src="/assets/js/pages/admin-navigation.js?v=e2beb79db68b"></script>
+<script src="/assets/js/pages/admin-navigation.js?v=a4f9bd128b39"></script>
 <script src="/assets/js/pages/admin-booking-readiness.js?v=20261105readiness1"></script>
 <script src="/assets/js/pages/admin-contacts.js?v=6d34a1d37fb7"></script>
 <script src="/assets/js/pages/admin-payment-editor.js?v=9cbfdefbc467"></script>

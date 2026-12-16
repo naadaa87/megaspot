@@ -519,7 +519,9 @@
     if (!dashboard) return;
     try {
       const data = await X.A('/payout-tasks?summary=1');
-      dashboard.innerHTML = countButtons(data.counts, true);
+      // 오늘 할 일 칩: 0건인 칸은 보이지 않습니다.
+      dashboard.innerHTML = ['overdue', 'today', 'review', 'payable'].filter(key => Number(data.counts[key]) > 0).map(key =>
+        `<button type="button" class="dash-chip payout-count${key === 'overdue' ? ' hot' : ''}" data-payout-filter="${key}" data-payout-home data-lane="${key}">지급·환급 ${statuses[key]} <b>${esc(data.counts[key])}</b></button>`).join('');
     } catch (error) {
       if (!X.guard(error)) dashboard.textContent = '처리 건수를 불러오지 못했습니다.';
     }

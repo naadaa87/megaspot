@@ -196,7 +196,7 @@
 
   /* =================== 화면 전환 =================== */
   // 모임·입점·등록 공간·광고 화면은 admin-platform.js 가 MEGASPOT_ADMIN.register 로 붙입니다
-  var LOAD={ 'sales-crm':function(){}, 'payment-links':function(){}, 'spacecloud-blocks':function(){}, feedback:function(){}, revenue:function(){}, 'booking-readiness':function(){}, 'booking-new':function(){}, 'prices-catering':function(){}, 'prices-reception':function(){}, 'prices-cocktail':function(){}, 'guide-settings':function(){}, 'deposit-settings':function(){}, 'parking-settings':function(){}, 'deposit-notifications':function(){}, 'deposit-refunds':function(){}, 'guide-messages':function(){}, cocktail:function(){}, parking:function(){}, reception:function(){}, dash:loadDash, resv:loadResv, visits:loadVisits, inq:loadInq, quote:function(){ ensureCurrentQuote('view').catch(function(e){if(!guard(e))M.toast(e.message);});calc();loadRecentQuotes(); }, catering:loadCatering, orders:loadOrders, bookings:loadBookings, calendar:loadCalendar, reviews:loadReviews, members:loadMembers };
+  var LOAD={ 'sales-crm':function(){}, 'payment-links':function(){}, 'spacecloud-blocks':function(){}, feedback:function(){}, revenue:function(){ if(Date.now()-dashAt>120000) loadDash(); }, 'booking-readiness':function(){}, 'booking-new':function(){}, 'prices-catering':function(){}, 'prices-reception':function(){}, 'prices-cocktail':function(){}, 'guide-settings':function(){}, 'deposit-settings':function(){}, 'parking-settings':function(){}, 'deposit-notifications':function(){}, 'deposit-refunds':function(){}, 'guide-messages':function(){}, cocktail:function(){}, parking:function(){}, reception:function(){}, dash:loadDash, resv:loadResv, visits:loadVisits, inq:loadInq, quote:function(){ ensureCurrentQuote('view').catch(function(e){if(!guard(e))M.toast(e.message);});calc();loadRecentQuotes(); }, catering:loadCatering, orders:loadOrders, bookings:loadBookings, calendar:loadCalendar, reviews:loadReviews, members:loadMembers };
   function go(v){
     if(v==='booking-new')v='inq';
     if(!LOAD[v]) v='dash';
@@ -236,27 +236,29 @@
       box.innerHTML=list.length?'<strong>영업 메일 자동 발송 확인 필요</strong><ul>'+list.map(function(a){ return '<li>'+esc(a.text)+'</li>'; }).join('')+'</ul><button type="button" class="btn btn-light btn-xs" data-go="sales-crm">고객·영업 열기 →</button>':'';
     }).catch(function(){ box.hidden=true; });
   }
+  var dashAt=0;
   function loadDash(){
     loadMailAlerts();
     A('/dashboard').then(function(d){
       var c=d.counts||{}, pf=d.platform||{}, vc=d.visits||{}, cc=d.catering||{};
       $('#dash-date').textContent=E?E.kdateY(d.today)+' 기준':d.today;
-      var k=[['문의 접수','새 문의','inq:문의 접수'],['조건 확인','조건 확인 중','inq:조건 확인'],['견적 발송','견적 발송','inq:견적 발송'],['결제 대기','결제 대기','inq:결제 대기']];
-      $('#dash-kpis').innerHTML=k.map(function(x){ return '<button type="button" class="kpi'+(x[0]==='문의 접수'&&c[x[0]]?' hot':'')+'" data-go="'+x[2]+'"><small>'+x[1]+'</small><b>'+(c[x[0]]||0)+'</b></button>'; }).join('')
-        +'<button type="button" class="kpi" data-go="bookings"><small>다가오는 예약 (14일)</small><b>'+(d.upcoming_count||0)+'</b></button>'
-        +'<button type="button" class="kpi'+(d.reviews_pending?' hot':'')+'" data-go="reviews"><small>후기 승인 대기</small><b>'+(d.reviews_pending||0)+'</b></button>'
-        +'<button type="button" class="kpi" data-go="members"><small>회원 (최근 7일 +'+(d.members_new||0)+')</small><b>'+(d.members||0)+'</b></button>'
-        +'<button type="button" class="kpi'+(pf.meetups_pending?' hot':'')+'" data-go="meetups"><small>모임 공개 검토 대기</small><b>'+(pf.meetups_pending||0)+'</b></button>'
-        +'<button type="button" class="kpi'+(pf.partners_new?' hot':'')+'" data-go="hosts"><small>새 입점·광고 신청</small><b>'+(pf.partners_new||0)+'</b></button>'
-        +'<button type="button" class="kpi'+(vc.visits_requested?' hot':'')+'" data-go="visits"><small>현장답사 (조율 필요 · 오늘)</small><b>'+(vc.visits_requested||0)+'<em style="font-size:15px;font-style:normal"> · 오늘 '+(vc.visits_today||0)+'</em></b></button>'
-        +'<button type="button" class="kpi'+(cc.catering_pending||cc.catering_requested?' hot':'')+'" data-go="catering"><small>출장뷔페 (대기 · 확정)</small><b>'+(cc.catering_pending||0)+'<em style="font-size:15px;font-style:normal"> · 확정 '+(cc.catering_confirmed||0)+'</em></b>'+(cc.catering_requested?'<span class="tiny">고객 요청 '+cc.catering_requested+'건 계산 전</span>':'')+'</button>'
-        +'<button type="button" class="kpi" data-go="ads"><small>게재 중 배너 · 공개 공간</small><b>'+(pf.ads_on||0)+'<em style="font-size:15px;font-style:normal"> · '+(pf.listings_published||0)+'</em></b></button>';
+      // 오늘 할 일 한 줄: 0이 아닌 할 일만 칩으로 보여 주고, 누르면 해당 화면(필터)으로 갑니다.
+      var chip=function(go,label,n,hot,note){ return n?'<button type="button" class="dash-chip'+(hot?' hot':'')+'" data-go="'+go+'">'+esc(label)+' <b>'+n+'</b>'+(note?'<small>'+esc(note)+'</small>':'')+'</button>':''; };
+      $('#dash-kpis').innerHTML=[
+        chip('inq:문의 접수','새 문의',c['문의 접수'],true),chip('inq:조건 확인','조건 확인 중',c['조건 확인']),chip('inq:견적 발송','견적 발송',c['견적 발송']),chip('inq:결제 대기','결제 대기',c['결제 대기']),
+        chip('visits','현장답사 조율',vc.visits_requested,true),chip('catering','출장뷔페 대기',(cc.catering_pending||0)+(cc.catering_requested||0),true,cc.catering_requested?'고객 요청 '+cc.catering_requested+'건 계산 전':''),
+        chip('reviews','후기 승인 대기',d.reviews_pending,true),chip('meetups','모임 공개 검토',pf.meetups_pending,true),chip('hosts','새 입점·광고 신청',pf.partners_new,true)
+      ].join('');
+      dashAt=Date.now();
       setCount('inq', c['문의 접수']); setCount('reviews', d.reviews_pending); setCount('orders', d.orders_today_paid); setCount('meetups', pf.meetups_pending); setCount('hosts', pf.partners_new); setCount('visits', vc.visits_requested); setCount('catering', (cc.catering_pending||0)+(cc.catering_requested||0));
       VS.dash=vc.visits_upcoming||[]; $('#dash-visits').innerHTML=VS.dash.length?VS.dash.map(function(v){ return visitCard(v, d.today); }).join(''):emptyMsg('7일 안에 잡힌 현장답사가 없습니다.');
       $('#dash-todo').innerHTML=(d.todo||[]).length?d.todo.map(function(i){ return row(i); }).join(''):emptyMsg('새로 들어온 문의가 없습니다.');
       $('#dash-follow').innerHTML=(d.followup||[]).length?d.followup.map(function(i){ return row(i, '마지막 변경 '+ago(i.updated_at||i.created_at)); }).join(''):emptyMsg('연락이 밀린 견적이 없습니다.');
       $('#dash-soon').innerHTML=(d.soon||[]).length?d.soon.map(function(i){ var dd=E?E.diffDays(d.today,i.event_date):''; return row(i, (dd===0?'오늘':'D-'+dd)+' · 아직 '+i.status); }).join(''):emptyMsg('14일 안에 미확정인 행사가 없습니다.');
-      $('#dash-upcoming').innerHTML=(d.upcoming||[]).length?d.upcoming.map(function(b){ var dd=E?E.diffDays(d.today,b.date):''; if(typeof b.food_event==='string')b.food_event=JSON.parse(b.food_event); return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st st-ok">'+(dd===0?'오늘':'D-'+dd)+'</span></div><div class="r2">'+esc(kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(man(b.amount))+'</b>':'')+'</div><div class="r3"><span>'+esc(b.booking_code)+'</span><a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a></div></div>'; }).join(''):emptyMsg('14일 안에 잡힌 예약이 없습니다.');
+      // 일정 묶음은 이번 주(7일)만 보여 주고, 나머지는 예약 현황으로 넘깁니다.
+      var weekBk=(d.upcoming||[]).filter(function(b){ return !E||E.diffDays(d.today,b.date)<7; }), laterBk=(d.upcoming_count||(d.upcoming||[]).length)-weekBk.length;
+      $('#dash-upcoming').innerHTML=weekBk.length?weekBk.map(function(b){ var dd=E?E.diffDays(d.today,b.date):''; if(typeof b.food_event==='string')b.food_event=JSON.parse(b.food_event); return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st st-ok">'+(dd===0?'오늘':'D-'+dd)+'</span></div><div class="r2">'+esc(kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(man(b.amount))+'</b>':'')+'</div><div class="r3"><span>'+esc(b.booking_code)+'</span><a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a></div></div>'; }).join(''):emptyMsg('7일 안에 잡힌 예약이 없습니다.');
+      if(laterBk>0) $('#dash-upcoming').insertAdjacentHTML('beforeend','<p class="dash-later small muted">다음 주 이후 14일 안에 '+laterBk+'건 더 있습니다. <button type="button" class="linkish" data-go="resv">예약 현황에서 보기</button></p>');
       var mo=d.month||{};
       $('#dash-orders').innerHTML=(d.orders_recent||[]).length?d.orders_recent.map(function(o){ return orderRow(o); }).join(''):emptyMsg('온라인 결제 주문이 아직 없습니다.');
       loadChannels();

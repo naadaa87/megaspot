@@ -280,3 +280,31 @@
 .page-admin .adm-settings-row:first-child{border-top:0}
 .page-admin .adm-settings-row p{margin:2px 0 0}
 @media (max-width:600px){.page-admin .adm-settings-row{padding:12px 16px}}
+/* 오늘 할 일 (5단계): 숫자 상자 대신 할 일 칩 한 줄 + 할 일 / 일정 두 묶음 */
+.page-admin .dash-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.page-admin .dash-chips-set{display:contents}
+.page-admin .dash-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line,#e5e7eb);border-radius:999px;background:#fff;color:inherit;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.page-admin .dash-chip b{font-variant-numeric:tabular-nums}
+.page-admin .dash-chip small{color:var(--muted,#6b7280);font-size:13px}
+.page-admin .dash-chip.hot{border-color:#f0b7a4;background:#fff5f1}
+.page-admin .dash-chip.hot b{color:#c2410c}
+.page-admin .dash-chip:hover{border-color:var(--ink,#111)}
+.page-admin .dash-chips-empty{display:none;margin:0}
+.page-admin .dash-chips:not(:has(.dash-chip)) .dash-chips-empty{display:block}
+.page-admin .dash-groups{align-items:start}
+.page-admin .dash-group>h3,.page-admin .dash-group .dash-sub>h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line,#e5e7eb);font-size:15px}
+.page-admin .dash-group>h2+h3{margin-top:4px;padding-top:0;border-top:0}
+.page-admin .dash-group h3 small{font-weight:400;color:var(--muted,#6b7280);font-size:13px}
+.page-admin .dash-more{margin:16px 0 8px}
+.page-admin .dash-channels{margin-top:8px}
+.page-admin .dash-channels>summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:14px;color:var(--muted,#6b7280)}
+.page-admin .dash-channels .ch-links{margin-top:8px}
+.page-admin .revenue-dash-moved>summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.page-admin .revenue-dash-sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#e5e7eb)}
+@media (max-width:600px){.page-admin .dash-chip{min-height:40px}}
+/* 묶음 안의 목록은 상자 대신 구분선 줄로 (상자는 한 단계만) */
+.page-admin .dash-group .adm-list{gap:0}
+.page-admin .dash-group .adm-row{border:0;border-top:1px solid var(--line,#e5e7eb);border-radius:0;background:none;box-shadow:none;padding:12px 0}
+.page-admin .dash-group .adm-row:first-child{border-top:0}
+.page-admin .dash-group .empty{border:0;background:none;padding:6px 0;text-align:left}
+.page-admin .dash-later{margin:8px 0 0}
