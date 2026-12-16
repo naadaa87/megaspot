@@ -219,13 +219,13 @@
     </section>
     </div>
     <section class="sc-mail-pane" data-crm-pane="mail" aria-label="메일 발송·회신함" hidden></section>
-    <dialog class="sc-dialog sc-customer-dialog" aria-labelledby="sc-dialog-title">
+    <dialog class="sc-dialog sc-customer-dialog adm-pop adm-pop-drawer" aria-labelledby="sc-dialog-title">
       <div class="sc-dialog-head"><div><h2 id="sc-dialog-title">고객 상세</h2><p class="small muted" data-crm-caption></p></div>
         <div class="sc-dialog-actions"><button class="btn btn-light btn-sm sc-edit-button" type="button" data-crm-action="edit-customer" hidden><span aria-hidden="true">✎</span> 정보 수정</button>
         <button class="btn btn-light btn-sm" type="button" data-crm-action="close">닫기</button></div></div>
       <div class="sc-dialog-main" data-crm-dialog-main></div>
     </dialog>
-    <dialog class="sc-dialog sc-taxonomy-dialog" aria-labelledby="sc-taxonomy-title">
+    <dialog class="sc-dialog sc-taxonomy-dialog adm-pop adm-pop-drawer" aria-labelledby="sc-taxonomy-title">
       <div class="sc-dialog-head"><div><h2 id="sc-taxonomy-title">분류 기준</h2><p class="small muted">상위 분류의 숫자는 하위 분류를 포함합니다.</p></div><button class="btn btn-light btn-sm" type="button" data-crm-action="close-taxonomy">닫기</button></div>
       <div class="sc-dialog-main" data-crm-taxonomy-catalog></div>
     </dialog>`;

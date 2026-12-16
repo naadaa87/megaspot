@@ -1,16 +1,7 @@
 .adm-card.food-ops-dialog {
-  box-sizing: border-box;
-  width: min(100% - 28px, 650px);
-  max-width: 100%;
-  max-height: min(88vh, 800px);
-  max-height: min(calc(var(--adm-visible-height, 100dvh) - 24px), 800px);
-  margin: auto;
+  /* 위치·크기는 공통 서랍(admin-popups.css) */
   padding: 22px;
-  border: 1px solid #dce0e6;
-  border-radius: 12px;
   color: inherit;
-  overflow: auto;
-  overscroll-behavior: contain;
 }
 
 .food-ops-dialog::backdrop { background: rgba(19, 28, 54, .45); }
