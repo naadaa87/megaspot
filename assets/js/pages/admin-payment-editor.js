@@ -2,10 +2,11 @@
 (function(){
  'use strict';
  var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,S=window.MEGASPOT_SETTLEMENT;if(!X||!M||!S)return;
- var dialog=document.createElement('dialog');dialog.id='adm-payment-editor';dialog.className='adm-payment-editor';dialog.setAttribute('aria-labelledby','ape-title');document.body.append(dialog);
+ var dialog=document.createElement('dialog');dialog.id='adm-payment-editor';dialog.className='adm-payment-editor adm-pop adm-pop-confirm';dialog.setAttribute('aria-labelledby','ape-title');document.body.append(dialog);
  var target='',trigger=null,info=null,busy=false,request=0,draft=null,pending=null,initialStatus='';
  function money(n){return Number(n||0).toLocaleString('ko-KR')+'원';}
- function place(){if(!dialog.open)return;var v=window.visualViewport,w=v?v.width:innerWidth,h=v?v.height:innerHeight,left=v?v.offsetLeft:0,top=v?v.offsetTop:0;dialog.style.maxHeight=Math.max(120,h-24)+'px';dialog.style.width=Math.min(420,w-24)+'px';dialog.style.left=(left+(w-dialog.getBoundingClientRect().width)/2)+'px';dialog.style.top=(top+Math.max(12,(h-dialog.getBoundingClientRect().height)/2))+'px';}
+ // 위치·크기는 공통 확인 창(admin-popups.css)이 정합니다. 폰에서는 보이는 영역 바닥의 시트입니다.
+ function place(){}
  function close(){if(busy)return;++request;if(dialog.open)dialog.close();target='';info=null;draft=null;pending=null;if(trigger&&trigger.isConnected)trigger.focus({preventScroll:true});trigger=null;}
  function foodBooking(){return info?.food_only&&target.startsWith('booking/');}
  function receiptAmount(){return draft.amount===''?0:Number(draft.amount);}

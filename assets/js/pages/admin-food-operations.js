@@ -7,7 +7,7 @@
   const orderStatuses = [['not_ordered', '발주 전'], ['sent', '발주 요청'], ['confirmed', '업체 확인'], ['cancelled', '발주 취소']];
   const esc = admin.esc;
   const dialog = document.createElement('dialog');
-  dialog.className = 'adm-card food-ops-dialog';
+  dialog.className = 'adm-card food-ops-dialog adm-pop adm-pop-drawer';
   dialog.setAttribute('aria-labelledby','food-ops-title');
   dialog.innerHTML = `
     <div class="food-ops-header">
