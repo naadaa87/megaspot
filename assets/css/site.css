@@ -3468,7 +3468,9 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px!important}
   /* 누르기 쉬운 크기(44px 안팎) */
   .lang-hint button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;margin-right:-8px}
-  .crumbs a{display:inline-block;padding:6px 6px;margin:-6px -6px}
+  .crumbs a{display:inline-block;padding:12px 10px;margin:-12px -10px}
+  .site-footer li>a[href^="tel:"],.site-footer li>a[href^="mailto:"],.site-footer li>a[data-kakao-url]{display:inline-block;padding:11px 0;margin:-11px 0}
+  .footer-biz a{padding:10px 0;margin:-10px 0}
   .footer-bottom .row{gap:0 18px!important}
   .footer-bottom a{display:inline-flex;align-items:center;min-height:40px}
   .auth-links a,.linkish{display:inline-flex;align-items:center;min-height:40px}
