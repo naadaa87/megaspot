@@ -209,3 +209,19 @@ test('관리자 달력 조회: 첫날이 앞 달인 연속 대관 문의·예약
   const march = (await api('reservations?from=2027-03-01&to=2027-03-31')).items.filter(x => x.kind === 'booking');
   assert.equal(march[0].multiday_to, '2027-04-02');
 });
+
+test('예약 현황: 앞서 시작해 조회 기간에 이어지는 연속 대관도 나오고, 매출 구성은 대관료·인원으로 나뉨', async () => {
+  const quote = engine(), { db, api } = fixture();
+  const q = quote('2027-01-30', '2027-02-02');
+  const saved = await api('multiday-quotes', 'POST', body(q));
+  const booked = await api('bookings', 'POST', { inquiry_ref: saved.ref, date: '2027-01-30', start_h: 10, end_h: 19, headcount: 250, amount: q.result.total });
+  const code = booked.booking_code || booked.code;
+  const mid = await api('reservations?from=2027-01-31&to=2027-02-06');
+  assert.deepEqual(mid.items.filter(x => x.kind === 'booking').map(x => [x.code, x.date, x.multiday_to]), [[code, '2027-01-30', '2027-02-02']]);
+  assert.equal((await api('reservations?from=2027-02-03&to=2027-02-06')).items.length, 0, '끝난 뒤 날짜에는 없음');
+  db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,created_at) VALUES(?,'md','receipt',?,'2026-12-16 02:00:00')").run(code, q.result.total);
+  const rev = await api('revenue?from=2027-01-01&to=2027-02-28&space=' + SPACE);
+  const parts = Object.fromEntries(rev.components.filter(c => c.received).map(c => [c.id, c.received]));
+  assert.deepEqual(parts, { rental: q.result.operating + q.result.baseFee + q.result.storage, people: q.result.peopleFee });
+  assert.equal(rev.items[0].allocation_basis, '견적 비례 배분');
+});

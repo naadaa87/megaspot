@@ -1265,8 +1265,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
           json_extract(i.data, '$.total') AS inq_total, json_extract(i.data, '$.start_h') AS inq_start, json_extract(i.data, '$.end_h') AS inq_end, json_extract(i.data, '$.purpose') AS purpose, json_extract(i.data, '$.channel') AS channel, json_extract(i.data, '$.channel_note') AS channel_note, json_extract(i.data, '$.family') AS family,
           ${foodEventSql()} AS food_event, ${SERVICE_DATA_SQL} AS service_data, ${ORDER_OF_BOOKING} AS cat_ord, CASE WHEN COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' THEN json_extract(i.data, '$.catering.summary') END AS cat_req
         FROM bookings b LEFT JOIN orders o ON o.id = (SELECT ox.id FROM orders ox WHERE ox.booking_code = b.booking_code ORDER BY ox.id DESC LIMIT 1) LEFT JOIN inquiries i ON i.ref = b.inquiry_ref
-        WHERE b.date BETWEEN ? AND ? AND ${RESERVATION_LIST_SQL}
-        ORDER BY b.date ASC, COALESCE(b.start_h, json_extract(i.data, '$.start_h'), 99) ASC, b.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, offset).all();
+        WHERE (b.date BETWEEN ? AND ? OR (b.date < ? AND json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?)) AND ${RESERVATION_LIST_SQL}
+        ORDER BY b.date ASC, COALESCE(b.start_h, json_extract(i.data, '$.start_h'), 99) ASC, b.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, f, f, offset).all();   // 앞서 시작해 조회 기간에 이어지는 연속 대관도 포함
       const iqQ = "(SELECT q.total FROM quotes q WHERE q.inquiry_ref = i.ref ORDER BY q.id DESC LIMIT 1)";
       const { results: pend } = await env.DB.prepare(`WITH wait_queue AS (${rankedWaitsSql('wd.date BETWEEN ? AND ?')})
         SELECT i.ref, i.space_id, i.status, i.name, i.phone, i.event_date, i.headcount, i.memo, i.created_at, (SELECT CASE WHEN json_extract(ic.checks, '$.guarantee_paid') IS NULL THEN NULL WHEN json_extract(ic.checks, '$.guarantee_paid') = 0 THEN 0 ELSE 1 END FROM inquiry_checks ic WHERE ic.ref = i.ref) AS deposit_paid, COALESCE(${iqQ},${foodQuoteTotalSql()}) AS quote_total, ${inquiryReceiptAmountSql()} AS effective_amount, ${amountOverrideSql()} AS amount_override,
@@ -1274,11 +1274,11 @@ export async function onRequest({ request, env, params, waitUntil }) {
           json_extract(i.data, '$.slot') AS slot, json_extract(i.data, '$.pkg') AS pkg, json_extract(i.data, '$.reserve') AS reserve, json_extract(i.data, '$.purpose') AS purpose, json_extract(i.data, '$.channel') AS channel, json_extract(i.data, '$.channel_note') AS channel_note, json_extract(i.data, '$.inquiry_type') AS inquiry_type, json_extract(i.data, '$.family') AS family, json_extract(i.data, '$.wait_rank') AS wait_rank, json_extract(i.data, '$.wait_restored_at') AS wait_restored_at,
           json_extract(i.data,'$.food_event') AS food_event, ${SERVICE_DATA_SQL} AS service_data, ${ORDER_OF_INQUIRY} AS cat_ord, CASE WHEN COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' THEN json_extract(i.data, '$.catering.summary') END AS cat_req,
           w.no AS wait_no,w.total AS wait_total,w.space_id AS wait_space_id, CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.multiday.to') END AS multiday_to
-        FROM inquiries i LEFT JOIN wait_queue w ON w.ref=i.ref AND w.date=i.event_date
-        WHERE i.event_date BETWEEN ? AND ? AND (w.ref IS NOT NULL OR (i.space_id='food-only' AND i.status IN ('문의 접수','조건 확인','견적 발송','결제 대기')
+        FROM inquiries i LEFT JOIN wait_queue w ON w.ref=i.ref AND w.date=CASE WHEN i.event_date < ? THEN ? ELSE i.event_date END
+        WHERE (i.event_date BETWEEN ? AND ? OR (i.event_date < ? AND json_valid(i.data) AND json_extract(i.data,'$.multiday.to') >= ?)) AND (w.ref IS NOT NULL OR (i.space_id='food-only' AND i.status IN ('문의 접수','조건 확인','견적 발송','결제 대기')
           AND NOT EXISTS(SELECT 1 FROM bookings food WHERE food.inquiry_ref=i.ref)) OR (i.status='대기 취소'
           AND NOT EXISTS(SELECT 1 FROM bookings b2 WHERE b2.inquiry_ref=i.ref AND b2.status<>'cancelled')))
-        ORDER BY i.event_date ASC, i.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, f, t, offset).all();
+        ORDER BY i.event_date ASC, i.id ASC LIMIT 1001 OFFSET ?`).bind(f, t, f, f, f, t, f, f, offset).all();
       const items = [];
       const jarr = v => { try { const a = JSON.parse(v || '[]'); return Array.isArray(a) ? a.slice(0, 4) : []; } catch { return []; } };
       for (const b of (bks || []).slice(0, 1000)) {

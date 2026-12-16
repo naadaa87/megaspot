@@ -146,7 +146,18 @@ function componentId(row) {
 function savedRows(rows) {
   return (Array.isArray(rows)?rows:[]).filter(row=>row&&positive(row.amount)).map(row=>({id:componentId(row),amount:positive(row.amount)}));
 }
+// 연속 대관 견적(2026-12-16): 운영 요금·기본료·야간 보관료는 공간 대관료, 단독 점유·인원은 인원 가산, 청소·추가 항목은 이름으로 나눕니다
+function multidayWeights(r) {
+  const rows=[{id:'rental',amount:positive(r.operating)+positive(r.baseFee)+positive(r.storage)},{id:'people',amount:positive(r.peopleFee)},
+    {id:'cleaning',amount:positive(r.cleaning)},...(Array.isArray(r.extras)?r.extras:[]).map(x=>({id:componentId({label:x&&x.label}),amount:positive(x&&x.amount)}))]
+    .filter(row=>row.amount>0);
+  const sum=rows.reduce((n,row)=>n+row.amount,0),total=positive(r.total);
+  if(!rows.length||!total)return [];
+  if(total>sum)rows.push({id:'unclassified',amount:total-sum});
+  return total<sum?allocate(total,rows):rows;   // 할인은 구성 비율대로 나눕니다
+}
 function quoteWeights(quote) {
+  if(quote.multiday&&typeof quote.multiday==='object')return multidayWeights(quote.multiday);
   const lines=savedRows(quote.lines),extras=savedRows(quote.extras);
   if(!lines.length&&!extras.length)return [];
   const base=lines.reduce((n,row)=>n+row.amount,0),subtotal=positive(quote.subtotal);
@@ -306,7 +317,8 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
       COALESCE(${bookingAmountSql()},${inquiryAmountSql()}) AS booking_amount,
       (SELECT json_object('lines',json_extract(q.data,'$.lines'),'extras',json_extract(q.data,'$.extras'),
         'subtotal',json_extract(q.data,'$.subtotal'),'discount',json_extract(q.data,'$.discount'),
-        'total',COALESCE(json_extract(q.data,'$.total'),q.total))
+        'total',COALESCE(json_extract(q.data,'$.total'),q.total),
+        'multiday',CASE WHEN json_extract(q.data,'$.multiday') THEN json_extract(q.data,'$.result') END)
         FROM quotes q WHERE q.inquiry_ref=b.inquiry_ref AND
         (q.event_date=b.date OR (q.event_date IS NULL AND NOT EXISTS(SELECT 1 FROM bookings other
           WHERE other.inquiry_ref=b.inquiry_ref AND other.booking_code<>b.booking_code AND other.status<>'cancelled')))
