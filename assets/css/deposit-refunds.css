@@ -98,3 +98,7 @@
 .rf-bank-import { margin-block-start: 1rem; border-block-start: 1px solid var(--line, #d7d3ca); padding-block-start: .8rem; }
 .rf-bank-import summary { cursor: pointer; font-weight: 700; }
 .rf-bank-import input[type=file] { max-width: 100%; }
+/* Bank CSV picker: the native file field keeps its own width unless told to shrink, so it stays inside the panel on narrow phones. */
+.rf-intake{min-width:0;max-width:100%;box-sizing:border-box}
+#rf-bank-form .rf-actions>label{display:grid;gap:6px;flex:1 1 220px;min-width:0;max-width:100%}
+#rf-bank-form input[type=file]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}

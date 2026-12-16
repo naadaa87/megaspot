@@ -13,6 +13,8 @@
 @media(max-width:767px),(pointer:coarse) and (max-height:600px){
  .page-admin :is(.btn,.btn-sm,.btn-xs,.chip,.adm-payment-badge){min-height:44px;height:auto;white-space:normal;line-height:1.5;text-align:center;max-width:100%}
  .page-admin :is(.input,.select,.textarea),.page-admin .rf-modal :is(.input,.select,.textarea){font-size:16px;min-height:44px;min-width:0;max-width:100%;line-height:1.5}
+ /* iOS Safari zooms into any field under 16px. Every admin field, with or without a class and whatever page rule or inline style sets it, stays at 16px here. */
+ .page-admin :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range],[type=color],[type=button],[type=submit],[type=reset],[type=image]),select,textarea){font-size:16px!important}
  .page-admin .textarea{min-height:104px}
  .page-admin :is(.dr-actions,.rf-actions,.ape-actions,.gm-actions){gap:10px}
  .page-admin .dr-actions>.btn{flex:1 1 130px}
