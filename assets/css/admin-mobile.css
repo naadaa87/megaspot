@@ -55,6 +55,8 @@
  .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month]){box-sizing:border-box;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
  .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-date-and-time-value{min-height:1.5em;text-align:left}
  .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-datetime-edit{min-width:0;padding:0}
+ /* 날짜 칸을 감싼 이름표도 칸 너비보다 넓어지지 않게 합니다. */
+ .page-admin label:has(> input:is([type=date],[type=time],[type=datetime-local],[type=month])){min-width:0}
 }
 
 .page-admin .inq-filter-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--concrete-2)}
