@@ -17,10 +17,11 @@ test('changed selling prices reach shared FAQ, structured FAQ and cross-service 
  reception.rows=reception.rows.map(row=>({...row,sale_price:prices[row.id]??row.sale_price}));
  const rates={catering:publicFoodPricing(catering),reception:publicFoodPricing(reception)};
  const guide=foodHtml(source('guide/index.html'),'/guide/',rates);
- assert(guide.includes('코스별 1인 가격(50,000원부터, 부가세 별도)'));
+ // 이용 안내의 음식 FAQ는 가격을 적지 않고 출장뷔페 안내로 넘깁니다. 가격이 다시 들어가면 바뀐 판매가를 따라야 합니다.
  const graph=JSON.parse(guide.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1])['@graph'];
  const food=graph.find(item=>item['@type']==='FAQPage').mainEntity.find(item=>item.name==='음식과 주류를 가져가도 되나요?');
- assert(food.acceptedAnswer.text.includes('50,000원부터'));
+ assert(food,'guide food FAQ');
+ for(const text of [guide,food.acceptedAnswer.text])assert(!/코스별 1인 가격\(/.test(text)||text.includes('코스별 1인 가격(50,000원부터, 부가세 별도)'),'guide catering minimum follows current prices');
  for(const page of ['guide','catering','reception']){
   const html=foodHtml(source(page+'/index.html'),'/'+page+'/',rates);
   assert(html.includes('맞춤 구성 · 식사·다과·핑거푸드'),page+' navigation');

@@ -39,14 +39,14 @@ export function profitPolicy(config,cateringPricing) {
 
 const serviceFields=['status','removed','course','people','bill_people','total','supply','vat','fee','food','vat_excluded','price','cups','bartender_fee','subtotal','include_in_booking','included_amount','bbq','bbq_extras','beer','soju','canned_beer','ice'];
 const safeSql=expr=>`CASE WHEN json_valid(${expr}) THEN ${expr} ELSE '{}' END`;
-const foodLinesSql=expr=>`(SELECT json_group_array(json_object(${['key','label','amount','qty','unitPrice'].flatMap(key=>[`'${key}'`,`json_extract(${safeSql('part.value')},'$.${key}')`]).join(',')})) FROM json_each(${expr},'$.lines') part)`;
+const foodLinesSql=expr=>`json((SELECT json_group_array(json_object(${['key','label','amount','qty','unitPrice'].flatMap(key=>[`'${key}'`,`json_extract(${safeSql('part.value')},'$.${key}')`]).join(',')})) FROM json_each(${expr},'$.lines') part))`;
 const fieldsSql=(expr,fields)=>`json_object(${fields.flatMap(key=>[`'${key}'`,`json_extract(${expr},'$.${key}')`]).join(',')},'lines',CASE WHEN json_type(${expr},'$.lines')='array' THEN ${foodLinesSql(expr)} END)`;
 const serviceSql=(expr,kind)=>`CASE WHEN json_type(${expr},'$.${kind}')='object' THEN ${fieldsSql(`json_extract(${expr},'$.${kind}')`,serviceFields)} END`;
-const projectedLines=expr=>`(SELECT json_group_array(json_object('label',json_extract(line.value,'$.label'),'amount',json_extract(line.value,'$.amount'),
+const projectedLines=expr=>`json((SELECT json_group_array(json_object('label',json_extract(line.value,'$.label'),'amount',json_extract(line.value,'$.amount'),
   'kind',json_extract(line.value,'$.kind'),'desc',json_extract(line.value,'$.desc'),'qty',json_extract(line.value,'$.qty'),'unitPrice',json_extract(line.value,'$.unitPrice')))
-  FROM json_each(${expr},'$.lines') line)`;
-const projectedExtras=expr=>`(SELECT json_group_array(json_object('label',json_extract(extra.value,'$.label'),'kind',json_extract(extra.value,'$.kind'),
-  'amount',json_extract(extra.value,'$.amount'),'desc',json_extract(extra.value,'$.desc'),'qty',json_extract(extra.value,'$.qty'),'unitPrice',json_extract(extra.value,'$.unitPrice'),${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql('extra.value',kind)]).join(',')})) FROM json_each(${expr},'$.extras') extra)`;
+  FROM json_each(${expr},'$.lines') line))`;
+const projectedExtras=expr=>`json((SELECT json_group_array(json_object('label',json_extract(extra.value,'$.label'),'kind',json_extract(extra.value,'$.kind'),
+  'amount',json_extract(extra.value,'$.amount'),'desc',json_extract(extra.value,'$.desc'),'qty',json_extract(extra.value,'$.qty'),'unitPrice',json_extract(extra.value,'$.unitPrice'),${foodKinds.flatMap(kind=>[`'${kind}'`,serviceSql('extra.value',kind)]).join(',')})) FROM json_each(${expr},'$.extras') extra))`;
 
 // One projected context query per 90 reservations. No current selling price is used
 // to reconstruct saved sales. Only the generated pricing estimate is projected;

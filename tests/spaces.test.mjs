@@ -139,31 +139,33 @@ test('관리자 직접 등록·수정: 공간을 고를 수 있고, 확정 예�
   assert.equal(r.json.ok, false); assert.equal(r.json.code, 'DATE_HAS_BOOKING');
 });
 
+// 예약 대기는 지나지 않은 날짜에만 생기므로, 고정 날짜 대신 늘 60일 뒤 날짜를 씁니다
+const WAIT_DATE = new Date(Date.now() + 60 * 864e5 + 9 * 36e5).toISOString().slice(0, 10);
 test('예약 대기 순번은 공간별로 따로 세고, 공간별 달력 조회가 분리됨', async () => {
   const { admin, inquiry, env } = fixture();
   const refs = [];
   for (const [sp, name] of [['megaspot-gundae', 'A'], ['megaspot-gundae-2', 'B'], ['megaspot-gundae', 'C'], ['megaspot-gundae-2', 'D']]) {
-    const r = await inquiry({ name, space_id: sp, reserve: true, date: DATE, start_h: 10, end_h: 17, headcount: 50, total: 500000 }); refs.push(r.json.ref);
+    const r = await inquiry({ name, space_id: sp, reserve: true, date: WAIT_DATE, start_h: 10, end_h: 17, headcount: 50, total: 500000 }); refs.push(r.json.ref);
   }
   // 같은 초에 들어온 문의는 접수 순서가 같아 순번이 바뀔 수 있으므로, 공간별 총원(2명)만 먼저 확인합니다
   let d = (await admin('inquiries/' + refs[3])).json;
   assert.deepEqual([d.wait.total, d.wait.space_id], [2, 'megaspot-gundae-2']); assert.ok([1, 2].includes(d.wait.no));
   d = (await admin('inquiries/' + refs[2])).json; assert.equal(d.wait.total, 2); assert.equal(d.wait.space_id, 'megaspot-gundae');
   // 순번을 저장하면 공간별로 따로 정해지고, 2호 순번을 바꿔도 1호 순번은 그대로
-  let r = await admin('reservations/waitlist', 'POST', { date: DATE, space_id: 'megaspot-gundae', refs: [refs[0], refs[2]] });
+  let r = await admin('reservations/waitlist', 'POST', { date: WAIT_DATE, space_id: 'megaspot-gundae', refs: [refs[0], refs[2]] });
   assert.equal(r.status, 200); assert.deepEqual(r.json.order, [refs[0], refs[2]]);
-  r = await admin('reservations/waitlist', 'POST', { date: DATE, space_id: 'megaspot-gundae-2', refs: [refs[3], refs[1]] });
+  r = await admin('reservations/waitlist', 'POST', { date: WAIT_DATE, space_id: 'megaspot-gundae-2', refs: [refs[3], refs[1]] });
   assert.equal(r.status, 200); assert.deepEqual(r.json.order, [refs[3], refs[1]]);
   assert.equal((await admin('inquiries/' + refs[3])).json.wait.no, 1); assert.equal((await admin('inquiries/' + refs[1])).json.wait.no, 2);
   assert.equal((await admin('inquiries/' + refs[0])).json.wait.no, 1); assert.equal((await admin('inquiries/' + refs[2])).json.wait.no, 2);
   // 1호 목록에 2호 문의를 섞어 보내면 거절
-  r = await admin('reservations/waitlist', 'POST', { date: DATE, space_id: 'megaspot-gundae', refs: [refs[1]] }); assert.equal(r.status, 409);
+  r = await admin('reservations/waitlist', 'POST', { date: WAIT_DATE, space_id: 'megaspot-gundae', refs: [refs[1]] }); assert.equal(r.status, 409);
   const items = (await admin('reservations')).json.items;
   assert.deepEqual(items.map(i => i.space_id).sort(), ['megaspot-gundae', 'megaspot-gundae', 'megaspot-gundae-2', 'megaspot-gundae-2']);
   // 달력: 2호 마감은 1호 달력에 보이지 않음
-  await admin('calendar', 'POST', { space_id: 'megaspot-gundae-2', date: DATE, state: 'full' });
-  const av = async sp => (await (await availabilityGet({ env, request: new Request('https://megaspot.test/api/availability?space=' + sp + '&from=2026-11-01&to=2026-11-30') })).json()).days;
-  assert.equal((await av('megaspot-gundae-2'))[DATE].state, 'full'); assert.equal((await av('megaspot-gundae'))[DATE], undefined);
+  await admin('calendar', 'POST', { space_id: 'megaspot-gundae-2', date: WAIT_DATE, state: 'full' });
+  const av = async sp => (await (await availabilityGet({ env, request: new Request('https://megaspot.test/api/availability?space=' + sp + '&from=' + WAIT_DATE + '&to=' + WAIT_DATE) })).json()).days;
+  assert.equal((await av('megaspot-gundae-2'))[WAIT_DATE].state, 'full'); assert.equal((await av('megaspot-gundae'))[WAIT_DATE], undefined);
 });
 
 test('2호 예약의 확정서에는 2호 이름·주소가 들어감', async () => {
