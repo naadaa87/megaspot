@@ -90,7 +90,8 @@
     q('#lg-status').textContent='이용일 '+kd(data.from)+' ~ '+kd(data.to)+' · '+list.length+'건'
       +(list.some(function(x){return inquiryRow(x)&&!x.date;})?' · 이용일 미정 문의는 거래일 기준':'')
       +(data.truncated?' · 최대 3,000건까지 / 기간을 좁혀 주세요.':'');
-    q('#lg-list').innerHTML=list.length?list.map(row).join(''):'<div class="adm-card"><p class="small muted">'+(tab==='todo'?'지금 챙길 수납 건이 없습니다.':tab==='inquiry'?'이 조건에 맞는 미확정 문의의 수납·환불 기록이 없습니다.':'이 조건에 맞는 기록이 없습니다.')+'</p></div>';
+    // 예약 한 건 = 표 한 줄 (2026-12-16). 좁은 화면에서는 CSS가 줄을 카드처럼 세로로 보여 줍니다.
+    q('#lg-list').innerHTML=list.length?'<div class="adm-card lg-book-card"><div class="lg-table-wrap"><table class="lg-table lg-book"><thead><tr><th>이용일</th><th>고객 · 예약</th><th class="lg-n">받을 돈</th><th class="lg-n">받은 돈</th><th class="lg-n">남은 금액</th><th>상태</th><th aria-label="동작"></th></tr></thead><tbody>'+list.map(row).join('')+'</tbody></table></div></div>':'<div class="adm-card"><p class="small muted">'+(tab==='todo'?'지금 챙길 수납 건이 없습니다.':tab==='inquiry'?'이 조건에 맞는 미확정 문의의 수납·환불 기록이 없습니다.':'이 조건에 맞는 기록이 없습니다.')+'</p></div>';
   }
   function statusChip(x){ return '<span class="lg-st lg-st-'+esc(x.status)+'">'+esc(x.status_label)+'</span>'; }
   function adjusted(x){ return x.base_source==='ledger'||!!x.charge||!!x.discount; }
@@ -104,23 +105,28 @@
     if(x.deposit&&x.deposit.held>0) chips.push('<span class="lg-chip">보증금 보관 '+won(x.deposit.held)+'</span>');
     if(x.last_receipt) chips.push('<span class="lg-chip">최근 수납 '+esc(md(x.last_receipt.paid_on))+' · '+esc(x.last_receipt.method_label||'수단 미기록')+'</span>');
     if(x.booking_status!=='confirmed') chips.push('<span class="lg-chip lg-mute">'+esc(x.booking_status_label)+'</span>');
-    return '<article class="adm-card lg-row lg-r-'+esc(x.status)+(x.overdue||x.after?' is-late':'')+'" data-lg="'+esc(x.code)+'">'
-      +'<div class="lg-top"><span class="lg-d'+(x.d===0?' is-today':x.d<0?' is-past':'')+'">'+esc(dlabel(x.d))+'</span>'
-      +'<div class="lg-who"><b>'+esc(x.name)+'</b>'+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')
-      +'<p class="small muted">'+esc(kd(x.date))+' '+esc(hm(x.start_h))+'~'+esc(hm(x.end_h))+' · '+esc(x.space)+' · '+esc(x.code)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a></p></div>'
-      +'<dl class="lg-money"><div><dt>받을 돈'+(adjusted(x)?' · 장부 기준':'')+'</dt><dd>'+(x.billed==null?'금액 미정':won(x.billed))+'</dd></div><div><dt>받은 돈</dt><dd>'+won(x.received)+'</dd></div><div class="lg-bal"><dt>남은 금액</dt><dd>'+(x.balance==null?'—':x.balance<0?'초과 '+won(-x.balance):won(x.balance))+'</dd></div></dl></div>'
-      +'<div class="lg-mid">'+chips.join('')+'</div>'
-      +'<div class="lg-acts"><button type="button" class="btn btn-primary btn-sm" data-open="'+esc(x.code)+'" data-add="1">수납 기록</button><button type="button" class="btn btn-light btn-sm" data-open="'+esc(x.code)+'">장부 열기'+(x.entries?' · '+x.entries+'건':'')+'</button></div></article>';
+    return '<tr class="lg-row lg-r-'+esc(x.status)+(x.overdue||x.after?' is-late':'')+'" data-lg="'+esc(x.code)+'">'
+      +'<td class="lg-c-day"><span class="lg-d'+(x.d===0?' is-today':x.d<0?' is-past':'')+'">'+esc(dlabel(x.d))+'</span></td>'
+      +'<td class="lg-who"><b>'+esc(x.name)+'</b>'+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')
+      +'<p class="small muted">'+esc(kd(x.date))+' '+esc(hm(x.start_h))+'~'+esc(hm(x.end_h))+' · '+esc(x.space)+' · '+esc(x.code)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a></p></td>'
+      +'<td class="lg-n" data-label="받을 돈'+(adjusted(x)?' · 장부 기준':'')+'">'+(x.billed==null?'금액 미정':won(x.billed))+'</td>'
+      +'<td class="lg-n" data-label="받은 돈">'+won(x.received)+'</td>'
+      +'<td class="lg-n lg-bal" data-label="남은 금액">'+(x.balance==null?'—':x.balance<0?'초과 '+won(-x.balance):won(x.balance))+'</td>'
+      +'<td class="lg-mid">'+chips.join('')+'</td>'
+      +'<td class="lg-acts"><button type="button" class="btn btn-primary btn-sm" data-open="'+esc(x.code)+'" data-add="1">수납 기록</button><button type="button" class="btn btn-light btn-sm" data-open="'+esc(x.code)+'">장부 열기'+(x.entries?' · '+x.entries+'건':'')+'</button></td></tr>';
   }
   function pendingRow(x){
     var ref=inquiryRef(x),dateText=x.date?kd(x.date)+(x.start_h!=null&&x.end_h!=null?' '+hm(x.start_h)+'~'+hm(x.end_h):''):'이용일 미정';
-    return '<article class="adm-card lg-row lg-row-inquiry" data-lg-inquiry="'+esc(ref)+'">'
-      +'<div class="lg-top"><span class="lg-d">문의</span><div class="lg-who"><b>'+esc(x.name)+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')+'</b>'
-      +'<p class="small muted">'+esc([dateText,x.space,ref].filter(Boolean).join(' · '))+(x.phone?' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'')+'</p></div>'
-      +'<dl class="lg-money"><div><dt>현재 수납액</dt><dd>'+won(x.received)+'</dd></div><div><dt>환불</dt><dd>'+won(x.refund||0)+'</dd></div><div class="lg-bal"><dt>예약 잔금</dt><dd>'+((x.booking_status==='cancelled')?'—':'확정 후 계산')+'</dd></div></dl></div>'
-      +'<div class="lg-mid"><span class="lg-chip lg-inquiry-tag">'+esc(x.booking_status_label||'미확정 문의')+'</span>'
-      +(x.last_receipt?'<span class="lg-chip">최근 수납 '+esc(md(x.last_receipt.paid_on))+' · '+esc(x.last_receipt.method_label||'수단 미기록')+'</span>':'')+'</div>'
-      +'<div class="lg-acts"><button type="button" class="btn btn-light btn-sm" data-lg-inquiry-receipt="'+esc(ref)+'">수납·환불 보기'+(x.entries?' · '+x.entries+'건':'')+'</button></div></article>';
+    return '<tr class="lg-row lg-row-inquiry" data-lg-inquiry="'+esc(ref)+'">'
+      +'<td class="lg-c-day"><span class="lg-d">문의</span></td>'
+      +'<td class="lg-who"><b>'+esc(x.name)+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')+'</b>'
+      +'<p class="small muted">'+esc([dateText,x.space,ref].filter(Boolean).join(' · '))+(x.phone?' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a>':'')+'</p></td>'
+      +'<td class="lg-n" data-label="받을 돈">'+((x.booking_status==='cancelled')?'—':'확정 후 계산')+'</td>'
+      +'<td class="lg-n" data-label="현재 수납액">'+won(x.received)+'</td>'
+      +'<td class="lg-n lg-bal" data-label="환불">'+won(x.refund||0)+'</td>'
+      +'<td class="lg-mid"><span class="lg-chip lg-inquiry-tag">'+esc(x.booking_status_label||'미확정 문의')+'</span>'
+      +(x.last_receipt?'<span class="lg-chip">최근 수납 '+esc(md(x.last_receipt.paid_on))+' · '+esc(x.last_receipt.method_label||'수단 미기록')+'</span>':'')+'</td>'
+      +'<td class="lg-acts"><button type="button" class="btn btn-light btn-sm" data-lg-inquiry-receipt="'+esc(ref)+'">수납·환불 보기'+(x.entries?' · '+x.entries+'건':'')+'</button></td></tr>';
   }
 
   // ---------- 수납 내역 ----------

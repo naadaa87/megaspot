@@ -308,3 +308,42 @@
 .page-admin .dash-group .adm-row:first-child{border-top:0}
 .page-admin .dash-group .empty{border:0;background:none;padding:6px 0;text-align:left}
 .page-admin .dash-later{margin:8px 0 0}
+/* 스페이스클라우드 외부예약: 상품 일정 한 건 = 표 한 줄 (5단계 ④) */
+.page-admin .adm-card.sc-table-card{padding:0;overflow-x:auto}
+.page-admin .sc-table{width:100%;border-collapse:collapse;font-size:14px}
+.page-admin .sc-table th,.page-admin .sc-table td{padding:12px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left;vertical-align:middle}
+.page-admin .sc-table thead th{font-size:13px;font-weight:600;color:var(--muted,#6b7280);background:#faf8f5;white-space:nowrap}
+.page-admin .sc-table tbody tr:last-child td{border-bottom:0}
+.page-admin .sc-table .sc-when{white-space:nowrap;font-variant-numeric:tabular-nums}
+.page-admin .sc-table .sc-acts{text-align:right}
+.page-admin .sc-table .sc-acts .btn{margin:2px 0 2px 6px}
+.page-admin .sc-st{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:#f2f0ec}
+.page-admin .sc-st-todo,.page-admin .sc-st-review{background:#fbf1d9;color:#7a5200}
+.page-admin .sc-st-done{background:#e6f3eb;color:#22663f}
+.page-admin .sc-review{color:#7a5200;margin-top:2px}
+.page-admin .sc-table tr.sc-proof td{background:#fafbff}
+@media (max-width:600px){
+  .page-admin .adm-card.sc-table-card{background:none;border:0;box-shadow:none;overflow:visible}
+  .page-admin .sc-table thead{display:none}
+  .page-admin .sc-table,.page-admin .sc-table tbody{display:block}
+  .page-admin .sc-table tr{display:grid;gap:6px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line,#e5e7eb);border-radius:10px;background:#fff}
+  .page-admin .sc-table td{display:block;padding:0;border:0}
+  .page-admin .sc-table td:empty{display:none}
+  .page-admin .sc-table .sc-acts{display:flex;flex-wrap:wrap;gap:6px;text-align:left}
+  .page-admin .sc-table .sc-acts .btn{margin:0;flex:1 1 auto}
+  .page-admin .sc-table tr.sc-proof{margin-top:-6px}
+}
+.page-admin .sc-table .sc-acts{white-space:nowrap}
+.page-admin .sc-links{display:inline-flex;gap:12px;margin-right:6px;font-size:13px;vertical-align:middle}
+.page-admin .sc-links a{color:var(--muted,#6b7280);text-decoration:underline}
+@media (max-width:600px){.page-admin .sc-table .sc-acts{white-space:normal}.page-admin .sc-links{flex-basis:100%;margin:0 0 2px}.page-admin .sc-table tr{gap:4px}.page-admin .sc-table td[data-label="외부예약 이름"]::before{content:"외부예약 이름 ";color:var(--muted,#6b7280);font-family:inherit}}
+.page-admin .sc-table .sc-acts{white-space:normal;min-width:260px}
+.page-admin .sc-table .sc-acts .btn{white-space:nowrap}
+@media (max-width:600px){
+  .page-admin .sc-table tr{grid-template-columns:minmax(0,1fr) auto}
+  .page-admin .sc-table td{grid-column:1/-1}
+  .page-admin .sc-table td.sc-when{grid-column:1;grid-row:1}
+  .page-admin .sc-table td.sc-state{grid-column:2;grid-row:1}
+  .page-admin .sc-table .sc-acts{min-width:0}
+  .page-admin .sc-table .sc-acts .btn{min-height:40px}
+}

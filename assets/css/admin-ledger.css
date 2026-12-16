@@ -176,3 +176,47 @@
   .lg-refs li{flex-wrap:wrap}
   .lg-entries{font-size:13px}
 }
+/* 장부 목록: 예약 한 건 = 표 한 줄 (5단계 ④). 상태는 왼쪽 색 줄 대신 첫 칸 색 띠로 보여 줍니다. */
+.adm-card.lg-book-card{padding:0;overflow:hidden}
+.lg-list{display:block}
+.lg-book{font-size:14px}
+.lg-book th,.lg-book td{padding:12px 12px;vertical-align:middle}
+.lg-book thead th{padding-top:10px;padding-bottom:10px}
+.lg-book .lg-n{text-align:right;white-space:nowrap}
+.lg-book tr.lg-row{display:table-row;border:0;background:none}
+.lg-book tr.lg-row>td:first-child{box-shadow:inset 4px 0 0 #E6E2DB;white-space:nowrap}
+.lg-book tr.lg-r-unpaid>td:first-child,.lg-book tr.lg-r-partial>td:first-child{box-shadow:inset 4px 0 0 #E0A526}
+.lg-book tr.lg-r-paid>td:first-child{box-shadow:inset 4px 0 0 #2E7D4F}
+.lg-book tr.lg-r-over>td:first-child{box-shadow:inset 4px 0 0 #7B3FB5}
+.lg-book tr.lg-r-unbilled>td:first-child{box-shadow:inset 4px 0 0 #1F53D5}
+.lg-book tr.lg-row-inquiry>td:first-child{box-shadow:inset 4px 0 0 #6583CE}
+.lg-book tr.is-late>td{background:#FFF8F6}
+.lg-book tr.is-late>td:first-child{box-shadow:inset 4px 0 0 #B3261E}
+.lg-book .lg-who{min-width:180px}
+.lg-book .lg-who p{max-width:32ch}
+.lg-book .lg-bal{font-weight:800}
+.lg-book .lg-r-unpaid .lg-bal,.lg-book .lg-r-partial .lg-bal{color:#B35632}
+.lg-book .lg-mid{min-width:150px}
+.lg-book .lg-mid .lg-chip,.lg-book .lg-mid .lg-st{margin:2px 4px 2px 0}
+.lg-book .lg-acts{white-space:nowrap;text-align:right}
+.lg-book .lg-acts .btn+.btn{margin-left:6px}
+@media (max-width:1000px){.lg-book .lg-mid{min-width:140px}}
+/* 좁은 화면: 줄을 카드처럼 세로로 */
+@media (max-width:600px){
+  .adm-card.lg-book-card{background:none;border:0;box-shadow:none;overflow:visible}
+  .lg-book-card .lg-table-wrap{overflow:visible}
+  .lg-book thead{display:none}
+  .lg-book,.lg-book tbody{display:block}
+  .lg-book tr.lg-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 10px;padding:12px 14px;margin-bottom:10px;border:1px solid #E6E2DB;border-left:4px solid #E6E2DB;border-radius:10px;background:#fff}
+  .lg-book tr.lg-r-unpaid,.lg-book tr.lg-r-partial{border-left-color:#E0A526}
+  .lg-book tr.lg-r-paid{border-left-color:#2E7D4F}
+  .lg-book tr.lg-row-inquiry{border-left-color:#6583CE}
+  .lg-book tr.is-late{border-left-color:#B3261E;background:#FFF8F6}
+  .lg-book tr.lg-row>td{display:block;padding:0;border:0;box-shadow:none!important;background:none!important}
+  .lg-book .lg-c-day,.lg-book .lg-who,.lg-book .lg-mid,.lg-book .lg-acts{grid-column:1/-1;min-width:0}
+  .lg-book .lg-n{text-align:left;white-space:normal;overflow-wrap:anywhere}
+  .lg-book .lg-n::before{content:attr(data-label);display:block;font-size:13px;font-weight:400;color:#6B7178}
+  .lg-book .lg-acts{display:flex;gap:6px;text-align:left}
+  .lg-book .lg-acts .btn{flex:1}
+  .lg-book .lg-acts .btn+.btn{margin-left:0}
+}
