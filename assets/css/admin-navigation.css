@@ -280,3 +280,70 @@
 .page-admin .adm-settings-row:first-child{border-top:0}
 .page-admin .adm-settings-row p{margin:2px 0 0}
 @media (max-width:600px){.page-admin .adm-settings-row{padding:12px 16px}}
+/* 오늘 할 일 (5단계): 숫자 상자 대신 할 일 칩 한 줄 + 할 일 / 일정 두 묶음 */
+.page-admin .dash-chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 16px}
+.page-admin .dash-chips-set{display:contents}
+.page-admin .dash-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border:1px solid var(--line,#e5e7eb);border-radius:999px;background:#fff;color:inherit;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.page-admin .dash-chip b{font-variant-numeric:tabular-nums}
+.page-admin .dash-chip small{color:var(--muted,#6b7280);font-size:13px}
+.page-admin .dash-chip.hot{border-color:#f0b7a4;background:#fff5f1}
+.page-admin .dash-chip.hot b{color:#c2410c}
+.page-admin .dash-chip:hover{border-color:var(--ink,#111)}
+.page-admin .dash-chips-empty{display:none;margin:0}
+.page-admin .dash-chips:not(:has(.dash-chip)) .dash-chips-empty{display:block}
+.page-admin .dash-groups{align-items:start}
+.page-admin .dash-group>h3,.page-admin .dash-group .dash-sub>h3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--line,#e5e7eb);font-size:15px}
+.page-admin .dash-group>h2+h3{margin-top:4px;padding-top:0;border-top:0}
+.page-admin .dash-group h3 small{font-weight:400;color:var(--muted,#6b7280);font-size:13px}
+.page-admin .dash-more{margin:16px 0 8px}
+.page-admin .dash-channels{margin-top:8px}
+.page-admin .dash-channels>summary{cursor:pointer;min-height:32px;display:flex;align-items:center;font-size:14px;color:var(--muted,#6b7280)}
+.page-admin .dash-channels .ch-links{margin-top:8px}
+.page-admin .revenue-dash-moved>summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.page-admin .revenue-dash-sec{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#e5e7eb)}
+@media (max-width:600px){.page-admin .dash-chip{min-height:40px}}
+/* 묶음 안의 목록은 상자 대신 구분선 줄로 (상자는 한 단계만) */
+.page-admin .dash-group .adm-list{gap:0}
+.page-admin .dash-group .adm-row{border:0;border-top:1px solid var(--line,#e5e7eb);border-radius:0;background:none;box-shadow:none;padding:12px 0}
+.page-admin .dash-group .adm-row:first-child{border-top:0}
+.page-admin .dash-group .empty{border:0;background:none;padding:6px 0;text-align:left}
+.page-admin .dash-later{margin:8px 0 0}
+/* 스페이스클라우드 외부예약: 상품 일정 한 건 = 표 한 줄 (5단계 ④) */
+.page-admin .adm-card.sc-table-card{padding:0;overflow-x:auto}
+.page-admin .sc-table{width:100%;border-collapse:collapse;font-size:14px}
+.page-admin .sc-table th,.page-admin .sc-table td{padding:12px;border-bottom:1px solid var(--line,#e5e7eb);text-align:left;vertical-align:middle}
+.page-admin .sc-table thead th{font-size:13px;font-weight:600;color:var(--muted,#6b7280);background:#faf8f5;white-space:nowrap}
+.page-admin .sc-table tbody tr:last-child td{border-bottom:0}
+.page-admin .sc-table .sc-when{white-space:nowrap;font-variant-numeric:tabular-nums}
+.page-admin .sc-table .sc-acts{text-align:right}
+.page-admin .sc-table .sc-acts .btn{margin:2px 0 2px 6px}
+.page-admin .sc-st{display:inline-flex;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap;background:#f2f0ec}
+.page-admin .sc-st-todo,.page-admin .sc-st-review{background:#fbf1d9;color:#7a5200}
+.page-admin .sc-st-done{background:#e6f3eb;color:#22663f}
+.page-admin .sc-review{color:#7a5200;margin-top:2px}
+.page-admin .sc-table tr.sc-proof td{background:#fafbff}
+@media (max-width:600px){
+  .page-admin .adm-card.sc-table-card{background:none;border:0;box-shadow:none;overflow:visible}
+  .page-admin .sc-table thead{display:none}
+  .page-admin .sc-table,.page-admin .sc-table tbody{display:block}
+  .page-admin .sc-table tr{display:grid;gap:6px;padding:12px 14px;margin-bottom:10px;border:1px solid var(--line,#e5e7eb);border-radius:10px;background:#fff}
+  .page-admin .sc-table td{display:block;padding:0;border:0}
+  .page-admin .sc-table td:empty{display:none}
+  .page-admin .sc-table .sc-acts{display:flex;flex-wrap:wrap;gap:6px;text-align:left}
+  .page-admin .sc-table .sc-acts .btn{margin:0;flex:1 1 auto}
+  .page-admin .sc-table tr.sc-proof{margin-top:-6px}
+}
+.page-admin .sc-table .sc-acts{white-space:nowrap}
+.page-admin .sc-links{display:inline-flex;gap:12px;margin-right:6px;font-size:13px;vertical-align:middle}
+.page-admin .sc-links a{color:var(--muted,#6b7280);text-decoration:underline}
+@media (max-width:600px){.page-admin .sc-table .sc-acts{white-space:normal}.page-admin .sc-links{flex-basis:100%;margin:0 0 2px}.page-admin .sc-table tr{gap:4px}.page-admin .sc-table td[data-label="외부예약 이름"]::before{content:"외부예약 이름 ";color:var(--muted,#6b7280);font-family:inherit}}
+.page-admin .sc-table .sc-acts{white-space:normal;min-width:260px}
+.page-admin .sc-table .sc-acts .btn{white-space:nowrap}
+@media (max-width:600px){
+  .page-admin .sc-table tr{grid-template-columns:minmax(0,1fr) auto}
+  .page-admin .sc-table td{grid-column:1/-1}
+  .page-admin .sc-table td.sc-when{grid-column:1;grid-row:1}
+  .page-admin .sc-table td.sc-state{grid-column:2;grid-row:1}
+  .page-admin .sc-table .sc-acts{min-width:0}
+  .page-admin .sc-table .sc-acts .btn{min-height:40px}
+}
