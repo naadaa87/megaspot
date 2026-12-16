@@ -115,7 +115,7 @@ test('campaign mail due at night waits for the window; an unusable Gmail token p
 test('one Gmail search finds new mail and bounces; a bounce blocks the address, a delay notice does not', async t => {
   const f = setup(t);
   const { db, env, api } = f;
-  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@megaspot.kr>';
+  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@mail.gmail.com>';
   const reads = [];
   let bounces = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
@@ -174,6 +174,11 @@ test('one Gmail search finds new mail and bounces; a bounce blocks the address, 
 
   const overview = await api(root);
   assert.deepEqual(overview.bounceRate, { sent: 2, bounced: 2, days: 30 });
+  // The 반송 list shows each bounced mail once, latest bounce first, with the notice's subject as the reason.
+  assert.deepEqual(overview.bouncedMail.map(item => [item.id, item.recipient, item.bounced]),
+    [['job-b', 'other@example.test', true], ['job-a', target, true]]);
+  assert.equal(overview.bouncedMail[0].bounceSubject, 'Undeliverable: (광고) 메일 제목');
+  assert.equal(overview.bouncedMail[0].bounceSender, 'postmaster@daum.net');
   assert.equal(overview.configuration.sendWindow.start, 9);
   assert.ok(overview.configuration.sendWindow.holidays.includes('2027-02-09'));
 });

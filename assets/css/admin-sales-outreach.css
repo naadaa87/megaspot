@@ -245,3 +245,5 @@
 /* 발송됨: problems stand out from mail that went out. */
 .so-badge-bad { background: #fdecec; color: #a12a2a; }
 .so-badge-warn { background: #fff6e8; color: #6f4517; }
+
+.so-bounce-reason { color: #842f25; overflow-wrap: anywhere; }

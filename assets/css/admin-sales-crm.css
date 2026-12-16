@@ -319,6 +319,7 @@
 .sc-today-danger strong{color:#842f25}
 .sc-alerts{display:grid;justify-items:start;gap:6px;margin:0 0 12px;padding:10px 12px;border:1px solid #e8b4ad;border-radius:8px;background:#fff0ee;color:#842f25;font-size:14px;line-height:1.5}
 .sc-alerts ul{margin:0;padding-left:18px}
+.sc-alert-actions{display:flex;flex-wrap:wrap;gap:6px}
 .sc-alerts:focus{outline:2px solid #c2574b;outline-offset:2px}
 .sc-page-tabs{display:flex;gap:4px;margin:0 0 12px;border-bottom:1px solid var(--concrete-2)}
 .sc-page-tab{display:inline-flex;align-items:center;gap:6px;min-height:42px;padding:8px 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--ink-2);font:inherit;font-weight:700;cursor:pointer}
