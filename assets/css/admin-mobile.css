@@ -11,7 +11,9 @@
 
 /* Mobile operator forms share touch targets and visible-viewport dialog bounds. */
 @media(max-width:600px),(pointer:coarse) and (max-height:600px){
- .page-admin :is(.btn,.btn-sm,.btn-xs,.chip,.adm-payment-badge){white-space:normal;line-height:1.5;text-align:center;max-width:100%}
+ .page-admin :is(.btn,.btn-sm,.btn-xs,.adm-payment-badge){white-space:normal;line-height:1.5;text-align:center;max-width:100%}
+ /* 칩은 높이가 정해져 있어 글자가 두 줄로 꺾이면 칩 밖으로 넘칩니다. 한 줄로 두고 넘치는 칩만 줄 바꿈합니다. */
+ .page-admin .chip{white-space:nowrap;line-height:1.5;text-align:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}
  .page-admin :is(.input,.select,.textarea),.page-admin .rf-modal :is(.input,.select,.textarea){font-size:16px;min-height:44px;min-width:0;max-width:100%;line-height:1.5}
  .page-admin .textarea{min-height:104px}
  .page-admin :is(.dr-actions,.rf-actions,.ape-actions,.gm-actions){gap:10px}
@@ -36,6 +38,25 @@
 @media(max-width:600px){
  .page-admin .adm-drawer-body .field-row{grid-template-columns:minmax(0,1fr);gap:14px}
  .page-admin .adm-filters>.select{flex:1 1 100%;width:100%}
+ /* 이름표 안에 고르기 칸이 든 필터: 이름표를 위에 두고 칸을 나란히 나눕니다. */
+ .page-admin .adm-filters>label:has(>:is(select,input)){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1 1 140px;min-width:0}
+ .page-admin .adm-filters>label{font-size:12px;color:var(--ink-2)}
+ .page-admin .adm-filters>label>:is(select,input){width:100%}
+ /* 머리줄의 '고르기 + 새로고침' 줄(후기 관리 등): 고르기 칸이 넓게, 버튼은 글자 폭만, 높이는 칸에 맞춰 늘립니다. */
+ .page-admin .adm-head>.row:has(>.select){align-items:stretch;flex-wrap:nowrap}
+ .page-admin .adm-head>.row>.select{flex:1 1 auto;width:auto;min-width:0}
+ .page-admin .adm-head>.row:has(>.select)>.btn{flex:0 0 auto}
+}
+/* 아이폰 날짜 칸은 글자 폭만큼 넓어져 상자를 뚫고 나가므로 칸 폭에 맞춥니다. */
+@media(max-width:600px),(pointer:coarse){
+ /* :where로 우선순위를 낮춰, 화면별로 정한 날짜 칸 폭(회원 가입일 등)이 그대로 이깁니다. */
+ :where(.page-admin) input:where([type=date],[type=time],[type=datetime-local],[type=month]){display:block;width:100%}
+ /* 넘침을 막는 값은 화면별 CSS에 지지 않도록 보통 우선순위로 둡니다. */
+ .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month]){box-sizing:border-box;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+ .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-date-and-time-value{min-height:1.5em;text-align:left}
+ .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-datetime-edit{min-width:0;padding:0}
+ /* 날짜 칸을 감싼 이름표도 칸 너비보다 넓어지지 않게 합니다. */
+ .page-admin label:has(> input:is([type=date],[type=time],[type=datetime-local],[type=month])){min-width:0}
 }
 
 .page-admin .inq-filter-footer{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--concrete-2)}

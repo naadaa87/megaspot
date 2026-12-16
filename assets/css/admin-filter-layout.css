@@ -52,7 +52,9 @@
  .page-admin .adm-filter-panel{padding:16px}
  .page-admin #view-resv .rs-bar,.page-admin #view-resv .rs-filters,.page-admin .adm-booking-filters,.page-admin #view-calendar .adm-calendar-toolbar,.page-admin #view-calendar .adm-calendar-extra-filters{grid-template-columns:minmax(0,1fr)}
  .page-admin .rs-dates{gap:8px}.page-admin .rs-dates .input{padding:10px 6px}
- .page-admin .rs-range .chip{flex:1 1 90px}
+ /* 기간·목록 칩은 같은 폭 칸에 나눠 담습니다. 칸마다 가장 긴 이름('출장뷔페 저장됨')도 한 줄로 들어갑니다. */
+ .page-admin .rs-range{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));flex:1 1 100%;width:100%;min-width:0}
+ .page-admin .rs-range .chip{width:100%;min-width:0;padding-left:10px;padding-right:10px}
  .page-admin #rs-tabs>button{flex:1 1 100px}
  .page-admin #rs-search{grid-template-columns:minmax(0,1fr)}
  .page-admin .rs-filters>.reservation-filter-reset{width:100%;justify-self:stretch}
@@ -69,6 +71,9 @@
 }
 
 .page-admin .rs-dates>.adm-filter-field{flex:1;min-width:0}
+/* 시작일·종료일 이름표가 칸 위에 붙으므로 '~'는 입력칸 높이에 맞춰 가운데 둡니다. */
+.page-admin .rs-dates:has(>.adm-filter-field){align-items:end}
+.page-admin .rs-dates:has(>.adm-filter-field)>span{display:flex;align-items:center;min-height:var(--adm-field-h,40px)}
 @media(min-width:1281px){.page-admin #view-resv .rs-filters{grid-template-columns:repeat(5,minmax(0,1fr))}.page-admin #rs-search{grid-column:span 4}.page-admin .rs-filters>.reservation-filter-reset{grid-column:auto;width:100%}}
 /* Reserve a readable action column instead of squeezing labels into vertical text. */
 .reservation-primary-actions>.btn{flex:1 1 64px;padding-left:8px;padding-right:8px}

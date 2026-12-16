@@ -174,13 +174,15 @@
       var owner=owners[id]||id,current=nav.querySelector('[data-view="'+owner+'"]'),parent=current&&current.closest('.adm-nav-group');
       nav.querySelectorAll('[data-view]').forEach(function(b){var on=b===current;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
       nav.querySelectorAll('.adm-nav-group').forEach(function(d){d.classList.toggle('has-current',d===parent);if(d!==parent&&['consult','booking','money'].indexOf(d.dataset.navGroup)<0)d.open=false;});if(parent)parent.open=true;
-      context.replaceChildren();var small=document.createElement('span');small.textContent=parent?parent.querySelector('summary > span:nth-child(2)').textContent:'업무 홈';var strong=document.createElement('strong');strong.textContent=labels[id]||id;context.append(small,document.createTextNode(' / '),strong);menu.textContent=labels[id]||'전체 메뉴';menu.setAttribute('aria-label','전체 메뉴 열기 · 현재 '+(labels[id]||id));
+      context.replaceChildren();var small=document.createElement('span');small.textContent=parent?parent.querySelector('summary > span:nth-child(2)').textContent:'업무 홈';var strong=document.createElement('strong');strong.textContent=labels[id]||id;context.append(small,document.createTextNode(' / '),strong);var menuLabel=document.createElement('span');menuLabel.className='adm-menu-label';menuLabel.textContent=labels[id]||'전체 메뉴';menu.replaceChildren(menuLabel);menu.setAttribute('aria-label','전체 메뉴 열기 · 현재 '+(labels[id]||id));
       var panel=aliases[id]||id,s=$('#view-'+panel),settings=!!settingsTitles[id];
       if(tabOf[id])setTabs(tabOf[id]);tidyHead(s);
       var inSettings=id==='settings'||!!settingViews[id];toc.hidden=!inSettings;main.classList.toggle('adm-settings-layout',inSettings);
       toc.querySelectorAll('a').forEach(function(a){var on=id==='settings'?a.dataset.toc==='all':a.dataset.toc===settingViews[id];a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
       ['guide-delivery','deposit-notifications','parking'].forEach(function(key){var el=$('#view-'+key);el.classList.toggle('adm-mode-settings',settings&&panel===key);el.classList.toggle('adm-mode-work',!settings||panel!==key);el.querySelector('h1').textContent=settings&&panel===key?settingsTitles[id]:baseTitles[key];});
       document.querySelectorAll('.adm-workspace-tabs a').forEach(function(a){var on=a.dataset.go===id;a.classList.toggle('on',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+      // 휴대폰에서 탭 줄이 옆으로 밀리면 지금 탭이 보이도록 가운데로 옮깁니다.
+      requestAnimationFrame(function(){if(s)s.querySelectorAll('.adm-workspace-tabs').forEach(function(bar){var a=bar.querySelector('a.on');if(a&&bar.scrollWidth>bar.clientWidth)bar.scrollLeft=a.offsetLeft-bar.offsetLeft-(bar.clientWidth-a.offsetWidth)/2;});});
       prices.querySelectorAll('[data-price-service]').forEach(function(el){el.hidden=id!=='prices-'+el.dataset.priceService;});
       if(settings&&panel==='guide-delivery')$('#gm-setup').open=true;
       if(settings&&panel==='parking')parking.querySelectorAll(':scope > details').forEach(function(d){d.open=true;});

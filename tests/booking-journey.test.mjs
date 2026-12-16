@@ -141,7 +141,7 @@ test('2호 운영자 시험은 실제 입실 템플릿과 2호 링크를 보내�
  const d={action:'send_booking_deposit_test',kind:'booking_arrival',space_id:'megaspot-gundae-2',test_id:crypto.randomUUID(),receiver:'01012345678',confirm_test:true};
  const response=await bookingJourneyTrial(f.env,d),j=await response.json();assert.equal(response.status,200);assert.equal(j.status,'accepted');assert.equal(f.sends.length,1);
  const sent=f.sends[0],buttons=JSON.parse(sent.button_1).button;assert.equal(sent.tpl_code,'UN_7028');assert.match(sent.message_1,/건대 2호/);assert.equal(buttons[0].linkMo,'https://megaspot.kr/arrival/space2/');assert.equal(buttons[1].linkMo,'https://megaspot.kr/parking/purchase/');assert.ok(!JSON.stringify(sent).includes('0105#'));
- const view=await (await portal({env:f.env,params:{path:['view']},request:new Request('https://local.test/api/booking-portal/view',{headers:{Authorization:'Bearer '+j.url.split('#booking=')[1]}})})).json();assert.equal(view.arrival.door_code,'0105#');assert.equal(view.arrival.equipment_url,buttons[0].linkMo);assert.equal(view.arrival.wifi_name,'설치 예정');
+ const view=await (await portal({env:f.env,params:{path:['view']},request:new Request('https://local.test/api/booking-portal/view',{headers:{Authorization:'Bearer '+j.url.split('#booking=')[1]}})})).json();assert.equal(view.arrival.door_code,'0105#');assert.equal(view.arrival.equipment_url,buttons[0].linkMo);assert.equal(view.arrival.wifi_name,'MEGASPOT2_2.4G · MEGASPOT2_5G');
  const repeat=await (await bookingJourneyTrial(f.env,d)).json();assert.equal(repeat.duplicate,true);assert.equal(f.sends.length,1);
 });
 

@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { createRequire } from 'node:module';
 import { fixture, quoteInput, saveQuote, DAY, NEXT } from './helpers/admin-fixture.mjs';
 import { onRequestGet as availability } from '../functions/api/availability.js';
 const source = readFileSync(new URL('../assets/js/pages/admin.js', import.meta.url), 'utf8');
-const overview = vm.createContext({ module: { exports: {} } }); vm.runInContext(readFileSync(new URL('../assets/js/inquiry-overview.js', import.meta.url), 'utf8'), overview);
+// inquiry-overview.js 는 food-services.js 를 require 로 불러오므로 같은 폴더 기준 require 를 넘깁니다
+const overview = vm.createContext({ module: { exports: {} }, require: createRequire(new URL('../assets/js/inquiry-overview.js', import.meta.url)) }); vm.runInContext(readFileSync(new URL('../assets/js/inquiry-overview.js', import.meta.url), 'utf8'), overview);
 function f(t, options) { const state = fixture(options); t.after(() => state.db.close()); return state; }
 
 test('직접 수정 이후 새 견적의 할인 금액·조건이 문의와 예약에 한 번에 반영됨', async t => {
