@@ -2836,7 +2836,7 @@
     .catch(function(x){ if(!guard(x)) note($('#bk-msg'), x.message); }).finally(function(){ button.disabled=false; }); });
 
   /* =================== 일자별 예약 · 문의 (예약 확정 / 예약 문의 후보) =================== */
-  var RS={ range:'upcoming', kind:'all', items:[], today:todayIso(), undated:0, request:0, loading:false };
+  var RS={ range:'upcoming', kind:'all', items:[], today:todayIso(), undated:0, request:0, loading:false, ready:null, ext:{}, readyFailed:false, readySeq:0, readyFilter:'', open:{} };
   var DOWK=['일','월','화','수','목','금','토'];
   function isoAdd(iso,n){ return E?E.addDays(iso,n):iso; }
   function rangeOf(k){
@@ -2854,6 +2854,7 @@
     if(!$('#rs-from').value && !$('#rs-to').value) setRange(RS.range);
     var box=$('#rs-list'), request=++RS.request;
     RS.loading=true;
+    if(RS.onLoad) RS.onLoad();   // 준비 상태(안내·확정서·외부 차단)는 따로 읽어 줄 칩에 합칩니다
     // Retain rendered rows during refresh so the page cannot collapse to the top.
     if(!box.children.length) box.innerHTML='<div class="empty small">불러오는 중…</div>';
     box.setAttribute('aria-busy','true');
@@ -2896,14 +2897,15 @@
   function paymentKey(it){return (it.kind==='booking'?'booking:'+it.code:'inquiry:'+it.ref);}
   function paymentEditable(it){return !['cancelled','대기 취소','취소·환불','삭제됨'].includes(it.status);}
   function paymentControl(it){var value=PAYMENT_CHECKS[it.payment_status]?it.payment_status:'unpaid';return '<div class="rs-payment-control"><select class="select rs-payment-status" data-rs-payment="'+esc(paymentKey(it))+'" data-payment-status="'+value+'" aria-label="'+esc(it.name||it.code||it.ref)+' 결제 상태"'+(paymentSaving.has(paymentKey(it))||!paymentEditable(it)?' disabled':'')+'>'+Object.keys(PAYMENT_CHECKS).map(function(k){return '<option value="'+k+'"'+(k===value?' selected':'')+'>'+PAYMENT_CHECKS[k]+'</option>';}).join('')+'</select><small class="rs-payment-current">'+esc(PAYMENT_CHECKS[value])+'</small></div>'; }
-  function resvBase(){
-    var st=$('#rs-status').value, ch=$('#rs-ch').value, sp=$('#rs-space')?$('#rs-space').value:'', q=$('#rs-q').value.trim().toLowerCase().replace(/-/g,'');
+  function resvBase(skipReady){
+    var st=$('#rs-status').value, rf=skipReady?'':RS.readyFilter, ch=$('#rs-ch').value, sp=$('#rs-space')?$('#rs-space').value:'', q=$('#rs-q').value.trim().toLowerCase().replace(/-/g,'');
     return RS.items.filter(function(it){
       if((sp && spKey(it.space_id)!==sp)||(foodFilter('rs-food-filter')&&it.space_id!=='food-only')) return false;
       if(!matchesConfirmedService(it,$('#rs-service-filter').value)) return false;
       if(!reservationFilterMatch(it,st,q))return false;
       if(!reservationPaymentMatch(it,$('#rs-payment-filter').value))return false;
       if(!reservationChannelMatch(it,ch))return false;
+      if(rf){ var rd=readyOf(it); if(!rd||!(rf==='ext'?rd.ext:rd.todo)) return false; }
       return true;
     });
   }
@@ -2930,11 +2932,50 @@
     status.hidden=!active;
     $('#rs-search-summary').textContent=active?'검색 적용 중 · “'+query+'” · 결과 '+count+'건':'';
   }
+  /* 준비 상태 칩 (2026-12-16) — 미안내·미발급·보증금·외부 차단을 한 줄에 모읍니다.
+     안내·확정서·통합 링크는 /booking-readiness, 외부 차단은 /spacecloud-blocks 조회 결과(둘 다 읽기 전용)를 예약번호로 맞춥니다. */
+  var EXT_LABEL={block:'외부 차단 필요',release:'외부 해제 필요',review:'외부 이용 시간 확인'};
+  function readyOf(it){
+    if(!it||it.kind!=='booking'||!it.code||it.space_id==='food-only') return null;
+    var ext=RS.ext&&RS.ext[it.code]||null, extText=ext?EXT_LABEL[ext]:'';
+    if(it.status==='completed') return null;
+    if(it.status==='cancelled') return ext?{parts:[],todo:false,ext:true,extText:extText,reasons:[]}:null;
+    if(it.status==='payment_review') return {parts:['일정 확인 후 준비'],hold:true,todo:false,ext:!!ext,extText:extText,reasons:['일정을 확인해 예약을 확정하면 안내·확정서를 준비할 수 있습니다.']};
+    if(it.status!=='confirmed') return null;
+    var r=RS.ready&&RS.ready[it.code], parts=[], todo=false, reasons=[];
+    if(!RS.ready&&!RS.readyFailed) return {parts:['확인 중…'],wait:true,todo:false,ext:!!ext,extText:extText,reasons:[]};
+    if(r){
+      parts.push(r.guide.complete?'안내 완료':r.guide.label); if(!r.guide.complete){ todo=true; if(r.guide.reason) reasons.push('이용 안내: '+r.guide.reason); }
+      parts.push(r.confirmation.complete?'확정서 발급':'확정서 '+r.confirmation.label); if(!r.confirmation.complete){ todo=true; if(r.confirmation.reason) reasons.push('확정서: '+r.confirmation.reason); }
+      if(!r.portal.complete){ todo=true; parts.push('링크 미준비'); if(r.portal.reason) reasons.push('통합 링크: '+r.portal.reason); }
+    } else {
+      // 조회 범위 밖이거나 준비 상태를 못 읽었을 때는 목록에 있는 값만으로 표시합니다
+      var sent=it.guide_status==='delivered';
+      parts.push(sent?'안내 완료':'안내 확인 필요'); parts.push(it.confirm_issued?'확정서 발급':'확정서 미발급');
+      todo=!sent||!it.confirm_issued;
+    }
+    if(it.deposit_refunded!==1&&it.deposit_refunded!==true&&(it.deposit_paid===0||it.deposit_paid===false)){ todo=true; parts.push('보증금 미입금'); }
+    return {parts:parts,todo:todo,ext:!!ext,extText:extText,reasons:reasons};
+  }
+  function readyChip(it){
+    var rd=readyOf(it); if(!rd) return '<span class="muted">—</span>';
+    var main=rd.parts.length?'<span class="rs-ready '+(rd.wait?'is-wait':rd.hold?'is-hold':rd.todo?'is-todo':'is-ok')+'"'+(rd.reasons.length?' title="'+esc(rd.reasons.join('\n'))+'"':'')+'>'+esc(rd.todo||rd.wait||rd.hold?rd.parts.join(' · '):'준비 완료')+'</span>':'';
+    return main+(rd.ext?'<span class="rs-ready is-ext">'+esc(rd.extText)+'</span>':'');
+  }
+  function drawReadyBar(){
+    var bar=$('#rs-ready'); if(!bar) return;
+    var all=resvBase(true), todo=0, ext=0;
+    all.forEach(function(it){ var rd=readyOf(it); if(rd&&rd.todo) todo++; if(rd&&rd.ext) ext++; });
+    var f=RS.readyFilter||'', btn=function(k,label,n){ return '<button type="button" class="chip'+(f===k?' on':'')+(k&&n?' is-hot':'')+'" data-rs-ready="'+k+'" aria-pressed="'+(f===k)+'">'+label+(k?' <b>'+n+'</b>':'')+'</button>'; };
+    bar.innerHTML='<span class="rs-ready-cap">준비 상태</span>'+btn('','전체')+btn('todo','준비 안 됨',todo)+btn('ext','외부 차단 필요',ext)
+      +(RS.readyFailed?'<span class="tiny muted">준비 상태를 다 불러오지 못해 목록에 있는 값으로만 표시합니다.</span>':'')
+      +'<span class="rs-ready-links"><button type="button" class="linkish" data-go="booking-readiness">안내·확정서 한꺼번에 →</button><button type="button" class="linkish" data-go="spacecloud-blocks">외부 차단 작업 →</button></span>';
+  }
   function drawResv(){keepReservationScroll(drawResvContent);}
   function drawResvContent(){
     if(RS.loading) return;
     var base=resvBase(), list=resvFiltered(), box=$('#rs-list'), day=dayStats(base);
-    updateResvSearch(list.length);
+    updateResvSearch(list.length); drawReadyBar();
     var cnt={ all:base.length, booking:base.filter(function(x){ return x.kind==='booking'; }).length, pending:base.filter(function(x){ return x.kind==='pending' && x.status!=='대기 취소'; }).length };
     $$('#rs-tabs [data-kind]').forEach(function(b){ b.setAttribute('aria-selected', String(b.dataset.kind===RS.kind)); var em=b.querySelector('em'); if(em) em.textContent=cnt[b.dataset.kind]; });
     var bk=list.filter(function(x){ return x.kind==='booking' && ['confirmed','completed'].includes(x.status); }), pend=list.filter(function(x){ return x.kind==='pending' && x.status!=='대기 취소'; });
@@ -2946,10 +2987,10 @@
       +'<div class="kpi'+(pend.length?' hot':'')+'"><small>예약 문의 (미정)</small><b>'+pend.length+'<span class="small">건</span></b>'+(rv?'<span class="tiny">홈페이지 예약 신청 '+rv+'건</span>':'')+'</div>'
       +'<div class="kpi'+(clashDays?' warn':'')+'"><small>후보가 겹치는 날</small><b>'+clashDays+'<span class="small">일</span></b><span class="tiny muted">확정 예약이 있거나 후보가 2건 이상</span></div>';
     var und=RS.undated?'<div class="rs-note">날짜가 정해지지 않은 예약 문의 <b>'+RS.undated+'건</b>은 일자별 목록에 나오지 않습니다. <button type="button" class="linkish" data-go="inq:open">문의 관리에서 보기 →</button></div>':'';
-    if(!list.length){ box.innerHTML=und+emptyMsg($('#rs-q').value.trim()?'검색어와 일치하는 예약·문의가 없습니다. 위의 검색 초기화 버튼을 눌러 검색어를 지울 수 있습니다.':($('#rs-service-filter').value?'현재 기간과 조건에 해당하는 식음료 이용 확정 건이 없습니다. 식음료 필터나 다른 조건을 변경해 주세요.':$('#rs-payment-filter').value?'선택한 결제 상태에 해당하는 예약·문의가 없습니다.':'이 기간에 해당하는 예약이 없습니다.')); return; }
+    if(!list.length){ box.innerHTML=und+emptyMsg($('#rs-q').value.trim()?'검색어와 일치하는 예약·문의가 없습니다. 위의 검색 초기화 버튼을 눌러 검색어를 지울 수 있습니다.':($('#rs-service-filter').value?'현재 기간과 조건에 해당하는 식음료 이용 확정 건이 없습니다. 식음료 필터나 다른 조건을 변경해 주세요.':$('#rs-payment-filter').value?'선택한 결제 상태에 해당하는 예약·문의가 없습니다.':RS.readyFilter?'선택한 준비 상태에 해당하는 예약이 없습니다.':'이 기간에 해당하는 예약이 없습니다.')); return; }
     var months={}, mOrder=[];
     list.forEach(function(it){ var mk=String(it.date).slice(0,7); if(!months[mk]){ months[mk]={ days:{}, order:[] }; mOrder.push(mk); } var mo=months[mk]; if(!mo.days[it.date]){ mo.days[it.date]=[]; mo.order.push(it.date); } mo.days[it.date].push(it); });
-    var head='<thead><tr><th>구분</th><th>시간</th><th>예약자</th><th>경로</th><th>인원</th><th class="r">금액</th><th>결제</th><th>진행</th><th>보증금</th><th>운영 메모</th><th></th></tr></thead>';
+    var head='<thead><tr><th>시간</th><th>고객</th><th>인원</th><th class="r">금액</th><th>상태</th><th>준비</th><th><span class="sr-only">자세히</span></th></tr></thead>';
     box.innerHTML=und+mOrder.map(function(mk){
       var mo=months[mk], all=[]; mo.order.forEach(function(dk){ all=all.concat(mo.days[dk]); });
       var gb=all.filter(function(x){ return x.kind==='booking'&&['confirmed','completed'].includes(x.status); }), gp=all.filter(function(x){ return x.kind==='pending' && x.status!=='대기 취소'; }), gs=gb.reduce(function(a,x){ return a+(+x.amount||0); },0);
@@ -2966,7 +3007,7 @@
             +(clash?'<span class="rs-clash">'+(x.bk?'확정 예약이 있는 날 · 대기 '+x.pend+'명':'같은 날 대기 '+x.pend+'명')+'</span>':'')
             +(vn&&!foodFilter('rs-food-filter')?'<button type="button" class="rs-vchip" data-vday="'+esc(dk)+'" title="이날 현장답사 일정 보기">현장답사 '+vn+'건 →</button>':'')
             +(x.pend>1&&RS.kind!=='booking'?'<span class="rs-hint">'+(waitDraggable()?'⠿ 끌어서 대기 순번 변경':'검색·필터를 풀면 대기 순번을 바꿀 수 있습니다')+'</span>':'')+'</div>'
-            +'<table class="rs-table">'+head+'<tbody>'+rows.map(function(it){ return resvRow(it, x, past); }).join('')+'</tbody></table></div>';
+            +'<table class="rs-table rs-compact">'+head+'<tbody>'+rows.map(function(it){ return resvRow(it, x, past); }).join('')+'</tbody></table></div>';
         }).join('')+'</div>';
     }).join('');
   }
@@ -3010,21 +3051,69 @@
     if(!isB && !waitCancelled && it.space_id!=='food-only') acts+='<button class="btn btn-light btn-xs" type="button" data-waitact="cancel" data-ref="'+esc(it.ref)+'">대기 취소</button>';
     if(!isB && !waitCancelled && it.space_id!=='food-only') acts+='<button class="btn btn-primary btn-xs" type="button" data-rsconfirm="'+esc(it.ref)+'">확정</button>';
     var chs=it.channel==='online'?'<span class="ch-tag ch-online">온라인 결제</span>':(it.channel?chTag(it.channel, it.channel_note):'<span class="muted">—</span>');
-    return '<tr class="rs-row '+(isB?'booking':'pending')+(waitCancelled?' cancelled wait-cancelled':it.status==='cancelled'?' cancelled':'')+(past?' past':'')+'" data-date="'+esc(it.date)+'" data-space="'+esc(spKey(it.space_id))+'"'+(it.ref?' data-ref="'+esc(it.ref)+'" tabindex="0"':'')+'>'
-      +'<td data-th="구분">'+kind+(!isB && !waitCancelled && it.space_id!=='food-only' && x.sp && x.sp[spKey(it.space_id)] && x.sp[spKey(it.space_id)].bk?'<small class="rs-taken">이 날 확정 예약 있음</small>':'')+'</td>'
-      +'<td data-th="시간">'+(it.multiday_to&&it.multiday_to>it.date?'<b class="rs-period">'+esc(periodText(it.date,it.multiday_to))+'</b><small>연속 대관 '+periodDays(it.date,it.multiday_to)+'일 · '+esc(resvTime(it))+'</small>':esc(resvTime(it)))+(it.food_event?.location?'<small>'+esc(it.food_event.location)+'</small>':'')+(resvHours(it)?'<small>'+esc(resvHours(it))+'</small>':'')+'</td>'
-      +'<td data-th="예약자"><b>'+esc(it.name||'')+'</b>'+spaceTag(it.space_id)+'<small>'+esc(it.phone||'')+(it.purpose&&PUR[it.purpose]?' · '+esc(PUR[it.purpose]):'')+'</small>'+(famAsk(it)?'<small class="rs-fam">+ '+esc(famAsk(it))+'</small>':'')+(it.space_id==='food-only'&&it.status==='cancelled'?'':serviceChips(it))+(it.catering?'<small class="rs-cat">출장뷔페 '+esc(won(it.catering.total||0))+'</small>':'')+'</td>'
-      +'<td data-th="경로">'+chs+'</td>'
-      +'<td data-th="인원">'+(it.headcount?it.headcount+'명':'—')+'</td>'
-      +'<td data-th="금액" class="r">'+(it.amount!=null?'<b>'+esc(won(it.amount))+'</b><small>'+esc(SRC[it.amount_src]||'')+'</small>':'<span class="muted">미정</span>')+'</td>'
-      +'<td data-th="결제" class="rs-payment-cell">'+(it.space_id==='food-only'?foodPaymentBadge(it):paymentControl(it))+'</td>'
-      +'<td data-th="진행"><span class="st '+st[1]+'">'+esc(st[0])+'</span></td>'
-      +'<td data-th="보증금">'+depositControl(it)+'</td>'
-      +'<td data-th="운영 메모" class="rs-operation-memo"><span class="adm-operation-memo">'+esc(it.memo||'–')+'</span></td>'
-      +'<td class="rs-acts">'+(it.space_id==='food-only'?'<div class="food-rs-actions">'+acts+'</div>':acts)+'</td></tr>';
+    // 한 줄 = 고객·시간·인원·금액·상태·준비 (2026-12-16). 결제·보증금·메모·상태 변경은 '자세히' 줄에 모읍니다.
+    var key=it.code||it.ref||'', open=!!(key&&RS.open&&RS.open[key]), moreId='rs-more-'+(RS.moreSeq=(RS.moreSeq||0)+1);
+    var taken=!isB && !waitCancelled && it.space_id!=='food-only' && x.sp && x.sp[spKey(it.space_id)] && x.sp[spKey(it.space_id)].bk;
+    var stateCell=isB?'<span class="st '+st[1]+'">'+esc(st[0])+'</span>':kind;
+    var more=function(k,v,cls){ return '<div class="rs-more-item'+(cls?' '+cls:'')+'"><span class="rs-more-k">'+k+'</span><div class="rs-more-v">'+v+'</div></div>'; };
+    var rd=readyOf(it), readyNote=rd&&(rd.reasons.length||rd.ext)?more('준비',esc(rd.reasons.join(' / ')||'')+(rd.ext?(rd.reasons.length?'<br>':'')+esc(rd.extText)+' — 외부 차단 작업에서 처리합니다. <button type="button" class="linkish" data-go="spacecloud-blocks">바로 가기 →</button>':''),'rs-more-wide'):'';
+    var detail='<tr class="rs-more-row'+(isB?' booking':' pending')+'" id="'+moreId+'"'+(open?'':' hidden')+'><td colspan="7"><div class="rs-more">'
+      +more('연락처',esc(it.phone||'—')+(it.purpose&&PUR[it.purpose]?' · '+esc(PUR[it.purpose]):'')+(famAsk(it)?'<small class="rs-fam">+ '+esc(famAsk(it))+'</small>':'')+(it.code?'<small>예약번호 '+esc(it.code)+'</small>':'')+(it.ref?'<small>문의 '+esc(it.ref)+'</small>':''))
+      +more('경로',chs)
+      +more('결제',it.space_id==='food-only'?foodPaymentBadge(it):paymentControl(it),'rs-payment-cell')
+      +(it.space_id==='food-only'?'':more('보증금',depositControl(it)))
+      +more('운영 메모','<span class="adm-operation-memo">'+esc(it.memo||'–')+'</span>','rs-operation-memo rs-more-wide')
+      +((it.space_id==='food-only'&&it.status==='cancelled')||!serviceChips(it)?'':more('식음료',serviceChips(it)+(it.catering?'<small class="rs-cat">출장뷔페 '+esc(won(it.catering.total||0))+'</small>':''),'rs-more-wide'))
+      +readyNote
+      +'<div class="rs-more-acts'+(it.space_id==='food-only'?' food-rs-actions':'')+'">'+acts+'</div>'
+      +'</div></td></tr>';
+    return '<tr class="rs-row '+(isB?'booking':'pending')+(waitCancelled?' cancelled wait-cancelled':it.status==='cancelled'?' cancelled':'')+(past?' past':'')+(open?' is-open':'')+'" data-date="'+esc(it.date)+'" data-space="'+esc(spKey(it.space_id))+'" data-more="'+moreId+'" data-key="'+esc(key)+'"'+(it.ref?' data-ref="'+esc(it.ref)+'" tabindex="0"':'')+'>'
+      +'<td data-th="시간" class="rs-c-time">'+(it.multiday_to&&it.multiday_to>it.date?'<b class="rs-period">'+esc(periodText(it.date,it.multiday_to))+'</b><small>연속 대관 '+periodDays(it.date,it.multiday_to)+'일 · '+esc(resvTime(it))+'</small>':'<b>'+esc(resvTime(it))+'</b>')+(it.food_event?.location?'<small>'+esc(it.food_event.location)+'</small>':'')+(resvHours(it)?'<small>'+esc(resvHours(it))+'</small>':'')+'</td>'
+      +'<td data-th="고객" class="rs-c-who"><b>'+esc(it.name||'')+'</b>'+spaceTag(it.space_id)+(taken?'<small class="rs-taken">이 날 확정 예약 있음</small>':'')+'</td>'
+      +'<td data-th="인원" class="rs-c-n">'+(it.headcount?it.headcount+'명':'—')+'</td>'
+      +'<td data-th="금액" class="r rs-c-amt">'+(it.amount!=null?'<b>'+esc(won(it.amount))+'</b>':'<span class="muted">미정</span>')+'</td>'
+      +'<td data-th="상태" class="rs-c-st">'+stateCell+'</td>'
+      +'<td data-th="준비" class="rs-c-ready">'+readyChip(it)+'</td>'
+      +'<td class="rs-c-more"><button type="button" class="rs-more-btn" data-rs-more="'+moreId+'" aria-expanded="'+open+'" aria-controls="'+moreId+'" aria-label="'+esc((it.name||'')+' 자세히 · 결제·보증금·상태 변경')+'">자세히<span aria-hidden="true"> ⌄</span></button></td></tr>'
+      +detail;
   }
-
   $('#view-resv').addEventListener('click', function(e){ var vd=e.target.closest('[data-vday]'); if(vd){ e.stopPropagation(); $('#vs-from').value=vd.dataset.vday; $('#vs-to').value=vd.dataset.vday; VS.range='custom'; $$('#view-visits [data-vrange]').forEach(function(b){ b.classList.remove('on'); }); go('visits'); return; } var r=e.target.closest('[data-range]'); if(r){ setRange(r.dataset.range); loadResv(); return; } var t=e.target.closest('#rs-tabs [data-kind]'); if(t){ RS.kind=t.dataset.kind; drawResv(); } });
+  /* '자세히' 줄 열고 닫기 — 다시 그려도 열어 둔 줄은 그대로 둡니다 */
+  function toggleMore(row, force){
+    var more=row&&document.getElementById(row.dataset.more); if(!more) return;
+    var open=force==null?more.hidden:force; more.hidden=!open; row.classList.toggle('is-open',open);
+    var b=row.querySelector('[data-rs-more]'); if(b) b.setAttribute('aria-expanded',String(open));
+    if(row.dataset.key){ if(open) RS.open[row.dataset.key]=1; else delete RS.open[row.dataset.key]; }
+  }
+  // 대기 순번을 옮긴 뒤에는 '자세히' 줄을 제 줄 바로 아래로 되돌립니다
+  function reattachMore(tb){ [].slice.call(tb.querySelectorAll('tr.rs-row[data-more]')).forEach(function(r){ var m=document.getElementById(r.dataset.more); if(m&&r.nextSibling!==m) r.after(m); }); }
+  $('#rs-list').addEventListener('click', function(e){
+    var b=e.target.closest('[data-rs-more]'); if(b){ e.stopPropagation(); toggleMore(b.closest('tr.rs-row')); return; }
+    // 문의 상세가 없는 확정 예약은 줄을 눌러도 '자세히'가 열립니다
+    var row=e.target.closest('tr.rs-row'); if(row && !row.dataset.ref && !e.target.closest('a,button,select,input,label,summary')) toggleMore(row);
+  }, true);
+  $('#rs-ready').addEventListener('click', function(e){ var b=e.target.closest('[data-rs-ready]'); if(!b) return; RS.readyFilter=b.dataset.rsReady; drawResv(); });
+  function loadResvReady(){
+    var seq=++RS.readySeq, from=$('#rs-from').value, to=$('#rs-to').value;
+    if(!from&&to) from=isoAdd(to,-365);
+    var qs='scope=all&filter=all&page_size=200'+(from?'&from='+encodeURIComponent(from):'')+(to?'&to='+encodeURIComponent(to):'');
+    var ready=AList('/booking-readiness?'+qs).then(function(r){ var map={}; (r.items||[]).forEach(function(x){ map[x.booking_code]=x; }); return map; });
+    var ext=A('/spacecloud-blocks').then(function(r){
+      var map={}, rank={review:1,release:2,block:3};
+      (r.items||[]).forEach(function(x){ if(x.code&&(x.action==='block'||x.action==='release')&&!x.automatic_processing&&(rank[x.action]>(rank[map[x.code]]||0))) map[x.code]=x.action; });
+      (r.review||[]).forEach(function(x){ if(x.code&&!map[x.code]) map[x.code]='review'; });
+      return map;
+    });
+    Promise.allSettled([ready,ext]).then(function(res){
+      if(seq!==RS.readySeq) return;
+      RS.readyFailed=res[0].status!=='fulfilled'; RS.ready=res[0].status==='fulfilled'?res[0].value:{};
+      RS.ext=res[1].status==='fulfilled'?res[1].value:{};
+      if(res[1].status!=='fulfilled') RS.readyFailed=true;
+      if(!RS.loading) drawResv();
+    });
+  }
+  RS.onLoad=loadResvReady;
+
   $('#rs-month-filter').addEventListener('change',function(){if(!reservationMonth())setRange('upcoming');loadResv();});
   ['#rs-from','#rs-to'].forEach(function(sel){ $(sel).addEventListener('change', function(){ if(window.MEGASPOT_RESERVATION_PERIOD)window.MEGASPOT_RESERVATION_PERIOD.set('',true);RS.range='custom'; $$('#view-resv [data-range]').forEach(function(b){ b.classList.remove('on'); }); loadResv(); }); });
   ['#rs-status','#rs-ch','#rs-space','#rs-payment-filter','#rs-service-filter'].forEach(function(sel){ if($(sel)) $(sel).addEventListener('change', drawResv); });
@@ -3076,6 +3165,7 @@
   function dragEnd(){
     if(!DRAG) return; var d=DRAG; DRAG=null;
     d.tr.classList.remove('dragging'); document.body.classList.remove('rs-dragging');
+    reattachMore(d.tb);
     var now=waitRows(d.tb, d.sp).map(function(r){ return r.dataset.ref; });
     if(now.join()!==d.orig.join()) waitSave(d.date, now, null, d.sp);
   }
@@ -3086,7 +3176,7 @@
     var tr=g.closest('tr.rs-row'), tb=tr.parentNode, sp=spKey(tr.dataset.space), rows=waitRows(tb, sp), i=rows.indexOf(tr), j=e.key==='ArrowUp'?i-1:i+1;
     if(j<0 || j>=rows.length) return;
     if(e.key==='ArrowUp') tb.insertBefore(tr, rows[j]); else tb.insertBefore(tr, rows[j].nextSibling);
-    waitRenumber(tb); waitSave(g.dataset.wdate, waitRows(tb, sp).map(function(r){ return r.dataset.ref; }), tr.dataset.ref, sp);
+    reattachMore(tb); waitRenumber(tb); waitSave(g.dataset.wdate, waitRows(tb, sp).map(function(r){ return r.dataset.ref; }), tr.dataset.ref, sp);
   });
   $('#rs-list').addEventListener('click', function(e){
     if(e.target.closest('.rs-grip')){ e.stopPropagation(); return; }
