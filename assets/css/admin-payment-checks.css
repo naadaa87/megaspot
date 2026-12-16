@@ -4,10 +4,10 @@
 #view-resv .rs-payment-status[data-payment-status="reservation_paid"]{background-color:#eef2ff;border-color:#bfcbeb;color:#2442a3}
 #view-resv .rs-payment-status:is([data-payment-status="venue_paid"],[data-payment-status="food_paid"],[data-payment-status="fully_paid"],[data-payment-status="venue_fully_paid"]){background-color:#eaf6ee;border-color:#b9dcc5;color:#1d6541}
 #view-resv .rs-payment-status:disabled{opacity:.65}
-@media(min-width:1101px){
+@media(min-width:1001px){
  #view-resv .rs-table th:nth-child(1){width:5%}#view-resv .rs-table th:nth-child(2){width:9%}#view-resv .rs-table th:nth-child(3){width:12%}#view-resv .rs-table th:nth-child(4){width:6%}#view-resv .rs-table th:nth-child(5){width:5%}#view-resv .rs-table th:nth-child(6){width:9%}#view-resv .rs-table th:nth-child(7){width:16%}#view-resv .rs-table th:nth-child(8){width:8%}#view-resv .rs-table th:nth-child(9){width:8%}#view-resv .rs-table th:nth-child(10){width:14%}#view-resv .rs-table th:nth-child(11){width:8%}
 }
-@media(max-width:1100px){
+@media(max-width:1000px){
  #view-resv .rs-table thead{display:none}
  #view-resv .rs-table,#view-resv .rs-table tbody,#view-resv .rs-table tr,#view-resv .rs-table td{display:block;width:100%;box-sizing:border-box}
  #view-resv .rs-row{padding:14px;border-bottom:1px solid var(--concrete-2)}
@@ -34,7 +34,7 @@
 .adm-payment-editor::backdrop{background:#0006}
 .ape-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.ape-heading h2{font:800 18px/1.5 var(--font-body);margin:0}
 .ape-customer,.ape-message{font-size:13px;line-height:1.6;overflow-wrap:anywhere}.ape-help{font-size:12px;line-height:1.7;color:var(--ink-3)}
-.adm-payment-editor label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.adm-payment-editor .select{width:100%;min-width:0;min-height:44px}.adm-payment-editor .btn{min-height:44px}.ape-message:empty{display:none}
+.adm-payment-editor label{display:block;font-size:13px;font-weight:700;margin-bottom:6px}.adm-payment-editor .select{width:100%;min-width:0;}.ape-message:empty{display:none}
 @media(max-width:600px){#view-bookings .adm-payment-badge{min-height:44px}}
 @media print{.adm-payment-editor{display:none!important}.adm-payment-badge{border:0;background:none;color:inherit}}
 
@@ -42,7 +42,7 @@
 
 .adm-payment-editor{position:fixed;margin:0;overscroll-behavior:contain;scroll-padding-bottom:80px}
 .ape-balances{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;background:#f5f5f3;border-radius:var(--radius,8px);font-size:12px;line-height:1.6}.ape-balances div{min-width:0}.ape-balances dt{color:var(--ink-3)}.ape-balances dd{margin:0;font-weight:700;overflow-wrap:anywhere}
-.adm-payment-editor .input{width:100%;min-width:0;min-height:44px;font-size:16px;box-sizing:border-box}
+.adm-payment-editor .input{width:100%;min-width:0;box-sizing:border-box}
 .ape-actions{position:sticky;bottom:-20px;background:var(--paper,#fff);padding:12px 0;margin-bottom:0;z-index:1}.ape-actions .btn{width:100%}
 
 .ape-history{font-size:12px;line-height:1.7;margin:12px 0}.ape-history summary{min-height:44px;cursor:pointer;font-weight:700;display:flex;align-items:center}.ape-history ul{padding-left:16px}.ape-history small{display:block;color:var(--ink-3);overflow-wrap:anywhere}

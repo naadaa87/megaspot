@@ -1,0 +1,52 @@
+/* 관리자 화면 공통 크기 규칙 — 입력칸·버튼·모서리·여백은 여기서만 정합니다.
+   화면별 CSS에서 입력칸·버튼의 높이(height, min-height)와 입력칸 글자 크기를 다시 정하지 않습니다.
+   (tests/admin-sizing.test.mjs 가 확인합니다.)
+
+   종류는 세 가지씩입니다.
+   - 입력칸: 기본 / 작게(.adm-field-sm, 표 안) / 강조(.adm-field-lg, 금액처럼 일부러 크게)
+   - 버튼:   기본(.btn) / 작게(.btn-sm, .btn-xs) / 강조(.btn-lg)
+   기준 폭은 600px(휴대폰), 1000px(태블릿·메뉴 접힘), 1280px(넓은 화면) 세 개만 씁니다. */
+.page-admin{
+ --adm-field-h:40px;--adm-field-h-sm:32px;--adm-field-h-lg:56px;
+ --adm-field-fs:14px;--adm-field-fs-sm:13px;--adm-field-fs-lg:22px;
+ --adm-btn-h:40px;--adm-btn-h-sm:32px;--adm-btn-h-lg:44px;
+ --adm-radius:6px;--adm-card-radius:10px;--adm-chip-radius:999px;--adm-card-pad:20px
+}
+/* 휴대폰과 터치 화면: 누르기 좋은 높이, 아이폰이 확대하지 않는 16px 글자 */
+@media(max-width:600px),(pointer:coarse){
+ .page-admin{
+  --adm-field-h:44px;--adm-field-h-sm:44px;--adm-field-h-lg:56px;
+  --adm-field-fs:16px;--adm-field-fs-sm:16px;
+  --adm-btn-h:44px;--adm-btn-h-sm:40px;--adm-btn-h-lg:48px;
+  --adm-card-pad:16px
+ }
+}
+
+/* 입력칸 */
+.page-admin :is(.input,.select){height:var(--adm-field-h);min-height:var(--adm-field-h);padding-top:0;padding-bottom:0;font-size:var(--adm-field-fs);line-height:1.4;border-radius:var(--adm-radius)}
+.page-admin .textarea{font-size:var(--adm-field-fs);border-radius:var(--adm-radius)}
+.page-admin :is(td,th) :is(.input,.select),.page-admin #cal-grid select,.page-admin :is(.input,.select).adm-field-sm{height:var(--adm-field-h-sm);min-height:var(--adm-field-h-sm);font-size:var(--adm-field-fs-sm)}
+.page-admin .apl-money-input :is(input,.input),.page-admin :is(.input,.select).adm-field-lg{height:var(--adm-field-h-lg);min-height:var(--adm-field-h-lg);font-size:var(--adm-field-fs-lg)}
+
+/* 버튼: 글이 길면 늘어나도록 높이는 최소값만 정합니다 */
+.page-admin .btn{min-height:var(--adm-btn-h);height:auto;padding-top:4px;padding-bottom:4px;line-height:1.4;border-radius:var(--adm-radius)}
+.page-admin :is(.btn-sm,.btn-xs){min-height:var(--adm-btn-h-sm);padding-top:3px;padding-bottom:3px}
+.page-admin .btn-lg{min-height:var(--adm-btn-h-lg)}
+/* 입력칸 옆에 나란히 서는 버튼(검색·조회·초기화 등)은 입력칸과 같은 높이로 맞춥니다 */
+.page-admin :is(.adm-filter-panel,.adm-booking-filters,.revenue-analysis-filters,.revenue-scope-controls,.inq-filter-panel,.rs-filters,.rs-search,.rf-toolbar,.act-opt-row,.act-filter,.act-search,.sc-import-controls,.sc-search-row,.so-toolbar,.asp-time-row,.kpi-bar,.nc-bar,.cr-set-row,.mbr-f-main,.mbr-f-row,.cmd-f-main,.cmd-f-row,.tla-tools,.aiv-filter) :is(.btn,.btn-sm,.btn-xs){min-height:var(--adm-field-h)}
+
+/* 아이폰 Safari는 16px 미만 입력칸을 누르면 화면을 확대합니다. 휴대폰·터치 화면에서는 클래스가 없는 칸이나
+   인라인 글자 크기까지 모두 16px로 둡니다. */
+@media(max-width:600px),(pointer:coarse){
+ .page-admin :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=range],[type=color],[type=button],[type=submit],[type=reset],[type=image]),select,textarea){font-size:16px!important}
+ .page-admin :is(.apl-money-input :is(input,.input),.input.adm-field-lg){font-size:var(--adm-field-fs-lg)!important}
+}
+
+/* 상자 규칙: 상자는 한 단계(화면 › 카드)만 씁니다. 카드 안에서는 구분선과 여백으로 나눕니다. */
+.page-admin .adm-card{border-radius:var(--adm-card-radius);padding:var(--adm-card-pad)}
+.page-admin .adm-card .adm-card{margin-top:16px;padding:16px 0 0;border:0;border-top:1px solid var(--concrete-2);border-radius:0;background:transparent;box-shadow:none}
+/* 빈 화면은 상자 없이 글 한 줄과 다음 행동만 둡니다 (달력 빈 칸 .dc·.pc-cell 은 제외) */
+.page-admin .empty:not(.dc,.pc-cell){padding:24px 0;border:0;border-radius:0;background:transparent}
+/* 문의 상세: 견적 요약 카드 안의 금액, 문의 경로 선택칸을 다시 회색 상자로 감싸지 않습니다 */
+.page-admin .dr-plan-saved{padding:0;background:transparent;border-radius:0}
+.page-admin .dr-ch{padding:0;border:0;background:transparent;border-radius:0}
