@@ -84,8 +84,11 @@
 .lg-k-charge{background:#FBF1D9;color:#7A5200}
 
 /* 예약 1건 장부 창 */
-.lg-dialog{width:min(980px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;border:1px solid #DDD8D0;border-radius:16px;background:#fff;color:#1D2125;box-shadow:0 24px 60px rgba(20,24,28,.25);overflow:hidden}
+.lg-dialog{--adm-pop-w:980px;padding:0;border:1px solid #DDD8D0;border-radius:16px;background:#fff;color:#1D2125;box-shadow:0 24px 60px rgba(20,24,28,.25);overflow:hidden}
 .lg-dialog[open]{display:flex;flex-direction:column}
+/* 서랍 안에서도 머리는 고정하고 본문만 스크롤 */
+.page-admin dialog.lg-dialog.adm-pop.adm-pop-drawer[open]{overflow:hidden}
+.lg-dialog .lg-d-body{flex:1;min-height:0}
 .lg-dialog::backdrop{background:rgba(20,24,28,.45)}
 .lg-d-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:16px 20px;border-bottom:1px solid #EEEAE4;background:#FAF8F5}
 .lg-d-head h2{margin:2px 0;font-size:20px}
