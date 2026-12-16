@@ -242,3 +242,7 @@
 .so-job-body { grid-column: 1 / -1; min-width: 0; padding-top: 8px; border-top: 1px dashed var(--concrete-2); }
 .so-job-body p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .so-job-body .so-message-text { margin-top: 6px; }
+
+/* 발송됨: problems stand out from mail that went out. */
+.so-badge-bad { background: #fdecec; color: #a12a2a; }
+.so-badge-warn { background: #fff6e8; color: #6f4517; }

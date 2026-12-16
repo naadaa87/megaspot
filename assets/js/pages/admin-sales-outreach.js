@@ -315,8 +315,11 @@
     ready: ['발송 가능', '선택해서 바로 검토할 수 있습니다.'],
     noemail: ['이메일 없음', '고객 상세의 연락 채널에 업무 이메일을 추가하면 여기서 보낼 수 있습니다.'],
     blocked: ['발송 차단', '수신거부·차단된 주소입니다. 다른 주소가 없으면 보내지 않습니다.'],
-    sent: ['예약·발송됨', '예약한 메일과 1차를 보낸 메일입니다. 후속 메일은 회신·수신거부·반송이 생기면 자동으로 멈춥니다.'],
+    scheduled: ['예약', '아직 나가지 않은 메일입니다. 나갈 시각이 이른 순이고, 누르면 보낼 내용을 볼 수 있습니다.'],
+    sent: ['발송됨', '실제로 나간 메일입니다. 최근 순이고, 반송·발송 실패·확인 필요는 표시가 붙습니다.'],
   };
+  // Groups that list mail instead of drafts.
+  const mailGroups = new Set(['scheduled', 'sent']);
 
   function currentGroup() {
     return draftGroup || 'ready';
@@ -328,20 +331,22 @@
 
   function groupTabs() {
     const counts = Object.fromEntries(Object.keys(draftGroups).map((key) => [key, Number(pageInfo().groups[key]) || 0]));
-    counts.sent = scheduledJobs().length + data.threads.length;
+    counts.scheduled = Number(data.upcomingTotal ?? scheduledJobs().length) || 0;
+    counts.sent = Number(data.sentTotal ?? data.threads.length) || 0;
     const active = currentGroup();
-    return Object.entries(draftGroups).filter(([key]) => counts[key] || ['ready', 'sent'].includes(key) || key === active)
+    return Object.entries(draftGroups).filter(([key]) => counts[key] || ['ready', 'scheduled', 'sent'].includes(key) || key === active)
       .map(([key, [label]]) => `<button class="btn btn-light btn-sm so-group so-group-${key}" type="button" data-so-action="draft-group" data-so-id="${key}" aria-pressed="${key === active}">${esc(label)} <strong>${counts[key]}</strong></button>`).join('');
   }
 
   function groupDrafts() {
     const group = currentGroup();
-    return group === 'sent' ? [] : data.drafts;
+    return mailGroups.has(group) ? [] : data.drafts;
   }
 
   function draftRows() {
     const group = currentGroup();
     const note = `<p class="sc-meta so-group-note">${esc(draftGroups[group][1])}</p>`;
+    if (group === 'scheduled') return note + renderScheduled();
     if (group === 'sent') return note + renderSent();
     const rows = groupDrafts();
     if (!rows.some((draft) => draft.opportunityId === focusId)) focusId = rows[0]?.opportunityId || '';
@@ -382,7 +387,36 @@
   }
 
   function scheduledJobs() {
-    return data.jobs.filter((job) => job.mode === 'campaign' && ['scheduled', 'sending', 'uncertain'].includes(job.status));
+    return data.upcoming || data.jobs.filter((job) => job.mode === 'campaign' && ['scheduled', 'sending'].includes(job.status));
+  }
+
+  // One mail in the 예약 or 발송됨 list; the row opens the mail as it goes out (loaded on first open).
+  function mailRecord(job, { when, badge }) {
+    const open = jobBodies.has(job.id);
+    const content = jobBodies.get(job.id);
+    return `<article class="so-record so-job${open ? ' is-open' : ''}">
+      <button type="button" class="so-job-toggle" data-so-action="job-body" data-so-id="${esc(job.id)}" aria-expanded="${open}"><strong>${esc(job.customerName || job.recipient)}</strong><span class="sc-meta">${esc(job.step > 1 ? `후속 ${job.step}차` : '1차')} · ${esc(job.recipient)} · ${esc(when)}</span>${jobNotes[job.errorCode] ? `<span class="sc-meta">${esc(jobNotes[job.errorCode])}</span>` : ''}<span class="so-job-hint">${open ? '메일 내용 닫기 ▴' : '메일 내용 보기 ▾'}</span></button>
+      <div class="so-actions">${badge}${job.status === 'scheduled' ? button('예약 취소', 'cancel-job', job.id) : ''}</div>
+      ${open ? `<div class="so-job-body">${content ? `<p class="sc-meta">제목</p><p><strong>${esc(content.subject)}</strong></p><p class="sc-meta">받는 사람 ${esc(content.recipient)}${content.step > 1 ? ' · 1차 메일과 같은 Gmail 대화에 답장으로 갑니다' : ''}</p><div class="so-message-text">${esc(content.body.trimEnd())}</div>` : '<p class="sc-meta">불러오는 중입니다.</p>'}</div>` : ''}
+    </article>`;
+  }
+
+  function moreNote(shown, total) {
+    return total > shown ? `<p class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건 중 ${esc(shown.toLocaleString('ko-KR'))}건을 보여 줍니다.</p>` : '';
+  }
+
+  function renderScheduled() {
+    const jobs = scheduledJobs();
+    const total = Number(data.upcomingTotal ?? jobs.length) || 0;
+    return `<section class="so-stack" aria-labelledby="so-scheduled-heading"><h3 id="so-scheduled-heading">예약 <span class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건</span></h3>${moreNote(jobs.length, total)}
+      ${jobs.map((job) => mailRecord(job, { when: `${time(job.scheduledAt)} 예정`, badge: `<span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>` })).join('') || empty('예약된 메일이 없습니다.')}</section>`;
+  }
+
+  function sentBadge(job) {
+    if (job.bounced) return '<span class="sc-badge so-badge-bad">반송</span>';
+    if (job.status === 'failed') return '<span class="sc-badge so-badge-bad">발송 실패</span>';
+    if (job.status === 'uncertain') return '<span class="sc-badge so-badge-warn">보낸편지함 확인 필요</span>';
+    return '<span class="sc-badge sc-badge-good">발송 완료</span>';
   }
 
   function sequenceChip(item) {
@@ -396,18 +430,11 @@
     return `<span class="so-sequence">${steps.join('<span aria-hidden="true">→</span>')}</span>`;
   }
 
-  // Scheduled mail first, then every first mail already sent with where its follow-ups stand.
+  // Mail that went out, newest first, then follow-up control for first mails already sent.
   function renderSent() {
-    // A row opens the mail as it will go out (loaded on first open).
-    const jobs = scheduledJobs().map((job) => {
-      const open = jobBodies.has(job.id);
-      const content = jobBodies.get(job.id);
-      return `<article class="so-record so-job${open ? ' is-open' : ''}">
-      <button type="button" class="so-job-toggle" data-so-action="job-body" data-so-id="${esc(job.id)}" aria-expanded="${open}"><strong>${esc(job.customerName || job.recipient)}</strong><span class="sc-meta">${esc(job.step > 1 ? `후속 ${job.step}차` : '1차')} · ${esc(job.recipient)} · ${esc(time(job.scheduledAt))}</span>${jobNotes[job.errorCode] ? `<span class="sc-meta">${esc(jobNotes[job.errorCode])}</span>` : ''}<span class="so-job-hint">${open ? '메일 내용 닫기 ▴' : '보낼 메일 내용 보기 ▾'}</span></button>
-      <div class="so-actions"><span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>${job.status === 'scheduled' ? button('예약 취소', 'cancel-job', job.id) : ''}</div>
-      ${open ? `<div class="so-job-body">${content ? `<p class="sc-meta">제목</p><p><strong>${esc(content.subject)}</strong></p><p class="sc-meta">받는 사람 ${esc(content.recipient)}${content.step > 1 ? ' · 1차 메일과 같은 Gmail 대화에 답장으로 갑니다' : ''}</p><div class="so-message-text">${esc(content.body.trimEnd())}</div>` : '<p class="sc-meta">불러오는 중입니다.</p>'}</div>` : ''}
-    </article>`;
-    }).join('');
+    const mail = data.sentMail || [];
+    const total = Number(data.sentTotal ?? mail.length) || 0;
+    const jobs = mail.map((job) => mailRecord(job, { when: job.sentAt ? `${time(job.sentAt)} 발송` : `${time(job.scheduledAt)} 예정이었음`, badge: sentBadge(job) })).join('');
     const threads = data.threads.map((item) => {
       const steps = item.followups || [];
       const locked = steps.some((step) => ['approved', 'queued'].includes(step.status));
@@ -423,8 +450,8 @@
         </div>
       </article>`;
     }).join('');
-    return `<section class="so-stack" aria-labelledby="so-scheduled-heading"><h3 id="so-scheduled-heading">예약됨</h3>${jobs || empty('예약된 메일이 없습니다.')}</section>
-      <section class="so-stack" aria-labelledby="so-thread-heading"><h3 id="so-thread-heading">1차 발송한 메일</h3>${threads || empty('1차 발송한 메일이 없습니다.')}</section>
+    return `<section class="so-stack" aria-labelledby="so-sent-heading"><h3 id="so-sent-heading">발송됨 <span class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건</span></h3>${moreNote(mail.length, total)}${jobs || empty('발송한 메일이 없습니다.')}</section>
+      <details class="so-preview"><summary>후속 메일 관리 (1차 보낸 고객 ${esc(data.threads.length)}곳)</summary><div class="so-stack">${threads || empty('1차 발송한 메일이 없습니다.')}</div></details>
       <details class="so-preview"><summary>전체 발송 이력 (테스트 포함)</summary><div class="so-stack">${renderJobs()}</div></details>`;
   }
 
@@ -498,7 +525,7 @@
       ${filterBar()}
       <div class="so-groups" role="group" aria-label="초안 묶음" data-so-groups>${groupTabs()}</div>
       <div class="so-drafts" data-so-drafts>${draftRows()}</div>
-      <div class="so-actions so-draft-foot"${currentGroup() === 'sent' ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span><span class="so-foot-actions"><span data-so-bulk>${bulkMenu()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</span></div>
+      <div class="so-actions so-draft-foot"${mailGroups.has(currentGroup()) ? ' hidden' : ''}><span class="sc-meta" data-so-count role="status">${selectionLabel()}</span><span class="so-foot-actions"><span data-so-bulk>${bulkMenu()}</span>${button('선택한 메일 최종 확인 →', 'review', '', !canReview(), true)}</span></div>
     </div>`;
   }
 
@@ -723,7 +750,7 @@
 
   // Drafts on this page that can be chosen, and how many of them are chosen, for the select-all box.
   function pageSelection() {
-    const eligible = currentGroup() === 'sent' ? [] : data.drafts.filter((draft) => recipient(draft)?.permissionStatus === 'allowed');
+    const eligible = mailGroups.has(currentGroup()) ? [] : data.drafts.filter((draft) => recipient(draft)?.permissionStatus === 'allowed');
     const chosen = eligible.filter((draft) => selected.has(draft.opportunityId)).length;
     return { eligible, all: eligible.length > 0 && chosen === eligible.length, some: chosen > 0 && chosen < eligible.length };
   }
@@ -753,7 +780,7 @@
     if (tab !== 'send' || review) return render();
     main.querySelector('[data-so-groups]').innerHTML = groupTabs();
     main.querySelector('[data-so-drafts]').innerHTML = draftRows();
-    main.querySelector('.so-draft-foot').hidden = currentGroup() === 'sent';
+    main.querySelector('.so-draft-foot').hidden = mailGroups.has(currentGroup());
     updateSelection();
   }
 
@@ -780,7 +807,7 @@
     const query = new URLSearchParams();
     if (search) query.set('q', search);
     for (const name of ['type', 'organizer', 'subject']) if (filters[name]) query.set(name, filters[name]);
-    if (currentGroup() !== 'sent' && currentGroup() !== 'ready') query.set('group', currentGroup());
+    if (!mailGroups.has(currentGroup()) && currentGroup() !== 'ready') query.set('group', currentGroup());
     if (filters.page > 1) query.set('page', String(filters.page));
     const [response, extras] = await Promise.all([
       admin.A(query.toString() ? `${endpoint}?${query}` : endpoint),
@@ -793,7 +820,9 @@
       draftPage: response.draftPage || null, organizerOptions: response.organizerOptions || [],
       jobs: response.jobs || [], replies: response.replies || [],
       threads: response.threads || [], templates: response.templates || [],
-      bounceRate: response.bounceRate || null, followupsUnapproved: response.followupsUnapproved || 0
+      bounceRate: response.bounceRate || null, followupsUnapproved: response.followupsUnapproved || 0,
+      upcoming: response.upcoming || null, upcomingTotal: response.upcomingTotal ?? null,
+      sentMail: response.sentMail || null, sentTotal: response.sentTotal ?? null
     };
     loadedAt = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date());
     if (!checkedAccount()) accountId = data.accounts.find((item) => hasScope(item, sendScope))?.id || '';
@@ -1067,7 +1096,7 @@
       render();
       main.querySelector(`[data-so-action="reply-group"][data-so-id="${id}"]`)?.focus();
     } else if (action === 'draft-group') {
-      const reload = id !== 'sent' && id !== (draftGroup || 'ready');
+      const reload = !mailGroups.has(id) && id !== (draftGroup || 'ready');
       draftGroup = id;
       permissionFor = '';
       if (!reload) {

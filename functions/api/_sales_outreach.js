@@ -306,6 +306,12 @@ async function followupPlans(db, opportunityIds) {
   return plans;
 }
 
+// The mail tab's two lists. Uncertain sends were tried, so they sit with sent mail and carry their status;
+// a failed send stays there until it is sent again.
+const MAIL_LIST_LIMIT = 500;
+const UPCOMING_SQL = `j.mode='campaign' AND j.status IN ('scheduled','sending')`;
+const SENT_MAIL_SQL = `j.mode='campaign' AND (j.status='sent' OR ${OUTREACH_ATTENTION_SQL})`;
+
 // First mails that were sent, so a later step can be planned in the same Gmail thread.
 async function threadRows(db) {
   const threads = await rows(db.prepare(`SELECT j.id AS jobId, j.opportunity_id AS opportunityId, j.recipient, j.subject,
@@ -332,7 +338,7 @@ async function overview(env, url) {
   const identity = outreachPublicIdentity(env);
   const runnerConfigured = runnerReady(env);
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
-  const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates, alerts, bounces, followupWaiting] = await Promise.all([
+  const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates, alerts, bounces, followupWaiting, upcoming, sentMail, mailCounts] = await Promise.all([
     // usedToday counts what the daily limit counts (customer mail claimed today); queuedToday is what is still due before midnight.
     rows(db.prepare(`SELECT a.id,a.email,a.scopes,a.status,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.mode='campaign' AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
@@ -349,12 +355,23 @@ async function overview(env, url) {
     db.prepare(`SELECT COUNT(DISTINCT f.opportunity_id) AS n FROM sales_outreach_followups f WHERE f.status='planned'
       AND EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=f.opportunity_id AND j.mode='campaign' AND j.step=1
         AND j.status IN ('scheduled','sending','uncertain','sent'))`).first(),
+    // '예약': customer mail not out yet, soonest first. '발송됨': mail that went out (or was tried and needs a look), newest first.
+    rows(db.prepare(`${jobSelect} WHERE ${UPCOMING_SQL} ORDER BY j.scheduled_at, j.id LIMIT ${MAIL_LIST_LIMIT}`)),
+    rows(db.prepare(`SELECT j.id, j.mode, j.step, j.opportunity_id AS opportunityId, j.customer_id AS customerId, j.recipient, j.subject,
+        j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName,
+        EXISTS(SELECT 1 FROM sales_outreach_replies r WHERE r.job_id=j.id AND r.kind='bounce') AS bounced
+      FROM sales_outreach_jobs j LEFT JOIN sales_customers c ON c.id=j.customer_id
+      WHERE ${SENT_MAIL_SQL} ORDER BY COALESCE(NULLIF(j.sent_at,''), j.updated_at) DESC, j.id DESC LIMIT ${MAIL_LIST_LIMIT}`)),
+    db.prepare(`SELECT (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE ${UPCOMING_SQL}) AS upcoming,
+      (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE ${SENT_MAIL_SQL}) AS sent`).first(),
   ]);
   return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: dailyLimit(env),
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity), sendWindow: sendWindow(env), sendsPerRun: SENDS_PER_RUN,
     senderName: identity?.name || '', senderContact: identity?.contact || '',
     proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, draftPage: page,
     organizerOptions: organizerOptions(), jobs, replies, threads, alerts,
+    upcoming, upcomingTotal: Number(mailCounts?.upcoming) || 0,
+    sentMail: sentMail.map(item => ({ ...item, bounced: item.bounced === 1 })), sentTotal: Number(mailCounts?.sent) || 0,
     bounceRate: { sent: bounces.sent30, bounced: bounces.bounced30, days: 30 }, followupsUnapproved: followupWaiting.n,
     templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1, followups: templateSteps(item.followups) })) });
 }
