@@ -401,3 +401,10 @@
   .sc-customer-dialog .sc-glance-line:not(.sc-glance-sub){flex-wrap:wrap;height:auto;min-height:36px;white-space:normal;overflow:visible}
   .sc-customer-dialog .sc-glance-next{flex:1 1 auto;white-space:nowrap;overflow:visible;text-overflow:clip}
 }
+/* 요약 한 줄 (5단계 ⑤): 숫자 상자 6개 → 단계별로 거르는 작은 칩 줄. 요약 숫자는 위쪽 '오늘 할 일' 한 줄에만 둡니다. */
+.sc-summary{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.sc-stat{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;justify-items:initial}
+.sc-stat span{font-size:14px;font-weight:600}
+.sc-stat strong{font-size:14px;line-height:1.4;letter-spacing:0}
+@media(max-width:1099px){.sc-summary{display:flex}}
+@media(max-width:760px){.sc-summary{display:flex;gap:6px;margin-bottom:10px}.sc-stat{min-height:36px;padding:0 12px}.sc-stat strong{font-size:14px}}
