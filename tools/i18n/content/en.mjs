@@ -75,7 +75,7 @@ export default {
     '이용일 4~5일 전': '4–5 days before',
     '이용일 3일 전~당일': '3 days before to the event day',
   },
-  parking: { '1h': '1 hour', '2h': '2 hours', '3h': '3 hours', daily: 'Same-day pass (valid until 23:59 on the day)', '24h': '24-hour pass (24 hours from entry)' },
+  parking: { '1h': '1 hour', '2h': '2 hours', '3h': '3 hours', '4h': '4 hours', '5h': '5 hours', '6h': '6 hours', daily: 'Same-day pass (valid until 23:59 on the day)', '24h': '24-hour pass (24 hours from entry)' },
 
   pages: {
     home: {
