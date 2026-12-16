@@ -303,11 +303,13 @@ test('a sequence template sets the 1st mail and replaces the planned 2nd/3rd mai
   ], 'the old 3rd mail goes because the template has none');
   assert.deepEqual(byId['draft-two'].followups.map(item => [item.step, item.after]), [[2, '신년회 관련 다시 연락드립니다.']]);
   await f.post('drafts/apply', { ...request, items: preview.items.map(({ opportunityId, hash }) => ({ opportunityId, hash })) });
-  const plans = f.db.prepare('SELECT opportunity_id, step, delay_days, body, status FROM sales_outreach_followups ORDER BY opportunity_id, step').all();
+  const plans = f.db.prepare('SELECT opportunity_id, step, delay_days, body, status, cancel_reason FROM sales_outreach_followups ORDER BY opportunity_id, step').all();
   assert.deepEqual(plans.map(row => ({ ...row })), [
-    { opportunity_id: 'draft-two', step: 2, delay_days: 3, body: '신년회 관련 다시 연락드립니다.', status: 'planned' },
-    { opportunity_id: 'opportunity', step: 2, delay_days: 3, body: '연말 워크숍 관련 다시 연락드립니다.', status: 'planned' },
-  ]);
+    { opportunity_id: 'draft-two', step: 2, delay_days: 3, body: '신년회 관련 다시 연락드립니다.', status: 'canceled', cancel_reason: 'FOLLOWUP_OFF' },
+    { opportunity_id: 'opportunity', step: 2, delay_days: 3, body: '연말 워크숍 관련 다시 연락드립니다.', status: 'planned', cancel_reason: '' },
+  ], 'a draft with no plan gets one switched off (first mail only); follow-ups that were on stay on');
+  assert.equal(byId['draft-two'].followupsOn, false);
+  assert.equal(byId.opportunity.followupsOn, true);
   assert.equal(f.opportunity().subject, '테스트 고객 장소 제안');
 
   // Applying the same template again changes nothing; a template without follow-ups keeps the plan.
@@ -318,6 +320,18 @@ test('a sequence template sets the 1st mail and replaces the planned 2nd/3rd mai
   await f.post('drafts/apply', { mode: 'template', templateId: plain.id, opportunityIds: ['opportunity'],
     items: [{ opportunityId: 'opportunity', hash: onlyFirst.items[0].hash }] });
   assert.equal(f.db.prepare("SELECT COUNT(*) AS n FROM sales_outreach_followups WHERE opportunity_id='opportunity'").get().n, 1);
+
+  // Follow-ups switched off stay off when the template is applied again with new copy.
+  await f.post('drafts/settings', { followups: false, opportunityIds: ['opportunity'] });
+  const reworded = await f.post('templates/save', { name: '3단계 소개 2', subject: '{업체명} 장소 제안', body: '{업체명} 담당자님께',
+    followups: [{ step: 2, delayDays: 4, body: '{행사명} 관련 한 번 더 연락드립니다.' }] }, 201);
+  const offPreview = await f.post('drafts/preview', { ...request, templateId: reworded.id });
+  await f.post('drafts/apply', { ...request, templateId: reworded.id,
+    items: offPreview.items.map(({ opportunityId, hash }) => ({ opportunityId, hash })) });
+  assert.deepEqual(f.db.prepare('SELECT opportunity_id, status, cancel_reason, body FROM sales_outreach_followups ORDER BY opportunity_id').all().map(row => ({ ...row })), [
+    { opportunity_id: 'draft-two', status: 'canceled', cancel_reason: 'FOLLOWUP_OFF', body: '신년회 관련 한 번 더 연락드립니다.' },
+    { opportunity_id: 'opportunity', status: 'canceled', cancel_reason: 'FOLLOWUP_OFF', body: '연말 워크숍 관련 한 번 더 연락드립니다.' },
+  ], 'new copy is saved, and the plans stay off');
 });
 
 test('follow-up copy fills CRM variables when saved and again right before it is queued', async t => {
