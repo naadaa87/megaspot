@@ -3,6 +3,7 @@ import {settlementsFor} from './_settlement.js';
 import {revenueBookingIncludedSql} from './_revenue_exclusions.js';
 import {bookingPhone2Sql} from './_contacts.js';
 import {FOOD_SPACE,foodEvent,foodEventSql} from './_food_booking.js';
+import {multidayOfRow,shareInRange} from './_multiday.js';   // 연속 대관 매출을 기간 날짜별로 나눔 (2026-12-16)
 
 const totals=()=>({bookingCount:0,booked:0,received:0,refunded:0,netReceived:0,
   balance:0,balanceCount:0,amountUnknownCount:0,balanceUnknownCount:0,
@@ -29,9 +30,18 @@ function monthTotals(from,to) {
 
 export const revenueBranches=[...Object.keys(SPACES),FOOD_SPACE];
 const statuses=['confirmed','completed'];
-export async function revenueBookingCohort({env,from,to,space='',bookingCode='',operationalBookingSql='1=1'},identities=false) {
-  const where=["b.status IN ('confirmed','completed')",'b.date BETWEEN ? AND ?',`(${operationalBookingSql})`,revenueBookingIncludedSql()];
-  const args=[from,to];
+// 연속 대관 예약의 정산 금액 가운데 [from,to]에 드는 날의 몫 (기간 날짜별로 똑같이, 남는 원은 첫날)
+function shareSettlement(s,dates,from,to) {
+  const part=v=>v==null?v:shareInRange(v,dates,from,to);
+  return {...s,amount:part(s.amount),received:part(s.received)||0,refunded:part(s.refunded)||0,net:part(s.net)||0,
+    balance:part(s.balance),refund_due:part(s.refund_due)||0,over_refunded:part(s.over_refunded)||0};
+}
+// split: 매출 현황 카드·월별·목록처럼 이용일 기준 금액을 모을 때 — 연속 대관은 조회 기간에 드는 날의 몫만 셉니다.
+// 이익 분석·예약 상세는 예약 단위라 split 없이 첫날 기준 1건 그대로 씁니다.
+export async function revenueBookingCohort({env,from,to,space='',bookingCode='',operationalBookingSql='1=1',split=false},identities=false) {
+  const mdTo="(SELECT CASE WHEN json_valid(mdc.data) THEN json_extract(mdc.data,'$.multiday.to') END FROM inquiries mdc WHERE mdc.ref=b.inquiry_ref)";
+  const where=["b.status IN ('confirmed','completed')",split?`(b.date BETWEEN ? AND ? OR (b.date<? AND ${mdTo}>=?))`:'b.date BETWEEN ? AND ?',`(${operationalBookingSql})`,revenueBookingIncludedSql()];
+  const args=split?[from,to,from,from]:[from,to];
   if(space==='unassigned') {
     where.push(`(b.space_id IS NULL OR b.space_id NOT IN (${revenueBranches.map(()=>'?').join(',')}))`);
     args.push(...revenueBranches);
@@ -43,20 +53,32 @@ export async function revenueBookingCohort({env,from,to,space='',bookingCode='',
   const detailColumns=identities==='detail'?`,b.inquiry_ref,b.phone,${bookingPhone2Sql()} AS phone2,b.headcount,b.memo,b.created_at,b.updated_at,
     (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled') AS inquiry_booking_count,
     (SELECT COUNT(*) FROM bookings other WHERE other.inquiry_ref=b.inquiry_ref AND other.status<>'cancelled' AND other.date=b.date AND other.space_id=b.space_id) AS inquiry_event_count`:'';
-  const {results}=await env.DB.prepare(`SELECT b.booking_code,b.date AS event_date${identityColumns}${detailColumns}
+  const {results}=await env.DB.prepare(`SELECT b.booking_code,b.date AS event_date,
+    (SELECT CASE WHEN json_valid(mdj.data) THEN json_extract(mdj.data,'$.multiday') END FROM inquiries mdj WHERE mdj.ref=b.inquiry_ref) AS multiday${identityColumns}${detailColumns}
     FROM bookings b WHERE ${where.join(' AND ')}
     ORDER BY b.date,b.start_h IS NULL,b.start_h,b.customer_name,b.booking_code`).bind(...args).all();
   const settlements=await settlementsFor(env,(results||[]).map(row=>row.booking_code));
   // A concurrently cancelled/deleted booking must not enter the active-booking report.
   return (results||[]).filter(row=>statuses.includes(settlements[row.booking_code]?.booking_status))
-    .map(row=>({...row,settlement:settlements[row.booking_code]}));
+    .map(({multiday,...row})=>{
+      const settlement=settlements[row.booking_code],md=split?multidayOfRow({multiday}):null;
+      if(!md)return {...row,settlement};
+      const dates=md.days.map(day=>day.date),inRange=dates.filter(d=>d>=from&&d<=to).length;
+      return {...row,settlement:shareSettlement(settlement,dates,from,to),full_settlement:settlement,md_dates:dates,
+        period_share:{from:md.from,to:md.to,days:dates.length,in_range:inRange}};
+    }).filter(row=>!row.period_share||row.period_share.in_range>0);
 }
 function summarize(cohort,{from,to,space=''}) {
   const monthly=monthTotals(from,to);
   const summary={scope:{from,to,space,statuses,filters:'period-space'},...totals()};
   for(const row of cohort) {
     add(summary,row.settlement);
-    add(monthly.get(row.event_date.slice(0,7)),row.settlement);
+    if(!row.md_dates){add(monthly.get(row.event_date.slice(0,7)),row.settlement);continue;}
+    // 연속 대관: 달마다 그 달에 드는 날의 몫을 더합니다
+    for(const [month,entry] of monthly) {
+      const a=month+'-01',b=month+'-31';
+      if(row.md_dates.some(d=>d>=a&&d<=b&&d>=from&&d<=to))add(entry,shareSettlement(row.full_settlement,row.md_dates,a<from?from:a,b>to?to:b));
+    }
   }
   return {...summary,monthly:[...monthly.values()]};
 }
@@ -64,7 +86,7 @@ function summarize(cohort,{from,to,space=''}) {
 // Cards, monthly bars and their reservation lists share one cohort and settlement source.
 // Receipt-analysis filters cannot identify unpaid reservations, so they never narrow it.
 export async function revenueBookingSummary(options) {
-  return summarize(await revenueBookingCohort(options),options);
+  return summarize(await revenueBookingCohort({...options,split:true}),options);
 }
 
 const financialFields=s=>({amount:s.amount,received:s.received,refunded:s.refunded,netReceived:s.net,balance:s.balance,
@@ -85,13 +107,13 @@ export async function revenueBookingsAdmin({env,url,method,operationalBookingSql
   const {from,to,space}=scope,q=url.searchParams,metric=q.get('metric')??'booked',page=Number(q.get('page')??1),pageSize=50;
   if(!['booked','received','balance'].includes(metric)||!Number.isSafeInteger(page)||page<1||page>100000)
     return err('조회 조건을 확인해 주세요.');
-  const options={env,from,to,space,operationalBookingSql},cohort=await revenueBookingCohort(options,true),summary=summarize(cohort,options);
+  const options={env,from,to,space,operationalBookingSql,split:true},cohort=await revenueBookingCohort(options,true),summary=summarize(cohort,options);
   const selected=cohort.filter(({settlement:s})=>metric==='booked'||(metric==='received'?(s.received>0||s.refunded>0):s.balance>0));
   const total={count:selected.length,amount:summary[metric==='received'?'netReceived':metric],
     unknownCount:metric==='booked'?summary.amountUnknownCount:metric==='balance'?summary.balanceUnknownCount:0};
   const items=selected.slice((page-1)*pageSize,page*pageSize).map(row=>{
     const s=row.settlement;
-    return {booking_code:row.booking_code,customer_name:row.customer_name,date:row.event_date,...(row.multiday_to?{multiday_to:row.multiday_to}:{}),space_id:row.space_id,
+    return {booking_code:row.booking_code,customer_name:row.customer_name,date:row.event_date,...(row.multiday_to?{multiday_to:row.multiday_to}:{}),...(row.period_share?{period_share:row.period_share}:{}),space_id:row.space_id,
       status:s.booking_status,start_h:row.start_h,end_h:row.end_h,slot:row.slot,...foodSchedule(row),...financialFields(s)};
   });
   return json({ok:true,metric,summary,total,items,detailCount:selected.length,page,pageSize},200,{'cache-control':'no-store'});

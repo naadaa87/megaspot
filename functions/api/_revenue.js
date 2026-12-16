@@ -7,6 +7,7 @@ import {legacyPaymentSourceSql} from './_settlement.js';
 import {bookingAmountSql,inquiryAmountSql} from './_amounts.js';
 import {revenueBookingSummary,revenueBranches} from './_revenue_bookings.js';
 import {revenueBookingIncludedSql,revenueInquiryIncludedSql} from './_revenue_exclusions.js';
+import {multidayOf,splitByDays} from './_multiday.js';   // 연속 대관 매출을 기간 날짜별로 나눔 (2026-12-16)
 
 const verificationIds = PRODUCTS.items.filter(p=>p.kind==='verification').map(p=>p.id);
 const spaces = [...revenueBranches,'unassigned'];
@@ -324,19 +325,42 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
       WHEN m.source='online' AND m.kind='refund' THEN 'paid:'||m.ref
       WHEN m.source='manual' AND m.estimated=1 AND m.id LIKE 'entry:%' THEN 'legacy:'||m.booking_code END
     WHERE m.amount>0 AND (m.day BETWEEN ? AND ? ${processed?`OR (m.source='online' AND m.ref IN (
-      SELECT ref FROM dated WHERE source='online' AND amount>0 AND day BETWEEN ? AND ?))`:''})
+      SELECT ref FROM dated WHERE source='online' AND amount>0 AND day BETWEEN ? AND ?))`:`OR m.booking_code IN (
+      SELECT mb.booking_code FROM bookings mb JOIN inquiries mi ON mi.ref=mb.inquiry_ref
+      WHERE mb.date<? AND json_valid(mi.data) AND json_extract(mi.data,'$.multiday.to')>=?)`})
     ${space?'AND branch=?':''}
     ORDER BY m.day DESC,m.occurred_at DESC,m.id DESC`;
   const args=[...verificationIds,archivedStatus,...revenueBranches,from,to];
   // A refund in this period still consumes the components of its prior receipts and refunds.
-  if(processed)args.push(from,to);
+  if(processed)args.push(from,to); else args.push(from,from);   // 이용일 기준: 앞서 시작한 연속 대관도 함께 읽습니다
   if(space)args.push(space);
   const {results}=await env.DB.prepare(sql).bind(...args).all();
   const total=totals(),branches=Object.fromEntries(spaces.map(id=>[id,totals()])),daily=new Map(),monthly=monthList(from,to);
   const byCategory=definitions(categories),byChannel=definitions(channels),accounts=new Map();
   const byComponent=Object.fromEntries(Object.entries(components).map(([id,[label,category]])=>[id,{id,label,category,...totals()}]));
   const all=[];
-  for(const item of classifyMovements(results||[],env)) {
+  // 이용일 기준이면 연속 대관 예약의 수납·환불 1건을 기간 날짜별 몫으로 나눕니다. 처리일 기준은 그대로입니다.
+  const multiday=new Map();
+  if(!processed) {
+    const codes=[...new Set((results||[]).map(row=>row.booking_code).filter(Boolean))];
+    for(let i=0;i<codes.length;i+=90) {
+      const part=codes.slice(i,i+90);
+      const {results:rows}=await env.DB.prepare(`SELECT b.booking_code,i.data FROM bookings b JOIN inquiries i ON i.ref=b.inquiry_ref
+        WHERE b.booking_code IN (${part.map(()=>'?').join(',')}) AND json_valid(i.data) AND json_type(i.data,'$.multiday')='object'`).bind(...part).all();
+      for(const row of rows||[]){const md=multidayOf(safe(row.data));if(md)multiday.set(row.booking_code,md);}
+    }
+  }
+  const pieces=item=>{
+    const md=multiday.get(item.booking_code);
+    if(!md)return [item];
+    const dates=md.days.map(day=>day.date);
+    return splitByDays(item.amount,dates).map((piece,index)=>{
+      const parts=piece.amount>0?allocate(piece.amount,item.components).map(part=>({...part,label:components[part.id][0],category:components[part.id][1]})):[];
+      return {...item,day:piece.date,event_date:piece.date,amount:piece.amount,components:parts,all_components:parts,
+        split:{index:index+1,days:dates.length,from:md.from,to:md.to,movement_amount:item.amount}};
+    }).filter(piece=>piece.amount>0);
+  };
+  for(const item of classifyMovements(results||[],env).flatMap(pieces)) {
     if(!item.day||item.day<from||item.day>to||(channel&&item.channel!==channel)||(paymentMethod&&item.method!==paymentMethod))continue;
     const parts=item.components.filter(part=>(!category||part.category===category)&&(!component||part.id===component));
     if(!parts.length)continue;
@@ -364,6 +388,7 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
   const withShares=rows=>rows.map(row=>({...row,share:total.received?row.received/total.received*100:0}));
   const channelRows=withShares(Object.values(byChannel)).map(row=>({...row,
     accounts:withShares([...accounts.values()].filter(account=>account.channel===row.id).map(({channel,...account})=>account))}));
+  if(multiday.size)all.sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:0);   // 나눈 몫도 이용일 최신 순 (같은 날은 원래 순서)
   const details=day?all.filter(item=>item.day===day):all;
   let upcoming=[];
   if(!channel&&!category&&!component&&!paymentMethod) {

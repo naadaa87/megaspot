@@ -27,3 +27,15 @@ export function multidayOfRow(row) {
 }
 // 고객 화면용 짧은 기간 정보
 export const publicPeriod = m => m ? { from: m.from, to: m.to, days: m.days.map(x => ({ date: x.date, start: x.start, end: x.end })) } : null;
+
+// 연속 대관 금액을 기간 날짜별로 나눕니다 (2026-12-16). 하루 몫은 원 단위로 똑같이(0 쪽으로 버림),
+// 나누어떨어지지 않는 원은 첫날에 붙여 합계를 그대로 지킵니다. 환불·음수 잔금도 같은 방식입니다.
+export function splitByDays(amount, dates) {
+  const n = dates.length, q = Math.trunc(amount / n), r = amount - q * n;
+  return dates.map((date, i) => ({ date, amount: q + (i === 0 ? r : 0) }));
+}
+// 기간 중 [from, to]에 드는 날의 몫 합계 (금액이 없으면 null)
+export function shareInRange(amount, dates, from, to) {
+  if (amount == null) return null;
+  return splitByDays(Number(amount), dates).filter(x => x.date >= from && x.date <= to).reduce((a, x) => a + x.amount, 0);
+}

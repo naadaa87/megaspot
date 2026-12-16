@@ -92,16 +92,16 @@ function revenueSql(operationalBookingSql) {
       SELECT booking_code,'receipt',amount,created_at,'legacy:'||booking_code,1 FROM (${legacyPaymentSourceSql()})
     ),
     movements AS (
-      SELECT m.id,b.space_id,b.date AS event_date,m.created_at AS occurred_at,'manual' AS source,m.kind,m.amount
+      SELECT m.id,b.space_id,b.date AS event_date,m.created_at AS occurred_at,'manual' AS source,m.kind,m.amount,b.booking_code
       FROM manual m JOIN bookings b ON b.booking_code=m.booking_code WHERE ${operationalBookingSql}
       UNION ALL
-      SELECT 'paid:'||oid,space_id,event_date,paid_at,'online','receipt',price FROM online
+      SELECT 'paid:'||oid,space_id,event_date,paid_at,'online','receipt',price,booking_code FROM online
       UNION ALL
-      SELECT 'refund:'||r.mul_no,o.space_id,o.event_date,r.created_at,'online','refund',MIN(r.amount,o.refund_total-r.previous)
+      SELECT 'refund:'||r.mul_no,o.space_id,o.event_date,r.created_at,'online','refund',MIN(r.amount,o.refund_total-r.previous),o.booking_code
       FROM refund_rows r JOIN online o ON o.oid=r.oid WHERE r.previous<o.refund_total
       UNION ALL
       SELECT 'legacy-refund:'||oid,space_id,event_date,legacy_refund_at,'online','refund',
-        refund_total-COALESCE((SELECT SUM(r.amount) FROM payapp_refunds r WHERE r.oid=o.oid),0)
+        refund_total-COALESCE((SELECT SUM(r.amount) FROM payapp_refunds r WHERE r.oid=o.oid),0),booking_code
       FROM online o
     ),
     dated AS (
@@ -109,8 +109,22 @@ function revenueSql(operationalBookingSql) {
         CASE WHEN space_id IN (${ph(KEYS)}) THEN space_id ELSE 'unassigned' END AS branch
       FROM movements WHERE amount>0
     )
-    SELECT 'event' AS basis,day AS d,branch,kind,source,SUM(amount) AS amount,COUNT(*) AS n
-      FROM dated WHERE day BETWEEN ? AND ? GROUP BY day,branch,kind,source
+    -- 이용일 기준: 연속 대관 예약의 수납·환불은 기간 날짜별로 똑같이 나누고 남는 원은 첫날에 둡니다 (매출 현황 splitByDays 와 같은 셈 · 2026-12-16)
+    ,md AS (
+      SELECT b.booking_code,i.data AS d,json_array_length(i.data,'$.multiday.days') AS n
+      FROM bookings b JOIN inquiries i ON i.ref=b.inquiry_ref
+      WHERE json_valid(i.data) AND json_type(i.data,'$.multiday.days')='array' AND json_array_length(i.data,'$.multiday.days')>=2
+    ),
+    event_rows AS (
+      SELECT day,branch,kind,source,amount,1 AS c FROM dated WHERE booking_code IS NULL OR booking_code NOT IN (SELECT booking_code FROM md)
+      UNION ALL
+      SELECT json_extract(x.value,'$.date'),t.branch,t.kind,t.source,
+        CAST(t.amount/md.n AS INTEGER)+CASE WHEN x.key=0 THEN t.amount-CAST(t.amount/md.n AS INTEGER)*md.n ELSE 0 END,
+        1
+      FROM dated t JOIN md ON md.booking_code=t.booking_code, json_each(md.d,'$.multiday.days') x
+    )
+    SELECT 'event' AS basis,day AS d,branch,kind,source,SUM(amount) AS amount,SUM(c) AS n
+      FROM event_rows WHERE amount>0 AND day BETWEEN ? AND ? GROUP BY day,branch,kind,source
     UNION ALL
     SELECT 'paid',recorded_day,branch,kind,source,SUM(amount),COUNT(*)
       FROM dated WHERE recorded_day BETWEEN ? AND ? GROUP BY recorded_day,branch,kind,source`;

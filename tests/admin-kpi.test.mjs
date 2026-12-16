@@ -199,3 +199,29 @@ test('연속 대관: 예약률은 첫날 시작부터 마지막 날 종료까지
   assert.equal(dec.people.cur.bookings, 0);
   assert.deepEqual(dec.people.daily.filter(d => d.bookings).map(d => d.d), ['2026-12-01']);
 });
+
+test('연속 대관 매출(이용일 기준)은 기간 날짜별로 똑같이 나누고 남는 원은 첫날 — KPI·매출 현황·예약 카드가 같은 몫', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-14T03:00:00Z') });
+  const { db, api } = setup(t);
+  const days = ['2026-11-29', '2026-11-30', '2026-12-01'].map(date => ({ date, start: 10, end: 19 }));
+  inquiry(db, 'MD-REV', { space: second, date: days[0].date, status: '예약 확정', data: { multiday: { from: days[0].date, to: days[2].date, days } } });
+  booking(db, 'BK-MDR', { space: second, date: days[0].date, start: 10, end: 19, people: 250, inquiry: 'MD-REV' });
+  db.prepare("UPDATE bookings SET amount=1000000 WHERE booking_code='BK-MDR'").run();
+  db.prepare("INSERT INTO booking_payment_entries(booking_code,request_id,kind,amount,created_at) VALUES('BK-MDR','md','receipt',1000000,'2026-11-10 02:00:00')").run();
+  const nov = await api('revenue?' + range + '&space=' + second), dec = await api('revenue?from=2026-12-01&to=2026-12-31&space=' + second);
+  assert.equal(nov.total.received, 333334 + 333333, '11/29 몫(남는 1원 포함) + 11/30 몫');
+  assert.equal(dec.total.received, 333333);
+  assert.deepEqual(nov.daily.filter(d => d.received).map(d => [d.day, d.received]), [['2026-11-29', 333334], ['2026-11-30', 333333]]);
+  assert.deepEqual(nov.items.map(x => [x.event_date, x.amount, x.split.index, x.split.days]), [['2026-11-30', 333333, 2, 3], ['2026-11-29', 333334, 1, 3]]);
+  const kpiNov = await api('kpi?' + range + '&space=' + second), kpiDec = await api('kpi?from=2026-12-01&to=2026-12-31&space=' + second);
+  assert.deepEqual(kpiNov.revenue.event, nov.total); assert.deepEqual(kpiDec.revenue.event, dec.total);
+  assert.equal(kpiDec.revenue.monthly.find(m => m.m === '2026-11').event, 666667);
+  // 예약 기준 카드: 예약금액·수납도 이 기간에 드는 날의 몫
+  assert.equal(nov.bookingSummary.booked, 666667); assert.equal(nov.bookingSummary.received, 666667);
+  assert.equal(dec.bookingSummary.booked, 333333); assert.equal(dec.bookingSummary.bookingCount, 1);
+  const list = await api('revenue/bookings?from=2026-12-01&to=2026-12-31&space=' + second);
+  assert.equal(list.items[0].amount, 333333); assert.deepEqual(list.items[0].period_share, { from: '2026-11-29', to: '2026-12-01', days: 3, in_range: 1 });
+  const both = await api('revenue?from=2026-11-01&to=2026-12-31&space=' + second);
+  assert.deepEqual(both.bookingSummary.monthly.map(m => [m.month, m.booked]), [['2026-11', 666667], ['2026-12', 333333]]);
+  assert.equal(both.bookingSummary.booked, 1000000);
+});
