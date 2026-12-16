@@ -65,7 +65,8 @@ function setup(t){
 const twoCars=f=>f.buy({vehicles:[{plate:'123가4567',plate_confirm:'123가4567',ticket:'1h'},{plate:'234나5678',plate_confirm:'234나5678',ticket:'2h'}]});
 
 test('결제 완료(4)만 등록 대상 — 결제요청·결제대기·요청취소·승인취소·부분취소는 노출·선점·등록 모두 막힌다',async t=>{
- for(const [state,label,status] of [['1','결제요청','created'],['10','결제대기(입금 전)','pending'],['8','요청취소','cancelled'],['16','요청취소','cancelled'],['31','요청취소','cancelled'],['32','요청취소','cancelled'],['9','승인취소','refunded'],['64','승인취소','refunded'],['70','부분취소','created'],['71','부분취소','created']]){
+ // 부분취소(70·71) 통보는 결제가 있었다는 증거라 주문은 '결제됨(paid)'으로 남기되, 환불이 걸린 주문이라 주차 등록은 계속 막습니다
+ for(const [state,label,status] of [['1','결제요청','created'],['10','결제대기(입금 전)','pending'],['8','요청취소','cancelled'],['16','요청취소','cancelled'],['31','요청취소','cancelled'],['32','요청취소','cancelled'],['9','승인취소','refunded'],['64','승인취소','refunded'],['70','부분취소','paid'],['71','부분취소','paid']]){
   await t.test(state+' '+label,async t=>{
    const f=setup(t),p=await f.buy();
    await f.pay(p,state,['70','71'].includes(state)?f.partial(p,4000):{});
