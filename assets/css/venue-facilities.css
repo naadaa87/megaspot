@@ -371,3 +371,11 @@
 
 #misope-year-end-gallery { scroll-margin-top: 120px; }
 .page-space img[src*="/2026-misope-year-end-mosaic/"] { filter: brightness(1.14) contrast(.94); }
+
+/* 자주 묻는 질문: 상자 대신 구분선 목록으로 (상자가 겹겹이 떠 보이지 않게) */
+.venue-faq .acc { display: block; gap: 0; border-top: 1px solid var(--concrete); }
+.venue-faq .acc > details { border: 0; border-bottom: 1px solid var(--concrete); border-radius: 0; background: transparent; margin: 0; }
+.venue-faq .acc > details > summary { padding-inline: 0; border-radius: 0; }
+.venue-faq .acc > details > summary::before { background: transparent; }
+.venue-faq .acc > details > .body { padding-inline: 0; }
+@media (hover: hover) { .venue-faq .acc > details:not([open]) > summary:hover { background: transparent; } }

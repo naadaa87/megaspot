@@ -395,7 +395,7 @@ table{border-collapse:collapse;width:100%}
 .quick-bar{display:none}
 @media (max-width:899px){
   body.has-quick-bar{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  .quick-bar{position:fixed;left:0;right:0;bottom:0;z-index:110;display:grid;grid-template-columns:72px 92px 1fr;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--concrete);transition:transform .25s,opacity .25s}
+  .quick-bar{position:fixed;left:0;right:0;bottom:0;z-index:110;display:grid;grid-template-columns:120px 1fr;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border-top:1px solid var(--concrete);transition:transform .25s,opacity .25s}
   .quick-bar.off,body.menu-open .quick-bar,body.est-mini-on .quick-bar{transform:translateY(110%);opacity:0;pointer-events:none}
   .quick-bar a{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:46px;border-radius:var(--radius);font-size:13.5px;font-weight:700;border:1px solid var(--concrete);background:var(--white);color:var(--graphite);text-decoration:none;line-height:1.1;white-space:nowrap}
   .quick-bar .qb-ico{font-size:15px}
@@ -3468,7 +3468,9 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=hidden]),select,textarea{font-size:16px!important}
   /* 누르기 쉬운 크기(44px 안팎) */
   .lang-hint button{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;margin-right:-8px}
-  .crumbs a{display:inline-block;padding:6px 6px;margin:-6px -6px}
+  .crumbs a{display:inline-block;padding:12px 10px;margin:-12px -10px}
+  .site-footer li>a[href^="tel:"],.site-footer li>a[href^="mailto:"],.site-footer li>a[data-kakao-url]{display:inline-block;padding:11px 0;margin:-11px 0}
+  .footer-biz a{padding:10px 0;margin:-10px 0}
   .footer-bottom .row{gap:0 18px!important}
   .footer-bottom a{display:inline-flex;align-items:center;min-height:40px}
   .auth-links a,.linkish{display:inline-flex;align-items:center;min-height:40px}
@@ -3483,3 +3485,4 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   .slot-btn em{margin-top:0}
 }
 .nowrap{white-space:nowrap}
+@media (max-width:899px){.quick-bar:not(:has(.qb-kakao)){grid-template-columns:1fr}}
