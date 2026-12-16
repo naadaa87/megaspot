@@ -5,4 +5,4 @@
 #ar-menu-choices .chk span{min-width:0;overflow-wrap:anywhere}
 #ar-choice-hint{margin-top:8px;line-height:1.65}
 #ar-result .cc-total{flex-wrap:wrap;gap:10px}
-@media(max-width:480px){#ar-menu-choices{grid-template-columns:1fr}}
+@media(max-width:600px){#ar-menu-choices{grid-template-columns:1fr}}

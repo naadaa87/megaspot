@@ -1,5 +1,4 @@
 .so-workspace h3 { margin: 0; font-size: 16px; line-height: 1.4; }
-.so-workspace .btn { min-height: 40px; }
 .so-workspace .sc-message { margin-bottom: 12px; }
 .so-header { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 8px; }
 .so-header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -81,9 +80,9 @@
 .so-steps { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.6; }
 .so-draft .so-form { margin-top: 8px; }
 
-@media (max-width: 639px) {
-  .so-workspace .input, .so-workspace .select { font-size: 16px; }
-  .so-workspace .btn { min-height: 44px; }
+@media (max-width:600px) {
+
+
   .so-info, .so-record, .so-draft { padding: 10px; }
   .so-record { grid-template-columns: minmax(0, 1fr); }
   .so-record .so-actions { justify-content: flex-start; }
@@ -158,8 +157,8 @@
 .so-reply-open { box-shadow: inset 3px 0 0 var(--cobalt); }
 .so-reply-form { grid-column: 1 / -1; display: grid; grid-template-columns: 150px 160px minmax(0, 1fr) auto; align-items: end; gap: 8px; padding-top: 8px; border-top: 1px dashed var(--concrete-2); }
 .so-reply-form label { display: grid; gap: 4px; min-width: 0; color: var(--ink-2); font-size: 13px; font-weight: 700; }
-@media (max-width: 999px) { .so-side { --so-side-top: 74px; } }
-@media (max-width: 900px) {
+@media (max-width:1000px) { .so-side { --so-side-top: 74px; } }
+@media (max-width:1000px) {
   .so-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .so-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .so-filters .so-search { grid-column: 1 / -1; }
@@ -167,7 +166,7 @@
   .so-side { position: static; max-height: none; overflow: visible; }
   .so-reply-form { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
-@media (max-width: 560px) {
+@media (max-width:600px) {
   .so-reply-form { grid-template-columns: minmax(0, 1fr); }
   /* Sender and the template menu share one row; the schedule takes the next. Fields stay 16px so iOS does not zoom. */
   .so-toolbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
@@ -175,7 +174,7 @@
   .so-toolbar .so-menu { grid-column: 2; grid-row: 1; }
   .so-toolbar .so-menu > summary { min-height: 44px; }
   .so-toolbar .so-menu-list { right: 0; left: auto; }
-  .so-toolbar .select, .so-toolbar .input { min-height: 44px; padding-block: 8px; }
+  .so-toolbar .select, .so-toolbar .input { padding-block: 8px; }
   .so-toolbar .select { text-overflow: ellipsis; }
   .so-menu-list { right: auto; left: 0; max-width: calc(100vw - 32px); }
   .so-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
@@ -193,7 +192,7 @@
 .so-menu-title { margin: 4px 6px 0; font-weight: 700; }
 .so-menu-title ~ .so-menu-title { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--concrete-2); }
 .so-flag-off { display: inline-block; padding: 1px 6px; border-radius: 999px; background: var(--concrete-3); color: var(--ink-2); font-size: 12px; font-weight: 700; white-space: nowrap; }
-@media (max-width: 639px) {
+@media (max-width:600px) {
   .so-draft-foot { flex-wrap: wrap; }
   .so-foot-actions { width: 100%; }
   .so-foot-actions > .btn { flex: 1; }
@@ -210,13 +209,13 @@
 .so-flag-on { background: #e7f4ec; color: #1d6b3c; }
 .so-flag-none { background: transparent; color: var(--ink-3, #6b7280); box-shadow: inset 0 0 0 1px var(--concrete-3, #d6d3cc); font-weight: 600; }
 .so-followup-none { display: flex; gap: 6px; align-items: baseline; }
-@media (min-width: 901px) { .so-row { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1.2fr) 82px 96px; } }
+@media (min-width:1001px) { .so-row { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1.2fr) 82px 96px; } }
 .so-row-flags { flex-direction: column; align-items: flex-start; gap: 3px; }
 .so-followup-none { display: block; }
 .so-followup-none .so-flag { margin-right: 4px; }
 /* Mail performance table. */
 .so-stats-period { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
-.so-stats-period .select { width: auto; min-height: 38px; }
+.so-stats-period .select { width: auto; }
 .so-stats-wrap { overflow-x: auto; border: 1px solid var(--concrete-2); border-radius: 8px; }
 .so-stats { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .so-stats caption { text-align: left; padding: 10px 12px 4px; font-weight: 800; }
@@ -233,7 +232,7 @@
 .so-snippets-form .so-actions { justify-content: space-between; }
 
 /* Narrow screens: the usage lines wrap instead of widening the page. */
-@media (max-width: 600px) { .so-usage { white-space: normal; } }
+@media (max-width:600px) { .so-usage { white-space: normal; } }
 
 /* Scheduled mail: the row opens the mail as it will go out. */
 .so-job-toggle { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }

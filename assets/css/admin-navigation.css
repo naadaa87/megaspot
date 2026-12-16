@@ -41,18 +41,17 @@
 .adm-menu-toggle{display:none}
 .page-admin .adm-notify-bar{align-items:center;flex-wrap:wrap;gap:12px 14px;padding:4px 0 12px;margin-bottom:12px}
 .page-admin .adm-notify-bar>*{min-width:0;max-width:100%}
-.page-admin .adm-notify-bar>.btn,.page-admin .adm-notify-btn{min-height:42px;padding:9px 14px}
+.page-admin .adm-notify-bar>.btn,.page-admin .adm-notify-btn{padding-left:14px;padding-right:14px}
 .page-admin .adm-notify-head{flex-wrap:wrap;gap:10px}
 .adm-notify-tools{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.adm-notify-tools .btn{min-height:36px}
 .adm-notify-status{margin:0;padding:10px 16px;font-size:12px;line-height:1.6;color:var(--ink-3);overflow-wrap:anywhere}
 .adm-notify-status:empty{display:none}
 .page-admin .adm-notify-list{min-height:0}
-@media(min-width:1000px){
+@media(min-width:1001px){
  .page-admin .adm-side{padding:22px 12px 16px}
  .page-admin .adm-side-foot{margin-top:18px;padding-top:12px;border-top:1px solid #ffffff1a}
 }
-@media(max-width:999px){
+@media(max-width:1000px){
  .page-admin .adm-side{padding:10px 14px;gap:0}
  .page-admin .adm-brand{padding:0;min-height:38px;justify-content:space-between}
  .adm-menu-toggle{display:flex;align-items:center;gap:10px;max-width:60%;min-height:38px;padding:8px 12px;border:1px solid #ffffff35;border-radius:var(--radius-sm,6px);background:#ffffff0d;color:#fff;font:inherit;font-size:12px;cursor:pointer}
@@ -76,7 +75,7 @@
  .page-admin .rs-dates{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);width:100%;min-width:0}
  .page-admin .rs-dates .input{width:100%;min-width:0;max-width:100%;padding-left:8px;padding-right:8px}
 }
-@media(max-width:999px){
+@media(max-width:1000px){
  .page-admin .adm-nav-items button{min-height:44px}
  .page-admin .adm-menu-open .adm-side-foot{display:flex;gap:12px;margin-top:8px;border-top:1px solid #ffffff1a;padding-top:4px}
  .page-admin .adm-side-foot a,.page-admin .adm-side-foot button{color:#c9cdd1;background:none;border:0;font:inherit;font-size:12px;padding:9px 10px;cursor:pointer}
@@ -90,18 +89,18 @@
 #view-calendar .adm-cal .dc{min-height:160px;max-height:none;height:auto;overflow:visible;overscroll-behavior:auto;padding:8px;gap:6px}
 #view-calendar .adm-cal .ev,#view-calendar .adm-cal .cal-booked span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 #view-calendar .adm-cal .ev{line-height:1.5;padding:5px 6px}
-@media(max-width:640px){
+@media(max-width:600px){
  #view-calendar .adm-calendar-toolbar{gap:10px}
  #view-calendar .adm-calendar-toolbar>.f{max-width:100%!important;flex-basis:100%}
  #view-calendar .adm-calendar-month-controls{width:auto;max-width:100%;gap:6px}
- #view-calendar .adm-calendar-month-controls .btn{min-height:40px;padding:0 8px;font-size:12px}
+ #view-calendar .adm-calendar-month-controls .btn{padding:0 8px;font-size:12px}
  #view-calendar .adm-calendar-month-controls .cal-title{font-size:14px;min-width:96px;white-space:nowrap}
  #view-calendar .adm-cal{grid-auto-rows:minmax(120px,auto);gap:3px}
  #view-calendar .adm-cal .dc{min-height:120px;padding:4px;gap:4px}
  #view-calendar .adm-cal .ev{padding:3px;font-size:10.5px}
 }
 @media print{#view-calendar .adm-calendar-toolbar{display:none!important}}
-@media(max-width:599px){
+@media(max-width:600px){
  .page-admin #adm-notify-panel,.page-admin #pa-payment-alerts .adm-notify-panel{position:fixed;top:76px;left:12px;right:12px;width:auto;max-width:none;max-height:calc(var(--mobile-visible-height,100dvh) - 96px)}
 }
 
@@ -134,11 +133,11 @@
 .page-admin .adm-service-edit:focus-visible,.page-admin .cal-food-dot:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
 .adm-service-popover,.adm-food-tooltip{position:fixed;z-index:1600;box-sizing:border-box;width:min(340px,calc(100vw - 24px));padding:16px;background:#fff;border:1px solid #d6d3ce;border-radius:var(--radius-lg,12px);box-shadow:0 8px 32px #0003;color:var(--ink);overflow:auto;line-height:1.5}
 .adm-service-popover[hidden],.adm-food-tooltip[hidden]{display:none!important}
-.asp-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.asp-head strong{font-size:15px}.asp-head .btn{flex-shrink:0;min-height:36px}
-.asp-customer{margin:8px 0;font-size:13px;overflow-wrap:anywhere}.asp-options{display:flex;gap:8px;margin:12px 0}.asp-options .btn{flex:1;min-width:0;min-height:44px;padding:8px 6px;white-space:normal;font-size:13px}.asp-options .is-current{border-color:var(--cobalt);background:var(--cobalt-soft);color:var(--cobalt)}.asp-message{margin:8px 0 0;color:#924323;overflow-wrap:anywhere}.asp-message:empty{display:none}
+.asp-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.asp-head strong{font-size:15px}.asp-head .btn{flex-shrink:0;}
+.asp-customer{margin:8px 0;font-size:13px;overflow-wrap:anywhere}.asp-options{display:flex;gap:8px;margin:12px 0}.asp-options .btn{flex:1;min-width:0;padding-left:6px;padding-right:6px;white-space:normal;font-size:13px}.asp-options .is-current{border-color:var(--cobalt);background:var(--cobalt-soft);color:var(--cobalt)}.asp-message{margin:8px 0 0;color:#924323;overflow-wrap:anywhere}.asp-message:empty{display:none}
 .asp-time-form{display:grid;gap:6px;margin:12px 0;padding:10px 0;border-block:1px solid #e1e3e6}
 .asp-time-form label{font-size:13px;font-weight:700}.asp-time-row{display:flex;align-items:stretch;gap:8px}
-.asp-time-row .select{flex:1;min-width:0;min-height:44px}.asp-time-row .btn{flex-shrink:0;min-height:44px}
+.asp-time-row .select{flex:1;min-width:0;}.asp-time-row .btn{flex-shrink:0;}
 #view-calendar .cal-food-dot{flex:0 0 24px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:var(--radius-sm,6px);background:transparent;cursor:pointer}
 #view-calendar .cal-food-dot>span,.cal-food-legend>span{display:inline-block;width:8px;height:8px;border-radius:50%;background:#d92c35;box-shadow:0 0 0 2px #fff;flex-shrink:0}
 .cal-food-legend{display:inline-flex;align-items:center;gap:6px}.adm-food-tooltip{width:min(280px,calc(100vw - 24px));font-size:13px}.adm-food-tooltip>strong{display:block;overflow-wrap:anywhere;margin-bottom:8px}.adm-food-tooltip>div{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:4px 0}.adm-food-tooltip .cat-st{max-width:100%;white-space:normal}
@@ -185,8 +184,8 @@
 .page-admin select[data-food-payment]{min-width:0;max-width:100%}
 #cal-grid .ev .cal-event-heading{display:flex;align-items:center;gap:2px}
 #cal-grid .cal-event-time{flex:1;min-width:0}
-#cal-grid .cal-food-event select[data-food-payment]{width:100%;min-height:30px;margin-top:4px;padding:4px 14px 4px 5px;font-size:11px;line-height:1.35;background-position:right 4px center;background-size:8px auto;text-overflow:ellipsis}
-#cal-food-agenda select[data-food-payment]{width:auto;min-height:44px;padding:6px 26px 6px 10px;font-size:13px;line-height:1.4;background-position:right 9px center}
+#cal-grid .cal-food-event select[data-food-payment]{width:100%;margin-top:4px;padding:4px 14px 4px 5px;line-height:1.35;background-position:right 4px center;background-size:8px auto;text-overflow:ellipsis}
+#cal-food-agenda select[data-food-payment]{width:auto;padding:6px 26px 6px 10px;line-height:1.4;background-position:right 9px center}
 .food-agenda{display:none}
 .food-agenda-settlement{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 10px}
 .food-agenda-settlement:empty{display:none}
@@ -195,7 +194,7 @@
 #cal-grid .ev .cal-settlement{display:grid;gap:3px;margin:5px 0 4px}
 #cal-grid .ev .cal-settlement-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 4px;line-height:1.35}
 #cal-grid .ev .cal-settlement-row b{color:inherit;font-size:inherit;font-variant-numeric:tabular-nums;white-space:nowrap}
-@media(max-width:640px){
+@media(max-width:600px){
  .food-booking-toolbar .btn,.food-booking-links [aria-current]{min-height:44px}
  .food-booking-switch,.food-booking-links{flex-basis:100%}
  .page-admin .food-booking-switch .food-booking-filter,.food-booking-links .btn,.food-booking-links [aria-current]{flex:1;min-width:0;text-align:center}
@@ -217,20 +216,20 @@
 
 .page-admin :is(#view-resv,#view-bookings) .food-rs-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;white-space:normal}
 .page-admin :is(#view-resv,#view-bookings) .food-rs-actions .btn{margin:0;justify-content:center;text-align:center;white-space:normal}
-@media(max-width:1100px){
+@media(max-width:1000px){
  .page-admin :is(#view-resv,#view-bookings) .food-rs-actions{justify-content:flex-start;gap:8px;margin-top:8px}
- .page-admin :is(#view-resv,#view-bookings) .food-rs-actions .btn{min-height:44px;padding-inline:12px;font-size:13px}
+ .page-admin :is(#view-resv,#view-bookings) .food-rs-actions .btn{padding-inline:12px;font-size:13px}
 }
 #view-resv:has(#rs-food-filter[aria-pressed="true"]) .rs-table [data-th="보증금"],
 #view-resv:has(#rs-food-filter[aria-pressed="true"]) .rs-table th:nth-child(9){display:none}
-@media(max-width:640px){
+@media(max-width:600px){
  .page-admin :is(#rs-list,#bk-list) [data-food-payment]{width:100%;min-height:42px;font-size:16px}
  .page-admin #rs-list [data-food-open]{min-height:42px}
 }
 
 #cal-food-more-filters{display:none}
 #view-calendar:has(#cal-food-filter[aria-pressed="true"]) :is(.f:has(#cal-filter),#cal-form){display:none}
-@media(max-width:640px){
+@media(max-width:600px){
  #view-calendar:has(#cal-food-filter[aria-pressed="true"]) #cal-food-more-filters{display:inline-flex;margin:0 0 10px;min-height:40px}
  #view-calendar:has(#cal-food-filter[aria-pressed="true"]):has(#cal-food-more-filters[aria-expanded="false"]) #cal-extra-filters{display:none}
 }
@@ -244,7 +243,7 @@
 #view-calendar .adm-cal .ev.md-band.md-jr{margin-right:-15px;padding-right:21px}
 #view-calendar .adm-cal .dc.today .ev.md-band.md-jl{margin-left:-10px;padding-left:16px}
 #view-calendar .adm-cal .dc.today .ev.md-band.md-jr{margin-right:-16px;padding-right:22px}
-@media(max-width:640px){
+@media(max-width:600px){
  #view-calendar .adm-cal .ev.md-band.md-jl{margin-left:-5px;padding-left:8px}
  #view-calendar .adm-cal .ev.md-band.md-jr{margin-right:-8px;padding-right:11px}
  #view-calendar .adm-cal .dc.today .ev.md-band.md-jl{margin-left:-6px;padding-left:9px}

@@ -185,7 +185,7 @@
       X.A('/talent/requests/'+x.ref,{method:'PUT',body:body}).then(function(r){ say('저장했습니다.'); S.pending=x.ref; return loadRequests().then(function(){ if(!S.items.some(function(i){ return i.ref===x.ref; })) openReq(r.item); }); })
         .catch(function(er){ if(X.guard&&X.guard(er)) return; q('#tla-saved').textContent=er.message||'저장하지 못했습니다.'; });
     });
-    if(window.matchMedia('(max-width:1179px)').matches) box.scrollIntoView({behavior:'smooth',block:'start'});
+    if(window.matchMedia('(max-width:1280px)').matches) box.scrollIntoView({behavior:'smooth',block:'start'});
   }
 
   /* ---------- 직접 등록 (전화·카카오톡으로 받은 요청) ---------- */

@@ -28,7 +28,7 @@
 .revenue-services-pagination { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; margin-top:18px; }
 .revenue-services-empty { margin:0; padding:28px 0; text-align:center; line-height:1.8; }
 .revenue-services-dialog [hidden] { display:none!important; }
-@media(max-width:699px) {
+@media(max-width:600px) {
  .revenue-services-dialog { padding:16px; }
  .revenue-services-head { top:-16px; margin:-16px -16px 0; padding:14px 16px 12px; }
  .revenue-services-head h2 { font-size:16px; }

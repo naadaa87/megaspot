@@ -51,8 +51,8 @@
 #view-parking .pa-vehicle-tools .pa-order{border:0;padding:0;background:transparent}
 #view-parking .pa-vehicle-tools .pa-top h2{font-size:16px}
 #view-parking .pa-vehicle-tools .pa-fields{grid-template-columns:minmax(0,1fr)}
-@media(max-width:1099px){#view-parking .pa-vehicle-tools>summary{grid-template-columns:minmax(115px,1fr) minmax(130px,1.5fr) 80px 96px 18px;gap:10px}#view-parking .pa-detail-toggle{font-size:0;gap:0}}
-@media(max-width:699px){#view-parking .pa-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px}#view-parking .pa-overview>div{gap:4px 8px}#view-parking .pa-batch{padding:12px}#view-parking .pa-buyer-line{gap:2px 8px}#view-parking .pa-buyer-phone{font-size:11px}#view-parking .pa-batch-head{gap:8px}#view-parking .pa-batch-money strong{font-size:16px}#view-parking .pa-payment-meta{gap:3px 8px;font-size:11px}#view-parking .pa-vehicle-tools>summary{grid-template-columns:minmax(0,1fr) auto 9px;gap:5px 8px;padding:10px;min-height:76px}#view-parking .pa-vehicle-number{grid-column:1;grid-row:1}#view-parking .pa-vehicle-number strong{font-size:15px}#view-parking .pa-vehicle-number small{font-size:10px}#view-parking .pa-vehicle-ticket{grid-column:1;grid-row:2;font-size:12px}#view-parking .pa-vehicle-price{grid-column:2 / 4;grid-row:2;font-size:12px;align-self:end}#view-parking .pa-vehicle-state{grid-column:2;grid-row:1;font-size:11px}#view-parking .pa-detail-toggle{grid-column:3;grid-row:1}#view-parking .pa-vehicle-body{padding:14px 0}#view-parking .pa-day-head h2{font-size:15px}}
+@media(max-width:1000px){#view-parking .pa-vehicle-tools>summary{grid-template-columns:minmax(115px,1fr) minmax(130px,1.5fr) 80px 96px 18px;gap:10px}#view-parking .pa-detail-toggle{font-size:0;gap:0}}
+@media(max-width:600px){#view-parking .pa-overview{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px}#view-parking .pa-overview>div{gap:4px 8px}#view-parking .pa-batch{padding:12px}#view-parking .pa-buyer-line{gap:2px 8px}#view-parking .pa-buyer-phone{font-size:11px}#view-parking .pa-batch-head{gap:8px}#view-parking .pa-batch-money strong{font-size:16px}#view-parking .pa-payment-meta{gap:3px 8px;font-size:11px}#view-parking .pa-vehicle-tools>summary{grid-template-columns:minmax(0,1fr) auto 9px;gap:5px 8px;padding:10px;min-height:76px}#view-parking .pa-vehicle-number{grid-column:1;grid-row:1}#view-parking .pa-vehicle-number strong{font-size:15px}#view-parking .pa-vehicle-number small{font-size:10px}#view-parking .pa-vehicle-ticket{grid-column:1;grid-row:2;font-size:12px}#view-parking .pa-vehicle-price{grid-column:2 / 4;grid-row:2;font-size:12px;align-self:end}#view-parking .pa-vehicle-state{grid-column:2;grid-row:1;font-size:11px}#view-parking .pa-detail-toggle{grid-column:3;grid-row:1}#view-parking .pa-vehicle-body{padding:14px 0}#view-parking .pa-day-head h2{font-size:15px}}
 
 /* Expanded vehicle tools must fit the card as well as the viewport. */
 #view-parking :is(.pa-list,.pa-order,.pa-fields,.pk-label,.pa-settings-panels){min-width:0;grid-template-columns:minmax(0,1fr)}
@@ -65,19 +65,19 @@
 #view-parking input:is([type=date],[type=datetime-local]){display:block;width:100%;inline-size:100%;-webkit-appearance:none;appearance:none}
 #view-parking input:is([type=date],[type=datetime-local])::-webkit-datetime-edit{min-width:0;padding:0}
 #view-parking input:is([type=date],[type=datetime-local])::-webkit-date-and-time-value{min-height:1.5em;text-align:left}
-#view-parking .btn{min-width:0;max-width:100%;white-space:normal;height:auto;padding-top:10px;padding-bottom:10px;line-height:1.5}
+#view-parking .btn{min-width:0;max-width:100%;white-space:normal}
 #view-parking .pa-filter-bar{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) auto}
 #pa-payment-alerts :is(.adm-notify-item,.adm-notify-item-top,.adm-notify-head){min-width:0;overflow-wrap:anywhere}
 #pa-payment-alerts .adm-notify-item{grid-template-columns:minmax(0,1fr)}
 #pa-payment-alerts .adm-notify-item-top{flex-wrap:wrap}
-@media(max-width:1099px){#view-parking .pa-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-filter-bar #pa-search{grid-column:auto}}
-@media(max-width:599px){#view-parking .btn{min-height:44px}}
-@media(max-width:399px){#view-parking .pa-filter-bar{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){#view-parking .pa-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-filter-bar #pa-search{grid-column:auto}}
+@media(max-width:600px){#view-parking .btn{}}
+@media(max-width:600px){#view-parking .pa-filter-bar{grid-template-columns:minmax(0,1fr)}}
 
 #view-parking .pa-resolution{border-top:1px solid var(--concrete-2);padding-top:16px}
 #view-parking .pa-resolution:not([open])>*:not(summary){display:none}
 #view-parking .pa-resolution>summary{font-weight:700;color:var(--cobalt);cursor:pointer}
-#view-parking .pa-resolution-body>.btn{justify-self:start;min-height:44px}
+#view-parking .pa-resolution-body>.btn{justify-self:start;}
 #view-parking .pa-resolution .chk{display:flex;align-items:flex-start;gap:10px;line-height:1.7}
 #view-parking .pa-resolution .chk input{flex-shrink:0;margin-top:5px}
 
@@ -94,12 +94,12 @@
 #view-parking .pa-filter-panel{padding:20px;min-width:0}
 #view-parking .pa-filter-bar{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(160px,.8fr) minmax(220px,1.4fr);gap:16px;align-items:end}
 #view-parking .pa-filter-field{display:grid;gap:8px;min-width:0;font-size:13px;font-weight:650}
-#view-parking .pa-filter-field :is(input,select){width:100%;min-width:0;min-height:44px}
+#view-parking .pa-filter-field :is(input,select){width:100%;min-width:0;}
 #view-parking .pa-filter-info{margin-top:16px;padding-top:16px;border-top:1px solid var(--concrete-2);gap:12px}
 #view-parking .pa-filter-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#view-parking .pa-filter-actions>.btn{min-height:44px;margin:0}
-@media(max-width:1099px){#view-parking .pa-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-search-field{grid-column:1/-1}}
-@media(max-width:599px){#view-parking .pa-filter-panel{padding:16px}#view-parking .pa-filter-bar{grid-template-columns:minmax(0,1fr)}#view-parking .pa-filter-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-filter-actions>.btn{width:100%;padding:10px 8px;font-size:12px}#view-parking #pa-filter-summary{flex-basis:100%}}
+#view-parking .pa-filter-actions>.btn{margin:0}
+@media(max-width:1000px){#view-parking .pa-filter-bar{grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-search-field{grid-column:1/-1}}
+@media(max-width:600px){#view-parking .pa-filter-panel{padding:16px}#view-parking .pa-filter-bar{grid-template-columns:minmax(0,1fr)}#view-parking .pa-filter-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#view-parking .pa-filter-actions>.btn{width:100%;padding-left:8px;padding-right:8px;font-size:12px}#view-parking #pa-filter-summary{flex-basis:100%}}
 /* 결제 완료가 아닌 주문 · 취소 문의 결정 (2026-11-28) */
 #view-parking .pa-gate{margin:0;padding:10px 14px;border:1px solid #edc5be;border-left:4px solid #c23a22;border-radius:8px;background:#fff2ef;color:#a52a1a;font-weight:800;line-height:1.6}
 #view-parking .pa-refund-decision{display:grid;gap:10px;padding:14px;border:1px solid var(--concrete-2);border-radius:8px;background:#fafafa}
