@@ -483,7 +483,7 @@
     var skip=/^\/(admin|order|login|signup|mypage|confirm|my-booking)\//.test(location.pathname) || /^\/meetups\/(manage|new|view)\//.test(location.pathname) || /^\/spaces\/listing\//.test(location.pathname) || /^\/host\/register\//.test(location.pathname) || document.body.classList.contains('page-admin') || document.body.classList.contains('page-inquiry');
     if(!skip){
       var bar=document.createElement('nav'); bar.className='quick-bar'; bar.setAttribute('aria-label',UI.quick);
-      bar.innerHTML='<a class="qb-call" href="tel:'+(INTL?'+82'+CONFIG.phone.replace(/-/g,'').replace(/^0/,''):CONFIG.phone.replace(/-/g,''))+'">'+UI.call+'</a>'
+      bar.innerHTML=''
         +(CONFIG.kakaoChannel?'<a class="qb-kakao" href="'+esc(CONFIG.kakaoChannel)+'" target="_blank" rel="noopener"><svg class="ico-talk" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2C6.6 3.2 2.3 6.6 2.3 10.9c0 2.7 1.8 5.1 4.5 6.5l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.5.1 1 .1 1.5.1 5.4 0 9.7-3.4 9.7-7.8S17.4 3.2 12 3.2z"/></svg>'+UI.kakao+'</a>':'')
         +(function(){ if(INTL) return '<a class="qb-main" href="/'+LANG+'/contact/">'+UI.ask+' <span class="arrow">→</span></a>'; var food=document.querySelector('#cat-calc,#cocktail-calc,#reception-calc'), talent=document.body.classList.contains('page-talent'); if(talent) return '<a class="qb-main" href="'+(document.getElementById('tl-form')?'#request':'/mc/#request')+'">섭외 요청 <span class="arrow">→</span></a>'; return '<a class="qb-main" href="'+(food?'#calc':document.querySelector('[data-price=estimator]')?'#estimate':'/inquiry/')+'">'+(food?'식음료 문의':'예약/견적 문의')+' <span class="arrow">→</span></a>'; })();
       document.body.appendChild(bar); document.body.classList.add('has-quick-bar');
