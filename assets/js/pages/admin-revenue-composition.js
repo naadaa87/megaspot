@@ -10,10 +10,10 @@
   let state=null,query=null,page=1,sequence=0,detailOpener=null,policyOpener=null;
   panel.hidden=true;
   const detail=document.createElement('dialog');
-  detail.id='revenue-composition-dialog';detail.className='revenue-composition-dialog';detail.setAttribute('aria-labelledby','revenue-composition-dialog-title');
+  detail.id='revenue-composition-dialog';detail.className='revenue-composition-dialog adm-pop adm-pop-drawer';detail.setAttribute('aria-labelledby','revenue-composition-dialog-title');
   detail.innerHTML='<div class="rcomp-dialog-head"><h2 id="revenue-composition-dialog-title">예약 매출 내역</h2><button class="btn btn-light btn-sm" type="button" id="revenue-composition-close">닫기</button></div><p class="tiny muted" id="revenue-composition-detail-scope"></p><p class="rcomp-detail-note">선택한 예약금액의 서비스 구성입니다. 실제 수납액·환불액과 구분하며, 원가가 미정이어도 확인된 매출은 포함합니다.</p><p class="rcomp-detail-total" id="revenue-composition-detail-total"></p><p class="small muted" id="revenue-composition-detail-status" role="status"></p><button class="btn btn-light btn-sm" type="button" id="revenue-composition-retry" hidden>다시 불러오기</button><div id="revenue-composition-detail-list" aria-live="polite"></div><div class="rcomp-pagination" id="revenue-composition-pagination" hidden><button class="btn btn-light btn-sm" type="button" id="revenue-composition-prev">이전</button><span id="revenue-composition-page" class="small"></span><button class="btn btn-light btn-sm" type="button" id="revenue-composition-next">다음</button></div>';
   const policy=document.createElement('dialog');
-  policy.id='revenue-cost-policy-dialog';policy.className='revenue-composition-dialog revenue-cost-policy-dialog';policy.setAttribute('aria-labelledby','revenue-cost-policy-title');
+  policy.id='revenue-cost-policy-dialog';policy.className='revenue-composition-dialog revenue-cost-policy-dialog adm-pop adm-pop-drawer';policy.setAttribute('aria-labelledby','revenue-cost-policy-title');
   policy.innerHTML='<div class="rcomp-dialog-head"><h2 id="revenue-cost-policy-title">원가·마진 기준표</h2><button class="btn btn-light btn-sm" type="button" id="revenue-cost-policy-close">닫기</button></div><div id="revenue-cost-policy-body"></div>';
   view.appendChild(detail);view.appendChild(policy);
   const $=id=>document.getElementById(id);

@@ -25,7 +25,7 @@
     +'<select class="select" id="lj-method"></select><select class="select" id="lj-kind"></select><button type="button" class="btn btn-primary btn-sm" id="lj-go">조회</button><button type="button" class="btn btn-light btn-sm" id="lj-csv">CSV 내려받기</button></div>'
     +'<p class="small muted" id="lj-status" role="status"></p><div id="lj-sum"></div><div id="lj-list"></div></div>';
   main.appendChild(V);
-  var D=document.createElement('dialog'); D.id='lg-dialog'; D.className='lg-dialog'; D.setAttribute('aria-labelledby','lg-d-title');
+  var D=document.createElement('dialog'); D.id='lg-dialog'; D.className='lg-dialog adm-pop adm-pop-drawer'; D.setAttribute('aria-labelledby','lg-d-title');
   document.body.appendChild(D);
   var q=function(s){ return V.querySelector(s); }, data=null, jdata=null, tab='todo', mode='book', range={from:'',to:''}, cur=null, edit=null, showVoid=false, form=null, loadedOnce=false, openRequest=0, bookRequest=0, journalRequest=0, notifyingBooking=false, saving=false;
 

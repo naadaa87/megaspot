@@ -12,7 +12,7 @@
   if (menu) menu.appendChild(trigger);
   else actions.insertBefore(trigger, actions.lastElementChild);
   const dialog = document.createElement('dialog');
-  dialog.className = 'sc-dialog';
+  dialog.className = 'sc-dialog adm-pop adm-pop-drawer';
   dialog.setAttribute('aria-labelledby', 'promo-review-heading');
   dialog.innerHTML = `
     <div class="sc-dialog-head"><h2 id="promo-review-heading">홍보 DB 대조</h2><button type="button" class="btn btn-light btn-sm" data-close>닫기</button></div>
