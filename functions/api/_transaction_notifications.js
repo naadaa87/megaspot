@@ -20,7 +20,7 @@ import {aligoProvider,guidePhone,guideDelivery} from './_guide_messages.js';
 const RELAY='https://relay.naranhistory.com/megaspot/aligo';
 const ADMIN_URL='https://megaspot.kr/admin/#transaction-notifications';
 const HELP_URL='https://pf.kakao.com/_LnxbmX/chat';
-const TITLES={
+export const TITLES={
  ...unpaidAdminTitles,
  [CARD_DEPOSIT_CUSTOMER]:CARD_DEPOSIT_TITLE,
  [CARD_DEPOSIT_ADMIN]:CARD_DEPOSIT_ADMIN_TITLE,
