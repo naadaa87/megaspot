@@ -10,4 +10,4 @@
 .md-table th small{display:block;font-weight:400;font-size:12px;color:var(--ink-3);margin-top:2px}
 .md-table .md-total th,.md-table .md-total td{border-top:2px solid var(--ink);border-bottom:0;font-size:15px}
 .md-warn{color:#b42318}
-@media (max-width:640px){.md-day{grid-template-columns:1fr 1fr}.md-day>b{grid-column:1/-1}.md-day>span{grid-column:1/-1}.md-day-head{display:none}}
+@media (max-width:600px){.md-day{grid-template-columns:1fr 1fr}.md-day>b{grid-column:1/-1}.md-day>span{grid-column:1/-1}.md-day-head{display:none}}

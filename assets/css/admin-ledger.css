@@ -135,7 +135,7 @@
 .lg-grid .lg-wide{grid-column:span 2}
 .lg-grid .input,.lg-grid .select,.lg-wide .input{width:100%;min-width:0;font-weight:500}
 .lg-amt{display:flex;gap:6px;align-items:center}
-.lg-amt .input{flex:1 1 auto;font-variant-numeric:tabular-nums;font-size:17px;font-weight:700}
+.lg-amt .input{flex:1 1 auto;font-variant-numeric:tabular-nums;font-weight:700}
 .lg-amt .btn{white-space:nowrap}
 .lg-reason small{font-weight:600;color:#6B7178}
 .lg-f-acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -159,8 +159,8 @@
 .lg-hist{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px}
 #adm-nav em.lg-count{font-style:normal;margin-left:6px;background:#B3261E;color:#fff;border-radius:999px;padding:0 7px;font-size:11px;font-weight:800}
 
-@media (max-width:1100px){.lg-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:760px){
+@media (max-width:1000px){.lg-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){
   .lg-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
   .lg-tile b{font-size:20px}
   .lg-top{grid-template-columns:auto minmax(0,1fr)}
@@ -175,7 +175,6 @@
   .lg-d-body{padding:12px 14px 28px}
   .lg-grid{grid-template-columns:minmax(0,1fr)}
   .lg-grid .lg-wide{grid-column:auto}
-  .lg-grid .input,.lg-grid .select,.lg-wide .input,.lg-amt .input{font-size:16px}
   .lg-refs li{flex-wrap:wrap}
   .lg-entries{font-size:13px}
 }

@@ -17,7 +17,7 @@
 .dr-plan-row.is-cancelled{color:var(--ink-3)}
 .dr-plan-row.is-cancelled .dr-plan-price{text-decoration:line-through}
 .dr-plan-desc h4>span{font-size:11px;font-weight:600}
-@media(max-width:479px){
+@media(max-width:600px){
   .dr-plan-row{grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:14px 0}
   .dr-plan-desc{display:contents}
   .dr-plan-desc h4{grid-column:1;grid-row:1;margin:0}
@@ -37,5 +37,5 @@
 .dr-plan-saved small{display:block;color:var(--ink-3);margin-top:6px}
 .dr-plan [data-food-remove]{min-height:44px;white-space:normal}
 .dr-plan-service-actions{display:flex;flex-wrap:wrap;gap:4px 8px}
-.dr-plan-service-actions .btn{min-height:44px;white-space:normal}
-@media(max-width:479px){.dr-plan-service-actions{grid-column:1/-1}}
+.dr-plan-service-actions .btn{white-space:normal}
+@media(max-width:600px){.dr-plan-service-actions{grid-column:1/-1}}

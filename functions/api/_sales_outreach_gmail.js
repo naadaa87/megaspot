@@ -587,13 +587,23 @@ function readPlainBody(part, depth = 0) {
   return '';
 }
 
+// Gmail's snippet is HTML-escaped ("couldn&#39;t"). The screen escapes text itself, so it is kept as plain text.
+const NAMED_ENTITIES = { quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ', amp: '&' };
+export function snippetText(value) {
+  return String(value || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+    if (code[0] !== '#') return NAMED_ENTITIES[code.toLowerCase()] ?? match;
+    const point = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match;
+  });
+}
+
 function parseMessage(message) {
   const payload = message.payload;
   const header = name => payloadHeader(payload, name).slice(0, 2048);
   const sender = header('from');
   const address = sender.match(/<([^<>]+)>\s*$/)?.[1] || sender;
   const date = new Date(Number(message.internalDate));
-  const snippet = String(message.snippet || '').slice(0, 1600);
+  const snippet = snippetText(message.snippet).slice(0, 1600);
   return {
     id: message.id,
     threadId: message.threadId,

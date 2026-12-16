@@ -66,7 +66,7 @@
 .revenue-profit-cocktail dt { margin:0; text-align:left; }
 .revenue-profit-cocktail dd { text-align:right; font-size:12px; }
 .revenue-profit-card [hidden] { display:none!important; }
-@media(max-width:699px) {
+@media(max-width:600px) {
  .revenue-profit-metrics { grid-template-columns:minmax(0,1fr); gap:8px; }
  .revenue-profit-metrics > article { padding:14px 16px; gap:6px; }
  .revenue-profit-metrics strong { font-size:26px; }
@@ -74,7 +74,7 @@
  .revenue-profit-card dl,.revenue-profit-booking-money { text-align:left; gap:8px; }
  .revenue-profit-rules li { grid-template-columns:minmax(0,1fr); gap:4px; }
 }
-@media(max-width:359px) {
+@media(max-width:600px) {
  .revenue-profit-card dl,.revenue-profit-booking-money { grid-template-columns:minmax(0,1fr); gap:7px; }
  .revenue-profit-card dl > div,.revenue-profit-booking-money > span { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
  .revenue-profit-card dt { margin:0; flex-shrink:0; }

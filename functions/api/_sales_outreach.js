@@ -1,5 +1,5 @@
 import { err, isDate, json, kstToday, log, readJson, sha256 } from './_lib.js';
-import { disconnectGmail, finishGmailOAuth, GmailProviderError, gmailConfiguration, listGmailMessages, readGmailMessage, readGmailThread, sendGmail, startGmailOAuth } from './_sales_outreach_gmail.js';
+import { disconnectGmail, finishGmailOAuth, GmailProviderError, gmailConfiguration, listGmailMessages, readGmailMessage, readGmailThread, sendGmail, startGmailOAuth, snippetText } from './_sales_outreach_gmail.js';
 import { campaignGmailContent, outreachPublicIdentity, outreachUnsubscribeLink } from './_sales_outreach_unsubscribe.js';
 import { PROPOSAL, loadProposalSummary, proposalInfo } from './_sales_outreach_proposal.js';
 import { TAXONOMIES, getTaxonomyDescendantIds, getTaxonomyNode } from './_sales_taxonomy.js';
@@ -26,9 +26,14 @@ const SYNC_TIERS = [[864e5, 60 * 60e3], [7 * 864e5, 6 * 3600e3], [Infinity, 24 *
 const DISCOVERY_OVERLAP_MS = 10 * 60e3;
 const BOUNCE_READS_PER_RUN = 10;
 const BOUNCE_MATCH_DAYS = 14;
+// Mail goes out from a Gmail address, so the Message-ID uses Gmail's own domain rather than megaspot.kr,
+// which has no mail records. Mail sent before this change still carries @megaspot.kr and is still matched.
+const MESSAGE_ID_DOMAIN = 'mail.gmail.com';
 const RUNNER_STALE_MS = 20 * 60e3;
 const RUNNER_KEY = 'sales_outreach_runner';
 const BACKOFF_KEY = 'sales_outreach_backoff';
+// When the operator last marked the bounce warning as seen: bounces before it no longer raise the warning.
+const BOUNCE_ACK_KEY = 'sales_outreach_bounce_ack';
 // Sent mail is tracked for replies this long; the oldest threads are re-checked once a day (SYNC_TIERS).
 const TRACK_DAYS = 90;
 const DOMAIN_GAP_MS = 15 * 60e3;
@@ -128,6 +133,7 @@ async function belongsToCustomer(db, customerId, recipient) {
 async function replyRows(db) {
   return (await rows(db.prepare(replySelect + ' ORDER BY r.received_at DESC, r.id DESC LIMIT 100'))).map(({ accountScopes, accountStatus, ...item }) => ({
     ...item,
+    snippet: snippetText(item.snippet),
     bodyAvailable: can({ scopes: accountScopes, status: accountStatus }, READ_SCOPE),
   }));
 }
@@ -279,7 +285,7 @@ export async function customerOutreach(env, customerId, addresses) {
   const byEmail = new Map(grants.map(row => [row.email, row]));
   const identity = outreachPublicIdentity(env);
   return {
-    jobs, replies,
+    jobs, replies: replies.map(item => ({ ...item, snippet: snippetText(item.snippet) })),
     plans: Object.fromEntries(opportunityIds.map(opportunityId => {
       const plan = plans.get(opportunityId) || [];
       return [opportunityId, { version: followupVersion(plan), steps: plan.map(followupView), switch: followupSwitch(plan) }];
@@ -338,7 +344,7 @@ async function overview(env, url) {
   const identity = outreachPublicIdentity(env);
   const runnerConfigured = runnerReady(env);
   const dayStart = new Date(`${kstToday()}T00:00:00+09:00`);
-  const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates, alerts, bounces, followupWaiting, upcoming, sentMail, mailCounts] = await Promise.all([
+  const [accounts, { drafts, draftPage: page }, jobs, replies, threads, templates, alerts, bounces, followupWaiting, upcoming, sentMail, mailCounts, bouncedMail] = await Promise.all([
     // usedToday counts what the daily limit counts (customer mail claimed today); queuedToday is what is still due before midnight.
     rows(db.prepare(`SELECT a.id,a.email,a.scopes,a.status,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE j.account_id=a.id AND j.mode='campaign' AND j.status IN ('sending','sent','uncertain') AND j.claimed_at>=?) AS usedToday,
@@ -364,6 +370,14 @@ async function overview(env, url) {
       WHERE ${SENT_MAIL_SQL} ORDER BY COALESCE(NULLIF(j.sent_at,''), j.updated_at) DESC, j.id DESC LIMIT ${MAIL_LIST_LIMIT}`)),
     db.prepare(`SELECT (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE ${UPCOMING_SQL}) AS upcoming,
       (SELECT COUNT(*) FROM sales_outreach_jobs j WHERE ${SENT_MAIL_SQL}) AS sent`).first(),
+    // '반송': customer mail that came back, newest bounce first, with the notice's text so the reason can be read here.
+    rows(db.prepare(`SELECT j.id, j.mode, j.step, j.opportunity_id AS opportunityId, j.customer_id AS customerId, j.recipient, j.subject,
+        j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName,
+        r.received_at AS bouncedAt, r.sender AS bounceSender, r.subject AS bounceSubject, r.snippet AS bounceSnippet
+      FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id LEFT JOIN sales_customers c ON c.id=j.customer_id
+      WHERE j.mode='campaign' AND r.kind='bounce'
+        AND r.id=(SELECT r2.id FROM sales_outreach_replies r2 WHERE r2.job_id=j.id AND r2.kind='bounce' ORDER BY r2.received_at DESC, r2.id DESC LIMIT 1)
+      ORDER BY r.received_at DESC, j.id DESC LIMIT ${MAIL_LIST_LIMIT}`)),
   ]);
   return json({ ok: true, configuration: { ...gmail, runnerConfigured, dailyLimit: dailyLimit(env),
     campaignReady: Boolean(gmail.configured && runnerConfigured && identity), sendWindow: sendWindow(env), sendsPerRun: SENDS_PER_RUN,
@@ -372,6 +386,7 @@ async function overview(env, url) {
     organizerOptions: organizerOptions(), jobs, replies, threads, alerts,
     upcoming, upcomingTotal: Number(mailCounts?.upcoming) || 0,
     sentMail: sentMail.map(item => ({ ...item, bounced: item.bounced === 1 })), sentTotal: Number(mailCounts?.sent) || 0,
+    bouncedMail: bouncedMail.map(item => ({ ...item, bounceSnippet: snippetText(item.bounceSnippet), bounced: true })),
     bounceRate: { sent: bounces.sent30, bounced: bounces.bounced30, days: 30 }, followupsUnapproved: followupWaiting.n,
     templates: templates.map(item => ({ ...item, attachProposal: item.attachProposal === 1, followups: templateSteps(item.followups) })) });
 }
@@ -436,7 +451,7 @@ function newJob({ batchId, accountId, customerId = null, opportunityId = null, r
   return {
     id: key, batch_id: batchId, account_id: accountId, customer_id: customerId, opportunity_id: opportunityId,
     recipient, subject, body, mode, scheduled_at: scheduledAt,
-    rfc_message_id: `<outreach-${key}@megaspot.kr>`, created_at: time,
+    rfc_message_id: `<outreach-${key}@${MESSAGE_ID_DOMAIN}>`, created_at: time,
     step, thread_id: threadId, in_reply_to: inReplyTo, reference_ids: referenceIds, attachment,
   };
 }
@@ -1139,7 +1154,7 @@ async function matchBounces(env, sender, notices) {
     const from = email(message.from);
     const date = Date.parse(message.receivedAt);
     if (!from || !isBounceNotice(from, message.subject) || !Number.isFinite(date)) continue;
-    const ids = [...new Set([...message.text.matchAll(/outreach-[0-9a-f-]{36}@megaspot\.kr/gi)].map(match => `<${match[0].toLowerCase()}>`))];
+    const ids = [...new Set([...message.text.matchAll(/outreach-[0-9a-f-]{36}@(?:megaspot\.kr|mail\.gmail\.com)/gi)].map(match => `<${match[0].toLowerCase()}>`))];
     const recipients = [...new Set([...message.text.matchAll(/(?:final-recipient|original-recipient|x-failed-recipients)\s*:\s*(?:rfc822\s*;)?\s*<?([^\s<>;,]+@[^\s<>;,]+)/gi)]
       .map(match => email(match[1])).filter(address => address && address !== own))];
     const job = (ids.length && await db.prepare(`SELECT * FROM sales_outreach_jobs WHERE account_id=? AND mode='campaign' AND status='sent'
@@ -1406,8 +1421,9 @@ export async function recordRunnerResult(env, { ok, code = '' }) {
   await saveSetting(db, RUNNER_KEY, next).run();
 }
 
-async function bounceStats(db) {
-  const since = (days) => iso(-days * DAY_MS);
+// `after` leaves out bounces received before it (the warning's "확인함"); the shown bounce rate passes none.
+async function bounceStats(db, after = '') {
+  const since = (days) => { const time = iso(-days * DAY_MS); return after > time ? after : time; };
   return await db.prepare(`SELECT
     (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS sent30,
     (SELECT COUNT(DISTINCT r.job_id) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
@@ -1417,7 +1433,7 @@ async function bounceStats(db) {
       WHERE j.mode='campaign' AND r.kind='bounce' AND r.received_at>=?) AS bounced7,
     (SELECT COUNT(DISTINCT r.job_id) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
       WHERE j.mode='campaign' AND r.kind='bounce' AND r.received_at>=?) AS bounced1`)
-    .bind(since(30), since(30), since(7), since(7), since(1)).first();
+    .bind(iso(-30 * DAY_MS), since(30), iso(-7 * DAY_MS), since(7), since(1)).first();
 }
 
 // Problems that stop or endanger automatic mail, for the top of the sales screen and the admin dashboard.
@@ -1436,7 +1452,7 @@ export async function outreachAlerts(env) {
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='scheduled') AS scheduled,
       (SELECT COUNT(*) FROM sales_outreach_followups WHERE status IN ('approved','queued')) AS followups,
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS tracked`).bind(` ${READ_SCOPE} `, iso(-TRACK_DAYS * DAY_MS)).first(),
-    bounceStats(db),
+    settingValue(db, BOUNCE_ACK_KEY).then(ack => bounceStats(db, typeof ack.at === 'string' ? ack.at : '')),
     settingValue(db, RUNNER_KEY),
     settingValue(db, BACKOFF_KEY),
     rows(db.prepare('SELECT id,email FROM sales_outreach_accounts')),
@@ -2216,7 +2232,7 @@ export async function sendDailySummary(env, { force = false } = {}) {
   try {
     await sendGmail(env, sender, {
       recipient: email(sender.email), subject: `[메가스팟] 영업 메일 요약 ${date} · 미처리 회신 ${today.openReplies || 0}건`,
-      body: lines.join('\n'), rfcMessageId: `<summary-${crypto.randomUUID()}@megaspot.kr>`,
+      body: lines.join('\n'), rfcMessageId: `<summary-${crypto.randomUUID()}@${MESSAGE_ID_DOMAIN}>`,
     });
   } catch (error) {
     // Certainly not sent (token or rate trouble): give the day back so a later run tries again.
@@ -2325,6 +2341,10 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
       try { payload = await readJson(request, 128 * 1024); }
       catch { bad('요청 형식 또는 크기를 확인해 주세요.'); }
       if (!payload || Array.isArray(payload) || typeof payload !== 'object') bad('요청 형식을 확인해 주세요.');
+      if (path === `${ROOT}/alerts/bounce-ack`) {
+        await saveSetting(env.DB, BOUNCE_ACK_KEY, { at: iso() }).run();
+        return json({ ok: true, alerts: await outreachAlerts(env) });
+      }
 
       switch (path) {
         case `${ROOT}/connect`: {

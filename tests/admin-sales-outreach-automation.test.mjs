@@ -115,7 +115,7 @@ test('campaign mail due at night waits for the window; an unusable Gmail token p
 test('one Gmail search finds new mail and bounces; a bounce blocks the address, a delay notice does not', async t => {
   const f = setup(t);
   const { db, env, api } = f;
-  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@megaspot.kr>';
+  const rfc = '<outreach-11111111-2222-3333-4444-555555555555@mail.gmail.com>';
   const reads = [];
   let bounces = [];
   t.mock.method(globalThis, 'fetch', async (url) => {
@@ -174,6 +174,14 @@ test('one Gmail search finds new mail and bounces; a bounce blocks the address, 
 
   const overview = await api(root);
   assert.deepEqual(overview.bounceRate, { sent: 2, bounced: 2, days: 30 });
+  // The 반송 list shows each bounced mail once, latest bounce first, with the notice's subject as the reason.
+  assert.deepEqual(overview.bouncedMail.map(item => [item.id, item.recipient, item.bounced]),
+    [['job-b', 'other@example.test', true], ['job-a', target, true]]);
+  assert.equal(overview.bouncedMail[0].bounceSubject, 'Undeliverable: (광고) 메일 제목');
+  assert.equal(overview.bouncedMail[0].bounceSender, 'postmaster@daum.net');
+  // Gmail's snippet is HTML-escaped; the list gives plain text, also for notices stored before this was decoded.
+  db.prepare("UPDATE sales_outreach_replies SET snippet=? WHERE job_id='job-b'").run('Your message couldn&#39;t be delivered &amp; &quot;x&quot; &#x27;y&#x27;');
+  assert.equal((await api(root)).bouncedMail[0].bounceSnippet, `Your message couldn't be delivered & "x" 'y'`);
   assert.equal(overview.configuration.sendWindow.start, 9);
   assert.ok(overview.configuration.sendWindow.holidays.includes('2027-02-09'));
 });
@@ -231,4 +239,18 @@ test('alerts name a lapsed Gmail connection, a stopped or failing runner, unknow
   assert.deepEqual((await api(`${root}/alerts`)).alerts.map(item => item.code), codes);
   const crm = await api('sales-crm');
   assert.deepEqual(crm.mailToday.alerts.map(item => item.code), codes);
+
+  // "반송 확인함" leaves earlier bounces out of the warning; the shown bounce rate still counts them.
+  const seen = await api(`${root}/alerts/bounce-ack`, 'POST', {});
+  assert.deepEqual(seen.alerts.map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN']);
+  assert.deepEqual((await outreachToday(env)).alerts.map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN']);
+  assert.equal((await api(root)).bounceRate.bounced, 5);
+  // New bounces after it raise the warning again.
+  const later = new Date(Date.now() + 1000).toISOString();
+  for (let index = 5; index < 10; index++) {
+    db.prepare(`INSERT INTO sales_outreach_replies(id,account_id,job_id,provider_message_id,sender,kind,received_at,created_at)
+      VALUES (?,?,?,?,'mailer-daemon@example.test','bounce',?,?)`).run(`r-${index}`, 'account', `sent-${index}`, `m-${index}`, later, later);
+  }
+  assert.deepEqual((await outreachAlerts(env)).map(item => item.code), ['GMAIL_REAUTHORIZE', 'UNCERTAIN', 'BOUNCE_SURGE']);
+  assert.match((await outreachAlerts(env)).at(-1).text, /24시간 5통/);
 });

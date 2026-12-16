@@ -529,8 +529,9 @@
   function renderAlerts(alerts) {
     const box = select('[data-crm-alerts]');
     box.hidden = !alerts.length;
+    const bounces = alerts.some((item) => item.code === 'BOUNCE_SURGE');
     box.innerHTML = alerts.length ? `<strong>메일 자동 발송 확인 필요</strong><ul>${alerts.map((item) => `<li>${esc(item.text)}</li>`).join('')}</ul>
-      <button type="button" class="btn btn-light btn-sm" data-crm-action="mail-settings">메일 발신 설정 열기</button>` : '';
+      <div class="sc-alert-actions">${bounces ? '<button type="button" class="btn btn-light btn-sm" data-crm-action="bounced-mail">반송 메일 보기</button><button type="button" class="btn btn-light btn-sm" data-crm-action="bounce-ack" title="지금까지의 반송은 경고에서 빼고, 새 반송이 많아지면 다시 알립니다.">반송 확인함</button>' : ''}<button type="button" class="btn btn-light btn-sm" data-crm-action="mail-settings">메일 발신 설정 열기</button></div>` : '';
   }
 
   function renderPaneTabs() {
@@ -1830,6 +1831,21 @@
       dialog.close();
       showPane('mail', { query });
     }
+    if (action === 'bounced-mail') showPane('mail', { tab: 'send', group: 'bounced' });
+    if (action === 'bounce-ack' && window.confirm('지금까지 온 반송을 확인한 것으로 표시할까요?\n반송된 주소는 이미 발송 차단되어 있습니다. 이후 새 반송이 많아지면 경고가 다시 나타납니다.')) {
+      target.disabled = true;
+      admin.A(`${endpoint}/outreach/alerts/bounce-ack`, { method: 'POST', body: {} }).then((result) => {
+        if (mailToday) mailToday.alerts = result.alerts || [];
+        renderAlerts(result.alerts || []);
+        countsAt = 0;
+        refreshCounts();
+        snackbar('반송 경고를 확인함으로 표시했습니다.');
+      }, (err) => {
+        target.disabled = false;
+        admin.guard(err);
+      });
+    }
+
     if (action === 'mail-settings') {
       target.closest('details')?.removeAttribute('open');
       showPane('mail', { tab: 'accounts' });

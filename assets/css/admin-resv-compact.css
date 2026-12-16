@@ -38,7 +38,7 @@
 .rs-more-acts .btn{margin:0}
 
 /* 넓은 화면: 7칸 표 */
-@media(min-width:1101px){
+@media(min-width:1001px){
  .page-admin #view-resv .rs-table.rs-compact{table-layout:fixed}
  .page-admin #view-resv .rs-table.rs-compact th:nth-child(1){width:14%}
  .page-admin #view-resv .rs-table.rs-compact th:nth-child(2){width:24%}
@@ -52,7 +52,7 @@
 }
 
 /* 좁은 화면: 줄 카드 (이름·상태 / 시간·인원·금액 / 준비·자세히) */
-@media(max-width:1100px){
+@media(max-width:1000px){
  #view-resv .rs-compact tr.rs-row{display:grid!important;grid-template-columns:auto auto 1fr auto;grid-template-areas:"who who who st" "time n amt amt" "ready ready ready more";gap:4px 10px;align-items:center;padding:12px 14px}
  #view-resv .rs-compact tr.rs-row>td{width:auto!important;padding:0!important}
  #view-resv .rs-compact tr.rs-row>td::before{display:none!important}
@@ -71,7 +71,6 @@
 }
 @media(max-width:600px){
  .rs-more{grid-template-columns:1fr}
- .rs-more-acts .btn{min-height:40px}
 }
 
 @media print{

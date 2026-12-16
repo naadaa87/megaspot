@@ -58,5 +58,5 @@
 .co-types{display:flex;gap:6px;flex-wrap:wrap}
 .co-ex-on small{font-weight:500;color:#6B7178}
 .co-hist{margin:0;padding-left:18px;display:grid;gap:4px;font-size:13px}
-@media (max-width:1100px){.co-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:640px){.co-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.co-top{grid-template-columns:auto minmax(0,1fr)}.co-money{grid-column:1/-1;justify-items:start}.co-search{max-width:none;width:100%}}
+@media (max-width:1000px){.co-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:600px){.co-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.co-top{grid-template-columns:auto minmax(0,1fr)}.co-money{grid-column:1/-1;justify-items:start}.co-search{max-width:none;width:100%}}

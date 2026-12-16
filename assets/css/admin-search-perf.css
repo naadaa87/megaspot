@@ -41,4 +41,4 @@
 .sp-rec{min-width:720px}
 .sp-todo{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}
 .sp-todo a{color:#1F53D5;text-decoration:underline}
-@media (max-width:980px){.sp-grid{grid-template-columns:1fr}.sp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-form{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-form .sp-wide{grid-column:1/-1}}
+@media (max-width:1000px){.sp-grid{grid-template-columns:1fr}.sp-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-form{grid-template-columns:repeat(2,minmax(0,1fr))}.sp-form .sp-wide{grid-column:1/-1}}
