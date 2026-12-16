@@ -80,3 +80,29 @@
  .revenue-profit-card dt { margin:0; flex-shrink:0; }
  .revenue-profit-card dd,.revenue-profit-booking-money b { text-align:right; }
 }
+/* 예약별 원가·이익 내역: 표 한 장 + 줄을 누르면 항목별 기준 펼침 (5단계 ③) */
+.revenue-profit-table-wrap { margin-top:12px; overflow-x:auto; }
+.revenue-profit-table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+.revenue-profit-table th, .revenue-profit-table td { padding:10px 12px; border-bottom:1px solid #e5e9f0; text-align:left; vertical-align:middle; }
+.revenue-profit-table thead th { font-size:13px; font-weight:600; color:#6b7280; background:#f8fafc; white-space:nowrap; }
+.revenue-profit-table .r { text-align:right; white-space:nowrap; }
+.revenue-profit-row { cursor:pointer; }
+.revenue-profit-row:hover > td, .revenue-profit-row.is-open > td { background:#f7f9fd; }
+.revenue-profit-who small { display:block; color:#6b7280; font-size:13px; }
+.revenue-profit-toggle { border:0; background:none; padding:0; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+.revenue-profit-toggle::after { content:''; display:inline-block; width:7px; height:7px; margin-left:8px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:translateY(-3px) rotate(45deg); opacity:.55; transition:transform .15s; }
+.revenue-profit-toggle[aria-expanded="true"]::after { transform:translateY(0) rotate(-135deg); }
+.revenue-profit-state { font-size:13px; white-space:nowrap; }
+.revenue-profit-detail > td { background:#fbfcfe; padding:4px 16px 14px; }
+.revenue-profit-detail .revenue-profit-lines { margin-top:4px; }
+@media (max-width:600px) {
+  .revenue-profit-table thead { display:none; }
+  .revenue-profit-table, .revenue-profit-table tbody { display:block; }
+  .revenue-profit-table tr.revenue-profit-row { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 10px; padding:12px 0; border-bottom:1px solid #e5e9f0; }
+  .revenue-profit-table tr.revenue-profit-row > td { display:block; padding:0; border:0; background:none; }
+  .revenue-profit-table .revenue-profit-who, .revenue-profit-table td[data-label="계산"] { grid-column:1/-1; }
+  .revenue-profit-table .r { text-align:left; white-space:normal; }
+  .revenue-profit-table .r::before { content:attr(data-label); display:block; font-size:13px; color:#6b7280; font-weight:400; }
+  .revenue-profit-table tr.revenue-profit-detail:not([hidden]) { display:block; }
+  .revenue-profit-table tr.revenue-profit-detail > td { display:block; padding:0 0 12px; }
+}

@@ -4,7 +4,7 @@
  var X=window.MEGASPOT_ADMIN;if(!X)return;
  var dialog=document.createElement('dialog');
  dialog.id='receipt-review-dialog';
- dialog.className='rf-modal';
+ dialog.className='rf-modal adm-pop adm-pop-confirm';
  dialog.setAttribute('aria-labelledby','receipt-review-title');
  dialog.setAttribute('aria-describedby','receipt-review-help');
  dialog.innerHTML='<div class="rf-modal-head"><h2 id="receipt-review-title">중복 입금 확인</h2></div>'

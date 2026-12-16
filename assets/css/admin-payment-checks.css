@@ -30,7 +30,7 @@
 .adm-payment-badge:disabled{opacity:.6;cursor:default}
 .adm-payment-badge:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
 #view-calendar .cal-payment-badge{display:block;width:100%;font-size:11px;min-height:36px;padding:5px;margin:5px 0 0;font-style:normal}
-.adm-payment-editor{box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--concrete-2);border-radius:var(--radius-lg,12px);padding:20px;color:var(--ink);background:var(--paper,#fff);box-shadow:0 12px 60px #0003}
+.adm-payment-editor{--adm-pop-w:420px;padding:20px;color:var(--ink);background:var(--paper,#fff);box-shadow:0 12px 60px #0003}
 .adm-payment-editor::backdrop{background:#0006}
 .ape-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.ape-heading h2{font:800 18px/1.5 var(--font-body);margin:0}
 .ape-customer,.ape-message{font-size:13px;line-height:1.6;overflow-wrap:anywhere}.ape-help{font-size:12px;line-height:1.7;color:var(--ink-3)}
@@ -40,7 +40,7 @@
 
 .ape-selected{font-size:13px;font-weight:700;line-height:1.6;overflow-wrap:anywhere;margin:6px 0}
 
-.adm-payment-editor{position:fixed;margin:0;overscroll-behavior:contain;scroll-padding-bottom:80px}
+.adm-payment-editor{scroll-padding-bottom:80px}
 .ape-balances{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;padding:12px;background:#f5f5f3;border-radius:var(--radius,8px);font-size:12px;line-height:1.6}.ape-balances div{min-width:0}.ape-balances dt{color:var(--ink-3)}.ape-balances dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 .adm-payment-editor .input{width:100%;min-width:0;min-height:44px;font-size:16px;box-sizing:border-box}
 .ape-actions{position:sticky;bottom:-20px;background:var(--paper,#fff);padding:12px 0;margin-bottom:0;z-index:1}.ape-actions .btn{width:100%}
