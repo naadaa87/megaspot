@@ -14,7 +14,8 @@
  .page-admin #view-revenue .revenue-scope-space { grid-column:auto; }
  .page-admin #view-revenue .revenue-scope-controls label { gap:6px; font-size:12px; }
  .page-admin #view-revenue .revenue-month-control { display:grid; grid-template-columns:44px minmax(0,1fr) 44px; gap:8px; width:min(100%,300px); }
- .page-admin #view-revenue .revenue-scope-controls :is(.input,.select,.btn) { height:44px; min-height:44px; padding:8px 10px; font-size:14px; }
+ .page-admin #view-revenue .revenue-scope-controls :is(.input,.select,.btn) { height:44px; min-height:44px; padding:8px 10px; }
+ .page-admin #view-revenue .revenue-scope-controls .btn { font-size:14px; }
  /* iOS can paint native month fields beyond their declared size. Only this shell is visible. */
  .page-admin #view-revenue .revenue-month-field { position:relative; display:grid; place-items:center; width:100%; min-width:0; min-inline-size:0; height:44px; min-height:44px; max-height:44px; box-sizing:border-box; overflow:hidden; border:1px solid var(--concrete,#d9d7d2); border-radius:var(--radius,8px); background:#fff; }
  .page-admin #view-revenue .revenue-month-field:focus-within { outline:2px solid #2454d8; outline-offset:2px; }
