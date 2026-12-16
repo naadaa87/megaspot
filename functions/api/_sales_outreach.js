@@ -32,6 +32,8 @@ const MESSAGE_ID_DOMAIN = 'mail.gmail.com';
 const RUNNER_STALE_MS = 20 * 60e3;
 const RUNNER_KEY = 'sales_outreach_runner';
 const BACKOFF_KEY = 'sales_outreach_backoff';
+// When the operator last marked the bounce warning as seen: bounces before it no longer raise the warning.
+const BOUNCE_ACK_KEY = 'sales_outreach_bounce_ack';
 // Sent mail is tracked for replies this long; the oldest threads are re-checked once a day (SYNC_TIERS).
 const TRACK_DAYS = 90;
 const DOMAIN_GAP_MS = 15 * 60e3;
@@ -1419,8 +1421,9 @@ export async function recordRunnerResult(env, { ok, code = '' }) {
   await saveSetting(db, RUNNER_KEY, next).run();
 }
 
-async function bounceStats(db) {
-  const since = (days) => iso(-days * DAY_MS);
+// `after` leaves out bounces received before it (the warning's "확인함"); the shown bounce rate passes none.
+async function bounceStats(db, after = '') {
+  const since = (days) => { const time = iso(-days * DAY_MS); return after > time ? after : time; };
   return await db.prepare(`SELECT
     (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS sent30,
     (SELECT COUNT(DISTINCT r.job_id) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
@@ -1430,7 +1433,7 @@ async function bounceStats(db) {
       WHERE j.mode='campaign' AND r.kind='bounce' AND r.received_at>=?) AS bounced7,
     (SELECT COUNT(DISTINCT r.job_id) FROM sales_outreach_replies r JOIN sales_outreach_jobs j ON j.id=r.job_id
       WHERE j.mode='campaign' AND r.kind='bounce' AND r.received_at>=?) AS bounced1`)
-    .bind(since(30), since(30), since(7), since(7), since(1)).first();
+    .bind(iso(-30 * DAY_MS), since(30), iso(-7 * DAY_MS), since(7), since(1)).first();
 }
 
 // Problems that stop or endanger automatic mail, for the top of the sales screen and the admin dashboard.
@@ -1449,7 +1452,7 @@ export async function outreachAlerts(env) {
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='scheduled') AS scheduled,
       (SELECT COUNT(*) FROM sales_outreach_followups WHERE status IN ('approved','queued')) AS followups,
       (SELECT COUNT(*) FROM sales_outreach_jobs WHERE mode='campaign' AND status='sent' AND sent_at>=?) AS tracked`).bind(` ${READ_SCOPE} `, iso(-TRACK_DAYS * DAY_MS)).first(),
-    bounceStats(db),
+    settingValue(db, BOUNCE_ACK_KEY).then(ack => bounceStats(db, typeof ack.at === 'string' ? ack.at : '')),
     settingValue(db, RUNNER_KEY),
     settingValue(db, BACKOFF_KEY),
     rows(db.prepare('SELECT id,email FROM sales_outreach_accounts')),
@@ -2338,6 +2341,10 @@ export async function salesOutreachAdmin({ env, request, url, path, method }) {
       try { payload = await readJson(request, 128 * 1024); }
       catch { bad('요청 형식 또는 크기를 확인해 주세요.'); }
       if (!payload || Array.isArray(payload) || typeof payload !== 'object') bad('요청 형식을 확인해 주세요.');
+      if (path === `${ROOT}/alerts/bounce-ack`) {
+        await saveSetting(env.DB, BOUNCE_ACK_KEY, { at: iso() }).run();
+        return json({ ok: true, alerts: await outreachAlerts(env) });
+      }
 
       switch (path) {
         case `${ROOT}/connect`: {
