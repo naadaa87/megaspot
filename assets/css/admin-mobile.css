@@ -50,7 +50,9 @@
 /* 아이폰 날짜 칸은 글자 폭만큼 넓어져 상자를 뚫고 나가므로 칸 폭에 맞춥니다. */
 @media(max-width:600px),(pointer:coarse){
  /* :where로 우선순위를 낮춰, 화면별로 정한 날짜 칸 폭(회원 가입일 등)이 그대로 이깁니다. */
- :where(.page-admin) input:where([type=date],[type=time],[type=datetime-local],[type=month]){display:block;width:100%;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+ :where(.page-admin) input:where([type=date],[type=time],[type=datetime-local],[type=month]){display:block;width:100%}
+ /* 넘침을 막는 값은 화면별 CSS에 지지 않도록 보통 우선순위로 둡니다. */
+ .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month]){box-sizing:border-box;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
  .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-date-and-time-value{min-height:1.5em;text-align:left}
  .page-admin input:is([type=date],[type=time],[type=datetime-local],[type=month])::-webkit-datetime-edit{min-width:0;padding:0}
 }
