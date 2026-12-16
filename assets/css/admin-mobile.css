@@ -42,6 +42,10 @@
  .page-admin .adm-filters>label:has(>:is(select,input)){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;flex:1 1 140px;min-width:0}
  .page-admin .adm-filters>label{font-size:12px;color:var(--ink-2)}
  .page-admin .adm-filters>label>:is(select,input){width:100%}
+ /* 머리줄의 '고르기 + 새로고침' 줄(후기 관리 등): 고르기 칸이 넓게, 버튼은 글자 폭만, 높이는 칸에 맞춰 늘립니다. */
+ .page-admin .adm-head>.row:has(>.select){align-items:stretch;flex-wrap:nowrap}
+ .page-admin .adm-head>.row>.select{flex:1 1 auto;width:auto;min-width:0}
+ .page-admin .adm-head>.row:has(>.select)>.btn{flex:0 0 auto}
 }
 /* 아이폰 날짜 칸은 글자 폭만큼 넓어져 상자를 뚫고 나가므로 칸 폭에 맞춥니다. */
 @media(max-width:600px),(pointer:coarse){
