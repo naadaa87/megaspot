@@ -59,7 +59,7 @@
 #payment-dialog .payment-details{border-top:1px solid #dde1e6;margin-top:18px;padding-top:8px}
 #payment-dialog .payment-details>summary{min-height:44px;padding:10px 0;cursor:pointer;font-size:14px;font-weight:650;line-height:1.6}
 #payment-dialog .payment-actions{position:sticky;bottom:0;z-index:1;display:flex;gap:8px;flex-wrap:wrap;background:#fff;padding:12px 0;margin-top:12px;border-top:1px solid #dde1e6}
-#payment-dialog .payment-actions .btn{min-height:44px;white-space:normal}
+#payment-dialog .payment-actions .btn{white-space:normal}
 #payment-split dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
 #payment-split dd{white-space:nowrap;text-align:right}
 #payment-combined .chk{display:flex;gap:10px;padding:8px 0;min-height:44px;font-size:14px}
@@ -70,7 +70,7 @@
 #payment-result p{font-size:14px;line-height:1.7;margin:0 0 14px}
 #payment-result .payment-result-stage{display:grid;gap:8px;margin:16px 0;padding-bottom:16px;border-bottom:1px solid #d5e2d9;font-size:14px;line-height:1.6}
 #payment-result .payment-result-actions{display:flex;gap:8px;flex-wrap:wrap}
-#payment-result .btn{min-height:44px;white-space:normal}
+#payment-result .btn{white-space:normal}
 @media(max-width:600px){
  #payment-dialog{width:calc(100% - 16px);max-height:96dvh;scroll-padding-top:100px}
  #payment-dialog .rf-modal-head{padding:12px 16px}
@@ -88,7 +88,7 @@
 #payment-dialog.food-payment-dialog #payment-form h3,#payment-dialog.food-payment-dialog #payment-form .field-row,
 #payment-dialog.food-payment-dialog #payment-form>.f{margin:0}
 #payment-dialog.food-payment-dialog #payment-form .payment-actions{margin-top:0}
-@media(min-width:380px) and (max-width:640px){
+@media(max-width:600px){
  #payment-dialog.food-payment-dialog #payment-food-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 }
 
@@ -100,8 +100,7 @@
 .receipt-review-list small{font-size:12px;color:#505b6b}
 .receipt-review-body .receipt-review-count{margin:8px 0 0;font-size:12px;color:#505b6b}
 .receipt-review-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding-top:12px;background:#fff}
-.receipt-review-actions .btn{min-height:44px}
-@media(max-width:540px){
+@media(max-width:600px){
  .receipt-review-body{padding:14px 16px}
  .receipt-review-actions{display:grid;grid-template-columns:1fr}
 }

@@ -5,7 +5,7 @@
  var root=document.documentElement,vv=window.visualViewport,queued=false,reveal=false;
  function update(){
   queued=false;
-  var mobile=matchMedia('(max-width:767px), (pointer:coarse) and (max-height:600px)').matches;
+  var mobile=matchMedia('(max-width:600px), (pointer:coarse) and (max-height:600px)').matches;
   if(!mobile||vv&&Math.abs(vv.scale-1)>.05){root.style.removeProperty('--adm-visible-height');root.style.removeProperty('--adm-visible-top');reveal=false;return;}
   root.style.setProperty('--adm-visible-height',(vv?vv.height:innerHeight)+'px');
   root.style.setProperty('--adm-visible-top',(vv?vv.offsetTop:0)+'px');
