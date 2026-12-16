@@ -179,6 +179,9 @@ test('one Gmail search finds new mail and bounces; a bounce blocks the address, 
     [['job-b', 'other@example.test', true], ['job-a', target, true]]);
   assert.equal(overview.bouncedMail[0].bounceSubject, 'Undeliverable: (광고) 메일 제목');
   assert.equal(overview.bouncedMail[0].bounceSender, 'postmaster@daum.net');
+  // Gmail's snippet is HTML-escaped; the list gives plain text, also for notices stored before this was decoded.
+  db.prepare("UPDATE sales_outreach_replies SET snippet=? WHERE job_id='job-b'").run('Your message couldn&#39;t be delivered &amp; &quot;x&quot; &#x27;y&#x27;');
+  assert.equal((await api(root)).bouncedMail[0].bounceSnippet, `Your message couldn't be delivered & "x" 'y'`);
   assert.equal(overview.configuration.sendWindow.start, 9);
   assert.ok(overview.configuration.sendWindow.holidays.includes('2027-02-09'));
 });
