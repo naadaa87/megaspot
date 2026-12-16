@@ -52,7 +52,9 @@
  .page-admin .adm-filter-panel{padding:16px}
  .page-admin #view-resv .rs-bar,.page-admin #view-resv .rs-filters,.page-admin .adm-booking-filters,.page-admin #view-calendar .adm-calendar-toolbar,.page-admin #view-calendar .adm-calendar-extra-filters{grid-template-columns:minmax(0,1fr)}
  .page-admin .rs-dates{gap:8px}.page-admin .rs-dates .input{padding:10px 6px}
- .page-admin .rs-range .chip{flex:1 1 auto}
+ /* 기간·목록 칩은 같은 폭 칸에 나눠 담습니다. 칸마다 가장 긴 이름('출장뷔페 저장됨')도 한 줄로 들어갑니다. */
+ .page-admin .rs-range{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));flex:1 1 100%;width:100%;min-width:0}
+ .page-admin .rs-range .chip{width:100%;min-width:0;padding-left:10px;padding-right:10px}
  .page-admin #rs-tabs>button{flex:1 1 100px}
  .page-admin #rs-search{grid-template-columns:minmax(0,1fr)}
  .page-admin .rs-filters>.reservation-filter-reset{width:100%;justify-self:stretch}
