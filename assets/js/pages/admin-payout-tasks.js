@@ -44,7 +44,7 @@
   document.querySelector('.adm-main').appendChild(view);
 
   const modal = document.createElement('dialog');
-  modal.className = 'rf-modal payout-modal';
+  modal.className = 'rf-modal payout-modal adm-pop adm-pop-drawer';
   modal.setAttribute('aria-labelledby', 'payout-title');
   modal.innerHTML = '<div class="rf-modal-head"><h2 id="payout-title">업체 지급 기록</h2><button class="btn btn-light btn-sm" type="button" id="payout-close">닫기</button></div>'
     + '<div class="rf-detail"><div id="payout-detail"></div><p id="payout-message" class="payout-message" role="status"></p></div>';
