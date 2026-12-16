@@ -88,6 +88,6 @@ test('정적 화면·연결: 검색 제외로 시작 · 서버 함수·주소 �
   const r = JSON.parse(read('_routes.json')).include; for (const p of ['/cases/', '/cases/view/', '/cases/sitemap.xml']) assert.ok(r.includes(p), p);
   assert.match(read('robots.txt'), /Sitemap: https:\/\/megaspot\.kr\/cases\/sitemap\.xml/);
   const html = read('admin/index.html'); assert.ok(html.indexOf('admin-event-cases.js') < html.indexOf('admin-navigation.js'));
-  assert.match(read('assets/js/pages/admin-navigation.js'), /view-event-cases/);
+  assert.match(read('assets/js/pages/admin-navigation.js'), /has\('event-cases'\)/);
   assert.match(read('functions/api/admin/[[path]].js'), /path==='event-cases'\|\|path\.startsWith\('event-cases\/'\)/);
 });

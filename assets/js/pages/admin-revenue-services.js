@@ -9,7 +9,7 @@
   const channels={spacecloud:'온라인 (스페이스클라우드)',payapp:'온라인 (페이앱)',toss_terminal:'현장 (토스 터미널)',bank_corporate:'법인계좌',bank_personal:'개인계좌',unknown:'미분류'};
   const esc=X.esc,won=value=>Number(value||0).toLocaleString('ko-KR')+'원';
   const dialog=document.createElement('dialog');
-  dialog.id='revenue-services-dialog';dialog.className='revenue-services-dialog';
+  dialog.id='revenue-services-dialog';dialog.className='revenue-services-dialog adm-pop adm-pop-drawer';
   dialog.setAttribute('aria-labelledby','revenue-services-title');
   dialog.innerHTML='<div class="revenue-services-head"><h2 id="revenue-services-title">서비스 수납·환불 내역</h2><button type="button" class="btn btn-light btn-sm" id="revenue-services-close">닫기</button></div>'
     +'<p class="tiny muted" id="revenue-services-scope"></p><p class="revenue-services-note" id="revenue-services-note">수납 기준 배분액입니다. 일부 수납이나 묶음 결제는 저장된 주문·견적의 항목 비율로 나누므로 서비스별 계약금액과 다를 수 있습니다. 직접 분류한 금액은 우선 적용합니다.</p>'

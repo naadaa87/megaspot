@@ -36,24 +36,25 @@
     var visible=items.filter(function(row){return (!space||row.space_id===space)&&(!filter||(filter==='open'?row.action!=='linked'&&row.action!=='covered':row.action==='linked'||row.action==='covered'));});
     var warnings=filter==='linked'?[]:review.filter(function(row){return !space||row.space_id===space;});
     $('#sc-blocks-status').textContent=visible.length+'개 상품 일정'+(warnings.length?' · 이용 시간 확인 '+warnings.length+'건':'');
-    var html=warnings.map(function(row){return '<div class="adm-row"><div class="r1"><b>'+esc(row.code)+'</b><span>이용 시간 확인 필요</span></div><div class="r2">'+esc(row.date+' · '+row.space_name)+'</div></div>';});
+    // 상품 일정 한 건 = 표 한 줄 (2026-12-16). 좁은 화면에서는 줄이 카드처럼 세로로 보입니다.
+    var html=warnings.map(function(row){return '<tr class="sc-warn"><td data-label="일시">'+esc(row.date)+'</td><td data-label="예약">'+esc(row.code+' · '+row.space_name)+'</td><td></td><td><span class="sc-st sc-st-review">이용 시간 확인 필요</span></td><td></td></tr>';});
     visible.forEach(function(row){
-      var action=row.action,write=!row.automatic_processing&&(action==='block'||action==='release'),verifying=proof===row.id;
-      html.push('<div class="adm-row"><div class="r1"><b>'+esc(row.date+' '+clock(row.start)+'–'+clock(row.end))+'</b><span>'+(row.automatic_processing?'자동 작업 중':labels[action])+'</span></div>'
-        +'<div class="r2">'+esc(row.space_name+' · '+row.product_name+' · '+row.code)+'</div>'
-        +(row.automation_review?'<p class="small muted">'+esc(reviewLabels[row.automation_review]||'자동 처리 결과를 확인해 주세요.')+'</p>':'')
-        +'<div class="r3"><span>외부예약 이름 '+esc(row.marker)+'</span>'
-        +'<div class="row" style="gap:6px;flex-wrap:wrap"><a class="btn btn-light btn-sm" href="'+esc(row.host_url)+'" target="_blank" rel="noopener">호스트 캘린더 ↗</a>'
-        +'<a class="btn btn-light btn-sm" href="'+esc(row.public_url)+'" target="_blank" rel="noopener">고객 화면 ↗</a>'
+      var action=row.action,write=!row.automatic_processing&&(action==='block'||action==='release'),verifying=proof===row.id,done=action==='linked'||action==='covered';
+      html.push('<tr><td class="sc-when" data-label="일시"><b>'+esc(row.date)+'</b> '+esc(clock(row.start)+'–'+clock(row.end))+'</td>'
+        +'<td data-label="공간·상품">'+esc(row.space_name+' · '+row.product_name)+'<div class="small muted">'+esc(row.code)+'</div>'
+        +(row.automation_review?'<div class="small sc-review">'+esc(reviewLabels[row.automation_review]||'자동 처리 결과를 확인해 주세요.')+'</div>':'')+'</td>'
+        +'<td data-label="외부예약 이름" class="mono">'+esc(row.marker)+'</td>'
+        +'<td class="sc-state" data-label="상태"><span class="sc-st'+(done?' sc-st-done':' sc-st-todo')+'">'+(row.automatic_processing?'자동 작업 중':labels[action])+'</span></td>'
+        +'<td class="sc-acts"><span class="sc-links"><a href="'+esc(row.host_url)+'" target="_blank" rel="noopener">호스트 캘린더 ↗</a><a href="'+esc(row.public_url)+'" target="_blank" rel="noopener">고객 화면 ↗</a></span>'
         +'<button class="btn btn-light btn-sm" type="button" data-sc-copy="'+esc(row.id)+'">등록 정보 복사</button>'
         +(write?'<button class="btn btn-primary btn-sm" type="button" data-sc-confirm="'+esc(row.id)+'"'+(saving?' disabled':'')+'>'+(action==='block'?'차단 확인 기록':'해제 확인 기록')+'</button>':'')
-        +'</div></div>'
-        +(verifying?'<div class="form-note"><p>'+(action==='block'?'고객 화면에서 해당 시간의 예약이 막혔는지 확인해 주세요.':'호스트센터에서 이 이름으로 등록한 외부예약을 해제하고 고객 화면도 확인해 주세요.')+'</p>'
+        +'</td></tr>'
+        +(verifying?'<tr class="sc-proof"><td colspan="5"><div class="form-note"><p>'+(action==='block'?'고객 화면에서 해당 시간의 예약이 막혔는지 확인해 주세요.':'호스트센터에서 이 이름으로 등록한 외부예약을 해제하고 고객 화면도 확인해 주세요.')+'</p>'
           +'<div class="row mt-1" style="gap:6px;flex-wrap:wrap"><button class="btn btn-primary btn-sm" type="button" data-sc-save="'+esc(row.id)+'">'+(action==='block'?'이 이름으로 등록 완료':'해제 완료')+'</button>'
           +(action==='block'?'<button class="btn btn-light btn-sm" type="button" data-sc-cover="'+esc(row.id)+'">기존 차단이 이미 있음</button>':'')
-          +'<button class="btn btn-light btn-sm" type="button" id="sc-proof-cancel">닫기</button></div></div>':'')
-        +'</div>');
+          +'<button class="btn btn-light btn-sm" type="button" id="sc-proof-cancel">닫기</button></div></div></td></tr>':''));
     });
+    if(html.length)html=['<div class="adm-card sc-table-card"><table class="sc-table"><thead><tr><th>일시</th><th>공간 · 상품 · 예약번호</th><th>외부예약 이름</th><th>상태</th><th aria-label="동작"></th></tr></thead><tbody>'+html.join('')+'</tbody></table></div>'];
     $('#sc-blocks-list').innerHTML=html.join('')||X.emptyMsg('이 조건에 해당하는 일정이 없습니다.');
   }
   function load(){

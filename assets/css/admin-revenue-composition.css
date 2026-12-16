@@ -44,7 +44,7 @@
 #view-revenue .rcomp-part-details ul { display:grid; gap:7px; padding:0; margin:0 0 8px; list-style:none; }
 #view-revenue .rcomp-part-details li { display:flex; justify-content:space-between; gap:10px; line-height:1.6; }
 #view-revenue .rcomp-part-details b { white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:500; }
-.revenue-composition-dialog { width:min(1050px,calc(100% - 24px)); max-height:calc(var(--adm-visible-height,100dvh) - 32px); padding:24px; overflow-y:auto; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:#1c2430; box-shadow:0 24px 90px #16284d33; }
+.revenue-composition-dialog { --adm-pop-w:1050px; padding:24px; overflow-y:auto; border:1px solid #dce1e9; border-radius:var(--radius-lg,12px); background:#fff; color:#1c2430; box-shadow:0 24px 90px #16284d33; }
 .revenue-composition-dialog::backdrop { background:#10182880; }
 .rcomp-dialog-head { position:sticky; top:-24px; z-index:1; display:flex; align-items:center; justify-content:space-between; gap:16px; margin:-24px -24px 0; padding:18px 24px 14px; background:#fff; border-bottom:1px solid #e5e9f0; }
 .rcomp-dialog-head h2 { min-width:0; margin:0; font-size:18px; line-height:1.5; overflow-wrap:anywhere; }
@@ -125,7 +125,7 @@
  #view-revenue .rcomp-parking-metrics > div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
  #view-revenue .rcomp-parking-metrics dt { margin:0; min-width:0; }
  #view-revenue .rcomp-parking-metrics dd { flex-shrink:0; font-size:18px; }
- .revenue-composition-dialog { padding:16px; max-height:calc(var(--adm-visible-height,100dvh) - 24px); }
+ .revenue-composition-dialog { padding:16px; }
  .rcomp-dialog-head { top:-16px; margin:-16px -16px 0; padding:14px 16px 12px; gap:12px; }
  .rcomp-dialog-head h2 { font-size:16px; }
  .rcomp-detail-total { font-size:18px; }

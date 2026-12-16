@@ -307,11 +307,11 @@
   function dashCard(){
     return X.A('/talent/summary').then(function(r){
       var c=r.counts||{}; X.setCount('talent', c.new||0);
-      var anchor=document.getElementById('dash-visits'), host=anchor&&anchor.closest('.adm-card'); if(!host) return;
+      var host=document.getElementById('dash-todo-group'); if(!host) return;
       var card=document.getElementById('dash-talent');
-      if(!card){ card=document.createElement('div'); card.className='adm-card mt-3'; card.id='dash-talent'; host.parentNode.insertBefore(card, host); }
+      if(!card){ card=document.createElement('div'); card.className='dash-sub'; card.id='dash-talent'; host.appendChild(card); }
       var open=r.open||[]; card.hidden=!open.length;
-      card.innerHTML='<h2 class="row between" style="gap:8px;flex-wrap:wrap"><span>MC·강사 섭외 요청 <small>접수 '+(c.new||0)+' · 일정 확인 '+(c.checking||0)+' · 견적 안내 '+(c.quoted||0)+'</small></span><button class="btn btn-light btn-xs" type="button" data-go="talent">섭외 요청 전체 →</button></h2><div class="adm-list">'
+      card.innerHTML='<h3 class="row between" style="gap:8px;flex-wrap:wrap"><span>MC·강사 섭외 요청 <small>접수 '+(c.new||0)+' · 일정 확인 '+(c.checking||0)+' · 견적 안내 '+(c.quoted||0)+'</small></span><button class="btn btn-light btn-xs" type="button" data-go="talent">섭외 요청 전체 →</button></h3><div class="adm-list">'
         +open.map(function(x){ var d=x.data||{}; return '<div class="adm-row tla-dash" data-tr-dash="'+esc(x.ref)+'" tabindex="0" role="button"><div class="r1">'+pill(x.status,x.status_label)+'<b>'+esc(x.name)+'</b><span class="small muted">'+esc(X.ago(x.created_at))+'</span></div><div class="r3 small">'+esc(when(x))+' · '+esc(placeText(d))+((x.picks_label||[]).length?' · 희망 '+esc(x.picks_label.join(', ')):'')+'</div></div>'; }).join('')+'</div>';
       Array.prototype.forEach.call(card.querySelectorAll('[data-tr-dash]'),function(r){ var go=function(){ S.pending=r.getAttribute('data-tr-dash'); S.status='open'; X.go('talent'); }; r.addEventListener('click',go); r.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); go(); } }); });
     }).catch(function(){});
