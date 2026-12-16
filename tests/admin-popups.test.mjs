@@ -20,6 +20,12 @@ const POPUPS = [
   ['assets/js/pages/admin-revenue-composition.js', "detail.className='revenue-composition-dialog", 'drawer'],
   ['assets/js/pages/admin-revenue-composition.js', "policy.className='revenue-composition-dialog revenue-cost-policy-dialog", 'drawer'],
   ['assets/js/pages/admin-revenue-services.js', "dialog.className='revenue-services-dialog", 'drawer'],
+  // ③ 돈
+  ['assets/js/pages/admin-deposit-refunds.js', "modal.className='rf-modal adm-pop", 'drawer'],
+  ['assets/js/pages/admin-payout-tasks.js', "modal.className = 'rf-modal payout-modal", 'drawer'],
+  ['assets/js/pages/admin-settlement.js', "dialog.id='payment-dialog'", 'drawer'],
+  ['assets/js/pages/admin-cancellation.js', "modal.id='cancellation-dialog'", 'drawer'],
+  ['assets/js/pages/admin-ledger.js', "D.id='lg-dialog'", 'drawer'],
 ];
 
 test('공통 팝업 CSS가 관리자 화면에 연결되고 두 종류만 정의함', () => {
@@ -45,4 +51,6 @@ test('옮긴 확인 창은 예전 위치·폭 덮어쓰기를 남기지 않음',
   assert.doesNotMatch(read('assets/css/admin-settlement.css'), /#receipt-review-dialog\{max-width/);
   for (const file of ['assets/css/admin-revenue.css', 'assets/css/admin-revenue-services.css', 'assets/css/admin-revenue-composition.css'])
     assert.doesNotMatch(read(file), /-dialog \{ width:min\(/, file + ' 팝업 폭은 --adm-pop-w로');
+  assert.doesNotMatch(read('assets/css/admin-ledger.css'), /\.lg-dialog\{width:/);
+  assert.doesNotMatch(read('assets/css/admin-settlement.css'), /#payment-dialog\{width:/);
 });

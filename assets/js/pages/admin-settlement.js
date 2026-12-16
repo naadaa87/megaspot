@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,S=window.MEGASPOT_SETTLEMENT,R=window.MEGASPOT_ADMIN_SAVE;if(!X||!M||!S||!R)return;
- var dialog=document.createElement('dialog');dialog.className='rf-modal';dialog.id='payment-dialog';
+ var dialog=document.createElement('dialog');dialog.className='rf-modal adm-pop adm-pop-drawer';dialog.id='payment-dialog';
  dialog.innerHTML=`<div class="rf-modal-head"><h2 id="payment-title">이용료 수납·정산</h2><button class="btn btn-light btn-sm" type="button" id="payment-close">닫기</button></div>
  <div class="rf-modal-body"><div id="payment-overview" class="payment-overview"></div>
  <section class="payment-details" id="payment-schedule-section"><h3>이용료 잔금 기한</h3><div class="field-row"><div class="f"><label for="payment-due">잔금 납부일</label><input class="input" type="date" id="payment-due"></div><button class="btn btn-light" id="payment-due-save" type="button">기한 저장</button></div><p class="small muted">기본은 이용일 15일 전이며 그 이후에 확정되면 확정일입니다. 미납 안내는 이용일 22일 전부터 발송합니다. 별도로 지정한 잔금 기한은 7일 전부터 안내합니다.</p><p id="payment-due-status" role="status"></p></section>
