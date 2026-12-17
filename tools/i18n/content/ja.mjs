@@ -36,7 +36,7 @@ export default {
   footer: {
     about: 'MEGASPOTは、ソウル・建大入口駅近くの同じフロアで2つの大型イベントホール（建大1号：190坪・最大200名、建大2号：400坪・最大{max2}名）を運営しています。',
     halls: 'ホール', info: 'ご案内', contact: 'お問い合わせ',
-    company: '運営会社', ceo: '代表', bizNo: '事業者登録番号', bizAddr: '事業所所在地', venue: '会場',
+    company: '運営会社', brandCo: '空間ブランド', ceo: '代表', bizNo: '事業者登録番号', bizAddr: '事業所所在地', venue: '会場',
     terms: '利用規約', privacy: 'プライバシーポリシー', refund: '返金規定', korean: '韓国語サイト',
     ceoName: '최시준（チェ・シジュン）',
     note: '利用規約・プライバシーポリシーなどの法的文書は韓国語で掲載しています。',
