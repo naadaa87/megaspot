@@ -67,14 +67,17 @@ test('accepts the previous and updated listing titles for all three Gundae 2 cal
     const url = `https://partner.spacecloud.kr/reservation-calendar?product=${product}&space=67179`;
     const gundae2 = { ...entry, product, host_url: url, public_url: 'https://www.spacecloud.kr/space/67179' };
     const selected = ['67179', String(product)];
-    for (const capacity of [350, 500]) {
-      const heading = `건대파티룸 360평,${capacity}명 대형, 건대2호점 ${name}`;
-      await host.initialize(loggedInPage(selected, { url, heading }));
-      await host.openHost(gundae2, { accessOnly: true });
+    for (const area of [360, 400]) {
+      for (const capacity of [350, 500]) {
+        const heading = `건대파티룸 ${area}평,${capacity}명 대형, 건대2호점 ${name}`;
+        await host.initialize(loggedInPage(selected, { url, heading }));
+        await host.openHost(gundae2, { accessOnly: true });
+      }
     }
     const unrelatedHeadings = [
       `건대파티룸 360평,450명 대형, 건대2호점 ${name}`,
       `건대파티룸 360평,500명 대형, 건대2호점 ${name} 별관`,
+      `건대파티룸 410평,500명 대형, 건대2호점 ${name}`,
     ];
     for (const heading of unrelatedHeadings) {
       await host.initialize(loggedInPage(selected, { url, heading }));
