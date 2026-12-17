@@ -40,7 +40,7 @@ export default {
   footer: {
     about: 'MEGASPOT runs two large event halls on one floor near Konkuk Univ. Station in Seoul: Gundae 1 (190 pyeong, up to 200 guests) and Gundae 2 (400 pyeong, up to {max2} guests).',
     halls: 'Halls', info: 'Information', contact: 'Contact',
-    company: 'Company', ceo: 'CEO', bizNo: 'Business registration no.', bizAddr: 'Registered business address', venue: 'Venue',
+    company: 'Company', brandCo: 'Space brand', ceo: 'CEO', bizNo: 'Business registration no.', bizAddr: 'Registered business address', venue: 'Venue',
     terms: 'Terms of use', privacy: 'Privacy policy', refund: 'Refund policy', korean: 'Korean website',
     ceoName: '최시준 (Choi Si-jun)',
     note: 'Legal documents (terms of use, privacy policy) are published in Korean.',

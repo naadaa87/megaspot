@@ -162,6 +162,7 @@ function footer(L, page, V) {
     </div>
     <div class="footer-biz">
       <b>${F.company}</b> 주식회사 지유공간개발 · ${F.ceo} ${esc(F.ceoName)} · ${F.bizNo} 757-86-04159 · ${F.bizAddr} 경기도 화성시 병점구 경기대로 1014, 6층 603호 1023번<br>
+      <b>${F.brandCo}</b> 주식회사 블랭크 · ${F.ceo} ${esc(F.ceoName)} · ${F.bizNo} 161-86-03494 · ${F.bizAddr} 서울특별시 강남구 영동대로 602, 6층 제트71<br>
       ${F.venue}: MEGASPOT Gundae 1 · 2 — 2F Hanareum Building, 39 Neungdong-ro 13-gil, Gwangjin-gu, Seoul (<span lang="ko">${ADDR_KO}</span>)<br>
       ${esc(F.note)}
     </div>

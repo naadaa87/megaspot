@@ -3495,3 +3495,6 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 .tag{height:auto;min-height:28px;padding-block:4px;line-height:1.4}
 /* 상자 바로 밑에 붙은 FAQ 목록: 상자 테두리와 목록 윗선이 겹쳐 보이지 않게 간격을 둠 */
 .card + .acc{margin-top:28px}
+/* 푸터 사업자 정보: 회사마다 한 줄씩 */
+.footer-biz .fb-co{display:block}
+.footer-biz .fb-co + .fb-co{margin-top:2px}

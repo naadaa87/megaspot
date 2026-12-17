@@ -36,7 +36,7 @@ export default {
   footer: {
     about: 'MEGASPOT在首尔建大入口站附近的同一楼层经营两个大型活动场地：建大1号（190坪，最多200人）和建大2号（400坪，最多{max2}人）。',
     halls: '场地', info: '服务信息', contact: '联系方式',
-    company: '运营公司', ceo: '代表', bizNo: '营业执照号', bizAddr: '营业地址', venue: '场地地址',
+    company: '运营公司', brandCo: '空间品牌', ceo: '代表', bizNo: '营业执照号', bizAddr: '营业地址', venue: '场地地址',
     terms: '使用条款', privacy: '隐私政策', refund: '退款规定', korean: '韩文网站',
     ceoName: '최시준（崔时俊）',
     note: '使用条款、隐私政策等法律文件以韩文发布。',
