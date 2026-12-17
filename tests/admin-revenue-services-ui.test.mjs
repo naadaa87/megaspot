@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import Taxonomy from '../assets/js/revenue-taxonomy.js';
 
 const source=readFileSync(new URL('../assets/js/pages/admin-revenue-services.js',import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -25,7 +26,7 @@ function ui(api) {
   const opener=node('opener'),view=node('view-revenue');let dialog;
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const X={A:api,esc,guard:()=>false};
-  vm.runInNewContext(source,{window:{MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>id==='view-revenue'?view:null,
+  vm.runInNewContext(source,{window:{MEGASPOT_REVENUE_TAXONOMY:Taxonomy,MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>id==='view-revenue'?view:null,
     createElement(tag){assert.equal(tag,'dialog');dialog=node('dialog');return dialog;}},URLSearchParams});
   return {node,dialog,opener,open:options=>X.openRevenueServices(options)};
 }
@@ -57,7 +58,7 @@ test('항목 변경·닫기 후 늦은 응답을 무시하고 오류는 재시�
   pending[1].resolve(report({items:[]}));await tick();
   const current=f.node('revenue-services-list').innerHTML;
   pending[0].resolve(report());await tick();assert.equal(f.node('revenue-services-list').innerHTML,current);
-  assert.equal(f.node('revenue-services-title').textContent,'현장 매니저 수납·환불 내역');
+  assert.equal(f.node('revenue-services-title').textContent,'현장 매니저·스태프 수납·환불 내역');
   f.open(options);pending[2].reject(Error('일시적인 서비스 조회 오류'));await tick();
   assert.equal(f.node('revenue-services-retry').hidden,false);
   f.node('revenue-services-retry').listeners.click();pending[3].resolve(report());await tick();

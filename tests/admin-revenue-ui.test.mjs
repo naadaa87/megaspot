@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import Taxonomy from '../assets/js/revenue-taxonomy.js';
 
 const source = readFileSync(new URL('../assets/js/pages/admin-revenue.js',import.meta.url),'utf8');
 const html = readFileSync(new URL('../admin/index.html',import.meta.url),'utf8');
@@ -52,7 +53,7 @@ function ui(api,{storedMode=null,blockedStorage=false,profitLoader=false,chartWi
   node('revenue-trend').clientWidth=chartWidth;
   const esc = value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const context = vm.createContext({document:{getElementById:node},URLSearchParams,FormData,Date,
-    window:{MEGASPOT_ADMIN:{A:api,esc,guard:()=>false,register:(id,fn)=>views[id]=fn,openRevenueServices:options=>serviceCalls.push(options),...(profitLoader?{loadRevenueProfit:(scope,options)=>profitCalls.push({scope,options})}:{})},
+    window:{MEGASPOT_REVENUE_TAXONOMY:Taxonomy,MEGASPOT_ADMIN:{A:api,esc,guard:()=>false,register:(id,fn)=>views[id]=fn,openRevenueServices:options=>serviceCalls.push(options),...(profitLoader?{loadRevenueProfit:(scope,options)=>profitCalls.push({scope,options})}:{})},
       localStorage:{getItem:key=>{if(blockedStorage)throw Error('storage blocked');return storage.get(key);},setItem:(key,value)=>{if(blockedStorage)throw Error('storage blocked');storage.set(key,value);}},
       addEventListener:(name,fn)=>events[name]=fn}});
   vm.runInContext(source,context);

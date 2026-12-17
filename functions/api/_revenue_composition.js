@@ -1,13 +1,9 @@
 // Contract composition shares the booking cohort with the headline. Receipt
 // allocations and whether a service cost is known never change these sales.
-const categories={rental:'대관비',food:'식음료',parking:'주차',cleaning:'청소지원',banner:'현수막',table_setup:'테이블 세팅',manager:'현장 스태프·매니저',addons:'기타 옵션',unclassified:'구성 확인 필요'};
-const definitions={
-  rental:['공간 대관비','rental'],people:['인원 추가·가산','rental'],
-  catering:['출장뷔페','food'],reception:['케이터링','food'],cocktail:['칵테일','food'],food_other:['기타 식음료','food'],
-  parking:['주차','parking'],cleaning:['청소지원','cleaning'],manager:['현장 스태프·매니저','manager'],
-  table_setup:['테이블 세팅','table_setup'],banner:['현수막','banner'],xbanner:['X배너','addons'],
-  disposable:['일회용 세트','addons'],other:['기타 옵션','addons'],unclassified:['구성 확인 필요','unclassified']
-};
+import T from '../../assets/js/revenue-taxonomy.js';   // 항목 이름·분류 규칙은 수납 분석과 같은 공통 분류표 (2026-12-17)
+const categories=T.contractCategories;
+// 예약 구성 패널의 묶음: 청소지원·테이블 세팅·현장 매니저·현수막은 따로, 나머지 부가서비스는 '기타 부가서비스'
+const definitions=Object.fromEntries(Object.keys(T.items).map(id=>[id,[T.itemLabel(id),Object.hasOwn(categories,id)?id:T.itemGroup(id)]]));
 const money=value=>!['number','string'].includes(typeof value)||(typeof value==='string'&&!value.trim())||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);
 const selected=value=>value===true||value===1||(value&&typeof value==='object'&&value.on!==false&&value.on!==0);
 const issue=(code,message)=>({code,message});
@@ -15,26 +11,7 @@ const foodKinds=['catering','reception','cocktail'];
 const compositionCodes=new Set(['contract_composition_unknown','discount_allocation_unknown','included_service_not_in_quote',
   'included_services_exceed_contract','contract_changed','service_inclusion_unknown','food_composition_unknown','booking_context_missing']);
 
-function identify(row,extra=false) {
-  const label=String(row.label||'');
-  const explicit=String(row.id||row.kind||'');
-  if(Object.hasOwn(definitions,explicit)&&explicit!=='other')return explicit;
-  if(/공간·옵션 협의 금액/.test(label))return 'unclassified';
-  if(/뷔페/.test(label))return 'catering';
-  if(/칵테일/.test(label))return 'cocktail';
-  if(/케이터링|리셉션|실속 [ABC]/.test(label))return 'reception';
-  if(/얼음|소주|생맥주|맥주|주류|음료|콜라|사이다|스프라이트|식음료|바베큐|바비큐|다과|도시락|샌드위치|핑거푸드|cola|sprite/i.test(label))return 'food_other';
-  if(/주차|(?:당일|시간)권.*(?:차량|대)|차량\s*\d+\s*대/.test(label))return 'parking';
-  if(/X\s*배너|엑스배너/i.test(label))return 'xbanner';
-  if(/현수막|배너/.test(label))return 'banner';
-  if(/테이블.*(?:세팅|셋팅)|(?:세팅|셋팅).*테이블/.test(label))return 'table_setup';
-  if(/청소|뒷정리/.test(label))return 'cleaning';
-  if(/매니저|스태프|스탭|현장.*인력|현장.*직원/.test(label))return 'manager';
-  if(/일회용|1회용|소모품/.test(label))return 'disposable';
-  if(/인원|인당/.test(label))return 'people';
-  if(/공간|대관|이용권|시간 요금|패키지/.test(label))return 'rental';
-  return extra?'other':'unclassified';
-}
+const identify=(row,extra=false)=>T.identify(row,extra?'other':'unclassified');
 export const contractComponentId=row=>identify(row,true);
 export const isBuffetAddonKey=key=>key==='beer'||key==='bbq'||String(key||'').startsWith('bbqExtra.');
 function allocate(target,weights) {

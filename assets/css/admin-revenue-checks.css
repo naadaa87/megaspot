@@ -1,0 +1,56 @@
+/* 매출 점검 · 대조 · CSV (2026-12-17) */
+.revenue-checks { margin:0 0 24px; padding:18px 20px; border:1px solid #dfe3ea; border-radius:var(--radius,8px); background:#fff; }
+.revenue-checks h2 { font-size:16px; margin:0 0 6px; }
+.revenue-checks .revenue-section-head { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; }
+.revenue-checks .revenue-section-head p { margin:0 0 12px; line-height:1.6; }
+.revenue-checks-badge { display:inline-flex; align-items:center; min-height:28px; padding:0 12px; border-radius:999px; font-size:13px; font-weight:700; white-space:nowrap; }
+.revenue-checks-badge:empty { display:none; }
+.revenue-checks-badge.is-warn { color:#8a4b00; background:#fff3df; border:1px solid #f1d2a2; }
+.revenue-checks-badge.is-ok { color:#17603f; background:#eaf7f0; border:1px solid #bfe3cf; }
+.revenue-checks-clear { margin:0 0 10px; padding:12px 14px; border-radius:6px; color:#17603f; background:#f2faf6; font-size:14px; }
+
+.revenue-check { border-top:1px solid #edf0f4; }
+.revenue-check:first-child { border-top:0; }
+.revenue-check > summary { display:flex; align-items:center; gap:10px; padding:12px 2px; cursor:pointer; list-style:none; font-size:14px; }
+.revenue-check > summary::-webkit-details-marker { display:none; }
+.revenue-check > summary::after { content:'›'; margin-left:4px; color:#8c929b; transition:transform .15s; }
+.revenue-check[open] > summary::after { transform:rotate(90deg); }
+.revenue-check-dot { flex:none; width:9px; height:9px; border-radius:50%; background:#8c929b; }
+.revenue-check.is-warn .revenue-check-dot { background:#d48a2d; }
+.revenue-check.is-info .revenue-check-dot { background:#1F53D5; }
+.revenue-check-title { flex:1; min-width:0; font-weight:600; }
+.revenue-check > summary b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.revenue-check.is-warn > summary b { color:#8a4b00; }
+.revenue-check-body { padding:0 0 14px 19px; }
+.revenue-check-body > p { margin:0 0 10px; line-height:1.6; color:#4b5563; }
+.revenue-check-body .revenue-table-wrap { margin-top:8px; }
+
+.revenue-checks-ok { margin-top:6px; padding-top:10px; border-top:1px solid #edf0f4; font-size:13px; color:#4b5563; }
+.revenue-checks-ok > summary { cursor:pointer; }
+.revenue-checks-ok ul { margin:8px 0 0; padding-left:18px; columns:2 240px; }
+.revenue-checks-ok li { margin:2px 0; }
+.revenue-checks-ok li::marker { content:'✓  '; color:#17603f; }
+
+.revenue-reconcile { margin-top:12px; padding:12px 14px; border-radius:6px; background:#f6f8fc; font-size:14px; }
+.revenue-reconcile > summary { cursor:pointer; font-weight:600; color:#1F53D5; }
+.revenue-reconcile-table { width:100%; max-width:640px; margin:10px 0 6px; border-collapse:collapse; }
+.revenue-reconcile-table th, .revenue-reconcile-table td { padding:6px 4px; border-bottom:1px solid #e3e7ef; font-weight:400; text-align:left; }
+.revenue-reconcile-table td { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.revenue-reconcile-table tr.is-total :is(th,td) { border-bottom:0; border-top:2px solid #c9d2e3; font-weight:700; }
+.revenue-reconcile-table tr.is-warn :is(th,td) { color:#8a4b00; font-weight:700; }
+.revenue-reconcile-note { margin:10px 0 0; }
+
+@media (max-width:600px) {
+  .revenue-checks { padding:14px; }
+  .revenue-check > summary { display:grid; grid-template-columns:9px minmax(0,1fr) auto; column-gap:10px; row-gap:4px; }
+  .revenue-check > summary b { grid-column:2; grid-row:2; }
+  .revenue-check > summary::after { grid-column:3; grid-row:1; }
+  .revenue-check-body { padding-left:0; }
+  /* 점검 목록도 거래 내역처럼 휴대폰 폭 안에서 한 건씩 카드로 보입니다 */
+  .page-admin #view-revenue #revenue-checks-list table { display:block; width:100%; min-width:0; }
+  .page-admin #view-revenue #revenue-checks-list thead { position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .page-admin #view-revenue #revenue-checks-list tbody { display:grid; gap:10px; width:100%; }
+  .page-admin #view-revenue #revenue-checks-list tbody tr { display:grid; gap:8px; padding:12px; border:1px solid #e3e8ef; border-radius:var(--radius,8px); }
+  .page-admin #view-revenue #revenue-checks-list td { display:grid; grid-template-columns:minmax(65px,.8fr) minmax(0,1.5fr); align-items:baseline; gap:10px; min-width:0; padding:0; border:0; white-space:normal; font-size:12px; line-height:1.6; }
+  .page-admin #view-revenue #revenue-checks-list .revenue-cell-label { display:block; color:#667085; text-align:left; font-size:11px; font-weight:500; }
+}

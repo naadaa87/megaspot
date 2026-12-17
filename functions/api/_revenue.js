@@ -2,11 +2,13 @@ import {discountedQuoteCore} from './_revenue_composition.js';
 import {PRODUCTS} from './_catalog.js';
 import {DEFAULT_SPACE,err,isDate,json,kstToday} from './_lib.js';
 import S from '../../assets/js/settlement.js';
+import T from '../../assets/js/revenue-taxonomy.js';   // 매출 항목 이름·분류 규칙 (모든 매출 표 공통 · 2026-12-17)
 import {refundAmountSql} from './_payapp_refund_history.js';
 import {legacyPaymentSourceSql} from './_settlement.js';
 import {bookingAmountSql,inquiryAmountSql} from './_amounts.js';
-import {revenueBookingSummary,revenueBranches} from './_revenue_bookings.js';
-import {revenueBookingIncludedSql,revenueInquiryIncludedSql} from './_revenue_exclusions.js';
+import {revenueBookingReport,revenueBranches} from './_revenue_bookings.js';
+import {revenueBookingExcludedSql,revenueBookingIncludedSql,revenueInquiryIncludedSql} from './_revenue_exclusions.js';
+import {revenueChecks} from './_revenue_checks.js';   // 매출 점검 (2026-12-17)
 import {multidayOf,splitByDays} from './_multiday.js';   // 연속 대관 매출을 기간 날짜별로 나눔 (2026-12-16)
 
 const verificationIds = PRODUCTS.items.filter(p=>p.kind==='verification').map(p=>p.id);
@@ -15,15 +17,8 @@ const branchBindings=revenueBranches.map(()=>'?').join(',');
 const pageSize = 50;
 const operational = `(b.space_id='food-only' OR NOT (b.status='cancelled' AND EXISTS (
   SELECT 1 FROM inquiries archived WHERE archived.ref=b.inquiry_ref AND archived.status='삭제됨')))`;
-const categories = {rental:'대관',food:'F&B',parking:'주차',addons:'부가서비스',unclassified:'미분류'};
-const components = {
-  rental:['공간 대관료','rental'],people:['추가 인원·인원 가산','rental'],
-  catering:['출장뷔페','food'],reception:['테이블·박스 케이터링','food'],cocktail:['출장 칵테일','food'],
-  food_other:['기타 식음료','food'],table_setup:['테이블 세팅','addons'],
-  parking:['주차권','parking'],cleaning:['청소·뒷정리','addons'],manager:['현장 매니저','addons'],
-  disposable:['일회용 세트','addons'],banner:['현수막','addons'],xbanner:['X배너','addons'],
-  other:['기타 항목','unclassified'],unclassified:['구성 미분류','unclassified']
-};
+const categories = T.groups;
+const components = T.items;
 const channels = {spacecloud:'스페이스클라우드 온라인',payapp:'페이앱 온라인',toss_terminal:'토스 단말기 현장결제',
   bank_corporate:'법인계좌',bank_personal:'개인계좌',unknown:'채널 미분류'};
 const totals = ()=>({count:0,received:0,refunded:0,net:0});
@@ -121,27 +116,14 @@ function allocate(amount,rows) {
   for(let i=0;i<rest;i++)ordered[i].amount++;
   return result.filter(row=>row.amount>0).map(({id,amount})=>({id,amount}));
 }
+// 주문 상품 id(pass-·parking-·addon-)와 저장된 항목 id를 먼저 보고, 그 밖에는 공통 분류표의 이름 규칙을 씁니다.
 function componentId(row) {
   const raw=String(row.id||row.kind||row.key||'');
   if(Object.hasOwn(components,raw))return raw;
   if(raw.startsWith('pass-'))return 'rental';
   if(raw.startsWith('parking-'))return 'parking';
   if(raw.startsWith('addon-')&&Object.hasOwn(components,raw.slice(6)))return raw.slice(6);
-  const label=String(row.label||'');
-  if(/X\s*배너|엑스배너/i.test(label))return 'xbanner';
-  if(/현수막|배너/.test(label))return 'banner';
-  if(/청소|뒷정리/.test(label))return 'cleaning';
-  if(/매니저/.test(label))return 'manager';
-  if(/1회용|일회용|소모품/.test(label))return 'disposable';
-  if(/뷔페/.test(label))return 'catering';
-  if(/케이터링|리셉션/.test(label))return 'reception';
-  if(/칵테일/.test(label))return 'cocktail';
-  if(/얼음|소주|생맥주|병\s*맥주|캔\s*맥주|음료|콜라|사이다/.test(label))return 'food_other';
-  if(/테이블.*(?:세팅|셋팅)/.test(label))return 'table_setup';
-  if(/주차/.test(label))return 'parking';
-  if(/인원|인당/.test(label))return 'people';
-  if(/공간|대관|이용권|패키지|시간 요금/.test(label))return 'rental';
-  return 'unclassified';
+  return T.identify({label:row.label});
 }
 function savedRows(rows) {
   return (Array.isArray(rows)?rows:[]).filter(row=>row&&positive(row.amount)).map(row=>({id:componentId(row),amount:positive(row.amount)}));
@@ -181,7 +163,9 @@ function defaultWeights(row) {
     // Batch lines describe vehicles and ticket durations, not distinct revenue services.
     if(String(row.product_id||'').startsWith('parking-'))
       return {rows:[{id:'parking',amount:row.order_price||row.amount}],basis:'주문 구성'};
-    const order=safe(row.order_data),lines=savedRows(order.lines);
+    // 결제 링크의 '기타 이용료'(line id other)는 무엇을 받은 돈인지 알 수 없으므로 구성 미분류로 둡니다.
+    // 관리자가 [분류]에서 '기타 항목'을 직접 고른 경우만 부가서비스 › 기타 항목으로 셉니다 (2026-12-17).
+    const order=safe(row.order_data),lines=savedRows(order.lines).map(line=>line.id==='other'?{...line,id:'unclassified'}:line);
     if(lines.length) {
       const sum=lines.reduce((n,line)=>n+line.amount,0);
       if(row.order_price>sum)lines.push({id:'unclassified',amount:row.order_price-sum});
@@ -214,7 +198,8 @@ function merchantAccount(row,env) {
 function classify(row,env) {
   const own=row.metadata_id!=null,inherit=row.inherited_id!=null;
   const fields=S.manualPaymentParts(row.note),manualAccount=S.manualPaymentAccounts[fields.account];
-  const inferredChannel=manualAccount?.channel|| (
+  // 현장 카드는 현장 토스 단말기로 받습니다 (운영자 안내, 2026-12-17). 그 밖에는 확인된 기록만 씁니다.
+  const inferredChannel=manualAccount?.channel||(fields.method==='현장 카드'?'toss_terminal':
     fields.method==='페이앱'||row.source==='online'&&(row.payapp_order||/^PayApp:/i.test(row.pay_method||'')||safe(row.order_data).provider==='payapp')?'payapp':'unknown');
   const channel=own?row.metadata_channel:inherit?row.inherited_channel:inferredChannel;
   const account=own?row.metadata_account:inherit?row.inherited_account:channel==='payapp'?merchantAccount(row,env):manualAccount?.label||'';
@@ -272,12 +257,58 @@ function monthList(from,to) {
   return result;
 }
 
+// 매출 점검: 테스트 예약이라 집계에서 뺀 예약 (기록은 그대로)
+async function excludedBookings(env,{from,to,space}) {
+  const where=['b.date BETWEEN ? AND ?',revenueBookingExcludedSql('b')],args=[from,to];
+  if(space==='unassigned'){where.push(`(b.space_id IS NULL OR b.space_id NOT IN (${branchBindings}))`);args.push(...revenueBranches);}
+  else if(space){where.push('b.space_id=?');args.push(space);}
+  const {results}=await env.DB.prepare(`SELECT b.booking_code,b.customer_name,b.date AS event_date,b.space_id,b.status
+    FROM bookings b WHERE ${where.join(' AND ')} ORDER BY b.date,b.booking_code LIMIT 200`).bind(...args).all();
+  return results||[];
+}
+// 매출 점검: 예약번호 없이 잡힌 수납이 어느 문의에서 왔는지, 그 문의가 이미 확정 예약이 됐는지 찾습니다.
+async function inquiryLinks(env,items) {
+  const online=[...new Set(items.filter(item=>!item.booking_code&&item.source==='online').map(item=>item.ref))];
+  const manual=[...new Set(items.filter(item=>!item.booking_code&&item.source==='manual').map(item=>item.ref))];
+  const byOrder=new Map(),byInquiry=new Map();
+  for(let i=0;i<online.length;i+=90) {
+    const part=online.slice(i,i+90);
+    const {results}=await env.DB.prepare(`SELECT oid,inquiry_ref FROM orders WHERE inquiry_ref IS NOT NULL AND oid IN (${part.map(()=>'?').join(',')})`).bind(...part).all();
+    for(const row of results||[])byOrder.set(row.oid,row.inquiry_ref);
+  }
+  const refs=[...new Set([...byOrder.values(),...manual])];
+  for(let i=0;i<refs.length;i+=90) {
+    const part=refs.slice(i,i+90);
+    const {results}=await env.DB.prepare(`SELECT inquiry_ref,booking_code FROM bookings WHERE status IN ('confirmed','completed')
+      AND inquiry_ref IN (${part.map(()=>'?').join(',')}) ORDER BY id`).bind(...part).all();
+    for(const row of results||[])if(!byInquiry.has(row.inquiry_ref))byInquiry.set(row.inquiry_ref,row.booking_code);
+  }
+  const links=new Map();
+  for(const item of items) {
+    if(item.booking_code)continue;
+    const ref=item.source==='online'?byOrder.get(item.ref):item.ref;
+    if(ref)links.set(item.movement_id,{inquiry_ref:ref,booking_code:byInquiry.get(ref)||''});
+  }
+  return links;
+}
+// 매출 점검: 이용일이 없어 이용일 기준 합계에 들어가지 못한 거래 (기록일이 기간 안인 것)
+async function undatedMovements(env,{from,to,space,operationalBookingSql,archivedStatus}) {
+  const {results}=await env.DB.prepare(`WITH ${movementCtes(operationalBookingSql,true)}
+    SELECT id AS movement_id,ref,booking_code,title,kind,amount,source,date(occurred_at,'+9 hours') AS day,
+      CASE WHEN space_id IN (${branchBindings}) THEN space_id ELSE 'unassigned' END AS branch
+    FROM movements WHERE amount>0 AND COALESCE(event_date,'')='' AND date(occurred_at,'+9 hours') BETWEEN ? AND ?
+    ORDER BY occurred_at DESC,id DESC LIMIT 500`).bind(...verificationIds,archivedStatus,...revenueBranches,from,to).all();
+  return (results||[]).filter(row=>!space||row.branch===space)
+    .map(row=>({...row,booking_code:row.booking_code||'',ref:row.source==='online'?row.ref:''}));
+}
+
 export async function revenueAdmin({env,url,method,operationalBookingSql=operational,archivedStatus='삭제됨'}) {
   if(method!=='GET')return err('지원하지 않는 요청입니다.',405);
   const q=url.searchParams,today=kstToday(),month=today.slice(0,7),[year,monthNumber]=month.split('-').map(Number);
   const from=q.get('from')??month+'-01',to=q.get('to')??new Date(Date.UTC(year,monthNumber,0)).toISOString().slice(0,10);
   const basis=q.get('basis')??'event',space=q.get('space')??'',day=q.get('day')??'',page=Number(q.get('page')??1);
   const channel=q.get('channel')||'',category=q.get('category')||'',component=q.get('component')||'',paymentMethod=q.get('method')||'';
+  const exportAll=q.get('export')==='1',exportLimit=20000;
   if(!isDate(from)||!isDate(to)||from>to||Date.parse(to)-Date.parse(from)>365*864e5)
     return err('조회 기간을 확인해 주세요. 최대 366일까지 조회할 수 있습니다.');
   if(!['event','processed'].includes(basis))return err('조회 기준을 확인해 주세요.');
@@ -402,6 +433,9 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
     accounts:withShares([...accounts.values()].filter(account=>account.channel===row.id).map(({channel,...account})=>account))}));
   if(multiday.size)all.sort((a,b)=>a.day<b.day?1:a.day>b.day?-1:0);   // 나눈 몫도 이용일 최신 순 (같은 날은 원래 순서)
   const details=day?all.filter(item=>item.day===day):all;
+  // 거래 내역 CSV 내려받기 (2026-12-17): 지금 조건의 거래를 페이지 나눔 없이 돌려줍니다. 화면에서 CSV로 만듭니다.
+  if(exportAll)return json({ok:true,basis,from,to,space,items:details.slice(0,exportLimit),detailCount:details.length,
+    truncated:details.length>exportLimit},200,{'cache-control':'no-store'});
   let upcoming=[];
   if(!channel&&!category&&!component&&!paymentMethod) {
     const upSql=`WITH ${movementCtes(operationalBookingSql,true)}
@@ -420,8 +454,18 @@ export async function revenueAdmin({env,url,method,operationalBookingSql=operati
     if(space)upArgs.push(space);
     upcoming=(await env.DB.prepare(upSql).bind(...upArgs).all()).results||[];
   }
-  const bookingSummary=await revenueBookingSummary({env,from,to,space,operationalBookingSql});
+  const {summary:bookingSummary,cohort}=await revenueBookingReport({env,from,to,space,operationalBookingSql});
+  // 매출 점검은 거르기(채널·구분·항목·수단) 없이 볼 때만 만듭니다. 거른 숫자로는 빠진 기록을 판단할 수 없습니다.
+  let checks=null;
+  if(q.get('checks')!=='0'&&!channel&&!category&&!component&&!paymentMethod) {
+    const [excluded,undated,links]=await Promise.all([
+      excludedBookings(env,{from,to,space}),
+      processed?[]:undatedMovements(env,{from,to,space,operationalBookingSql,archivedStatus}),
+      inquiryLinks(env,all)
+    ]);
+    checks=revenueChecks({cohort,items:all,basis,undated,excluded,links,summary:bookingSummary,total,today});
+  }
   return json({ok:true,basis,total,bookingSummary,branches,daily:[...daily.values()],monthly:[...monthly.values()],
     categories:withShares(Object.values(byCategory)),components:withShares(Object.values(byComponent)),channels:channelRows,
-    items:details.slice((page-1)*pageSize,page*pageSize),detailCount:details.length,page,pageSize,upcoming},200,{'cache-control':'no-store'});
+    items:details.slice((page-1)*pageSize,page*pageSize),detailCount:details.length,page,pageSize,upcoming,checks},200,{'cache-control':'no-store'});
 }

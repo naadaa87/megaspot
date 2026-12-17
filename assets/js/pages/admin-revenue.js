@@ -6,8 +6,9 @@
   const dayList = $('revenue-daily'), detail = $('revenue-detail');
   const labels = {'megaspot-gundae':'건대 1호점','megaspot-gundae-2':'건대 2호점','food-only':'식음료 단독',unassigned:'공통·지점 미지정'};
   const columns = Object.keys(labels);
-  const categoryLabels = {rental:'공간대관',food:'식음료',parking:'주차',addons:'부가서비스',unclassified:'구성 미분류'};
-  const componentLabels = {rental:'공간대관',people:'추가 인원',catering:'출장뷔페',reception:'테이블·박스 케이터링',cocktail:'출장 칵테일',food_other:'기타 식음료',table_setup:'테이블 세팅',parking:'주차',cleaning:'청소지원',banner:'현수막',xbanner:'X배너',disposable:'1회용 세트',manager:'현장 매니저',other:'기타',unclassified:'구성 미분류'};
+  const T = window.MEGASPOT_REVENUE_TAXONOMY;   // 매출 항목 이름은 공통 분류표 하나만 씁니다 (2026-12-17)
+  const categoryLabels = T.groups;
+  const componentLabels = Object.fromEntries(T.itemList().map(([id,label])=>[id,label]));
   const channelLabels = {spacecloud:'온라인 (스페이스클라우드)',payapp:'온라인 (페이앱)',toss_terminal:'현장 (토스 터미널)',bank_corporate:'법인계좌',bank_personal:'개인계좌',unknown:'미분류'};
   const colors = {spacecloud:'#447d6c',payapp:'#2454d8',toss_terminal:'#8a62cb',bank_corporate:'#d48a2d',bank_personal:'#c65b85',unknown:'#8c929b'};
   const won = n => Number(n||0).toLocaleString('ko-KR')+'원', esc = X.esc;
@@ -66,6 +67,97 @@
     const share = item => gross ? item.received/gross*100 : 0;
     $('revenue-channel-shares').innerHTML = (gross ? '<div class="revenue-share-bar" aria-hidden="true">'+ranked.filter(item=>item.received>0).map(item=>'<span style="width:'+share(item)+'%;background:'+(colors[item.id]||colors.unknown)+'"></span>').join('')+'</div>' : '<p class="small muted mt-2">해당 기간에 수납 내역이 없습니다.</p>')
       +'<div class="revenue-channel-list">'+ranked.map(item=>'<div class="revenue-channel-row"><div class="revenue-channel-name"><i style="background:'+(colors[item.id]||colors.unknown)+'" aria-hidden="true"></i><span>'+esc(channelLabels[item.id]||item.label)+'</span><b>'+share(item).toFixed(1)+'%</b></div><div class="revenue-channel-amount"><span>수납 '+won(item.received)+'</span><span>환불 '+won(item.refunded)+'</span></div>'+(item.accounts||[]).filter(account=>account.received||account.refunded).map(account=>'<div class="revenue-account-row"><span>'+esc(account.account||'계좌·사업자 미지정')+'</span><span>순매출 '+won(account.net)+'</span></div>').join('')+'</div>').join('')+'</div>';
+  }
+  // 매출 점검 (2026-12-17): 서버가 찾은 빈틈을 보여 주고, 고칠 곳(수납 창·분류 창·거래 내역)으로 바로 보냅니다.
+  const checkRecords = new Map();
+  const checkFilters = {channel_unknown:['channel','unknown','결제 채널 미분류 거래만 보기'],component_unclassified:['category','unclassified','구성 미분류 거래만 보기']};
+  let scrollToDetail = false;
+  function checkTable(check) {
+    const rows=check.rows||[];
+    if(!rows.length)return '';
+    const more=check.more?'<p class="tiny muted">외 '+check.more+'건은 목록에서 생략했습니다.</p>':'';
+    if(rows[0].movement_id===undefined) {
+      return '<div class="revenue-table-wrap">'+table(['예약','고객·단체','이용일','지점','금액'],rows.map(row=>
+        '<tr><td><button type="button" class="btn btn-light btn-sm" data-settlement-code="'+esc(row.booking_code)+'" aria-label="예약 '+esc(row.booking_code)+' 수납·환불 내역">'+esc(row.booking_code)+'</button></td><td>'+esc(row.customer_name||'이름 없음')+'</td><td class="revenue-date">'+esc(row.date||'')+(row.to?' ~ '+esc(row.to):'')+'</td><td>'+esc(labels[row.space_id]||labels.unassigned)+'</td>'+(row.amount==null?'<td class="revenue-num muted">—</td>':money(row.amount))+'</tr>'),4)+'</div>'+more;
+    }
+    return '<div class="revenue-table-wrap">'+table(['날짜','내용','예약·문의','금액','분류'],rows.map(row=>{
+      if(row.channel)checkRecords.set(row.movement_id,row);
+      const link=row.booking_code?'<button type="button" class="btn btn-light btn-sm" data-settlement-code="'+esc(row.booking_code)+'" aria-label="예약 '+esc(row.booking_code)+' 수납·환불 내역">'+esc(row.booking_code)+'</button>':row.inquiry_ref?'<span class="tiny">문의 '+esc(row.inquiry_ref)+'</span>':'<span class="tiny muted">연결 없음</span>';
+      const amount=row.kind==='refund'?-row.amount:row.amount;
+      return '<tr><td class="revenue-date">'+esc(row.day||'날짜 미상')+'</td><td>'+esc(row.title||'')+(row.ref?'<span class="tiny muted revenue-ref">'+esc(row.ref)+'</span>':'')+(row.inquiry_ref&&row.booking_code?'<span class="tiny muted revenue-ref">문의 '+esc(row.inquiry_ref)+'</span>':'')+'</td><td>'+link+'</td>'+money(amount)+'<td>'+(row.channel?'<button type="button" class="btn btn-light btn-sm" data-revenue-classify="'+esc(row.movement_id)+'">분류</button>':'<span class="tiny muted">—</span>')+'</td></tr>';
+    }),3)+'</div>'+more;
+  }
+  function checkFigure(check) {
+    const parts=[];
+    if(check.id==='reconcile')return check.count?'<b class="revenue-refund">'+won(check.amount)+' 차이</b>':'';
+    if(check.count)parts.push(check.count.toLocaleString('ko-KR')+'건');
+    if(check.count&&check.amount)parts.push(won(check.amount));
+    return parts.length?'<b>'+parts.join(' · ')+'</b>':'';
+  }
+  function renderReconcile(rec,basis) {
+    const box=$('revenue-reconcile');
+    if(!rec){box.innerHTML=basis==='processed'?'<p class="tiny muted revenue-reconcile-note">집계 기준이 실제 처리일이라 예약 기준 수납과 맞춰 보지 않습니다. 수납 내역 분석의 집계 기준을 이용일로 바꾸면 보입니다.</p>':'';return;}
+    const line=(label,value,cls='')=>'<tr class="'+cls+'"><th scope="row">'+label+'</th>'+money(value)+'</tr>';
+    const outside=(rec.outside||[]).filter(row=>row.count||row.net);
+    box.innerHTML='<details class="revenue-reconcile"'+(rec.difference?' open':'')+'><summary>위 카드의 수납 완료 금액과 아래 수납 내역 합계 맞춰 보기</summary><table class="revenue-reconcile-table"><tbody>'
+      +line('예약 기준 수납 완료 금액 (위 카드)',rec.bookingNet)
+      +outside.map(row=>line('+ '+esc(row.label)+' · '+row.count+'건',row.net)).join('')
+      +(rec.difference?line('− 맞지 않는 금액 (확인 필요)',rec.difference,'is-warn'):'')
+      +line('= 수납 내역 분석 합계 (아래)',rec.receiptNet,'is-total')
+      +'</tbody></table><p class="tiny muted">카드는 이 기간에 이용하는 확정·이용 완료 예약이 받은 돈만 셉니다. 수납 내역 분석은 예약이 아닌 거래(주차권, 확정 전 문의 단계 수납, 취소된 예약의 수납·환불)까지 모두 셉니다.</p></details>';
+  }
+  function renderChecks(data) {
+    const section=$('revenue-checks');checkRecords.clear();
+    if(!data) {
+      // 채널·구분·항목·수단으로 거른 숫자로는 빠진 기록을 판단할 수 없어 서버가 점검을 만들지 않습니다.
+      const filtered=['channel','category','component','method'].some(key=>filters.get(key));
+      section.hidden=!filtered;
+      $('revenue-checks-badge').textContent='';$('revenue-checks-badge').className='revenue-checks-badge';
+      $('revenue-checks-list').innerHTML=filtered?'<p class="tiny muted">수납 내역 분석을 거르는 중이라 점검을 쉬고 있습니다. [전체 보기]로 거르기를 풀면 다시 보입니다.</p>':'';
+      $('revenue-reconcile').innerHTML='';
+      return;
+    }
+    section.hidden=false;
+    const checks=data.checks||[],warn=checks.filter(row=>row.level==='warn'),info=checks.filter(row=>row.level==='info'),ok=checks.filter(row=>row.level==='ok');
+    const badge=$('revenue-checks-badge');
+    badge.textContent=warn.length?'확인할 것 '+warn.length+'가지':'이상 없음';
+    badge.className='revenue-checks-badge '+(warn.length?'is-warn':'is-ok');
+    const item=check=>{
+      const filter=checkFilters[check.id];
+      const action=check.level==='warn'&&filter?'<button type="button" class="btn btn-light btn-sm" data-revenue-check-filter="'+check.id+'">'+filter[2]+'</button>':'';
+      return '<details class="revenue-check is-'+check.level+'"'+(check.level==='warn'&&warn.length<=2?' open':'')+'><summary><span class="revenue-check-dot" aria-hidden="true"></span><span class="revenue-check-title">'+esc(check.title)+'</span>'+checkFigure(check)+'</summary><div class="revenue-check-body"><p class="small">'+esc(check.note||'')+'</p>'+action+checkTable(check)+'</div></details>';
+    };
+    $('revenue-checks-list').innerHTML=(warn.length?warn.map(item).join(''):'<p class="revenue-checks-clear">이 기간 매출 기록에서 고칠 곳을 찾지 못했습니다.</p>')
+      +info.map(item).join('')
+      +(ok.length?'<details class="revenue-checks-ok"><summary>이상 없는 항목 '+ok.length+'가지</summary><ul>'+ok.map(row=>'<li>'+esc(row.title)+'</li>').join('')+'</ul></details>':'');
+    renderReconcile(data.reconciliation,data.basis);
+  }
+  // 거래 내역 CSV: 지금 조건(기간·지점·기준·구분·채널·수단·날짜)의 거래 전체를 받습니다. 엑셀에서 열 수 있게 UTF-8 BOM을 붙입니다.
+  async function downloadCsv() {
+    const button=$('revenue-csv');if(button.disabled)return;
+    const q=new URLSearchParams(filters);q.set('export','1');if(selectedDay)q.set('day',selectedDay);
+    button.disabled=true;const label=button.textContent;button.textContent='준비 중…';
+    try {
+      const r=await X.A('/revenue?'+q);
+      if(!r.items.length){status.textContent='내려받을 거래가 없습니다.';return;}
+      const processed=r.basis==='processed',groups=Object.keys(T.groups);
+      const head=['집계일('+(processed?'처리일':'이용일')+' 기준)','이용일','처리일','처리일 확인','지점','구분','기록 방식','거래·주문번호','예약번호','내용','결제 수단','결제 채널','계좌','금액(환불은 -)',...groups.map(id=>T.groups[id]),'세부 구성','배분 기준','연속 대관 몫'];
+      const cell=v=>{v=v==null?'':typeof v==='string'&&/^(?:\s*[=+\-@]|[\t\r\n])/.test(v)?"'"+v:String(v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+      const lines=[head.join(',')].concat(r.items.map(row=>{
+        const sign=row.kind==='refund'?-1:1,byGroup=Object.fromEntries(groups.map(id=>[id,0]));
+        for(const part of row.components||[])byGroup[part.category in byGroup?part.category:'unclassified']+=sign*part.amount;
+        return [processed?row.processing_day:row.event_date,row.event_date,row.processing_day,row.processing_estimated?'기록일로 대신':'처리일',labels[row.branch]||labels.unassigned,
+          row.kind==='refund'?'환불':'수납',row.source==='manual'?'수기 기록':'온라인',row.source==='manual'?'':row.ref,row.booking_code||'',row.title,row.method,
+          channelLabels[row.channel]||row.channel,row.account,sign*row.amount,...groups.map(id=>byGroup[id]),
+          (row.components||[]).map(part=>(componentLabels[part.id]||part.label)+' '+part.amount).join(' / '),row.allocation_basis,
+          row.split?row.split.index+'/'+row.split.days+'일 (전체 '+row.split.movement_amount+')':''].map(cell).join(',');
+      }));
+      const blob=new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download='메가스팟_매출거래_'+(processed?'처리일':'이용일')+'_'+r.from+'_'+r.to+(selectedDay?'_'+selectedDay:'')+'.csv';
+      document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);
+      if(r.truncated)status.textContent='거래가 너무 많아 앞의 '+r.items.length.toLocaleString('ko-KR')+'건만 내려받았습니다. 기간을 나눠 받아 주세요.';
+    }catch(e){if(!X.guard(e))status.textContent=e.message||'CSV를 만들지 못했습니다.';}
+    finally{button.disabled=false;button.textContent=label;}
   }
   function renderBookingSummary(summary) {
     bookingSummary=summary||null;
@@ -208,6 +300,7 @@
   for(const [id,delta] of [['prev',-1],['next',1]])$('revenue-booking-list-'+id).addEventListener('click',()=>{if(bookingDialog.open&&$('revenue-booking-list').getAttribute('aria-busy')!=='true'&&!$('revenue-booking-list-'+id).disabled){bookingPage+=delta;loadBookingList();}});
   function render(r) {
     renderBookingSummary(r.bookingSummary);
+    renderChecks(r.checks||null);
     if(r.bookingSummary){
       const scope=r.bookingSummary.scope||{};
       X.revenueProfitScope={from:scope.from||filters.get('from'),to:scope.to||filters.get('to'),space:scope.space??filters.get('space')??''};
@@ -313,6 +406,7 @@
     const q=new URLSearchParams(filters);
     q.set('from',year+'-01-01');q.set('to',year+'-12-31');
     ['day','page','category','component','channel','basis','method'].forEach(key=>q.delete(key));
+    q.set('checks','0');   // 월별 추이에는 매출 점검이 필요 없습니다
     $('revenue-trend-status').textContent=year+'년 추이를 불러오는 중입니다.';
     $('revenue-trend').setAttribute('aria-busy','true');
     try {
@@ -335,6 +429,7 @@
       const lastPage=Math.max(1,Math.ceil(r.detailCount/r.pageSize));
       if(page>lastPage){page=lastPage;return load({detailOnly,focus,trend:false});}
       render(r);report.hidden=false;refreshTrendWidth();
+      if(scrollToDetail){scrollToDetail=false;detail.scrollIntoView({block:'start'});}
       status.textContent=filters.get('from')+' ~ '+filters.get('to')+(filters.get('basis')==='processed'?' · 수납·환불 처리일 기준 (미상은 기록일)':' · 이용일 기준')+' · 보증금 제외'+(filters.get('component')?' · '+(componentLabels[filters.get('component')]||'세부 항목'):'');
       if(focus&&!$('view-revenue').hidden){const target=detail.querySelector(focus);if(target&&!target.hidden&&!target.disabled)target.focus();else detail.querySelector('h2').focus();}
     }catch(e){if(request!==version)return;report.hidden=true;if(!X.guard(e))status.textContent=e.message||'매출 내역을 불러오지 못했습니다.';}
@@ -380,7 +475,7 @@
   }
   function setEditorBusy(on){editorBusy=on;$('revenue-classify-form').querySelectorAll('input,select,button').forEach(el=>{el.disabled=on;});}
   async function classify(id){
-    if(editorBusy)return;const row=records.get(id);if(!row)return;
+    if(editorBusy)return;const row=records.get(id)||checkRecords.get(id);if(!row)return;
     const request=++editorVersion;editor=null;$('revenue-classify-info').textContent='거래를 불러오는 중입니다.';$('revenue-classify-status').textContent='';
     if(!dialog.open)dialog.showModal();setEditorBusy(true);
     try{
@@ -394,6 +489,14 @@
     finally{if(request===editorVersion){setEditorBusy(false);$('revenue-classify-save').disabled=!editor;}}
   }
   $('revenue-items').addEventListener('click',e=>{const b=e.target.closest('[data-revenue-classify]');if(b)classify(b.dataset.revenueClassify);});
+  $('revenue-checks-list').addEventListener('click',e=>{
+    const b=e.target.closest('[data-revenue-classify]');if(b){classify(b.dataset.revenueClassify);return;}
+    const f=e.target.closest('[data-revenue-check-filter]');if(!f)return;
+    const [name,value]=checkFilters[f.dataset.revenueCheckFilter]||[];if(!name)return;
+    form.elements.category.value='';form.elements.component.value='';form.elements.channel.value='';if(form.elements.method)form.elements.method.value='';
+    form.elements[name].value=value;scrollToDetail=true;search();
+  });
+  $('revenue-csv').addEventListener('click',downloadCsv);
   $('revenue-classify-close').addEventListener('click',()=>{if(!editorBusy)dialog.close();});
   dialog.addEventListener('cancel',e=>{if(editorBusy)e.preventDefault();});
   $('revenue-classify-auto').addEventListener('change',()=>{$('revenue-classify-custom').hidden=$('revenue-classify-auto').checked;updateSum();});

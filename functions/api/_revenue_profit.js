@@ -1,4 +1,5 @@
 import {err,json} from './_lib.js';
+import T from '../../assets/js/revenue-taxonomy.js';
 import {revenueBookingCohort,revenueBookingScope} from './_revenue_bookings.js';
 import {readCocktailPricing,cocktailPricing} from './_cocktail_pricing.js';
 import {FOOD_SPACE} from './_food_booking.js';
@@ -10,7 +11,7 @@ import {normalizeContractSource} from './_revenue_contract_sources.js';
 import {revenueParkingSummary} from './_revenue_parking.js';
 import {revenueDrinkCostReferences,revenueFoodExtraRules} from './_revenue_drink_references.js';
 
-const names={rental:'공간 대관',people:'인원 추가·가산',catering:'출장뷔페',reception:'케이터링',cocktail:'칵테일',food_other:'기타 식음료',parking:'주차',cleaning:'청소지원',manager:'현장 스태프·매니저',table_setup:'테이블 세팅',banner:'현수막',xbanner:'X배너',disposable:'일회용 세트',other:'기타 옵션',unclassified:'구성 확인 필요'};
+const names=Object.fromEntries(Object.keys(T.items).map(id=>[id,T.itemLabel(id)]));   // 공통 분류표의 항목 이름 (2026-12-17)
 const foodKinds=['catering','reception','cocktail'];
 const valueCourses=new Set(['cf-value-10000','cf-value-15000','cf-value-20000']);
 const money=value=>!['number','string'].includes(typeof value)||value===''||!Number.isSafeInteger(Number(value))||Number(value)<0?null:Number(value);
