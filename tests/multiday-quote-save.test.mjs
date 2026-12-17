@@ -225,3 +225,17 @@ test('예약 현황: 앞서 시작해 조회 기간에 이어지는 연속 대�
   assert.deepEqual(parts, { rental: q.result.operating + q.result.baseFee + q.result.storage, people: q.result.peopleFee });
   assert.equal(rev.items[0].allocation_basis, '견적 비례 배분');
 });
+
+test('금액을 직접 고친 하루 문의를 연속 대관으로 바꾸면 문의 금액이 연속 대관 합계를 따름', async () => {
+  const quote = engine(), { db, api } = fixture();
+  const one = await api('inquiries', 'POST', { space_id: SPACE, name: '하루 문의 테스트', phone: '010-0000-0000', date: '2027-02-11', headcount: 10, total: 800000 });
+  db.prepare("UPDATE inquiries SET data=json_set(data,'$.total',800000,'$.amount_override',json('true'),'$.amount_mode','auto') WHERE ref=?").run(one.ref);
+  assert.equal((await api('inquiries/' + one.ref)).item.effective_amount, 800000);
+  const q = quote('2027-02-11', '2027-02-14');
+  q.result.discount = 1000000; q.result.discountReason = '기존 일별 금액 유지'; q.result.total -= 1000000;
+  const r = await api('multiday-quotes', 'POST', body(q, { inquiry_ref: one.ref }));
+  assert.equal(r.ref, one.ref);
+  const item = (await api('inquiries/' + one.ref)).item;
+  assert.equal(item.effective_amount, 12850000, '예전 하루 금액(80만 원)이 남으면 안 됨');
+  assert.equal(item.data.total, 12850000); assert.equal(item.data.amount_mode, 'quote'); assert.equal(item.data.amount_note, '기존 일별 금액 유지');
+});

@@ -85,7 +85,9 @@ export async function multidayQuotesAdmin({ request, env, path, method }) {
   const serialized = JSON.stringify(quoteData);
   if (serialized.length > 100000) return err('견적 내용이 너무 깁니다.');
   const fields = { date: first.date, start_h: first.start, end_h: first.end, t_start: hh(first.start).replace('다음 날 ', ''), t_end: hh(first.end).replace('다음 날 ', ''), slot: 'custom', headcount: m.people,
-    multiday, estimate: text, estimate_admin: true, estimate_quote_no: quote_no, quote_no, pkg: '' };
+    multiday, estimate: text, estimate_admin: true, estimate_quote_no: quote_no, quote_no, pkg: '',
+    // 하루 견적 저장과 같이 문의 금액을 이 견적 합계로 맞춥니다. 전에 금액을 직접 고친 문의도 연속 대관 합계를 따릅니다.
+    total: m.total, amount_override: true, amount_mode: 'quote', amount_note: str(d.result?.discountReason, 200), price_adjustment: null };
   const statements = [];
   if (inquiry) {
     let data = {}; try { data = JSON.parse(inquiry.data || '{}'); } catch {}
