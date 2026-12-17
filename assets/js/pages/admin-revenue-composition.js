@@ -5,8 +5,9 @@
   const esc=X.esc,won=value=>Number(value||0).toLocaleString('ko-KR')+'원';
   const amount=value=>value==null?'확인 필요':won(value);
   const branches={'megaspot-gundae':'건대 1호점','megaspot-gundae-2':'건대 2호점','food-only':'식음료 단독',unassigned:'공통·미지정'};
-  const categories={rental:'대관비',food:'식음료',parking:'주차',cleaning:'청소지원',banner:'현수막',table_setup:'테이블 세팅',manager:'현장 스태프·매니저',addons:'기타 옵션',unclassified:'구성 확인 필요'};
-  const components={rental:['공간대관','rental'],people:['추가 인원','rental'],catering:['출장뷔페','food'],reception:['케이터링','food'],cocktail:['칵테일','food'],food_other:['기타 식음료','food'],parking:['주차','parking'],cleaning:['청소지원','cleaning'],manager:['현장 스태프·매니저','manager'],table_setup:['테이블 세팅','table_setup'],banner:['현수막','banner'],xbanner:['X배너','addons'],disposable:['1회용 세트','addons'],other:['그 외 옵션','addons'],unclassified:['구성 확인 필요','unclassified']};
+  const T=window.MEGASPOT_REVENUE_TAXONOMY;   // 공통 매출 분류표 (2026-12-17)
+  const categories=T.contractCategories;
+  const components=Object.fromEntries(T.itemList().map(([id,label,group])=>[id,[label,Object.hasOwn(categories,id)?id:group]]));
   let state=null,query=null,page=1,sequence=0,detailOpener=null,policyOpener=null;
   panel.hidden=true;
   const detail=document.createElement('dialog');
@@ -20,7 +21,8 @@
   const scopeText=scope=>scope.from+' ~ '+scope.to+' · '+(branches[scope.space]||'전체 지점')+' · 이용일 기준';
   function normalizedComponents(composition) {
     const rows=new Map((composition.components||[]).map(row=>[row.id,row]));
-    return Object.entries(components).map(([id,[label,category]])=>({id,label,category,amount:0,bookingCount:0,...rows.get(id)}));
+    // 이름과 묶음은 공통 분류표를 따르고, 금액·예약 수만 서버 값을 씁니다
+    return Object.entries(components).map(([id,[label,category]])=>({amount:0,bookingCount:0,...rows.get(id),id,label,category}));
   }
   function componentDetails(row) {
     return (row.details||[]).length?'<details class="rcomp-part-details"><summary>품목별 금액</summary><ul>'+row.details.map(part=>'<li><span>'+esc(part.label||'기타')+'</span><b>'+won(part.amount)+'</b></li>').join('')+'</ul></details>':'';

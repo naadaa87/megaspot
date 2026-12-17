@@ -7,6 +7,8 @@ function testBookingSql(alias) {
 }
 
 export const revenueBookingIncludedSql=(alias='b')=>`NOT ${testBookingSql(alias)}`;
+// 매출 점검에서 '테스트 예약으로 뺀 예약'을 보여 줄 때 씁니다 (2026-12-17)
+export const revenueBookingExcludedSql=(alias='b')=>testBookingSql(alias);
 
 // Payments made before confirmation can retain only an inquiry reference. Match
 // its event/space when available, and preserve receipts ambiguous with a real sibling.

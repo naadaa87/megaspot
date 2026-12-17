@@ -59,9 +59,15 @@ test('지정된 테스트 예약의 수기·기존 확정서·온라인·문의 
     VALUES('paid:EXCLUDED-PG','payapp','[{"id":"catering","amount":200000}]',1,?)`).run(stamp);
 
   const originals=originalRows(db),changes=db.prepare('SELECT total_changes() AS n').get().n;
-  for(let index=0;index<queries.length;index++)assert.deepEqual(await api(queries[index]),before[index],queries[index]);
+  // 매출 점검의 '테스트 예약이라 뺀 예약' 안내만 늘어나고, 나머지 숫자·점검 결과는 그대로여야 합니다.
+  const withoutNotice=r=>r.checks?{...r,checks:{...r.checks,checks:r.checks.checks.filter(row=>row.id!=='test_excluded')}}:r;
+  for(let index=0;index<queries.length;index++)assert.deepEqual(withoutNotice(await api(queries[index])),withoutNotice(before[index]),queries[index]);
+  const notice=(await api(range)).checks.checks.find(row=>row.id==='test_excluded');
+  assert.equal(before[0].checks.checks.find(row=>row.id==='test_excluded').count,0);
+  assert.deepEqual({level:notice.level,count:notice.count,codes:notice.rows.map(row=>row.booking_code).sort()},
+    {level:'info',count:4,codes:['BK-EXCLUDED','BK-EXCLUDED-CANCELLED','BK-EXCLUDED-SECOND','BK-EXCLUDED-UNPAID']});
   const custom=await revenueAdmin({env,url:new URL('https://local.test/api/admin/'+range),method:'GET',operationalBookingSql:'1=1 OR 1=1'});
-  assert.deepEqual(await custom.json(),before[0],'호출자가 운영 조건을 바꿔도 보고서 제외 조건은 유지한다');
+  assert.deepEqual(withoutNotice(await custom.json()),withoutNotice(before[0]),'호출자가 운영 조건을 바꿔도 보고서 제외 조건은 유지한다');
   assert.deepEqual(await revenueBookingSummary({env,from:'2026-11-01',to:'2026-11-30',operationalBookingSql:'1=1 OR 1=1'}),before[0].bookingSummary);
   assert.equal((await revenueMovement(env,'paid:EXCLUDED-PG')).amount,200000,'원본 분류 편집에는 계속 접근할 수 있다');
   assert.equal((await revenueMovement(env,'entry:'+entry)).amount,80000);

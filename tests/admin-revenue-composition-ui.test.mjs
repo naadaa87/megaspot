@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import Taxonomy from '../assets/js/revenue-taxonomy.js';
 
 const source=readFileSync(new URL('../assets/js/pages/admin-revenue-composition.js',import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
@@ -28,7 +29,7 @@ function ui(api=async()=>report()) {
   const panel=node('revenue-composition-panel'),view=node('view-revenue'),opener=node('opener');
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const X={A:api,esc,guard:()=>false};let created=0;
-  vm.runInNewContext(source,{window:{MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>dialogs.find(d=>d.id===id)||node(id),createElement(tag){assert.equal(tag,'dialog');return node('dialog-'+(++created));}},URLSearchParams,URL});
+  vm.runInNewContext(source,{window:{MEGASPOT_REVENUE_TAXONOMY:Taxonomy,MEGASPOT_ADMIN:X},document:{activeElement:opener,getElementById:id=>dialogs.find(d=>d.id===id)||node(id),createElement(tag){assert.equal(tag,'dialog');return node('dialog-'+(++created));}},URLSearchParams,URL});
   const action=(key,value='')=>panel.listeners.click({target:{closest:()=>({dataset:{rcompCategory:key==='category'?value:'',rcompComponent:key==='component'?value:''},hasAttribute:name=>name==='data-rcomp-'+key,isConnected:true,focus(){opener.focused=true;}})}});
   return {node,panel,opener,detail:dialogs[0],policy:dialogs[1],render:(r,s=scope)=>X.renderRevenueComposition(r,s),reset:message=>X.resetRevenueComposition(message),open:options=>X.openRevenueCompositionDetails(options),action};
 }
@@ -44,7 +45,7 @@ test('예약금액 구성은 원가 미정 매출도 포함하고 전체 합계�
   assert.match(f.panel.innerHTML,/구성을 확인하지 못한 100,000원도 합계에 포함/);
   assert.match(f.panel.innerHTML,/별도 판매 주차권 등 예약 외 수납은 아래 수납 분석/);
   assert.match(f.panel.innerHTML,/data-rcomp-category="cleaning"[^>]*><span>청소지원<\/span><strong>100,000원/);
-  assert.match(f.panel.innerHTML,/data-rcomp-category="addons"[^>]*><span>기타 옵션<\/span><strong>0원/);
+  assert.match(f.panel.innerHTML,/data-rcomp-category="addons"[^>]*><span>기타 부가서비스<\/span><strong>0원/);
   for(const id of ['cocktail','table_setup','banner','manager'])assert.match(f.panel.innerHTML,new RegExp('data-rcomp-component="'+id+'"'));
 });
 

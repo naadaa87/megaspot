@@ -88,6 +88,11 @@ function summarize(cohort,{from,to,space=''}) {
 export async function revenueBookingSummary(options) {
   return summarize(await revenueBookingCohort({...options,split:true}),options);
 }
+// 매출 화면은 카드 요약과 '매출 점검'이 같은 예약 묶음을 보도록 둘을 함께 받습니다 (2026-12-17).
+export async function revenueBookingReport(options) {
+  const cohort=await revenueBookingCohort({...options,split:true},true);
+  return {cohort,summary:summarize(cohort,options)};
+}
 
 const financialFields=s=>({amount:s.amount,received:s.received,refunded:s.refunded,netReceived:s.net,balance:s.balance,
   review_required:!!s.review_required,excessPaid:s.refund_due,overRefunded:s.over_refunded||0});
