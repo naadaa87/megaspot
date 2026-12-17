@@ -3225,7 +3225,7 @@
     $('#cf-use-calc').addEventListener('click', function(){ $('#cf-amount').value=q.total;$('#cf-amount').dispatchEvent(new Event('input',{bubbles:true})); });
   }
   function cfUpdateSubmit(){
-    $('#cf-submit').disabled=CF.saving||CF.loading||!!CF.day?.loading||(!$('#cf-reconfirm-wrap').hidden&&!CF.reconfirmation);
+    $('#cf-submit').disabled=CF.saving||CF.loading||!!CF.day?.loading||!!CF.noPhone||(!$('#cf-reconfirm-wrap').hidden&&!CF.reconfirmation);
   }
   function cfLoadDay(date){
     var day={date:date,space:CF.space,loading:!!date,items:[],error:false};
@@ -3292,13 +3292,19 @@
     if(D){ $('#cf-start').innerHTML=nwHourOpts(ADMIN_HOURS.from, ADMIN_HOURS.to-1, src.start_h==null?'':src.start_h, '미정'); $('#cf-end').innerHTML=nwHourOpts(src.start_h!=null?+src.start_h+1:ADMIN_HOURS.from+1, ADMIN_HOURS.to, src.end_h==null?'':src.end_h, '미정');
       $('#cf-pkgs').innerHTML=D.packages.map(function(p){ return '<button type="button" class="chip" data-cfpkg="'+p.id+'">'+esc(p.label)+' '+esc(p.time)+'</button>'; }).join(''); }
     $('#cf-people').value=src.headcount||''; $('#cf-amount').value=src.amount===''||src.amount==null?'':src.amount; $('#cf-memo').value=src.memo||''; $('#cf-block').checked=false;
-    $('#cf-msg').hidden=true; $('#cf-submit').textContent='예약 확정'; $('#cf-submit').disabled=false;
+    $('#cf-msg').hidden=true; $('#cf-msg').classList.remove('cf-warn'); $('#cf-submit').textContent='예약 확정'; $('#cf-submit').disabled=false;
     var choices=src.reconfirm_candidates||[];$('#cf-reconfirm-wrap').hidden=!choices.length;$('#cf-reconfirm').innerHTML=(choices.length>1?'<option value="">기존 예약을 선택해 주세요</option>':'')+choices.map(function(b){return '<option value="'+esc(b.booking_code)+'">'+esc(b.booking_code)+' · '+esc(b.date||'')+'</option>';}).join('');
     // 연속 대관: 첫날로 예약 1건을 만들고 기간 전체를 마감합니다. 날짜는 견적에서만 바꿉니다 (2026-12-15)
     CF.multiday=src.multiday||null; $('#cf-date').readOnly=!!CF.multiday; $('#cf-block').closest('label')&&($('#cf-block').closest('label').hidden=!!CF.multiday);
     var mdNote=$('#cf-multiday'); if(!mdNote){ mdNote=document.createElement('p'); mdNote.id='cf-multiday'; mdNote.className='small'; $('#cf-who').after(mdNote); }
     mdNote.hidden=!CF.multiday; mdNote.innerHTML=CF.multiday?'<span class="tag">연속 대관</span> '+esc(kd(CF.multiday.from))+' – '+esc(kd(CF.multiday.to))+' ('+CF.multiday.days.length+'일) · 첫날로 예약 1건을 만들고 기간 전체를 달력에서 마감합니다. 금액은 연속 대관 견적 합계를 넣어 주세요.':'';
-    cfReconfirmationPreview(); cfHint(); openDrawer('#adm-confirm'); cfLoadDay($('#cf-date').value);
+    // 연락처가 없으면 서버가 확정을 거절합니다(NO_PHONE). 창을 열 때 바로 알리고 확정 버튼을 막습니다 (2026-12-17)
+    CF.noPhone=!choices.length&&String(src.phone||'').replace(/\D/g,'').length<9;
+    var phoneNote=$('#cf-nophone'); if(!phoneNote){ phoneNote=document.createElement('div'); phoneNote.id='cf-nophone'; phoneNote.className='cf-warn'; phoneNote.setAttribute('role','alert'); $('#cf-who').after(phoneNote); }
+    var canEdit=cur&&cur.item&&cur.item.ref===CF.ref;
+    phoneNote.hidden=!CF.noPhone; phoneNote.innerHTML=CF.noPhone?'<b>연락처가 없어 예약을 확정할 수 없습니다.</b> 문의 상세 › 더보기 › 내용 수정에서 고객 연락처를 넣은 뒤 다시 확정해 주세요.'+(canEdit?' <button type="button" class="btn btn-light btn-xs" id="cf-nophone-edit">연락처 넣기</button>':''):'';
+    if(CF.noPhone&&canEdit) $('#cf-nophone-edit').addEventListener('click',function(){ closeDrawer($('#adm-confirm'),true); openEdit(cur.item); });
+    cfReconfirmationPreview(); cfHint(); openDrawer('#adm-confirm'); cfLoadDay($('#cf-date').value); cfUpdateSubmit();
     if(choices.length&&(choices.length===1||src.reconfirm_code)){ $('#cf-reconfirm').value=src.reconfirm_code||choices[0].booking_code; cfLoadReconfirmation($('#cf-reconfirm').value); }
     setTimeout(function(){ $('#cf-date').focus(); }, 50);
   }
@@ -3326,7 +3332,7 @@
       if(guard(x)) return;
       if(x.code==='PAYMENT_CHANGED'&&CF.reconfirm_code){note(msg,'수납·환불 또는 취소 정산이 변경됐습니다. 최신 금액을 확인한 뒤 다시 확정해 주세요.');cfLoadReconfirmation(CF.reconfirm_code);return;}
       if(x.code==='DATE_HAS_BOOKING'){ var w=$('#cf-warn'); var list=(x.detail&&x.detail.bookings)||[]; w.classList.remove('info'); w.innerHTML='<b>이용 시간이 겹치는 확정 예약이 있습니다.</b> '+list.map(function(b){ return esc(b.customer_name)+(b.date?' '+esc(kd(b.date)):'')+(b.start_h!=null?' '+esc(hl(b.start_h)+'–'+hl(b.end_h)):''); }).join(', ')+'<br>시간을 바꾸거나, 두 팀을 함께 받기로 했다면 <b>그래도 확정</b>을 눌러 주세요.'; w.hidden=false; CF.force=true; btn.textContent='그래도 확정'; return; }
-      note(msg, x.message);
+      note(msg, x.message); msg.classList.add('cf-warn'); msg.setAttribute('role','alert'); msg.scrollIntoView({block:'nearest',behavior:'smooth'});
     }).finally(function(){ CF.saving=false; cfUpdateSubmit(); });
   });
 
