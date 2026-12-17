@@ -44,7 +44,7 @@ test('매출 점검은 고칠 기록을 찾아 보여 주고 아무 기록도 �
   assert.equal(db.prepare('SELECT total_changes() AS n').get().n,changes,'점검은 읽기만 한다');
 
   assert.deepEqual(r.checks.checks.map(row=>row.id),['amount_unknown','review_required','overdue_balance','excess_paid','over_refunded',
-    'inquiry_unlinked','channel_unknown','component_unclassified','branch_unassigned','processing_estimated','undated','reconcile','test_excluded']);
+    'possible_duplicate','inquiry_unlinked','channel_unknown','component_unclassified','branch_unassigned','processing_estimated','undated','reconcile','test_excluded']);
   assert.deepEqual(find(r,'amount_unknown').rows.map(row=>row.booking_code),['BK-UNPRICED']);
   assert.deepEqual([find(r,'overdue_balance').count,find(r,'overdue_balance').amount],[1,200000],'이용일이 지난 BK-TEST 잔금 20만 원');
   assert.deepEqual([find(r,'excess_paid').count,find(r,'excess_paid').amount],[1,30000]);
@@ -148,4 +148,29 @@ test('거래 내역 내려받기는 지금 조건의 거래 전체를 페이지 
   assert.equal(all.checks,undefined,'내려받기에는 점검을 붙이지 않는다');
   assert.ok(all.items.every(row=>row.event_date===event&&row.components.length));
   assert.equal((await api(range+'&export=1&day=2026-11-21')).items.length,0,'날짜를 고르면 그 날짜만');
+});
+
+test('온라인 결제와 같은 금액의 수기 수납이 같은 무렵에 있으면 두 번 적은 것으로 의심한다',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-17T03:00:00Z')});
+  const {db,api}=fixture({booking:true,date:event});
+  t.after(()=>db.close());
+  // 실제로 본 모양: 출장뷔페 결제 링크(예약 연결 없음)로 받은 돈을 예약에 '기타' 수납으로 한 번 더 적음
+  db.prepare("UPDATE bookings SET amount=1914000 WHERE booking_code='BK-TEST'").run();
+  order(db,'CATERING-LINK',{price:1914000});
+  db.prepare("UPDATE orders SET paid_at='2026-11-08 02:00:00' WHERE oid='CATERING-LINK'").run();
+  entry(db,'BK-TEST',1914000,{note:'2026-11-08 · 기타'});
+  // 같은 금액이어도 처리일이 멀면 다른 돈으로 본다
+  booking(db,'BK-OTHER',{amount:300000});entry(db,'BK-OTHER',300000,{note:'2026-11-20 · 현금'});
+  order(db,'FAR',{price:300000});
+  // 문의를 거쳐 같은 예약으로 이어진 결제는 3일 안이면 짝으로 본다
+  order(db,'INQ-SAME',{inquiry:'MS-TEST',price:120000});
+  db.prepare("UPDATE orders SET paid_at='2026-11-05 02:00:00' WHERE oid='INQ-SAME'").run();
+  entry(db,'BK-TEST',120000,{note:'2026-11-07 · 계좌이체 · 수납계좌: 블랭크'});
+  const r=await api(range),dup=find(r,'possible_duplicate');
+  assert.equal(dup.level,'warn');
+  assert.deepEqual(dup.rows.map(row=>[row.ref,row.booking_code,row.amount]).sort(),[['CATERING-LINK','BK-TEST',1914000],['INQ-SAME','BK-TEST',120000]]);
+  assert.equal(dup.amount,2034000);
+  assert.ok(dup.rows.every(row=>row.pair_movement_id.startsWith('entry:')));
+  assert.equal(find(r,'inquiry_unlinked').count,0,'짝으로 잡힌 문의 단계 결제는 따로 다시 세지 않는다');
+  assert.match(find(r,'excess_paid').note,/보증금을 이용료 수납으로/);
 });

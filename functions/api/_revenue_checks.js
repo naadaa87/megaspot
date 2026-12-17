@@ -17,6 +17,24 @@ const sum=(rows,pick)=>rows.reduce((n,row)=>n+(Number(pick(row))||0),0);
 const signed=item=>item.kind==='refund'?-item.amount:item.amount;
 const lastDay=row=>row.multiday_to&&row.multiday_to>row.event_date?row.multiday_to:row.event_date;
 
+const dayGap=(a,b)=>a&&b?Math.abs(Date.parse(a+'T00:00:00Z')-Date.parse(b+'T00:00:00Z'))/864e5:Infinity;
+// 같은 돈을 두 번 적은 것으로 보이는 짝: 온라인 결제 1건 + 같은 금액의 수기 수납 1건.
+//  - 온라인 결제가 (직접 또는 문의를 거쳐) 이어진 예약에 같은 금액 수기 수납이 3일 안에 있거나
+//  - 예약에 이어지지 않은 온라인 결제(10만 원 이상)와 같은 금액 수기 수납이 처리일 하루 안에 있을 때
+// 실제 예: 출장뷔페 결제 링크로 받은 돈을 예약에 '기타' 수납으로 한 번 더 적은 경우 (2026-12 확인)
+export function duplicatePairs(list,links=new Map()) {
+  const manual=list.filter(item=>item.source==='manual'&&item.kind==='receipt');
+  const used=new Set(),pairs=[];
+  for(const online of list.filter(item=>item.source==='online'&&item.kind==='receipt')) {
+    const target=online.booking_code||links.get(online.movement_id)?.booking_code||'';
+    const match=manual.find(row=>!used.has(row.movement_id)&&row.amount===online.amount&&(
+      (target&&row.booking_code===target&&dayGap(row.processing_day,online.processing_day)<=3)||
+      (!online.booking_code&&online.amount>=100000&&dayGap(row.processing_day,online.processing_day)<=1)));
+    if(match){used.add(match.movement_id);pairs.push({online,manual:match});}
+  }
+  return pairs;
+}
+
 function check(id,{level='warn',title,note='',rows=[],amount=null,count=rows.length,extra={}}) {
   // count가 0이면 '이상 없음'. info는 문제는 아니지만 알아 둘 내용입니다.
   return {id,level:count?level:'ok',title,note,count,amount,rows:rows.slice(0,LIMIT),more:Math.max(0,rows.length-LIMIT),...extra};
@@ -39,7 +57,7 @@ export function bookingChecks(cohort,today) {
       note:'아직 못 받은 돈인지, 받았는데 수납 기록을 안 남긴 돈인지 확인해 주세요. 이용 후에 잔금을 받기로 한 예약도 여기에 보입니다.'}),
     check('excess_paid',{title:'받을 돈보다 더 받은 예약',rows:excess.map(row=>bookingRow(row,{amount:row.settlement.refund_due})),
       amount:sum(excess,row=>row.settlement.refund_due),
-      note:'예약금액을 올려야 하는지, 돌려줘야 하는지 확인해 주세요. 다른 예약의 잔금에서 빼지 않습니다.'}),
+      note:'예약금액을 올려야 하는지, 돌려줘야 하는지 확인해 주세요. 보증금을 이용료 수납으로 적었거나, 같은 돈을 두 번 적은 경우에도 이렇게 보입니다. 다른 예약의 잔금에서 빼지 않습니다.'}),
     check('over_refunded',{title:'받은 돈보다 환불이 많은 예약',rows:overRefund.map(row=>bookingRow(row,{amount:row.settlement.over_refunded})),
       amount:sum(overRefund,row=>row.settlement.over_refunded),note:'환불을 두 번 적었거나 수납 기록이 빠졌을 수 있습니다.'})
   ];
@@ -62,8 +80,15 @@ export function receiptChecks(items,{basis='event',undated=[],links=new Map()}={
   const parkingOnly=item=>(item.components||[]).length>0&&item.components.every(part=>part.id==='parking');
   const unassignedOther=unassigned.filter(item=>!parkingOnly(item));
   const estimated=list.filter(item=>item.processing_estimated);
-  const unlinked=list.filter(item=>links.get(item.movement_id)?.booking_code);
+  const pairs=duplicatePairs(list,links),paired=new Set(pairs.map(pair=>pair.online.movement_id));
+  const unlinked=list.filter(item=>links.get(item.movement_id)?.booking_code&&!paired.has(item.movement_id));
   const result=[
+    check('possible_duplicate',{title:'같은 돈을 두 번 적은 것으로 보이는 거래',
+      rows:pairs.map(({online,manual})=>({...movementRow(online),booking_code:manual.booking_code||'',
+        title:online.title+' ↔ 수기 수납'+(manual.method?' ('+manual.method+')':''),pair_movement_id:manual.movement_id,
+        day:online.processing_day||online.day})),
+      amount:sum(pairs,pair=>pair.online.amount),
+      note:'온라인 결제와 같은 금액의 수기 수납이 같은 무렵에 함께 잡혀 있습니다. 같은 돈이라면 수납 내역 분석 합계에 두 번 들어가 그만큼 커집니다. 예약 화면의 수납 내역에서 둘이 같은 돈인지 확인하고, 같다면 한쪽 기록을 정리해 주세요. 서로 다른 돈이면 그대로 두면 됩니다. 날짜는 결제가 처리된 날입니다.'}),
     check('inquiry_unlinked',{title:'확정 예약에 연결되지 않은 문의 단계 수납',
       rows:unlinked.map(item=>({...movementRow(item),booking_code:links.get(item.movement_id).booking_code,inquiry_ref:links.get(item.movement_id).inquiry_ref})),
       amount:sum(unlinked,signed),
