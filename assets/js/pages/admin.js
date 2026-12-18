@@ -1207,7 +1207,9 @@
     var space=spaceOk(W.space), PE=P.forSpace(space), list=MD.dateRange(PE,from,to,MD.defaults.maxDays), old=W.md.days||[];
     if(list.length<2) return { error:'연속 대관은 2일 이상이어야 합니다. 하루로 줄이려면 문의를 새로 등록해 주세요.' };
     // 시간: 시간을 바꿨으면 모든 날에 적용하고, 아니면 날짜 순서대로 기존 시간을 이어 씁니다(마지막 날은 기존 마지막 날 시간).
-    var days=list.map(function(date,i){ if(timeChanged) return { date:date, start:+sv, end:+ev }; var o=i===list.length-1?old[old.length-1]:(old[i]||old[old.length-1]); return { date:date, start:o.start, end:o.end }; });
+    // 날짜별 인원(설치일 등)도 같은 순서로 이어 씁니다. 인원을 바꿨으면 모든 날에 새 인원을 씁니다.
+    var keepPeople=people===W.md.people;
+    var days=list.map(function(date,i){ var o=i===list.length-1?old[old.length-1]:(old[i]||old[old.length-1]), x=timeChanged?{ date:date, start:+sv, end:+ev }:{ date:date, start:o.start, end:o.end }; if(keepPeople&&o.people>=1) x.people=o.people; return x; });
     var src=W.input||{}, res=W.result||{}, n=function(k,fb){ var v=src[k]; return v===''||v==null||isNaN(+v)?fb:+v; };
     var input={ days:days, people:people,
       nightRate:n('md-night',res.nightRate), nightRateHigh:n('md-night-high',res.nightRateHigh), deposit:n('md-deposit',res.deposit),
@@ -1215,7 +1217,7 @@
       extras:src['md-extra-label']!=null?[{label:src['md-extra-label'],amount:n('md-extra-amount',0)}]:(res.extras||[]),
       discount:src['md-discount']!=null?{amount:n('md-discount',0),reason:src['md-discount-why']||''}:{amount:res.discount||0,reason:res.discountReason||''} };
     var R=MD.quote(PE,input); if(!R.ok) return { error:R.error };
-    var name=f.name.value.trim(), edits={}; days.forEach(function(x){ if(x.start!==days[0].start||x.end!==days[0].end) edits[x.date]={start:x.start,end:x.end}; });
+    var name=f.name.value.trim(), edits={}; days.forEach(function(x){ var o={}; if(x.start!==days[0].start||x.end!==days[0].end){ o.start=x.start; o.end=x.end; } if(x.people!=null&&x.people!==people) o.people=x.people; if(o.start!=null||o.people!=null) edits[x.date]=o; });
     var snap=Object.assign({},src,{ 'md-space':space,'md-from':from,'md-to':to,'md-start':String(days[0].start),'md-end':String(days[0].end),'md-people':String(people),
       'md-night':String(input.nightRate),'md-night-high':String(input.nightRateHigh),'md-deposit':String(input.deposit),'md-customer':name,'md-phone':f.phone.value.trim(),'md-email':f.email.value.trim(),
       cleaning:input.cleaning, edits:edits });

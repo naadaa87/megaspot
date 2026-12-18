@@ -24,7 +24,8 @@
     $('#md-tiers').textContent=MD.defaults.peopleTiers.map(function(t){ return MD.peopleTier(t.max).label+' '+P.man(t.amount); }).join(' · ');
     var t=P.todayIso(); $('#md-from').value=P.addDays(t,7); $('#md-to').value=P.addDays(t,10);
     form.addEventListener('input',onChange); form.addEventListener('change',onChange);
-    $('#md-apply-all').addEventListener('click',function(){ edits={}; buildRows(); calc(); });
+    // 운영 시간만 모든 날에 다시 적용합니다. 날짜별 인원은 그대로 둡니다.
+    $('#md-apply-all').addEventListener('click',function(){ Object.keys(edits).forEach(function(d){ delete edits[d].start; delete edits[d].end; if(edits[d].people==null) delete edits[d]; }); buildRows(); calc(); });
     $('#md-copy').addEventListener('click',copy);
     $('#md-print').addEventListener('click',print);
     $('#md-save').addEventListener('click',function(){ save(false); });
@@ -34,24 +35,31 @@
   }
   function onChange(e){
     var t=e.target;
-    if(t.matches('[data-md-day]')){ var d=t.dataset.mdDay; edits[d]={ start:+rowsBox.querySelector('[data-md-day="'+d+'"][data-k="start"]').value, end:+rowsBox.querySelector('[data-md-day="'+d+'"][data-k="end"]').value }; if(e.type==='change'){ var k=t.dataset.k; buildRows(); var again=rowsBox.querySelector('[data-md-day="'+d+'"][data-k="'+k+'"]'); if(again) again.focus(); } }
-    else if(t.matches('#md-from,#md-to,#md-start,#md-end')) buildRows();
+    if(t.matches('[data-md-day]')){
+      var d=t.dataset.mdDay, q=function(k){ return rowsBox.querySelector('[data-md-day="'+d+'"][data-k="'+k+'"]'); }, o=edits[d]||{};
+      // 날짜별 인원: 비우면 위 '최대 동시 인원'을 씁니다.
+      if(t.dataset.k==='people'){ var pv=q('people').value.trim(); if(pv==='') delete o.people; else o.people=Number(pv); }
+      else { o.start=+q('start').value; o.end=+q('end').value; }
+      if(o.start==null&&o.people==null) delete edits[d]; else edits[d]=o;
+      if(e.type==='change'){ var k=t.dataset.k; buildRows(); var again=rowsBox.querySelector('[data-md-day="'+d+'"][data-k="'+k+'"]'); if(again) again.focus(); } }
+    else if(t.matches('#md-from,#md-to,#md-start,#md-end')||(t.matches('#md-people')&&e.type==='change')) buildRows();
     calc();
   }
   function dates(){ return MD.dateRange(E(),$('#md-from').value,$('#md-to').value,MD.defaults.maxDays); }
   function buildRows(){
-    var s=+$('#md-start').value, e=+$('#md-end').value, list=dates();
-    rowsBox.innerHTML=list.length?'<div class="md-day md-day-head" aria-hidden="true"><span>날짜</span><span>시작</span><span>종료</span><span>요금 구분</span></div>'+list.map(function(date){
-      var v=edits[date]||{start:s,end:e}, info=E().dayInfo(date);
-      return '<div class="md-day"><b>'+esc(E().kdate(date))+'</b>'
+    var s=+$('#md-start').value, e=+$('#md-end').value, base=$('#md-people').value, list=dates();
+    rowsBox.innerHTML=list.length?'<div class="md-day md-day-head" aria-hidden="true"><span>날짜 · 요금 구분</span><span>시작</span><span>종료</span><span>최대 동시 인원</span></div>'+list.map(function(date){
+      var o=edits[date]||{}, v={start:o.start!=null?o.start:s,end:o.end!=null?o.end:e}, info=E().dayInfo(date), n=o.people!=null?o.people:Number(base), tier=n>=1?MD.peopleTier(n):null;
+      return '<div class="md-day"><div class="md-day-date"><b>'+esc(E().kdate(date))+'</b><small class="muted">'+esc(info?info.colLabel:'')+(info&&info.holiday?' · '+esc(info.holiday):'')+(tier?' · '+esc(tier.label):'')+(o.start!=null?' · 시간 직접 수정':'')+'</small></div>'
         +'<select class="select" aria-label="'+esc(E().kdate(date))+' 시작" data-md-day="'+date+'" data-k="start">'+hourOpts(0,23,v.start)+'</select>'
         +'<select class="select" aria-label="'+esc(E().kdate(date))+' 종료" data-md-day="'+date+'" data-k="end">'+hourOpts(1,47,v.end)+'</select>'
-        +'<span class="small muted">'+esc(info?info.colLabel:'')+(info&&info.holiday?' · '+esc(info.holiday):'')+(edits[date]?' · 직접 수정':'')+'</span></div>';
+        +'<input class="input'+(o.people!=null?' md-own':'')+'" type="number" min="1" step="1" inputmode="numeric" aria-label="'+esc(E().kdate(date))+' 최대 동시 인원" data-md-day="'+date+'" data-k="people" value="'+(o.people!=null?esc(String(o.people)):'')+'" placeholder="'+esc(base||'')+'">'
+        +'</div>';
     }).join(''):'<p class="small muted">시작일과 종료일을 고르면 날마다 운영 시간을 정할 수 있습니다.</p>';
   }
   function input(){
     return {
-      days:dates().map(function(date){ var v=edits[date]||{start:+$('#md-start').value,end:+$('#md-end').value}; return {date:date,start:v.start,end:v.end}; }),
+      days:dates().map(function(date){ var o=edits[date]||{}; return {date:date,start:o.start!=null?o.start:+$('#md-start').value,end:o.end!=null?o.end:+$('#md-end').value,people:o.people}; }),
       people:num('#md-people'),
       nightRate:num('#md-night'), nightRateHigh:num('#md-night-high'), deposit:num('#md-deposit'),
       cleaning:$('#md-cleaning').checked,
@@ -66,7 +74,7 @@
     if(!R.ok){ result.innerHTML='<h2>견적</h2><p class="small" role="alert">'+esc(R.error)+'</p>'; return; }
     var won=e.won, h='';
     // 견적서와 같게 인원 구간 금액을 하루 금액에 녹여 계산식으로 보여 줍니다.
-    R.days.forEach(function(d){ h+=row(d.label+' 종일 대관',d.colLabel+' 요금 · '+R.dayPackageLabel+' '+won(d.fee)+' + 인원 구간 '+won(R.peopleTier.amount)+(d.pkg.pct?' (시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)':''),won(d.fee+R.peopleTier.amount)); });
+    R.days.forEach(function(d){ h+=row(d.label+' 종일 대관',d.colLabel+' 요금 · '+R.dayPackageLabel+' '+won(d.fee)+' + '+MD.dayPeopleText(e,R,d)+(d.pkg.pct?' (시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)':''),won(d.fee+d.peopleAmount)); });
     h+=row('기본료','예약 1건으로 보고 한 번만',won(R.baseFee));
     R.nights.forEach(function(n){ h+=row('야간 보관 '+n.label,'1박 정액'+(n.high?' · 금·토 밤':' · 평일 밤'),won(n.amount)); });
     if(!R.nights.length) h+=row('야간 보관','밤새 이어서 운영해 보관료 없음','0원');
@@ -75,7 +83,7 @@
     if(R.discount) h+=row('할인',R.discountReason,'−'+won(R.discount));
     h+=row('합계',R.vatNote,'<b>'+won(R.total)+'</b>','md-total');
     result.innerHTML='<h2>'+esc(R.spaceName)+' · '+esc(e.kdate(R.from))+' – '+esc(e.kdate(R.to))+' ('+R.dayCount+'일)</h2>'
-      +'<p class="small">인원: 최대 동시 '+esc(e.fmt(R.people))+'명 · '+esc(MD.peopleText(e,R))+' (하루 금액에 포함)</p>'
+      +'<p class="small">인원: '+esc(MD.peopleLabel(e,R))+' · '+esc(MD.peopleText(e,R))+' (하루 금액에 포함)</p>'
       +'<table class="md-table"><tbody>'+h+'</tbody></table>'
       +'<p class="small">보증금 '+esc(won(R.deposit))+' 별도 (이용 뒤 반환)</p>'
       +R.warnings.map(function(w){ return '<p class="small md-warn">'+esc(w)+'</p>'; }).join('')
@@ -101,14 +109,14 @@
     var line=function(a,b,c){ return '<tr><td>'+esc(a)+'</td><td>'+b+'</td><td>'+c+'</td></tr>'; }, won=e.won, rows='';
     // 인원 구간 금액은 따로 적지 않고 날짜별 대관료에 더해 보여 줍니다 (2026-12-15 요청). 구간은 위 조건 표에 표시합니다.
     // 하루 금액 = 그날 올데이 패키지 금액 + 인원 구간 금액. 계산식을 그대로 적습니다 (2026-12-16 요청).
-    R.days.forEach(function(d){ rows+=line(d.label+' 종일 대관','종일 대관 <span class="qp-tag">'+esc(d.colLabel)+' 요금</span><br>'+esc(R.dayPackageLabel+' '+won(d.fee)+' + 인원 구간 '+won(R.peopleTier.amount))+(d.pkg.pct?'<br><span class="qp-small">'+esc('(시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)')+'</span>':''),esc(won(d.fee+R.peopleTier.amount))); });
+    R.days.forEach(function(d){ rows+=line(d.label+' 종일 대관','종일 대관 <span class="qp-tag">'+esc(d.colLabel)+' 요금</span><br>'+esc(R.dayPackageLabel+' '+won(d.fee)+' + '+MD.dayPeopleText(e,R,d))+(d.pkg.pct?'<br><span class="qp-small">'+esc('(시간 요금 '+won(d.pkg.regular)+' → '+d.pkg.pct+'% 할인)')+'</span>':''),esc(won(d.fee+d.peopleAmount))); });
     rows+=line('기본료','예약 1건 기준 1회',esc(won(R.baseFee)));
     R.nights.forEach(function(n){ rows+=line('야간 보관 · '+n.label,'1박 정액 · 행사 물품을 둔 채 문을 닫는 밤'+(n.high?' (금·토 밤)':''),esc(won(n.amount))); });
     if(R.cleaning) rows+=line('뒷정리·청소 지원','마지막 날 행사 뒤 정리와 청소',esc(won(R.cleaning)));
     R.extras.forEach(function(x){ rows+=line(x.label,'',x.amount<0?'−'+esc(won(-x.amount)):esc(won(x.amount))); });
     if(R.discount) rows+=line('할인',esc(R.discountReason||''),'−'+esc(won(R.discount)));
     var refund=refundRows(e,R.from).map(function(x){ return '<span>'+esc(x.k)+' <b>'+Math.round(x.rate*100)+'%</b></span>'; }).join('');
-    var notes=['하루 대관료는 그날 요일·공휴일·성수기 요금표의 '+R.dayPackageLabel+' 금액을 종일 대관 금액으로 적용했으며, 인원 구간 금액이 포함되어 있습니다.','운영하지 않는 밤에는 행사 물품을 둔 채 문을 닫습니다. 야간 보관료는 1박 정액이며 이 시간에는 출입하지 않습니다.','대관료는 '+R.peopleTier.label+' 구간 기준입니다. 인원은 가장 붐비는 시간에 공간 안에 있는 최대 동시 인원이며, 하루 누적 방문객 수와 다릅니다.'].concat(R.warnings);
+    var notes=['하루 대관료는 그날 요일·공휴일·성수기 요금표의 '+R.dayPackageLabel+' 금액을 종일 대관 금액으로 적용했으며, 인원 구간 금액이 포함되어 있습니다.','운영하지 않는 밤에는 행사 물품을 둔 채 문을 닫습니다. 야간 보관료는 1박 정액이며 이 시간에는 출입하지 않습니다.','대관료는 '+(R.peopleMixed?'날짜별 최대 동시 인원 구간':R.peopleTier.label+' 구간')+' 기준입니다. 인원은 가장 붐비는 시간에 공간 안에 있는 최대 동시 인원이며, 하루 누적 방문객 수와 다릅니다.'].concat(R.warnings);
     var note=$('#md-note').value.trim(); if(note) notes.push(note);
     var space=X.spaceName?X.spaceName(e.space):R.spaceName;
     $('#quote-print').innerHTML='<div class="qp qp-multiday">'
@@ -116,7 +124,7 @@
       +'<h1 class="qp-title">'+esc(customer?customer+' 귀하':space+' 연속 대관 견적')+'</h1>'
       +'<table class="qp-cond"><tbody>'
       +'<tr><th>이용 기간</th><td colspan="3">'+esc(e.kdateY(R.from)+' – '+e.kdate(R.to))+' <span class="qp-tag">'+R.dayCount+'일 연속</span>'+(holidays.length?' · '+esc(holidays.join(', ')):'')+'</td></tr>'
-      +'<tr><th>운영 시간</th><td>종일 대관</td><th>인원</th><td>'+esc(R.peopleTier.label)+' 구간 <span class="qp-small">(최대 동시 '+esc(e.fmt(R.people))+'명)</span></td></tr>'
+      +'<tr><th>운영 시간</th><td>종일 대관</td><th>인원</th><td>'+esc(MD.peopleLabel(e,R))+'</td></tr>'
       +(contact?'<tr><th>연락처</th><td colspan="3">'+esc(contact)+'</td></tr>':'')
       +'</tbody></table>'
       +'<table class="qp-lines"><thead><tr><th>항목</th><th>내용</th><th>금액</th></tr></thead><tbody>'+rows+'</tbody>'

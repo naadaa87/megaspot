@@ -1,6 +1,10 @@
 /* 연속 대관 견적 (admin-multiday.js · 2026-12-15) */
 .md-days{display:grid;gap:6px;margin:4px 0 6px}
-.md-day{display:grid;grid-template-columns:minmax(96px,1.1fr) 1fr 1fr minmax(120px,1.4fr);gap:8px;align-items:center}
+.md-day{display:grid;grid-template-columns:minmax(110px,1.3fr) minmax(84px,1fr) minmax(104px,1.15fr) minmax(70px,.8fr);gap:8px;align-items:center}
+.md-day-date{display:flex;flex-direction:column;min-width:0}
+.md-day-date small{font-size:12px;line-height:1.35}
+.md-day .input{min-width:0}
+.md-day .input.md-own{border-color:var(--brand,#2f6fed);font-weight:600}
 .md-day-head span{font-size:12px;color:var(--ink-3)}
 .md-day .select{min-width:0}
 .md-table{width:100%;border-collapse:collapse;margin:8px 0 10px;font-size:13.5px}
@@ -10,4 +14,4 @@
 .md-table th small{display:block;font-weight:400;font-size:12px;color:var(--ink-3);margin-top:2px}
 .md-table .md-total th,.md-table .md-total td{border-top:2px solid var(--ink);border-bottom:0;font-size:15px}
 .md-warn{color:#b42318}
-@media (max-width:600px){.md-day{grid-template-columns:1fr 1fr}.md-day>b{grid-column:1/-1}.md-day>span{grid-column:1/-1}.md-day-head{display:none}}
+@media (max-width:600px){.md-day{grid-template-columns:1fr 1fr 1fr}.md-day>.md-day-date{grid-column:1/-1}.md-day-head{display:none}}

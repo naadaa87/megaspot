@@ -98,3 +98,30 @@ test('관리자 화면에 연속 대관 견적 화면과 스크립트가 탐색 
   for (const page of ['../index.html', '../booking/index.html'])
     assert.doesNotMatch(readFileSync(new URL(page, import.meta.url), 'utf8'), /multiday/);
 });
+
+test('날짜별 최대 동시 인원: 설치일(첫날)만 50명이면 그날은 100명까지 구간, 나머지는 기본 인원 구간', () => {
+  const { E, MD } = load();
+  const days = range(MD, E, '2027-02-11', '2027-02-14', 10, 19); days[0].people = 50;
+  const r = MD.quote(E, { days, people: 250 });
+  assert.equal(r.ok, true);
+  assert.deepEqual(Array.from(r.days.map(d => d.peopleAmount)), [500000, 2000000, 2000000, 2000000]);
+  assert.equal(r.peopleFee, 6500000); assert.equal(r.total, 13850000 - 1500000);
+  assert.equal(r.people, 250); assert.equal(r.peopleMixed, true); assert.equal(r.peopleTier.label, '201–300명');
+  assert.equal(MD.peopleText(E, r), '100명까지 구간 50만 원 × 1일 + 201–300명 구간 200만 원 × 3일');
+  const text = MD.text(E, r);
+  assert.match(text, /인원: 날짜별 구간 \(최대 동시 50–250명\)/);
+  assert.match(text, /2월 11일\(목\) 종일 대관 월–목 1,300,000원 \(올데이 패키지 800,000원 \+ 인원 구간 500,000원 · 최대 동시 50명\)/);
+  assert.match(text, /2월 12일\(금\) 종일 대관 금 3,000,000원 \(올데이 패키지 1,000,000원 \+ 인원 구간 2,000,000원 · 최대 동시 250명\)/);
+  // 기본 인원보다 많은 날이 있으면 그날이 대표 인원
+  const peak = range(MD, E, '2027-02-11', '2027-02-14', 10, 19); peak[2].people = 450;
+  const p = MD.quote(E, { days: peak, people: 250 });
+  assert.equal(p.people, 450); assert.equal(p.peopleFee, 2000000 * 3 + 3000000);
+  // 모든 날이 같으면 예전과 같은 표기
+  const same = range(MD, E, '2027-02-11', '2027-02-14', 10, 19).map(d => ({ ...d, people: 250 }));
+  const s = MD.quote(E, { days: same });
+  assert.equal(s.ok, true); assert.equal(s.peopleMixed, false); assert.equal(s.total, 13850000);
+  assert.match(MD.text(E, s), /인원: 201–300명 구간 \(최대 동시 250명\)/);
+  // 잘못된 날짜별 인원은 그 날짜를 알려 줌
+  const bad = range(MD, E, '2027-02-11', '2027-02-14', 10, 19); bad[1].people = 0;
+  assert.match(MD.quote(E, { days: bad, people: 250 }).error, /2월 12일\(금\) 인원/);
+});

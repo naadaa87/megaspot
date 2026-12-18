@@ -23,7 +23,8 @@ export function cleanMultiday(d) {
     if (!isDate(date)) return { error: (i + 1) + '일째 날짜를 확인해 주세요.' };
     if (i && date !== nextDate(clean[i - 1].date)) return { error: '날짜는 하루씩 이어져야 합니다.' };
     if (start == null || end == null || start < 0 || start > 23 || end <= start || end > 47) return { error: date + ' 운영 시간을 확인해 주세요.' };
-    clean.push({ date, start, end, fee: fee != null && fee >= 0 ? fee : null, col: str(days[i]?.colLabel, 40) });
+    const people = int(days[i]?.people);
+    clean.push({ date, start, end, fee: fee != null && fee >= 0 ? fee : null, col: str(days[i]?.colLabel, 40), people: people != null && people >= 1 ? people : null });
   }
   const total = int(d.total), people = int(d.people), deposit = int(d.deposit);
   if (total == null || total < 0) return { error: '견적 합계를 확인해 주세요.' };
@@ -80,7 +81,9 @@ export async function multidayQuotesAdmin({ request, env, path, method }) {
 
   const stamp = now(), quote_no = await uniqueRef(env, 'quotes', 'quote_no', 'Q');
   const first = m.days[0], text = str(d.text, 4000);
-  const multiday = { quote_no, from: m.from, to: m.to, days: m.days.map(x => ({ date: x.date, start: x.start, end: x.end })), people: m.people, total: m.total, tier: str(d.result?.peopleTier?.label, 40) };
+  // 날짜별 인원 구간이 다르면 날마다 인원을 남깁니다(설치일처럼 인원이 적은 날, 2026-12-18).
+  const mixed = d.result?.peopleMixed === true && m.days.every(x => x.people);
+  const multiday = { quote_no, from: m.from, to: m.to, days: m.days.map(x => ({ date: x.date, start: x.start, end: x.end, ...(mixed ? { people: x.people } : {}) })), people: m.people, total: m.total, tier: mixed ? '날짜별 구간' : str(d.result?.peopleTier?.label, 40) };
   const quoteData = { multiday: true, input: d.input && typeof d.input === 'object' ? d.input : {}, result: d.result, text, phone, email, deposit: m.deposit, holds: free };
   const serialized = JSON.stringify(quoteData);
   if (serialized.length > 100000) return err('견적 내용이 너무 깁니다.');

@@ -7,6 +7,7 @@
    - 운영이 끝난 뒤 다음 날 운영 전까지 비는 밤은 1박 보관료(정액)를 받습니다. 금·토 밤(다음 날이 쉬는 날인 밤)은 더 받습니다.
    - 인원은 '최대 동시 인원'(가장 붐비는 시간에 공간 안에 있는 인원) 구간으로 하루 금액을 정해 날마다 받습니다(2026-12-15 결정).
      박람회·게임 행사처럼 왔다 가는 사람이 많아 누적 인원을 세기 어려운 행사에 맞춘 방식입니다. 1명당 추가 요금은 쓰지 않습니다.
+   - 설치만 하는 첫날처럼 인원이 적은 날은 날짜별로 최대 동시 인원을 따로 넣어 그날 구간으로 계산합니다(2026-12-18 요청).
    ===================================================================== */
 (function(root){
   'use strict';
@@ -39,7 +40,7 @@
     return { from: before + 1, max: last.max, amount: last.amount, label: (before + 1) + '–' + last.max + '명', over: true };
   }
 
-  // input: { days:[{date,start,end}], people(최대 동시 인원), nightRate, nightRateHigh, deposit, cleaning, extras:[{label,amount}], discount:{amount,reason} }
+  // input: { days:[{date,start,end,people?}], people(기본 최대 동시 인원 · 날짜에 people이 없으면 이 값), nightRate, nightRateHigh, deposit, cleaning, extras:[{label,amount}], discount:{amount,reason} }
   // 결과: { ok:false, error } 또는 { ok:true, days, nights, ... total }
   function quote(E, input){
     input = input || {};
@@ -47,8 +48,7 @@
     var list = Array.isArray(input.days) ? input.days : [];
     if (list.length < 2) return { ok: false, error: '연속 대관은 2일 이상이어야 합니다.' };
     if (list.length > DEFAULTS.maxDays) return { ok: false, error: '연속 대관은 최대 ' + DEFAULTS.maxDays + '일까지 계산합니다.' };
-    var people = int(input.people, null);
-    if (people == null || people < 1) return { ok: false, error: '인원을 1명 이상으로 입력해 주세요.' };
+    var basePeople = int(input.people, null);
     var nightRate = Math.max(0, int(input.nightRate, DEFAULTS.nightRate)), nightRateHigh = Math.max(0, int(input.nightRateHigh, DEFAULTS.nightRateHigh));
     var dayPackage = (D.packages || []).filter(function(p){ return p.id === DEFAULTS.dayPackage; })[0] || null;
 
@@ -58,13 +58,17 @@
       if (!E.parse(d.date)) return { ok: false, error: (i + 1) + '일째 날짜가 올바르지 않습니다.' };
       if (i && d.date !== E.addDays(list[i - 1].date, 1)) return { ok: false, error: '날짜는 하루씩 이어져야 합니다. ' + E.kdate(list[i - 1].date) + ' 다음 날이 빠졌습니다.' };
       if (start == null || end == null || start < 0 || start > 23 || end <= start || end > 47) return { ok: false, error: E.kdate(d.date) + ' 운영 시간이 올바르지 않습니다.' };
+      var own = d.people == null || d.people === '' ? null : int(d.people, NaN), dayPeople = own == null ? basePeople : own;
+      if (dayPeople == null || !(dayPeople >= 1)) return { ok: false, error: own == null ? '인원을 1명 이상으로 입력해 주세요.' : E.kdate(d.date) + ' 인원을 1명 이상으로 입력해 주세요.' };
+      var dayTier = peopleTier(dayPeople);
       // 종일 대관 금액 = 그날 올데이 패키지 금액 (운영 시간과 관계없음)
       var q = dayPackage ? E.quote({ date: d.date, start: dayPackage.start, end: dayPackage.end, people: 1, adminHours: true }) : null;
       if (!q || !q.pkg || q.pkg.id !== dayPackage.id) return { ok: false, error: E.kdate(d.date) + ' 올데이 패키지 금액을 찾지 못해 종일 대관 금액을 계산하지 못했습니다.' };
       days.push({
         date: d.date, label: E.kdate(d.date), colLabel: q.colLabel, col: q.col, start: start, end: end, hours: end - start, range: E.rangeLabel(start, end),
         pkg: { id: q.pkg.id, label: q.pkg.label, regular: q.pkg.regular, pct: q.pkg.pct || 0 }, fee: q.pkg.price,
-        surcharge: q.surcharge, holiday: q.day.holiday || ''
+        surcharge: q.surcharge, holiday: q.day.holiday || '',
+        people: dayPeople, ownPeople: own != null, peopleTier: dayTier, peopleAmount: dayTier.amount
       });
     }
     for (var j = 0; j + 1 < days.length; j++){
@@ -78,7 +82,10 @@
     var operating = days.reduce(function(s, d){ return s + d.fee; }, 0);
     var baseFee = days[0].surcharge;
     var storage = nights.reduce(function(s, n){ return s + n.amount; }, 0);
-    var tier = peopleTier(people), peopleFee = tier.amount * days.length;
+    // 가장 붐비는 날의 인원을 대표 인원으로 씁니다. 날마다 구간이 다르면 peopleMixed.
+    var people = days.reduce(function(m, d){ return Math.max(m, d.people); }, 0), tier = peopleTier(people);
+    var peopleFee = days.reduce(function(s, d){ return s + d.peopleAmount; }, 0);
+    var peopleMixed = days.some(function(d){ return d.peopleAmount !== days[0].peopleAmount; });
     var cleanOpt = (D.options || []).filter(function(o){ return o.id === 'cleaning'; })[0];
     var cleaning = input.cleaning ? (cleanOpt ? cleanOpt.price : 200000) : 0;
     var extras = (Array.isArray(input.extras) ? input.extras : []).map(function(x){ return { label: String(x.label || '').trim() || '추가 항목', amount: int(x.amount, 0) }; }).filter(function(x){ return x.amount; });
@@ -93,7 +100,7 @@
     if (people > D.people.max) warnings.push('안내 정원은 ' + E.fmt(D.people.max) + '명입니다. ' + E.fmt(people) + '명 기준으로 계산했습니다.');
     return {
       ok: true, space: E.space, spaceName: D.spaceName || '', version: D.version, vatNote: D.vatNote,
-      from: days[0].date, to: days[days.length - 1].date, dayCount: days.length, people: people, peopleTier: tier,
+      from: days[0].date, to: days[days.length - 1].date, dayCount: days.length, people: people, peopleTier: tier, peopleMixed: peopleMixed,
       days: days, nights: nights, operating: operating, baseFee: baseFee, baseFeeIncluded: false, dayPackageLabel: dayPackage.label, storage: storage,
       peopleFee: peopleFee, cleaning: cleaning, extras: extras,
       discount: discount, discountReason: discountReason, subtotal: subtotal, total: total,
@@ -101,8 +108,21 @@
     };
   }
 
-  // 인원 구간 계산식: '201–300명 구간 200만 원 × 4일'
-  function peopleText(E, r){ return r.peopleTier.label + ' 구간 ' + E.man(r.peopleTier.amount) + ' × ' + r.dayCount + '일'; }
+  // 인원 구간 계산식: '201–300명 구간 200만 원 × 4일', 날마다 다르면 '100명까지 구간 50만 원 × 1일 + 201–300명 구간 200만 원 × 3일'
+  function peopleGroups(r){
+    var out = [];
+    (r.peopleMixed ? r.days : []).forEach(function(d){ var g = out.filter(function(x){ return x.tier.amount === d.peopleAmount; })[0]; if (g) g.n++; else out.push({ tier: d.peopleTier, n: 1 }); });
+    return out.length ? out : [{ tier: r.peopleTier, n: r.dayCount }];
+  }
+  function peopleText(E, r){ return peopleGroups(r).map(function(g){ return g.tier.label + ' 구간 ' + E.man(g.tier.amount) + ' × ' + g.n + '일'; }).join(' + '); }
+  // 인원 한 줄: '201–300명 구간 (최대 동시 250명)', 날마다 다르면 '날짜별 구간 (최대 동시 50–250명)'
+  function peopleLabel(E, r){
+    if (!r.peopleMixed) return r.peopleTier.label + ' 구간 (최대 동시 ' + E.fmt(r.people) + '명)';
+    var low = r.days.reduce(function(m, d){ return Math.min(m, d.people); }, Infinity);
+    return '날짜별 구간 (최대 동시 ' + E.fmt(low) + '–' + E.fmt(r.people) + '명)';
+  }
+  // 하루 인원 구간 설명: 날마다 다르면 그날 인원도 적습니다.
+  function dayPeopleText(E, r, d){ return '인원 구간 ' + E.won(d.peopleAmount) + (r.peopleMixed ? ' · 최대 동시 ' + E.fmt(d.people) + '명' : ''); }
 
   // 카카오톡·문자용 안내문
   function text(E, r, customer){
@@ -111,10 +131,10 @@
     L.push('[' + r.spaceName + ' 연속 대관 견적] ' + r.version);
     if (customer) L.push('고객: ' + customer);
     L.push('기간: ' + E.kdateY(r.from) + ' – ' + E.kdate(r.to) + ' (' + r.dayCount + '일)');
-    L.push('인원: ' + r.peopleTier.label + ' 구간 (최대 동시 ' + E.fmt(r.people) + '명)');
+    L.push('인원: ' + peopleLabel(E, r));
     L.push('--------------------');
     // 고객 안내에서는 인원 구간 금액을 날짜별 대관료에 더해 보여 줍니다.
-    r.days.forEach(function(d){ L.push(d.label + ' 종일 대관 ' + d.colLabel + ' ' + won(d.fee + r.peopleTier.amount) + ' (' + r.dayPackageLabel + ' ' + won(d.fee) + ' + 인원 구간 ' + won(r.peopleTier.amount) + ')'); });
+    r.days.forEach(function(d){ L.push(d.label + ' 종일 대관 ' + d.colLabel + ' ' + won(d.fee + d.peopleAmount) + ' (' + r.dayPackageLabel + ' ' + won(d.fee) + ' + ' + dayPeopleText(E, r, d) + ')'); });
     if (r.baseFee) L.push('기본료 (1건 1회) ' + won(r.baseFee));
     r.nights.forEach(function(n){ L.push('야간 보관 ' + n.label + ' (1박 정액) ' + won(n.amount)); });
     if (r.cleaning) L.push('뒷정리·청소 지원 ' + won(r.cleaning));
@@ -128,5 +148,5 @@
     return L.join('\n');
   }
 
-  root.MEGASPOT_MULTIDAY = { defaults: DEFAULTS, dateRange: dateRange, quote: quote, text: text, peopleText: peopleText, peopleTier: peopleTier };
+  root.MEGASPOT_MULTIDAY = { defaults: DEFAULTS, dateRange: dateRange, quote: quote, text: text, peopleText: peopleText, peopleLabel: peopleLabel, dayPeopleText: dayPeopleText, peopleTier: peopleTier };
 })(typeof window !== 'undefined' ? window : globalThis);

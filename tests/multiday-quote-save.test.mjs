@@ -12,8 +12,8 @@ function engine() {
   for (const file of ['data/holidays-kr.js', 'data/pricing-gundae.js', 'data/pricing-gundae2.js', 'pricing-engine-v3.2.js', 'multiday-quote.js'])
     vm.runInContext(readFileSync(new URL('../assets/js/' + file, import.meta.url), 'utf8'), ctx);
   const E = ctx.window.MEGASPOT_PRICE.forSpace(SPACE), MD = ctx.window.MEGASPOT_MULTIDAY;
-  return (from, to, people = 250) => {
-    const r = MD.quote(E, { days: MD.dateRange(E, from, to).map(date => ({ date, start: 10, end: 19 })), people });
+  return (from, to, people = 250, dayPeople = {}) => {
+    const r = MD.quote(E, { days: MD.dateRange(E, from, to).map(date => ({ date, start: 10, end: 19, people: dayPeople[date] })), people });
     return JSON.parse(JSON.stringify({ result: r, text: MD.text(E, r, '테스트') }));
   };
 }
@@ -255,4 +255,18 @@ test('연속 대관 문의는 문의 수정으로 이용일·시간을 바꾸거
   assert.equal(after.phone, '010-1111-2222'); assert.equal(after.event_date, '2027-02-11');
   assert.equal(d.multiday.from, '2027-02-11'); assert.equal(d.start_h, 10); assert.equal(d.end_h, 19); assert.equal(d.total, 13850000);
   assert.equal(holds().length, 4);
+});
+
+test('날짜별 인원이 다른 견적은 문의 기간 정보에 날마다 인원을 남기고, 대표 인원은 가장 붐비는 날', async () => {
+  const quote = engine(), { db, api } = fixture();
+  const q = quote('2027-02-11', '2027-02-14', 250, { '2027-02-11': 50 });
+  assert.equal(q.result.total, 12350000);
+  const r = await api('multiday-quotes', 'POST', body(q));
+  const inquiry = db.prepare('SELECT * FROM inquiries WHERE ref=?').get(r.ref), md = JSON.parse(inquiry.data).multiday;
+  assert.equal(inquiry.headcount, 250); assert.equal(md.total, 12350000); assert.equal(md.tier, '날짜별 구간');
+  assert.deepEqual(md.days.map(x => x.people), [50, 250, 250, 250]);
+  // 모든 날이 같으면 예전처럼 날짜별 인원을 남기지 않음
+  const r2 = await api('multiday-quotes', 'POST', body(quote('2027-03-11', '2027-03-12')));
+  const md2 = JSON.parse(db.prepare('SELECT data FROM inquiries WHERE ref=?').get(r2.ref).data).multiday;
+  assert.equal(md2.tier, '201–300명'); assert.equal(md2.days[0].people, undefined);
 });
