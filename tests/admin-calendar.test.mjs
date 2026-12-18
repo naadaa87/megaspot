@@ -168,3 +168,24 @@ test('전체 달력에서 대관과 식음료 수납액·잔금을 표시하고 
  assert.match(card('문의 고객'),/class="cal-event-heading"[^]*?class="cal-food-dot"[^]*?<\/button><\/span><span class="cal-event-details">문의 고객/);
  assert.doesNotMatch(card('문의 고객'),/수납액|잔금/);
 });
+
+test('입금 전 식음료 단독 일정은 일반 미확정 문의와 같은 파란색(inq)으로, 입금·취소·완료는 원래 색으로 그린다',()=>{
+ const {context,nodes}=calendar();
+ context.foodEventTime=()=> '18:00–20:00';
+ context.foodLabels={reception:'케이터링'};
+ context.paymentBadge=()=> '[결제]';
+ const date='2026-10-23',base={date,space_id:'food-only',food_event:{location:'행사 장소'}};
+ const bookings=[
+  {...base,booking_code:'F-UNPAID',status:'confirmed',customer_name:'입금 전 예약'},
+  {...base,booking_code:'F-PAID',status:'confirmed',payment_status:'reservation_paid',customer_name:'예약금 완료'},
+  {...base,booking_code:'F-CANCEL',status:'cancelled',customer_name:'취소 예약'},
+  {...base,booking_code:'F-DONE',status:'completed',customer_name:'완료 예약'}
+ ];
+ const inqs=[{...base,event_date:date,ref:'MS-FOOD',status:'문의 접수',name:'입금 전 문의',payment_status:'unpaid'}];
+ context.drawCalendar([],bookings,inqs);
+ const cards=nodes['#cal-grid'].innerHTML.match(/<i class="ev cal-food-event[^"]*"[^]*?<\/i>/g);
+ const cls=name=>cards.find(html=>html.includes(name)).match(/class="([^"]*)"/)[1];
+ assert.match(cls('입금 전 예약'),/\binq cal-food-unpaid\b/);
+ assert.match(cls('입금 전 문의'),/\binq cal-food-unpaid\b/);
+ for(const name of ['예약금 완료','취소 예약','완료 예약'])assert.doesNotMatch(cls(name),/cal-food-unpaid|\binq\b/,name);
+});

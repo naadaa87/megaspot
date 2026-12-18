@@ -163,6 +163,8 @@
 
 .page-admin .tag-sp-food,.page-admin #cal-grid .cal-food-event{background:#e3f4eb;color:#176044}
 .page-admin #cal-grid .cal-food-event .cal-booked-label{color:inherit}
+/* 입금 전 식음료 일정은 일반 미확정 문의와 같은 파란색 (2026-12-18) */
+.page-admin #cal-grid .cal-food-event.cal-food-unpaid{background:var(--cobalt-soft);color:var(--cobalt-2)}
 #view-calendar .adm-cal .ev.completed,
 #view-calendar .food-agenda .tag-sp.completed,
 #view-calendar .cal-legend .lg.completed::before{background:#efe5fa;color:#542675}
