@@ -239,3 +239,20 @@ test('금액을 직접 고친 하루 문의를 연속 대관으로 바꾸면 문
   assert.equal(item.effective_amount, 12850000, '예전 하루 금액(80만 원)이 남으면 안 됨');
   assert.equal(item.data.total, 12850000); assert.equal(item.data.amount_mode, 'quote'); assert.equal(item.data.amount_note, '기존 일별 금액 유지');
 });
+
+test('연속 대관 문의는 문의 수정으로 이용일·시간을 바꾸거나 하루 요금표로 다시 계산할 수 없고, 연락처 등은 그대로 고칠 수 있음', async () => {
+  const quote = engine(), { db, api, holds } = fixture();
+  const r = await api('multiday-quotes', 'POST', body(quote('2027-02-11', '2027-02-14')));
+  const base = { edit: true, name: '입주박람회 테스트', phone: '010-0000-0000', headcount: 250, date: '2027-02-11', start_h: 10, end_h: 19, amount_mode: 'keep' };
+  const moved = await api('inquiries/' + r.ref, 'PATCH', { ...base, date: '2027-02-19', amount_mode: 'auto', total: 3580000 }, 409);
+  assert.equal(moved.code, 'MULTIDAY_DATE');
+  assert.equal((await api('inquiries/' + r.ref, 'PATCH', { ...base, start_h: 9 }, 409)).code, 'MULTIDAY_DATE');
+  assert.equal((await api('inquiries/' + r.ref, 'PATCH', { ...base, amount_mode: 'auto', total: 3580000 }, 409)).code, 'MULTIDAY_AMOUNT');
+  const row = db.prepare('SELECT event_date, data FROM inquiries WHERE ref=?').get(r.ref);
+  assert.equal(row.event_date, '2027-02-11'); assert.equal(JSON.parse(row.data).total, 13850000);
+  await api('inquiries/' + r.ref, 'PATCH', { ...base, phone: '010-1111-2222' });
+  const after = db.prepare('SELECT phone, event_date, data FROM inquiries WHERE ref=?').get(r.ref), d = JSON.parse(after.data);
+  assert.equal(after.phone, '010-1111-2222'); assert.equal(after.event_date, '2027-02-11');
+  assert.equal(d.multiday.from, '2027-02-11'); assert.equal(d.start_h, 10); assert.equal(d.end_h, 19); assert.equal(d.total, 13850000);
+  assert.equal(holds().length, 4);
+});

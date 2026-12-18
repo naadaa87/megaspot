@@ -914,6 +914,13 @@ export async function onRequest({ request, env, params, waitUntil }) {
         let start_h = hourOk(d.start_h), end_h = hourOk(d.end_h);
         if (start_h !== null && (end_h === null || end_h <= start_h)) end_h = null;
         if (start_h === null) end_h = null;
+        // 연속 대관 문의는 기간·달력 가예약·금액이 연속 대관 견적에 묶여 있습니다. 이용일·시간만 바꾸거나 하루 요금표로 다시 계산하면
+        // 문의만 바뀌고 달력·기간은 그대로 남으므로 막습니다. 문의 수정 화면은 기간을 바꾸면 먼저 연속 대관 견적을 다시 저장하고(multiday-quotes) 이리로 옵니다 (2026-12-18)
+        if ((data.multiday?.days || []).length > 1) {
+          const sameTime = d.start_h === undefined || (start_h ?? null) === (data.start_h ?? null) && (start_h === null || (end_h ?? null) === (data.end_h ?? null));
+          if ((date || '') !== (row.event_date || '') || !sameTime) return err('연속 대관 기간과 맞지 않는 이용일·시간입니다. 화면을 새로고침한 뒤 문의 수정에서 시작일·종료일을 다시 바꿔 주세요.', 409, 'MULTIDAY_DATE');
+          if (d.amount_mode === 'auto') return err('연속 대관 문의는 하루 요금표로 다시 계산할 수 없습니다. 금액은 연속 대관 견적에서 다시 저장하거나 직접 입력해 주세요.', 409, 'MULTIDAY_AMOUNT');
+        }
         const headcount = d.headcount === undefined ? row.headcount : inquiryHeadcount(d.headcount);
         if (Number.isNaN(headcount)) return err('인원은 1명 이상의 정수로 입력해 주세요.', 400, 'INVALID_HEADCOUNT');
         const options = cleanOptions(d.options, spaceOk(newSpace)); if (!options) return invalidTableSetup();

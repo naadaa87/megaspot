@@ -1106,9 +1106,9 @@
       food?'포함 식음료 '+won(food)+' · 예약·견적 합계 '+won(adjusted.total+extras+food):''
     ].filter(Boolean).join(' · '):'';
   }
-  function nwSyncMode(){ var m=nwMode(); $('#nw-auto').hidden=m!=='auto'&&m!=='keep'; $('#nw-manual').hidden=m!=='manual'; $('#nw-discount').hidden=m==='keep'||m==='none'; if(m==='manual' && !$('#nw-total').value && NW.last){ $('#nw-total').value=NW.last.total; } nwHint(); }
+  function nwSyncMode(){ var m=nwMode(); $('#nw-auto').hidden=(m!=='auto'&&m!=='keep')||!!NW.multiday; $('#nw-manual').hidden=m!=='manual'; $('#nw-discount').hidden=m==='keep'||m==='none'; if(m==='manual' && !$('#nw-total').value && NW.last){ $('#nw-total').value=NW.last.total; } nwHint(); }
   function nwModeUi(edit, copy){
-    NW.edit=edit||null; NW.repriceAdjustment=null; NW.packageId=''; NW.includedFood=0;
+    NW.edit=edit||null; NW.repriceAdjustment=null; NW.packageId=''; NW.includedFood=0; NW.multiday=null; if($('#nw-multiday')) nwMultidayLock(null);
     NW.copy=copy||null;
     $('#nw-keep-wrap').hidden=!edit; $('#nw-current-amount').hidden=!edit; $('#nw-booking-note').hidden=true;
     $('#nw-date').required=!!copy;
@@ -1168,11 +1168,69 @@
     $('#nw-current-amount').textContent='현재 예약·견적 합계 '+(current==null?'미정':won(current))+(NW.includedFood?' · 포함 식음료 '+won(NW.includedFood):'')+(adj.discount?' · 적용된 할인 '+won(adj.discount)+(adj.reason?' ('+adj.reason+')':''):'');
     $('#nw-booking-note').hidden=!(cur && cur.item && cur.item.ref===it.ref && (cur.bookings||[]).some(function(b){ return b.status!=='cancelled'; }));
     f.message.value=d.message||''; f.memo.value=it.memo||'';
+    // 연속 대관 문의: 이용일·시간·하루 요금표 계산은 연속 대관 견적에서만 바꿉니다. 여기서 바꾸면 달력 가예약이 따라오지 않습니다 (2026-12-18)
+    var md=!copy&&d.multiday&&(d.multiday.days||[]).length>1?d.multiday:null, mine=cur&&cur.item&&cur.item.ref===it.ref;
+    var mdBooked=md&&mine&&(cur.bookings||[]).some(function(b){ return b.status!=='cancelled'; });
+    var mdQuote=md&&mine?(cur.quotes||[]).filter(function(q){ return q.data&&q.data.multiday; })[0]:null;
+    if(md&&!mdBooked){ var fd=md.days[0]; $('#nw-start').value=String(fd.start); $('#nw-end').innerHTML=nwHourOpts(fd.start+1, ADMIN_HOURS.to, fd.end, '미정'); sh=fd.start; eh=fd.end; }
+    NW.multiday=md?{md:md, space:it.space_id||d.space_id, booked:!!mdBooked, input:mdQuote&&mdQuote.data.input, result:mdQuote&&mdQuote.data.result, start_h:sh==null?'':String(sh), end_h:eh==null?'':String(eh), date:d.date||it.event_date||''}:null;
+    nwMultidayLock(md, it, mdBooked); nwMultidayPreview();
     nwCalc(); nwSyncMode(); openDrawer('#adm-new'); setTimeout(function(){ (copy?f.date:f.name).focus(); }, 50);
+  }
+  // 연속 대관 문의 수정: 시작일·종료일·시간·인원을 바꾸면 지난 연속 대관 견적 조건(보관료·청소·추가 항목·할인)으로 다시 계산해
+  // 견적을 새로 저장합니다. 저장하면 서버가 달력 가예약·문의 이용일·금액을 새 기간으로 함께 옮깁니다 (2026-12-18)
+  function nwMultidayLock(md, item, booked){
+    var f=$('#nw-form'), note=$('#nw-multiday');
+    if(!note){ note=document.createElement('div'); note.id='nw-multiday'; note.className='cf-warn info'; f.querySelector('#nw-date').closest('.field-row').after(note); }
+    var lock=!!(md&&booked);
+    f.date.readOnly=lock; $('#nw-start').disabled=lock; $('#nw-end').disabled=lock; $$('#nw-pkgs button').forEach(function(b){ b.disabled=!!md; });
+    var auto=f.querySelector('input[name=amount_mode][value=auto]'); auto.disabled=!!md; auto.closest('label').hidden=!!md;
+    $('label[for="nw-date"]').textContent=md?'시작일':'이용일';
+    note.hidden=!md;
+    if(!md){ note.innerHTML=''; return; }
+    if(lock){ note.innerHTML='<b>연속 대관 '+esc(periodText(md.from,md.to))+' ('+md.days.length+'일)</b> · 확정된 연속 대관은 기간을 바꿀 수 없습니다. 예약을 취소한 뒤 다시 견적을 저장해 주세요.'; return; }
+    note.innerHTML='<b>연속 대관</b> · 시작일·종료일을 바꾸면 기간 전체와 달력 가예약이 함께 옮겨집니다.'
+      +'<div class="field-row" style="margin-top:8px"><div class="f"><label for="nw-md-to">종료일</label><input class="input" type="date" id="nw-md-to" value="'+esc(md.to)+'"></div></div>'
+      +'<p class="small" id="nw-md-preview" style="margin:6px 0 0"></p>';
+    f.date.value=md.from;
+    $('#nw-md-to').addEventListener('input',nwMultidayPreview); $('#nw-md-to').addEventListener('change',nwMultidayPreview);
+  }
+  function nwMultidayBuild(){
+    var W=NW.multiday, f=$('#nw-form'); if(!W) return null;
+    var P=window.MEGASPOT_PRICE, MD=window.MEGASPOT_MULTIDAY; if(!P||!MD) return { error:'연속 대관 계산기를 불러오지 못했습니다. 새로고침해 주세요.' };
+    var from=f.date.value, to=($('#nw-md-to')||{}).value||W.md.to, sv=$('#nw-start').value, ev=$('#nw-end').value, people=E.headcount(f.headcount.value)||W.md.people;
+    var timeChanged=sv!==W.start_h||ev!==W.end_h;
+    var changed=from!==W.md.from||to!==W.md.to||timeChanged||people!==W.md.people;
+    if(!changed) return { changed:false };
+    if(!from||!to) return { error:'시작일과 종료일을 골라 주세요.' };
+    if(timeChanged&&(sv===''||ev==='')) return { error:'연속 대관은 시작·종료 시간을 정해 주세요.' };
+    var space=spaceOk(W.space), PE=P.forSpace(space), list=MD.dateRange(PE,from,to,MD.defaults.maxDays), old=W.md.days||[];
+    if(list.length<2) return { error:'연속 대관은 2일 이상이어야 합니다. 하루로 줄이려면 문의를 새로 등록해 주세요.' };
+    // 시간: 시간을 바꿨으면 모든 날에 적용하고, 아니면 날짜 순서대로 기존 시간을 이어 씁니다(마지막 날은 기존 마지막 날 시간).
+    var days=list.map(function(date,i){ if(timeChanged) return { date:date, start:+sv, end:+ev }; var o=i===list.length-1?old[old.length-1]:(old[i]||old[old.length-1]); return { date:date, start:o.start, end:o.end }; });
+    var src=W.input||{}, res=W.result||{}, n=function(k,fb){ var v=src[k]; return v===''||v==null||isNaN(+v)?fb:+v; };
+    var input={ days:days, people:people,
+      nightRate:n('md-night',res.nightRate), nightRateHigh:n('md-night-high',res.nightRateHigh), deposit:n('md-deposit',res.deposit),
+      cleaning:src.cleaning!=null?!!src.cleaning:!!res.cleaning,
+      extras:src['md-extra-label']!=null?[{label:src['md-extra-label'],amount:n('md-extra-amount',0)}]:(res.extras||[]),
+      discount:src['md-discount']!=null?{amount:n('md-discount',0),reason:src['md-discount-why']||''}:{amount:res.discount||0,reason:res.discountReason||''} };
+    var R=MD.quote(PE,input); if(!R.ok) return { error:R.error };
+    var name=f.name.value.trim(), edits={}; days.forEach(function(x){ if(x.start!==days[0].start||x.end!==days[0].end) edits[x.date]={start:x.start,end:x.end}; });
+    var snap=Object.assign({},src,{ 'md-space':space,'md-from':from,'md-to':to,'md-start':String(days[0].start),'md-end':String(days[0].end),'md-people':String(people),
+      'md-night':String(input.nightRate),'md-night-high':String(input.nightRateHigh),'md-deposit':String(input.deposit),'md-customer':name,'md-phone':f.phone.value.trim(),'md-email':f.email.value.trim(),
+      cleaning:input.cleaning, edits:edits });
+    return { changed:true, R:R, body:{ inquiry_ref:NW.edit, space_id:space, customer:{ name:name, phone:f.phone.value.trim(), email:f.email.value.trim() }, result:R, input:snap, text:MD.text(PE,R,name), purpose:f.purpose.value||'popup' } };
+  }
+  function nwMultidayPreview(){
+    var p=$('#nw-md-preview'); if(!p||!NW.multiday) return; var x=nwMultidayBuild();
+    if(!x||!x.changed){ p.textContent='지금 기간: '+periodText(NW.multiday.md.from,NW.multiday.md.to)+' ('+NW.multiday.md.days.length+'일) · '+won(NW.multiday.md.total); return; }
+    if(x.error){ p.textContent='⚠ '+x.error; return; }
+    p.innerHTML='새 기간: <b>'+esc(periodText(x.R.from,x.R.to))+' ('+x.R.dayCount+'일)</b> · 다시 계산한 합계 <b>'+esc(won(x.R.total))+'</b> (지금 '+esc(won(NW.multiday.md.total))+')'
+      +(x.R.discount?' · 할인 '+esc(won(x.R.discount))+' 그대로':'')+'<br><span class="tiny muted">지난 연속 대관 견적의 보관료·청소·추가 항목·할인을 그대로 써서 다시 계산합니다. 금액을 따로 정하려면 아래에서 \'직접 입력\'을 고르세요.</span>';
   }
   function nwPriceInput(target){ var d=target.dataset||{}; return ['headcount','space_id','date','start_h','end_h','regular'].indexOf(target.name)>=0 || !!(d.nwopt||d.nwmgr||d.nwpkg||d.nwx||Object.hasOwn(d,'tableCount')); }
   function nwAutoReprice(target){
-    if(!NW.edit || !nwPriceInput(target)) return;
+    if(!NW.edit || NW.multiday || !nwPriceInput(target)) return;
     if(nwMode()==='keep' && NW.repriceAdjustment){
       var adj=NW.repriceAdjustment;
       $('#nw-disc-type').value=['pct','won'].indexOf(adj.type)>=0?adj.type:'none';
@@ -1189,6 +1247,7 @@
   $('#nw-form').addEventListener('change', function(e){ if(e.target.dataset&&e.target.dataset.nwf){ nwFoodSync(); return; } if(e.target.name==='amount_mode'){ nwSyncMode(); return; } if(e.target.name==='total'||e.target.name==='amount_note') return; nwAutoReprice(e.target); nwCalc(); });
   $('#nw-form').addEventListener('input', function(e){ if(e.target.dataset&&e.target.dataset.nwf) return; if(nwPriceInput(e.target)){ nwAutoReprice(e.target); nwCalc(); } else nwHint(); });
   $('#nw-pkgs').addEventListener('click', function(e){ var b=e.target.closest('[data-nwpkg]'); if(!b||b.disabled) return; useSpace($('#nw-space')?$('#nw-space').value:DEFAULT_SPACE); var p=E.findPkg(b.dataset.nwpkg); NW.packageId=''; $('#nw-start').value=String(p.start); $('#nw-end').innerHTML=nwHourOpts(p.start+1, ADMIN_HOURS.to, p.end, '미정'); nwAutoReprice(b); nwCalc(); });
+  ['input','change'].forEach(function(t){ $('#nw-form').addEventListener(t, function(e){ if(NW.multiday&&e.target.id!=='nw-md-to'&&['date','start_h','end_h','headcount'].indexOf(e.target.name)>=0) setTimeout(nwMultidayPreview,0); }); });
   $('#nw-reprice').addEventListener('click', function(){ if(!NW.last) return; $('#nw-form input[name=amount_mode][value=auto]').checked=true; nwCalc(); nwSyncMode(); });
   $('#nw-use-auto').addEventListener('click', function(){ if(!NW.last){ M.toast('이용일과 시간을 먼저 골라 주세요.'); return; } $('#nw-total').value=NW.last.total; });
   $('#nw-form').addEventListener('submit', function(e){
@@ -1205,6 +1264,18 @@
     var oxList=nwExtras(), oxSum=oxList.reduce(function(a,x){ return a+x.amount; },0), oxText=oxList.length?'\n기타 옵션: '+oxList.map(function(x){ return x.label+' '+won(x.amount); }).join(', '):'';
     d.option_extras=oxList; d.food_request=typeof nwFood==='function'?nwFood():{}; var foodGo=!NW.edit && $('#nw-food-go') && $('#nw-food-go').checked && Object.keys(d.food_request).length;
     var edit=NW.edit;
+    var mdSave=null;
+    if(edit&&NW.multiday){
+      if(m==='auto'){ note($('#nw-msg'),'연속 대관 문의는 하루 요금표로 계산할 수 없습니다.'); return; }
+      if(NW.multiday.booked){ d.date=NW.multiday.date; d.start_h=NW.multiday.start_h; d.end_h=NW.multiday.end_h; }
+      else {
+        mdSave=nwMultidayBuild();
+        if(mdSave&&mdSave.error){ note($('#nw-msg'),mdSave.error); return; }
+        var fd0=mdSave&&mdSave.changed?mdSave.R.days[0]:NW.multiday.md.days[0];
+        d.date=mdSave&&mdSave.changed?mdSave.R.from:NW.multiday.md.from; d.start_h=String(fd0.start); d.end_h=String(fd0.end);
+        if(!(mdSave&&mdSave.changed)) mdSave=null;
+      }
+    }
     if(NW.packageId==='full-day'&&NW.last?.pkg?.id==='full-day') d.pkg=NW.packageId;
     if(NW.copy) d.status='문의 접수';
     if(!edit && $('#nw-visit-on').checked){ d.visit={ date:$('#nw-v-date').value, time:$('#nw-v-time').value, duration:$('#nw-v-dur').value, people:$('#nw-v-people').value.trim(), staff:$('#nw-v-staff').value.trim(), space_id:$('#nw-v-space').value, memo:$('#nw-v-memo').value.trim() }; }
@@ -1216,8 +1287,14 @@
     var btn=f.querySelector('button[type=submit]'); btn.disabled=true;
     if(edit){
       d.edit=true;
-      A('/inquiries/'+encodeURIComponent(edit),{method:'PATCH', body:d}).then(function(r){ closeDrawer($('#adm-new'),true); var ch=r.changed||[]; M.toast((ch.length?'수정했습니다: '+ch.join(', '):'저장했습니다. (바뀐 항목 없음)')+(r.confirm_doc_invalidated?' · 예약확정서를 다시 발급해 주세요.':'')); refreshLists(); if(!$('#view-calendar').hidden)loadCalendar(); openInquiry(edit); })
-      .catch(function(x){ if(!guard(x)) note($('#nw-msg'), x.message); }).finally(function(){ btn.disabled=false; });
+      // 연속 대관 기간을 바꿨으면 먼저 연속 대관 견적을 새 기간으로 저장합니다(달력 가예약·이용일·금액이 함께 옮겨짐).
+      var mdDone=null, saveMd=function(force){ return A('/multiday-quotes',{method:'POST', body:Object.assign({},mdSave.body,{force:force===true})}).catch(function(x){
+        if(x.code==='DATE_BLOCKED'&&confirm(x.message+'\n\n이 날짜들은 그대로 두고, 나머지 날짜만 가예약해 저장할까요?')) return saveMd(true); throw x; }); };
+      var patch=function(){ return A('/inquiries/'+encodeURIComponent(edit),{method:'PATCH', body:d}); };
+      (mdSave?saveMd(false).then(function(r){ mdDone=r; return patch(); }):patch()).then(function(r){ closeDrawer($('#adm-new'),true); var ch=r.changed||[];
+        var mdMsg=mdDone?'연속 대관 기간을 '+periodText(mdSave.R.from,mdSave.R.to)+'('+mdSave.R.dayCount+'일)로 옮겼습니다 · 견적 '+mdDone.quote_no+' · 합계 '+won(mdSave.R.total)+(mdDone.skipped&&mdDone.skipped.length?' (이미 막힌 '+mdDone.skipped.join(', ')+' 제외)':''):'';
+        M.toast(mdMsg||((ch.length?'수정했습니다: '+ch.join(', '):'저장했습니다. (바뀐 항목 없음)')+(r.confirm_doc_invalidated?' · 예약확정서를 다시 발급해 주세요.':''))); refreshLists(); if(!$('#view-calendar').hidden)loadCalendar(); openInquiry(edit); })
+      .catch(function(x){ if(guard(x)) return; note($('#nw-msg'), mdDone?'연속 대관 기간은 옮겼지만 나머지 수정은 저장하지 못했습니다: '+x.message:x.message); if(mdDone){ refreshLists(); } }).finally(function(){ btn.disabled=false; });
       return;
     }
     A('/inquiries',{method:'POST', body:d}).then(function(r){ closeDrawer($('#adm-new'),true);
