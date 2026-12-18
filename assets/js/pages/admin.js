@@ -3613,7 +3613,9 @@
       var status=item.booking_code?({confirmed:'확정',completed:'완료',cancelled:'예약 취소'}[item.status]||item.status):item.status;
       var location=event.location||'장소 미정', time=foodEventTime(event)||'시간 미정';
       var details=foodCalendarSummary(item);
-      return '<i class="ev cal-food-event'+(calendarStatusClasses[item.status]||'')+'"'+ref+' title="'+esc([status,time,location,details].filter(Boolean).join(' · '))+'">'+
+      // 입금 전(결제 상태 없음·unpaid)인 식음료 일정은 일반 미확정 문의와 같은 파란색(inq)으로 그립니다. 취소·완료는 원래 색 (2026-12-18)
+      var unpaid=(!item.payment_status||item.payment_status==='unpaid')&&!calendarStatusClasses[item.status]&&['cancelled','취소·환불','삭제됨'].indexOf(item.status)<0;
+      return '<i class="ev cal-food-event'+(calendarStatusClasses[item.status]||'')+(unpaid?' inq cal-food-unpaid':'')+'"'+ref+' title="'+esc([status,time,location,details].filter(Boolean).join(' · '))+'">'+
         calendarEventHeading(item,status,time)+'<span class="cal-event-details">'+esc(person)+'<br>'+esc(location)+
         (onlyFood&&details?'<span class="cal-food-summary">'+esc(details)+'</span>':calendarFoodStarts(item))+'</span>'+
         calendarSettlement(item,onlyFood)+paymentBadge(item,true)+'</i>';
