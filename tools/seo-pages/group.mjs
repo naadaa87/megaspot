@@ -337,7 +337,7 @@ export function groupPage(c, h) {
   <div class="container gp-hero">
     <div>
       ${h.crumbs([['단체 행사 안내', GROUP.path]])}
-      <div class="eyebrow mt-2">행사 담당자</div>
+      <div class="eyebrow mt-2">For Event Organizers</div>
       <h1 class="h-xl">50명부터 500명까지,<br>단체 행사에 필요한 것을<br><em>한 장</em>에 모았습니다</h1>
       <p class="lead">메가스팟은 건대입구역 인근에서 ${g1.area.pyeong}평·${g2.area.pyeong}평 대형 홀 두 곳을 직접 운영합니다. 기업·기관·학교·동아리·팬클럽·커뮤니티 행사를 준비하는 담당자께서 공간과 요금, 음식, 결제까지 한 화면에서 확인하고 바로 예약하거나 문의하실 수 있게 정리했습니다.</p>
       <div class="gp-cta" aria-label="예약과 문의">
@@ -382,7 +382,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="glance">
   <div class="container">
-    ${head('01', '한눈에 보기', '한눈에 보는<br>메가스팟 건대', '보고나 품의에 필요한 내용만 먼저 추렸습니다. 항목을 누르면 자세한 설명으로 내려가고, 요약 복사를 누르면 메신저나 메일에 붙여 넣을 수 있는 글이 복사됩니다.')}
+    ${head('01', 'At a glance', '한눈에 보는<br>메가스팟 건대', '보고나 품의에 필요한 내용만 먼저 추렸습니다. 항목을 누르면 자세한 설명으로 내려가고, 요약 복사를 누르면 메신저나 메일에 붙여 넣을 수 있는 글이 복사됩니다.')}
     <div class="gp-quick" aria-label="자주 찾는 말"><span>자주 찾는 말</span>${QUICK.map(q => `<button type="button" class="tag" data-gp-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
     <dl class="gp-glance">${glance.map(([k, v, to, kw], i) => `<div id="g-${i + 1}" data-find="${esc(k + ' ' + kw)}"><dt>${k}</dt><dd>${v}</dd><a class="go" href="${to}"${to.startsWith('#') ? '' : ' data-out'} aria-label="${k} 자세히 보기">자세히 <span aria-hidden="true">${to.startsWith('#') ? '↓' : '→'}</span></a></div>`).join('')}</dl>
     <div class="gp-glance-tools">
@@ -396,7 +396,7 @@ export function groupPage(c, h) {
 
 <section class="section sec-white sec-line" id="who">
   <div class="container">
-    ${head('02', '이용 대상', '어떤 행사를<br>준비하고 계신가요', '행사마다 먼저 확인하는 것이 다릅니다. 해당하는 쪽을 고르면 잘 맞는 구성과 담당자들이 먼저 묻는 질문을 보여 드립니다.')}
+    ${head('02', 'Who you are', '어떤 행사를<br>준비하고 계신가요', '행사마다 먼저 확인하는 것이 다릅니다. 해당하는 쪽을 고르면 잘 맞는 구성과 담당자들이 먼저 묻는 질문을 보여 드립니다.')}
     <div class="gp-who" data-gp-tabs>
       <div class="gp-who-tabs" role="tablist" aria-label="행사 주최 유형">${WHO.map((w, i) => `<a role="tab" id="tab-${w.id}" href="#for-${w.id}" aria-controls="for-${w.id}" aria-selected="${i ? 'false' : 'true'}">${esc(w.tab)}</a>`).join('')}</div>
       ${WHO.map(whoPanel).join('\n      ')}
@@ -406,7 +406,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="halls">
   <div class="container">
-    ${head('03', '두 개의 홀', '같은 층, 분위기가<br>다른 두 홀', `${esc(PLACE.full)}에 두 홀이 나란히 있습니다. 요금이 같아서 인원과 분위기로 고르시면 되고, 두 홀을 함께 잡아 본 행사와 식사·대기 공간으로 나눠 쓸 수도 있습니다.`)}
+    ${head('03', 'Two halls', '같은 층, 분위기가<br>다른 두 홀', `${esc(PLACE.full)}에 두 홀이 나란히 있습니다. 요금이 같아서 인원과 분위기로 고르시면 되고, 두 홀을 함께 잡아 본 행사와 식사·대기 공간으로 나눠 쓸 수도 있습니다.`)}
     <div class="gp-halls">
       <article class="gp-hall" id="hall-1" data-find="건대 1호점 190평 200명 인더스트리얼 벽돌 샹들리에 천장고 3D 투어">
         <div class="ph"><img src="/assets/img/views/m/v01.webp" width="960" height="640" alt="창으로 낮빛이 드는 메가스팟 건대 1호점 메인 홀" loading="lazy"></div>
@@ -450,7 +450,7 @@ export function groupPage(c, h) {
 
 <section class="section sec-white sec-line" id="layout">
   <div class="container">
-    ${head('04', '배치', '행사에 맞춰 바꾸는<br>자리 배치', '같은 홀이라도 배치에 따라 앉는 인원과 동선이 달라집니다. 무대·장비·통로까지 반영한 인원은 행사 조건을 듣고 배치도와 함께 확정해 드립니다.')}
+    ${head('04', 'Layouts', '행사에 맞춰 바꾸는<br>자리 배치', '같은 홀이라도 배치에 따라 앉는 인원과 동선이 달라집니다. 무대·장비·통로까지 반영한 인원은 행사 조건을 듣고 배치도와 함께 확정해 드립니다.')}
     <div class="gp-layouts">
       ${[['theater', 'THEATER', '강연형', '화면을 향해 의자를 줄지어 놓습니다. 가장 많은 인원이 앉습니다.', '세미나 · 강연 · 설명회 · 총회 · 단체 관람'],
         ['class', 'CLASSROOM', '책상형', '긴 테이블을 화면 쪽으로 놓고 조별로 앉습니다. 필기와 노트북 작업에 맞습니다.', '교육 · 워크숍 · 클래스 · 해커톤'],
@@ -481,7 +481,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="equip">
   <div class="container">
-    ${head('05', '시설', '따로 빌리지 않아도<br>되는 것들', '행사 진행에 꼭 필요한 장비와 가구는 대관료에 들어 있습니다. 돈이 따로 드는 것은 사람 손이 들거나 소모되는 항목뿐이라 예산을 잡기 쉽습니다.')}
+    ${head('05', 'Facilities', '따로 빌리지 않아도<br>되는 것들', '행사 진행에 꼭 필요한 장비와 가구는 대관료에 들어 있습니다. 돈이 따로 드는 것은 사람 손이 들거나 소모되는 항목뿐이라 예산을 잡기 쉽습니다.')}
     <div class="gp-equip">
       <div data-find="1호점 장비 빔프로젝터 마이크 스피커 강단 스모그머신 미러볼 와인잔"><h3>1호점 장비 <small>대관료 포함</small></h3><ul><li>200인치 레이저 빔프로젝터</li><li>무선마이크 2대</li><li>4웨이 앰프·스피커</li><li>테이블·의자 200명분</li><li>강단</li><li>스모그머신 · 레이저 미러볼</li><li>와인잔·행사용품</li><li>레크리에이션 물품</li></ul></div>
       <div data-find="2호점 장비 빔프로젝터 2대 마이크 스피커 원형 테이블 미러볼"><h3>2호점 장비 <small>대관료 포함</small></h3><ul><li>200인치 레이저 빔프로젝터 2대</li><li>무선마이크 2대</li><li>4웨이 앰프·스피커</li><li>테이블·의자 350명분 (원형·사각)</li><li>레이저 미러볼</li><li>행사용품·레크리에이션 물품</li></ul></div>
@@ -493,7 +493,7 @@ export function groupPage(c, h) {
 
 <section class="section sec-white sec-line" id="price">
   <div class="container">
-    ${head('06', '요금', '1인당으로 나눠 보는<br>대관 요금', `1호점과 2호점은 요금이 같습니다. 기준 인원 ${P.people.base}명이 대관료에 들어 있고 ${P.people.base + 1}명째부터 1명당 ${man(P.people.extra)}을 더하는 구조라, 인원이 많을수록 1인당 부담이 줄어듭니다.`)}
+    ${head('06', 'Pricing', '1인당으로 나눠 보는<br>대관 요금', `1호점과 2호점은 요금이 같습니다. 기준 인원 ${P.people.base}명이 대관료에 들어 있고 ${P.people.base + 1}명째부터 1명당 ${man(P.people.extra)}을 더하는 구조라, 인원이 많을수록 1인당 부담이 줄어듭니다.`)}
     <ul class="gp-kinds">${KINDS.map(k => `<li data-find="${k.label} ${k.time}"><b>${k.label}</b><span>${k.time}</span><p>${k.fit}</p></li>`).join('')}</ul>
     <div class="gp-price-tabs" data-gp-months role="tablist" aria-label="요금표 달 고르기" hidden>${MONTHS.map(([ym, label], i) => `<button type="button" role="tab" data-ym="${ym}" aria-selected="${i ? 'false' : 'true'}">${label}</button>`).join('')}</div>
     ${MONTHS.map(priceTable).join('\n    ')}
@@ -542,7 +542,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="food">
   <div class="container">
-    ${head('07', '식음료와 서비스', '음식과 진행도<br>한 창구에서', '음식은 맡기셔도 되고 직접 준비하셔도 됩니다. 사회자 섭외부터 참가자 모집까지, 필요한 만큼만 붙이시면 됩니다.')}
+    ${head('07', 'Food &amp; services', '음식과 진행도<br>한 창구에서', '음식은 맡기셔도 되고 직접 준비하셔도 됩니다. 사회자 섭외부터 참가자 모집까지, 필요한 만큼만 붙이시면 됩니다.')}
     <div class="gp-food">
       <a class="gp-food-card" href="/catering/" data-find="출장뷔페 뷔페 식사 다과 파티 갈비탕 상차림">
         <b>출장뷔페</b><span class="p">1인 ${won(buffetMin)}~${won(buffetMax)}</span>
@@ -581,7 +581,7 @@ export function groupPage(c, h) {
 
 <section class="section sec-white sec-line" id="pay">
   <div class="container">
-    ${head('08', '결제와 환불', '결제와 계약,<br>증빙과 환불', '회사나 학교 예산으로 진행하는 행사는 서류가 먼저입니다. 결제 일정과 받을 수 있는 서류, 취소 기준을 정리했습니다.')}
+    ${head('08', 'Payment &amp; refund', '결제와 계약,<br>증빙과 환불', '회사나 학교 예산으로 진행하는 행사는 서류가 먼저입니다. 결제 일정과 받을 수 있는 서류, 취소 기준을 정리했습니다.')}
     <div class="gp-pay">
       <ol class="gp-pay-flow">
         <li data-find="예약금 예약 확정 예약번호"><b>예약금 결제로 확정</b><p>예약금을 결제하시면 예약번호가 나오고 날짜가 확정됩니다. 문의만으로는 날짜가 잡히지 않습니다.</p></li>
@@ -600,7 +600,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="steps">
   <div class="container">
-    ${head('09', '진행 순서', '문의부터 행사 뒤<br>정산까지 여섯 단계', '아직 날짜가 정해지지 않았어도 상담할 수 있습니다. 아래 여섯 가지를 보내 주시면 한 번에 답해 드립니다.')}
+    ${head('09', 'Process', '문의부터 행사 뒤<br>정산까지 여섯 단계', '아직 날짜가 정해지지 않았어도 상담할 수 있습니다. 아래 여섯 가지를 보내 주시면 한 번에 답해 드립니다.')}
     <ol class="gp-steps">
       <li><b>문의</b><p>날짜·시간·인원과 행사 성격을 알려 주세요.</p></li>
       <li><b>일정 확인·답사</b><p>비어 있는지 확인하고, 원하시면 무료 답사를 잡습니다.</p></li>
@@ -637,7 +637,7 @@ export function groupPage(c, h) {
 
 <section class="section sec-white sec-line" id="access">
   <div class="container">
-    ${head('10', '위치와 주차', '오시는 길과<br>주차', '참석자에게 보낼 길 안내는 예약 확정 뒤 링크로 드립니다. 아래 안내 화면을 그대로 공유하셔도 됩니다.')}
+    ${head('10', 'Location &amp; parking', '오시는 길과<br>주차', '참석자에게 보낼 길 안내는 예약 확정 뒤 링크로 드립니다. 아래 안내 화면을 그대로 공유하셔도 됩니다.')}
     <div class="gp-access">
       <dl>
         <div data-find="주소 지번 도로명"><dt>주소</dt><dd>${esc(PLACE.full)}<small>지번 ${esc(PLACE.jibun)}</small></dd></div>
@@ -657,7 +657,7 @@ export function groupPage(c, h) {
 
 <section class="section" id="faq">
   <div class="container">
-    ${head('11', '자주 묻는 질문', '담당자들이<br>먼저 묻는 질문', `질문 ${faqFlat.length}개를 주제별로 모았습니다. 위쪽 찾기 칸에 낱말을 넣으면 해당하는 질문만 골라 볼 수 있습니다.`)}
+    ${head('11', 'FAQ', '담당자들이<br>먼저 묻는 질문', `질문 ${faqFlat.length}개를 주제별로 모았습니다. 위쪽 찾기 칸에 낱말을 넣으면 해당하는 질문만 골라 볼 수 있습니다.`)}
     <p class="gp-faq-state" data-gp-faq-state hidden></p>
     <div class="gp-faq">
       ${FAQ.map(([group, list]) => `<div class="gp-faq-group"><h3>${group}</h3><div class="acc">${list.map(([q, a]) => `<details id="q-${++qn}" data-gp-faq><summary>${esc(q)}</summary><div class="body">${esc(a)}</div></details>`).join('')}</div></div>`).join('\n      ')}
@@ -670,7 +670,7 @@ export function groupPage(c, h) {
   <div class="container">
     <div class="gp-contact">
       <div>
-        <div class="eyebrow">연락처</div>
+        <div class="eyebrow">Contact</div>
         <h2 class="h-l mt-1">다음 행사, 날짜와 인원만<br>알려 주세요</h2>
         <p class="lead mt-2">맞는 홀과 배치, 금액과 제휴 조건까지 정리해서 답해 드립니다. 문의만으로는 날짜가 확정되지 않고 비용도 들지 않습니다.</p>
         <ul class="gp-contact-info">

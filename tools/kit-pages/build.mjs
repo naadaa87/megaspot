@@ -489,7 +489,7 @@ function inviteNew() {
 <section class="mv-top"><div class="container">${crumbs([['모임 키트', '/kit/'], ['초대장 만들기', '/invite/new/']])}</div></section>
 <section class="section" style="padding-top:14px">
   <div class="container">
-    <div style="margin-bottom:18px"><div class="eyebrow">초대장</div><h1 style="font-size:clamp(26px,3.4vw,36px);margin:6px 0 4px">모임 초대장 만들기</h1><p class="muted" style="margin:0;max-width:66ch">일행에게 보낼 초대장을 만듭니다. 날짜와 장소, 길찾기, 주차 안내는 예약에서 자동으로 채워지고, 다 만든 초대장은 PDF로 내려받거나 카카오톡으로 보낼 수 있습니다.</p></div>
+    <div style="margin-bottom:18px"><div class="eyebrow">Invitation</div><h1 style="font-size:clamp(26px,3.4vw,36px);margin:6px 0 4px">모임 초대장 만들기</h1><p class="muted" style="margin:0;max-width:66ch">일행에게 보낼 초대장을 만듭니다. 날짜와 장소, 길찾기, 주차 안내는 예약에서 자동으로 채워지고, 다 만든 초대장은 PDF로 내려받거나 카카오톡으로 보낼 수 있습니다.</p></div>
     <div id="inv-root"><div class="empty small">불러오는 중…</div></div>
   </div>
 </section>`;
