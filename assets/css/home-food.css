@@ -15,7 +15,7 @@
 .home-food-card .cat-band-txt>.row{display:grid;grid-template-columns:1fr;gap:8px!important;margin-top:auto;padding-top:24px}
 .home-food-card .btn{width:100%;white-space:normal;text-align:center;justify-content:center;min-height:44px;font-size:13px;padding:10px 12px}
 .home-food-card .cat-band-txt>p.tiny{font-size:11.5px;line-height:1.7;margin-top:14px}
-@media(min-width:1000px){.home-food-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.home-food-card .cat-band-ph{aspect-ratio:3/2}.home-food-card .cat-band-txt{padding:24px}.home-food-card .cat-band-txt>p:not(.tiny){min-height:128px}.home-food-card .hero-mega{min-height:80px;align-content:flex-start}.home-food-card .cat-band-txt>p.tiny{min-height:60px}}
+@media(min-width:1000px){.home-food-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.home-food-card .cat-band-ph{aspect-ratio:3/2}.home-food-card .cat-band-txt{padding:24px}.home-food-card .cat-band-txt>.row{grid-template-columns:1fr 1fr;padding-top:20px}}
 @media(max-width:599px){.home-food-card .cat-band-txt{padding:24px}.home-food-card h3.h-l{font-size:27px}.home-food-card .cat-band-ph{max-height:300px}}
 
 /* Mobile reading and touch targets after reviewing all three service cards. */
