@@ -10,7 +10,7 @@
 .tl-hero .lead{max-width:56ch}
 .tl-points{display:grid;gap:10px;margin-top:22px}
 @media (min-width:720px){.tl-points{grid-template-columns:repeat(3,1fr)}}
-.tl-points li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--concrete-2);border-left:3px solid var(--cobalt);border-radius:var(--radius);background:var(--white)}
+.tl-points li{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--concrete-2);border-left:1px solid var(--concrete);border-radius:var(--radius);background:var(--white)}
 .tl-points b{font-size:14.5px;color:var(--graphite)}
 .tl-points span{font-size:13px;color:var(--ink-2);line-height:1.5}
 .tl-match{background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:22px;box-shadow:var(--shadow)}
@@ -173,7 +173,7 @@
 .tv-head{display:flex;flex-direction:column;gap:12px}
 .tv-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:clamp(34px,5vw,52px);letter-spacing:-.04em;line-height:1.1}
 .tv-name small{font-size:clamp(15px,1.6vw,18px);font-weight:700;color:var(--ink-3);letter-spacing:-.01em}
-.tv-hl{font-size:clamp(18px,2vw,22px);font-weight:700;color:var(--graphite);line-height:1.45;padding-left:14px;border-left:4px solid var(--cobalt)}
+.tv-hl{font-size:clamp(18px,2vw,22px);font-weight:700;color:var(--graphite);line-height:1.45;padding-left:14px;border-left:1px solid var(--concrete)}
 .tl-stats.tv-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:4px 0 0;border:0}
 .tv-stats li{flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border-radius:var(--radius);background:var(--white);border:1px solid var(--concrete)}
 .tv-stats b{font-size:20px;min-width:0}
@@ -216,7 +216,7 @@
 .tv-more summary::after{content:" +"}
 .tv-more[open] summary::after{content:" −"}
 .tv-quotes{display:grid;gap:10px}
-.tv-quotes blockquote{margin:0;padding:16px 18px;border-radius:var(--radius-lg);background:var(--white);border:1px solid var(--concrete);border-left:4px solid var(--cobalt)}
+.tv-quotes blockquote{margin:0;padding:16px 18px;border-radius:var(--radius-lg);background:var(--white);border:1px solid var(--concrete);border-left:1px solid var(--concrete)}
 .tv-quotes p{font-size:16px;font-weight:700;color:var(--graphite)}
 .tv-quotes cite{display:block;margin-top:6px;font-style:normal;font-size:13px;color:var(--ink-3)}
 .tv-side{display:flex;flex-direction:column;gap:14px}

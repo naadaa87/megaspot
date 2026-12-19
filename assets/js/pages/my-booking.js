@@ -120,7 +120,7 @@
 
   // ---------- 예약 화면 ----------
   function tile(o){
-    return '<article class="mb-tile'+(o.tone?' t-'+o.tone:'')+'" id="mb-'+o.id+'"><div class="mb-tile-h"><span class="mb-ico" aria-hidden="true">'+o.icon+'</span><h3>'+esc(o.title)+'</h3>'+(o.chip?'<em class="mb-chip '+(o.chipClass||'')+'">'+esc(o.chip)+'</em>':'')+'</div>'
+    return '<article class="mb-tile'+(o.tone?' t-'+o.tone:'')+'" id="mb-'+o.id+'"><div class="mb-tile-h"><h3>'+esc(o.title)+'</h3>'+(o.chip?'<em class="mb-chip '+(o.chipClass||'')+'">'+esc(o.chip)+'</em>':'')+'</div>'
       +'<div class="mb-tile-b">'+o.body+'</div>'+(o.actions?'<div class="mb-acts">'+o.actions+'</div>':'')+'</article>';
   }
   function btn(href,label,kind,ext){ return '<a class="btn '+(kind||'btn-light')+' btn-sm" href="'+esc(href)+'"'+(ext?' target="_blank" rel="noopener"':'')+'>'+esc(label)+'</a>'; }
@@ -145,19 +145,19 @@
 
     var tiles=[];
     // 예약확정서
-    tiles.push(tile({id:'confirm',icon:'📄',title:'예약확정서',chip:j.confirmation.issued?'발급됨':'준비 중',chipClass:j.confirmation.issued?'ok':'',
+    tiles.push(tile({id:'confirm',title:'예약확정서',chip:j.confirmation.issued?'발급됨':'준비 중',chipClass:j.confirmation.issued?'ok':'',
       body:j.confirmation.issued?'<p>확정서를 열어 PDF·이미지로 저장하거나 카카오톡으로 보낼 수 있습니다. 회사 품의·정산 자료로 쓰셔도 됩니다.</p>':(j.confirmation.needs_reissue?'<p>예약 조건이 바뀌어 새 확정서를 준비하고 있습니다.</p>':'<p>예약이 확정되면 확정서를 발급해 드립니다. 급하시면 카카오톡으로 요청해 주세요.</p>'),
       actions:j.confirmation.issued?btn(j.confirmation.url,'확정서 보기 · 저장','btn-primary'):btn(KAKAO,'카카오톡으로 요청','btn-kakao',true)}));
     if(live){
       // 계약서
       var c=j.contract;
-      tiles.push(tile({id:'contract',icon:'✍️',title:'공간대관 계약서',chip:c?c.label:'요청 시 발송',chipClass:c&&c.status==='signed'?'ok':(c?'todo':''),
+      tiles.push(tile({id:'contract',title:'공간대관 계약서',chip:c?c.label:'요청 시 발송',chipClass:c&&c.status==='signed'?'ok':(c?'todo':''),
         body:c?(c.status==='signed'?'<p>계약을 마쳤습니다. 계약서를 PDF·이미지로 내려받을 수 있습니다.</p>':'<p>내용을 확인하고 대관자 정보를 넣은 뒤 ‘확인하고 계약 완료’를 누르면 계약이 끝납니다.</p>'):'<p>회사·기관 행사로 계약서가 필요하시면 카카오톡으로 말씀해 주세요. 예약 내용을 채운 계약서 링크를 보내 드립니다.</p>',
         actions:c?btn(c.url,c.status==='signed'?'계약서 보기 · 내려받기':'계약서 확인하기',c.status==='signed'?'btn-light':'btn-primary'):btn(KAKAO,'계약서 요청하기','btn-kakao',true)}));
       // 결제
       var p=j.payment||{};
       var done=b.status==='completed', owe=p.balance>0&&!done;
-      tiles.push(tile({id:'pay',icon:'💳',title:'이용료 결제',chip:!p.visible?'확정서에서 확인':(p.complete?'결제 완료':(owe?'남은 금액 있음':'')),chipClass:p.complete?'ok':(owe?'todo':''),
+      tiles.push(tile({id:'pay',title:'이용료 결제',chip:!p.visible?'확정서에서 확인':(p.complete?'결제 완료':(owe?'남은 금액 있음':'')),chipClass:p.complete?'ok':(owe?'todo':''),
         body:!p.visible?'<p>이 예약은 금액을 예약확정서에서 안내합니다.</p>':(line('이용료 합계',p.total!=null?won(p.total):'확인 중')+(done?'<p class="small muted mt-1">이용을 마친 예약입니다. 정산 내용은 예약확정서와 운영팀 안내를 기준으로 합니다.</p>':line('받은 금액',p.paid!=null?won(p.paid):'')+line('남은 금액',p.balance!=null?won(p.balance):'')+line('입금 기한',owe&&p.due_date?esc(M.fmtKDate(p.due_date)):''))
           +(p.bank?'<div class="mb-bank"><span>입금 계좌</span><b>'+esc(p.bank.name+' '+p.bank.account)+'</b><small>예금주 '+esc(p.bank.holder)+'</small> '+copyBtn(p.bank.name+' '+p.bank.account,'계좌 복사')+'</div><p class="tiny muted mt-1">이미 입금하셨다면 다시 보내지 마세요. 운영팀이 확인하면 반영됩니다.</p>':'')),
         actions:btn('/guide/#refund','결제·환불 기준')}));
@@ -165,38 +165,38 @@
       var d=j.deposit;
       if(d){
         var dchip=d.returned?'환급 완료':(d.method==='card'?'카드 보증금':(d.paid?'입금 확인':(b.ended?'운영팀 확인':'입금 전')));
-        tiles.push(tile({id:'deposit',icon:'🛡️',title:'보증금',chip:dchip,chipClass:d.returned||d.paid?'ok':(b.ended?'':'todo'),
+        tiles.push(tile({id:'deposit',title:'보증금',chip:dchip,chipClass:d.returned||d.paid?'ok':(b.ended?'':'todo'),
           body:line('보증금',d.amount!=null?won(d.amount):'확정서 참고')+line('입금 기한',!d.paid&&!b.ended&&d.due_date?esc(M.fmtKDate(d.due_date)):'')+line('환급 예정일',d.refund_date&&!d.returned?esc(M.fmtKDate(d.refund_date)):'')
             +(d.bank?'<div class="mb-bank"><span>보증금 계좌</span><b>'+esc(d.bank.name+' '+d.bank.account)+'</b><small>예금주 '+esc(d.bank.holder)+'</small> '+copyBtn(d.bank.name+' '+d.bank.account,'계좌 복사')+'</div>':'')
             +(d.method!=='card'&&d.paid&&!d.returned?'<p class="small mt-1">'+(d.account_registered?'환급 계좌가 등록되어 있습니다.':'이용 뒤 카카오톡으로 보내 드리는 링크에서 환급 계좌를 등록해 주세요.')+'</p>':''),
           actions:btn('/guide/#deposit','보증금 안내')}));
       }
       // 입실·주차·오시는 길 (이용을 마친 예약은 생략)
-      if(!b.ended) tiles.push(tile({id:'arrive',icon:'🚪',title:'입실 · 주차 · 오시는 길',
+      if(!b.ended) tiles.push(tile({id:'arrive',title:'입실 · 주차 · 오시는 길',
         body:'<p>도어락 번호와 와이파이 같은 입실 정보는 보안을 위해 카카오톡으로 받으신 <b>‘예약 안내’ 링크</b>에서만 보여 드립니다. 링크가 없으시면 카카오톡으로 말씀해 주세요.</p>',
         actions:btn('/parking/purchase/','주차권 구매 · 차량 등록','btn-primary')+btn('/parking/','주차 안내')+(b.space_url?btn(b.space_url+'#access','오시는 길'):'')+btn(KAKAO,'예약 안내 링크 다시 받기','btn-kakao',true)}));
       // 초대장·행사 게임
       var inv=j.invite||{};
-      if(!b.ended||inv.exists) tiles.push(tile({id:'invite',icon:'💌',title:'모임 초대장 · 행사 게임',chip:inv.exists?'참석 '+(inv.rsvp?inv.rsvp.yes:0)+'명 응답':'무료',chipClass:inv.exists?'ok':'',
+      if(!b.ended||inv.exists) tiles.push(tile({id:'invite',title:'모임 초대장 · 행사 게임',chip:inv.exists?'참석 '+(inv.rsvp?inv.rsvp.yes:0)+'명 응답':'무료',chipClass:inv.exists?'ok':'',
         body:inv.exists?'<p>참석 응답: 참석 '+esc(inv.rsvp.yes)+' · 미정 '+esc(inv.rsvp.maybe)+' · 불참 '+esc(inv.rsvp.no)+(inv.rsvp.people?' (참석 인원 '+esc(inv.rsvp.people)+'명)':'')+'</p><p class="small muted">행사 날 스크린에 웰컴 화면·추첨·퀴즈를 띄울 수 있습니다.</p>'
           :'<p>날짜·장소·길찾기·주차 안내가 자동으로 붙는 모바일 초대장을 만들어 참석자에게 보내고, 참석 응답을 받을 수 있습니다.</p>',
         actions:inv.exists?btn(inv.manage_url,'초대장 관리','btn-primary')+btn(inv.public_url,'참석자 화면')+(inv.screen_url?btn(inv.screen_url,'행사 스크린 열기'):'')
           :btn(inv.create_url||'/invite/new/','초대장 만들기','btn-primary')+btn('/play/','행사 게임 둘러보기')}));
       // 식음료
       var food=j.food;
-      tiles.push(tile({id:'food',icon:'🍽️',title:'식음료',chip:food&&food.length?food[0].label:'',chipClass:food&&food.length&&food[0].status==='confirmed'?'ok':'',
+      tiles.push(tile({id:'food',title:'식음료',chip:food&&food.length?food[0].label:'',chipClass:food&&food.length&&food[0].status==='confirmed'?'ok':'',
         body:food&&food.length?food.map(function(f){ return line('출장뷔페',esc(f.label)+(f.people?' · '+esc(f.people)+'명':'')+(f.meal_time?' · 식사 '+esc(f.meal_time):'')); }).join('')+'<p class="small muted mt-1">메뉴·인원 변경은 카카오톡으로 말씀해 주세요.</p>'
           :'<p>출장뷔페·케이터링·출장 칵테일을 공간 예약과 함께 준비할 수 있습니다. 행사 3일 전까지 말씀해 주시면 좋습니다.</p>',
         actions:btn(j.links.food,'식음료 문의',food&&food.length?'btn-light':'btn-primary')}));
       // 증빙 서류 (세금계산서·현금영수증·카드 영수증·견적서) — 2026-11-25
-      tiles.push(tile({id:'proof',icon:'🧾',title:'증빙 서류',chip:(j.proofs||[]).some(function(x){ return x.status==='requested'; })?'처리 중':'',chipClass:'todo',body:proofBody(j.proofs||[])}));
+      tiles.push(tile({id:'proof',title:'증빙 서류',chip:(j.proofs||[]).some(function(x){ return x.status==='requested'; })?'처리 중':'',chipClass:'todo',body:proofBody(j.proofs||[])}));
       // 후기
       var r=j.review||{};
-      tiles.push(tile({id:'review',icon:'⭐',title:'이용 후기',chip:r.written?(r.status==='approved'?'게시됨':'확인 중'):(r.can_write?'작성 가능':'이용 후 작성'),chipClass:r.written?'ok':'',
+      tiles.push(tile({id:'review',title:'이용 후기',chip:r.written?(r.status==='approved'?'게시됨':'확인 중'):(r.can_write?'작성 가능':'이용 후 작성'),chipClass:r.written?'ok':'',
         body:r.written?'<p>후기를 보내 주셔서 감사합니다. 운영팀이 확인한 뒤 공간 화면에 게시합니다.</p>':(r.can_write?reviewForm(b):'<p>이용을 마치고 운영팀이 이용 완료로 바꾸면 여기에서 바로 후기를 쓸 수 있습니다.</p>')}));
     }
     // 다시 예약
-    tiles.push(tile({id:'rebook',icon:'🔁',title:'다시 예약하기',body:'<p>지난번과 같은 공간·인원·시간으로 금액 화면이 열립니다. 날짜만 새로 고르시면 돼요. 매주·매월 여는 모임이면 여러 날짜를 한 번에 정기 모임으로 신청하고 할인 상담을 받아 보세요.</p>',
+    tiles.push(tile({id:'rebook',title:'다시 예약하기',body:'<p>지난번과 같은 공간·인원·시간으로 금액 화면이 열립니다. 날짜만 새로 고르시면 돼요. 매주·매월 여는 모임이면 여러 날짜를 한 번에 정기 모임으로 신청하고 할인 상담을 받아 보세요.</p>',
       actions:btn(j.links.rebook,'지난번 그대로 다시 예약','btn-primary')+btn(j.links.regular||'/inquiry/?type=regular','여러 날짜 정기 모임 신청')}));
 
     tiles.sort(function(x,y){ return (/id="mb-review"/.test(x)?1:0)-(/id="mb-review"/.test(y)?1:0); });   // 후기는 맨 아래 한 줄 전체
