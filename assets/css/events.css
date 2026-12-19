@@ -339,3 +339,7 @@
 [data-ev-state="past"] [data-ev-exact]{display:none!important}
 .ev-date.is-month b,.ev-date b[data-ev-month]{font-size:24px;padding:4px 0}
 .ev-row .dt.is-month b,.ev-row .dt b[data-ev-month]{font-size:18px}
+/* 주최 측 인스타그램 스토리: 세로 9:16 */
+.ev-stories{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
+.ev-stories .event-photo img{width:100%;height:auto;aspect-ratio:1175/2090;object-fit:cover;border-radius:12px}
+@media (max-width:899px){.ev-stories{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:62%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.ev-stories .event-photo{scroll-snap-align:start}}
