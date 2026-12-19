@@ -59,7 +59,7 @@
     const contact = { href: '#help', label: '예약 상담 안내' };
     const schedule = { space: venue.id, ...choice };
     const query = new URLSearchParams({ ...schedule, people });
-    const action = { href: '/inquiry/?' + query + '#reserve', label: '이 조건으로 견적 보기 →' };
+    const action = { href: '/inquiry/?' + query + '#reserve', label: '이 조건으로 견적 보기', primary: true };
     let max, quote;
     try {
       const engine = price.forSpace(venue.id);
@@ -100,10 +100,10 @@
     const esc = M.esc;
     const size = row.venue.size + (row.max ? ' · 최대 ' + row.max + '명' : '');
     const quote = row.quote;
-    const amount = quote ? '<p class="df-price">예상 ' + esc(price.won(quote.total))
+    const amount = quote ? '<p class="df-price"><span class="df-price-k">예상 금액</span>' + esc(price.won(quote.total))
       + (quote.pkg ? ' <small>' + esc(quote.pkg.label) + ' 적용</small>' : '') + '</p>' : '';
     const deposit = quote && quote.deposit ? ' 보증금 ' + esc(price.man(quote.deposit)) + '은 별도입니다.' : '';
-    const action = row.action ? '<div class="df-acts"><a class="btn btn-light btn-sm" href="' + esc(row.action.href) + '">' + esc(row.action.label) + '</a></div>' : '';
+    const action = row.action ? '<div class="df-acts"><a class="btn ' + (row.action.primary ? 'btn-primary' : 'btn-light') + '" href="' + esc(row.action.href) + '">' + esc(row.action.label) + '</a></div>' : '';
     return '<article class="df-row df-' + row.kind + '"><div class="df-row-h"><b>' + esc(row.venue.name) + '</b><small>' + esc(size)
       + '</small><em>' + esc(row.label) + '</em></div>' + amount + '<p class="small muted">' + esc(row.detail) + deposit + '</p>' + action + '</article>';
   }

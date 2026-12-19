@@ -63,8 +63,8 @@
 .cl-venues{display:grid;gap:20px}
 @media (min-width:900px){.cl-venues{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .cl-venue{display:flex;flex-direction:column;border:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white);overflow:hidden;min-width:0}
-.cl-venue .ph{aspect-ratio:16/10;background:var(--concrete-2)}
-.cl-venue .ph img{width:100%;height:100%;object-fit:cover}
+.cl-venue .ph{aspect-ratio:16/10;background:var(--concrete-2);overflow:hidden;min-height:0;flex:none}
+.cl-venue .ph img{display:block;width:100%;height:100%;object-fit:cover}
 .cl-venue .bd{display:flex;flex-direction:column;gap:12px;padding:22px 22px 24px;flex:1}
 .cl-venue .tt{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .cl-venue h3{font-size:22px}
