@@ -3502,13 +3502,11 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 /* ===== 화면 정리 (2026-12-19) ===== */
 /* 버튼 안 화살표 장식은 쓰지 않습니다. 링크 글자의 ↗(외부)·→는 그대로 둡니다. */
 .btn .arrow{display:none}
-/* 견적 결과: 저장·공유는 글자 링크로 낮춥니다 */
-.rv-sub{align-items:center;gap:6px 16px}
-.rv-sub .btn-light{flex:0 0 auto;min-height:0;height:auto;padding:4px 0;border:0;background:none;color:var(--cobalt-2);font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.rv-sub .btn-kakao{flex:1 1 100%;order:-1}
+.page-home a.btn[href="/brand/"] .arrow{display:inline}
 /* 고정 메뉴 줄: 버튼은 예약 신청 하나만 */
 .subnav-cta .subnav-kakao{display:none}
 /* 견적 조건처럼 눌리지 않는 목록은 칩 대신 점 목록으로 */
-.kicker+ul.tags{display:block;margin:6px 0 0;padding-left:18px;list-style:disc}
-.kicker+ul.tags .tag{display:list-item;height:auto;min-height:0;padding:2px 0;border:0;background:none;font-size:14.5px;color:var(--ink)}
+.kicker+ul.tags{display:grid;gap:7px;margin:8px 0 0;padding:0;list-style:none}
+.kicker+ul.tags .tag{position:relative;display:block;height:auto;min-height:0;padding:0 0 0 16px;border:0;border-radius:0;background:none;font-size:14.5px;line-height:1.5;color:var(--ink)}
+.kicker+ul.tags .tag::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--cobalt)}
 .price-hero-meta{margin:0;font-size:14px;font-weight:700;color:var(--ink-2)}

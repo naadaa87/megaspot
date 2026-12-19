@@ -344,8 +344,7 @@ export function groupPage(c, h) {
         <a class="btn btn-primary btn-lg gp-cta-main" href="/#date-first">예약하기 <span class="arrow">→</span></a>
         <a class="btn btn-kakao btn-lg" href="${KAKAO}" target="_blank" rel="noopener" data-kakao>${kakaoIco}카톡문의</a>
       </div>
-      <p class="gp-cta-links"><a href="#food">출장뷔페·케이터링</a><a href="/visit/">사전답사 신청</a><a href="/inquiry/?type=partner">제휴문의</a></p>
-      <p class="gp-mail"><span>이메일 문의</span><a href="mailto:${MAIL}?subject=${encodeURIComponent('[메가스팟 문의] ')}">${MAIL}</a><button class="btn btn-light btn-sm" type="button" data-gp-copy-text="${MAIL}" data-gp-done="이메일 주소를 복사했습니다.">주소 복사</button></p>
+      <p class="gp-cta-links"><a href="#food">출장뷔페·케이터링</a><a href="/visit/">사전답사 신청</a></p>
       <p class="gp-hours">상담 평일 10:00–19:00 · 문의만으로는 날짜가 확정되지 않고 비용도 들지 않습니다</p>
     </div>
     <div class="gp-mosaic">
