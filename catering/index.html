@@ -72,6 +72,12 @@
   gap: clamp(10px, 2vw, 20px);
 }
 .cat-bbq-gallery .cat-ph { aspect-ratio: 3 / 4; }
+.cat-recent-video { grid-column: 1 / -1; margin: 0; display: flex; flex-direction: column; }
+.cat-recent-video video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); background: var(--ink); }
+@media (min-width: 720px) {
+  .cat-recent-video { grid-column: span 2; }
+  .cat-recent-video video { flex: 1; min-height: 0; aspect-ratio: auto; }
+}
 .cat-bbq-gallery .cat-ph span { padding-inline: 12px; }
 @media (min-width: 720px) {
   .cat-bbq-gallery { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -447,6 +453,46 @@
       </figure>
     </div>
     <div class="cat-gallery"><a class="cat-ph wide" href="/assets/img/catering/m/c01.jpg" data-lightbox="catering"><img src="/assets/img/catering/m/c01.webp" alt="메가스팟 출장뷔페 긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리" loading="lazy" width="1440" height="1080"><span>긴 뷔페 라인 — 보온 그릇에 담긴 더운 요리</span></a><a class="cat-ph" href="/assets/img/catering/m/c03.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c03.webp" alt="메가스팟 출장뷔페 더운 요리 코너와 소스" loading="lazy" width="600" height="450"><span>더운 요리 코너와 소스</span></a><a class="cat-ph" href="/assets/img/catering/m/c04.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c04.webp" alt="메가스팟 출장뷔페 회·초밥 코너" loading="lazy" width="600" height="450"><span>회·초밥 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c05.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c05.webp" alt="메가스팟 출장뷔페 샐러드 코너" loading="lazy" width="600" height="450"><span>샐러드 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c06.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c06.webp" alt="메가스팟 출장뷔페 김밥·롤 플래터" loading="lazy" width="600" height="450"><span>김밥·롤 플래터</span></a><a class="cat-ph" href="/assets/img/catering/m/c02.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c02.webp" alt="메가스팟 출장뷔페 한식 요리와 접시 세팅" loading="lazy" width="600" height="450"><span>한식 요리와 접시 세팅</span></a><a class="cat-ph" href="/assets/img/catering/m/c07.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c07.webp" alt="메가스팟 출장뷔페 즉석 국수 코너" loading="lazy" width="600" height="450"><span>즉석 국수 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c08.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c08.webp" alt="메가스팟 출장뷔페 음료·과일 코너" loading="lazy" width="600" height="450"><span>음료·과일 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c09.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c09.webp" alt="메가스팟 출장뷔페 국·탕 보온 코너" loading="lazy" width="600" height="450"><span>국·탕 보온 코너</span></a><a class="cat-ph" href="/assets/img/catering/m/c10.jpg" data-lightbox="catering"><img src="/assets/img/catering/t/c10.webp" alt="메가스팟 출장뷔페 보온 냄비와 뷔페 라인" loading="lazy" width="600" height="450"><span>보온 냄비와 뷔페 라인</span></a></div>
+    <section class="mt-4" id="catering-recent-photos" aria-labelledby="catering-recent-photos-title">
+      <h3 class="h-m" id="catering-recent-photos-title">최근 행사 세팅</h3>
+      <div class="cat-gallery cat-bbq-gallery mt-2">
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-01.webp" data-lightbox="catering-recent" aria-label="송년회 연말 시상식 뷔페 — 유부초밥·초밥·과일 플래터 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-01-thumb.webp" alt="연말 시상식 행사장에 차린 유부초밥·모둠초밥·과일 뷔페" width="720" height="960" loading="lazy" decoding="async">
+          <span>송년회 연말 시상식 뷔페 — 유부초밥·초밥·과일 플래터</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-02.webp" data-lightbox="catering-recent" aria-label="금색 오간자 장식의 긴 뷔페 라인 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-02-thumb.webp" alt="흰 테이블보와 금색 오간자로 장식한 긴 뷔페 라인과 꽃 장식" width="720" height="960" loading="lazy" decoding="async">
+          <span>금색 오간자 장식의 긴 뷔페 라인</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-03.webp" data-lightbox="catering-recent" aria-label="음료 디스펜서와 과일 코너 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-03-thumb.webp" alt="유리 디스펜서에 담긴 아이스티·오렌지 주스와 과일 코너" width="720" height="960" loading="lazy" decoding="async">
+          <span>음료 디스펜서와 과일 코너</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-04.webp" data-lightbox="catering-recent" aria-label="창가 HOT 코너 — 보온 요리와 회 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-04-thumb.webp" alt="창가에 놓인 보온 그릇의 더운 요리와 연어·광어회 플래터" width="720" height="960" loading="lazy" decoding="async">
+          <span>창가 HOT 코너 — 보온 요리와 회</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-05.webp" data-lightbox="catering-recent" aria-label="기념식 행사장 디저트·더운 요리 라인 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-05-thumb.webp" alt="기념식 행사장에 길게 차린 보온 요리 라인과 디저트 코너" width="720" height="540" loading="lazy" decoding="async">
+          <span>기념식 행사장 디저트·더운 요리 라인</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-06.webp" data-lightbox="catering-recent" aria-label="디저트·샌드위치 플래터 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-06-thumb.webp" alt="꽃 장식 옆 크루아상 샌드위치와 쁘띠 디저트·과일 플래터" width="720" height="960" loading="lazy" decoding="async">
+          <span>디저트·샌드위치 플래터</span>
+        </a>
+        <a class="cat-ph" href="/assets/img/catering/buffet/20261219-buffet-07.webp" data-lightbox="catering-recent" aria-label="송년회 해산물·회 코너 사진 크게 보기">
+          <img src="/assets/img/catering/buffet/20261219-buffet-07-thumb.webp" alt="연어·참치회와 새우·문어 해산물 플래터, 햄 플래터를 차린 송년회 뷔페" width="720" height="960" loading="lazy" decoding="async">
+          <span>송년회 해산물·회 코너</span>
+        </a>
+      <figure class="cat-recent-video">
+        <video controls playsinline muted preload="none" width="1280" height="720" poster="/assets/img/catering/buffet/20261219-buffet-video-poster.webp" aria-labelledby="catering-recent-video-caption">
+          <source src="/assets/img/catering/buffet/20261219-buffet-video.mp4" type="video/mp4">
+          <a href="/assets/img/catering/buffet/20261219-buffet-video.mp4">보온 요리 뷔페 라인 영상 보기</a>
+        </video>
+        <figcaption class="small muted mt-1" id="catering-recent-video-caption">보온 요리 뷔페 라인 · 무음 영상</figcaption>
+      </figure>
+      </div>
+    </section>
   </div>
 </section>
 
