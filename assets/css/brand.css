@@ -151,3 +151,9 @@
 .home-person b i{font-style:normal;font-size:14px;font-weight:600;color:var(--ink-2)}
 .home-person em{font-style:normal;font-size:13px;line-height:1.5;color:var(--ink-2)}
 .home-people-more{display:flex;align-items:center;justify-content:center;gap:6px;padding:12px 18px;border-radius:var(--radius-lg);border:1px solid var(--concrete-2);font-weight:700;color:var(--cobalt);white-space:nowrap}
+
+/* 숫자 카드 대신 줄 목록 (2026-12-19) */
+.home-brand-points{grid-template-columns:1fr!important;gap:0;border-top:1px solid var(--concrete)}
+.home-brand-points li{display:grid;grid-template-columns:96px minmax(0,1fr);align-items:baseline;gap:12px;padding:12px 0!important;border-bottom:1px solid var(--concrete);border-radius:0;background:none}
+.home-brand-points b{font-size:20px!important;color:var(--graphite)}
+.home-brand-points span{margin-top:0}

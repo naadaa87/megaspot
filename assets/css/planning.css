@@ -61,7 +61,7 @@
 .pl-chips{display:flex;flex-wrap:wrap;gap:8px}
 .pl-chip{min-height:42px;padding:8px 14px;border:1px solid var(--concrete);border-radius:99px;background:var(--white);font-size:14.5px;font-weight:600;color:var(--ink-2);line-height:1.3;text-align:left}
 .pl-chip:hover{border-color:var(--ink-3)}
-.pl-chip.on{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.pl-chip.on{background:var(--graphite);border-color:var(--graphite);color:#fff}
 fieldset[disabled] .pl-chip{opacity:.7;cursor:default}
 
 /* 준비 일정 */

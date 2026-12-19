@@ -25,7 +25,7 @@
 /* ---------- 거르기 ---------- */
 .tl-filter{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
 .tl-chips{display:flex;flex-wrap:wrap;gap:8px}
-.tl-chips .chip.on{background:var(--cobalt);border-color:var(--cobalt)}
+.tl-chips .chip.on{background:var(--graphite);border-color:var(--graphite)}
 .tl-filter-2{display:flex;gap:8px;flex:1 1 360px;max-width:520px}
 .tl-filter-2 .select{flex:0 0 170px}
 .tl-filter-2 .input{flex:1 1 auto;min-width:0}

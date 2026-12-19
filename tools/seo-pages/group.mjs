@@ -343,10 +343,8 @@ export function groupPage(c, h) {
       <div class="gp-cta" aria-label="예약과 문의">
         <a class="btn btn-primary btn-lg gp-cta-main" href="/#date-first">예약하기 <span class="arrow">→</span></a>
         <a class="btn btn-kakao btn-lg" href="${KAKAO}" target="_blank" rel="noopener" data-kakao>${kakaoIco}카톡문의</a>
-        <a class="btn btn-light btn-lg" href="#food">출장뷔페·케이터링</a>
-        <a class="btn btn-light btn-lg" href="/visit/">사전답사 신청</a>
-        <a class="btn btn-light btn-lg" href="/inquiry/?type=partner">제휴문의</a>
       </div>
+      <p class="gp-cta-links"><a href="#food">출장뷔페·케이터링</a><a href="/visit/">사전답사 신청</a><a href="/inquiry/?type=partner">제휴문의</a></p>
       <p class="gp-mail"><span>이메일 문의</span><a href="mailto:${MAIL}?subject=${encodeURIComponent('[메가스팟 문의] ')}">${MAIL}</a><button class="btn btn-light btn-sm" type="button" data-gp-copy-text="${MAIL}" data-gp-done="이메일 주소를 복사했습니다.">주소 복사</button></p>
       <p class="gp-hours">상담 평일 10:00–19:00 · 문의만으로는 날짜가 확정되지 않고 비용도 들지 않습니다</p>
     </div>
@@ -411,7 +409,7 @@ export function groupPage(c, h) {
       <article class="gp-hall" id="hall-1" data-find="건대 1호점 190평 200명 인더스트리얼 벽돌 샹들리에 천장고 3D 투어">
         <div class="ph"><img src="/assets/img/views/m/v01.webp" width="960" height="640" alt="창으로 낮빛이 드는 메가스팟 건대 1호점 메인 홀" loading="lazy"></div>
         <div class="bd">
-          <div class="tt"><h3>메가스팟 건대 1호점</h3><span class="size">${g1.area.pyeong}PY · ${g1.capacity.max}</span></div>
+          <div class="tt"><h3>메가스팟 건대 1호점</h3><span class="size">${g1.area.pyeong}평 · 최대 ${g1.capacity.max}명</span></div>
           <p class="mood">노출 천장과 콘크리트 기둥, 벽돌 화단과 샹들리에가 있는 인더스트리얼 홀입니다. 창가 좌석과 안쪽 라운지가 한 층에 이어져 발표와 식사, 대화를 한 자리에서 진행합니다.</p>
           <dl>
             <div><dt>면적·인원</dt><dd>${g1.area.pyeong}평(약 ${num(g1.area.m2)}㎡) · 최대 ${g1.capacity.max}명</dd></div>
@@ -426,7 +424,7 @@ export function groupPage(c, h) {
       <article class="gp-hall" id="hall-2" data-find="건대 2호점 400평 500명 화이트 홀 화면 2대 대형 행사 3D 투어 공간투어">
         <div class="ph"><img src="/assets/img/gundae2/m/r33-side-furniture-layout-retouched.webp" width="960" height="640" alt="기본 가구를 배치한 메가스팟 건대 2호점 홀" loading="lazy"></div>
         <div class="bd">
-          <div class="tt"><h3>메가스팟 건대 2호점</h3><span class="size">${g2.area.pyeong}PY · ${g2.capacity.max}</span></div>
+          <div class="tt"><h3>메가스팟 건대 2호점</h3><span class="size">${g2.area.pyeong}평 · 최대 ${g2.capacity.max}명</span></div>
           <p class="mood">1호점의 두 배가 넘는 화이트 홀입니다. 밝은 천장과 긴 창으로 낮에는 자연광이 들고, 200인치 화면이 2대라 뒷자리까지 잘 보입니다. 수백 명이 한 공간에 모이는 행사에 맞습니다.</p>
           <dl>
             <div><dt>면적·인원</dt><dd>${g2.area.pyeong}평(약 ${num(g2.area.m2)}㎡) · 최대 ${g2.capacity.max}명</dd></div>
