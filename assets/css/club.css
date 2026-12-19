@@ -22,7 +22,7 @@
 .cl-mosaic figcaption{position:absolute;left:10px;bottom:10px;padding:4px 9px;border-radius:var(--radius-sm);background:rgba(255,255,255,.92);font-size:12px;font-weight:700;color:var(--graphite)}
 
 /* 운영진께 드리는 글 */
-.cl-letter{display:grid;gap:18px;padding:28px 24px;border:1px solid var(--concrete);border-left:4px solid var(--cobalt);border-radius:var(--radius-lg);background:var(--white)}
+.cl-letter{display:grid;gap:18px;padding:28px 24px;border:1px solid var(--concrete);border-left:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white)}
 @media (min-width:900px){.cl-letter{grid-template-columns:200px minmax(0,1fr);gap:40px;padding:36px 40px}}
 .cl-letter h2{font-size:20px;line-height:1.4}
 .cl-letter p{font-size:16px;line-height:1.85;color:var(--ink)}

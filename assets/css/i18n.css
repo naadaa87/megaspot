@@ -27,7 +27,7 @@ html:lang(ja) .i-h1,html:lang(zh-Hans) .i-h1{letter-spacing:0;line-height:1.3}
 .i-head{display:grid;gap:6px;margin-bottom:22px}
 .i-head .i-h2{margin:0}
 .i-head .lead{max-width:64ch;font-size:17px}
-.i-note{padding:14px 16px;border-left:3px solid var(--cobalt);background:var(--cobalt-soft);border-radius:0 var(--radius) var(--radius) 0;font-size:15px;line-height:1.65;max-width:80ch}
+.i-note{padding:14px 16px;border-left:1px solid var(--concrete);background:var(--cobalt-soft);border-radius:0 var(--radius) var(--radius) 0;font-size:15px;line-height:1.65;max-width:80ch}
 .i-white{background:#fff}
 .page-i18n .section{background:var(--concrete-3)}
 .page-i18n .section.i-white{background:#fff;border-top:1px solid var(--concrete-2);border-bottom:1px solid var(--concrete-2)}

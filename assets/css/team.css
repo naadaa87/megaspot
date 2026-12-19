@@ -30,7 +30,7 @@
 .m-body{min-width:0}
 .m-body>p{font-size:16.5px;line-height:1.85;color:var(--ink);margin:0 0 14px;max-width:68ch}
 .m-body .m-head{font-size:clamp(22px,2.6vw,30px);font-weight:800;line-height:1.4;letter-spacing:-.03em;margin:0 0 22px;color:var(--ink)}
-.m-quote{margin:26px 0;padding:6px 0 6px 20px;border-left:3px solid var(--cobalt);max-width:68ch}
+.m-quote{margin:26px 0;padding:6px 0 6px 20px;border-left:1px solid var(--concrete);max-width:68ch}
 .m-quote p{margin:0;font-size:17px;line-height:1.8;color:var(--graphite);font-weight:500}
 .m-quote cite{display:block;margin-top:8px;font-style:normal;font-size:13px;color:var(--ink-3)}
 .m-quote cite::before{content:"— "}

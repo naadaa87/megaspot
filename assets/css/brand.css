@@ -15,7 +15,7 @@
 
 /* ---------- 한 문단 답 ---------- */
 .br-answer{background:var(--chalk);padding:0 0 8px}
-.br-answer-box{background:#fff;border:1px solid var(--concrete-2);border-left:4px solid var(--cobalt);border-radius:var(--radius-lg);padding:24px 26px;margin-top:-28px;position:relative;box-shadow:var(--shadow)}
+.br-answer-box{background:#fff;border:1px solid var(--concrete-2);border-left:1px solid var(--concrete);border-radius:var(--radius-lg);padding:24px 26px;margin-top:-28px;position:relative;box-shadow:var(--shadow)}
 .br-answer-box h2{font-size:18px;margin:0 0 10px;color:var(--cobalt)}
 .br-answer-box p{margin:0;line-height:1.85;font-size:clamp(15px,1.4vw,17px);color:var(--ink)}
 .br-answer-box a{color:var(--cobalt);text-decoration:underline;text-underline-offset:3px}

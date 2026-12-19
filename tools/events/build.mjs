@@ -344,7 +344,7 @@ function renderHub(S) {
     ${crumbs([['메가스팟 이벤트']])}
     <div class="ev-hero-grid">
       <div>
-        <div class="eyebrow mt-2">MEGASPOT EVENTS</div>
+        <div class="eyebrow mt-2">메가스팟 이벤트</div>
         <h1 class="ev-h1">${HUB.h1}</h1>
         <p class="lead">${esc(HUB.lead)}</p>
         <ul class="ev-stats" aria-label="${asof.m}월 ${asof.day}일 기준 행사 수">
@@ -377,7 +377,7 @@ function renderHub(S) {
 
 <section class="section" id="upcoming" aria-labelledby="ev-upcoming-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">01</span>Upcoming</div><h2 class="h-l mt-1" id="ev-upcoming-title">다가오는 행사</h2></div><p>곧 메가스팟에서 열리는 행사입니다. 참가 신청과 문의는 각 행사의 주최 측 안내에서 확인해 주세요.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">01</span></div><h2 class="h-l mt-1" id="ev-upcoming-title">다가오는 행사</h2></div><p>곧 메가스팟에서 열리는 행사입니다. 참가 신청과 문의는 각 행사의 주최 측 안내에서 확인해 주세요.</p></div>
     <div class="ev-list" data-ev-list="upcoming">
     ${up.map(card).join('\n    ')}
     </div>
@@ -388,7 +388,7 @@ function renderHub(S) {
 
 <section class="section sec-white sec-line" id="past" aria-labelledby="ev-past-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">02</span>References</div><h2 class="h-l mt-1" id="ev-past-title">지난 행사</h2></div><p>메가스팟에서 열린 행사입니다. 행사 기록에는 당일 흐름과 공간 구성, 현장 사진을 함께 담았습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">02</span>진행 실적</div><h2 class="h-l mt-1" id="ev-past-title">지난 행사</h2></div><p>메가스팟에서 열린 행사입니다. 행사 기록에는 당일 흐름과 공간 구성, 현장 사진을 함께 담았습니다.</p></div>
     <div class="ev-list" data-ev-list="past">
     ${past.map(card).join('\n    ')}
     </div>
@@ -399,7 +399,7 @@ function renderHub(S) {
 
 <section class="section sec-line" id="news" aria-labelledby="ev-news-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">03</span>News &amp; reviews</div><h2 class="h-l mt-1" id="ev-news-title">온라인에 올라온 소식·후기</h2></div><p>행사 후기와 언론 보도, 주최 측 공지를 원문으로 연결했습니다. 누르면 해당 게시물이 새 창에서 열립니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">03</span>소식과 후기</div><h2 class="h-l mt-1" id="ev-news-title">온라인에 올라온 소식·후기</h2></div><p>행사 후기와 언론 보도, 주최 측 공지를 원문으로 연결했습니다. 누르면 해당 게시물이 새 창에서 열립니다.</p></div>
     <div class="ev-news">
       ${newsGroup('press', 8)}
       ${newsGroup('review', 8)}
@@ -423,7 +423,7 @@ function renderHub(S) {
 
 <section class="section sec-line" id="same-day" aria-labelledby="ev-same-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">04</span>Two halls</div><h2 class="h-l mt-1" id="ev-same-title">같은 날, 두 홀에서 따로</h2></div><p>1호점과 2호점은 같은 층의 서로 다른 호실입니다. 예약도 홀도 따로여서, 같은 날 서로 다른 행사가 각자 일정대로 열립니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">04</span>두 개의 홀</div><h2 class="h-l mt-1" id="ev-same-title">같은 날, 두 홀에서 따로</h2></div><p>1호점과 2호점은 같은 층의 서로 다른 호실입니다. 예약도 홀도 따로여서, 같은 날 서로 다른 행사가 각자 일정대로 열립니다.</p></div>
     <div class="ev-days">
       ${same}
     </div>
@@ -432,7 +432,7 @@ function renderHub(S) {
 
 <section class="section sec-white sec-line" id="types" aria-labelledby="ev-types-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>Formats</div><h2 class="h-l mt-1" id="ev-types-title">이런 행사가 열립니다</h2></div><p>비슷한 행사를 준비하고 있다면 유형별 공간 안내에서 배치와 준비할 것을 함께 확인해 보세요.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">05</span>형식</div><h2 class="h-l mt-1" id="ev-types-title">이런 행사가 열립니다</h2></div><p>비슷한 행사를 준비하고 있다면 유형별 공간 안내에서 배치와 준비할 것을 함께 확인해 보세요.</p></div>
     <ul class="ev-types">
       ${types}
     </ul>
@@ -441,7 +441,7 @@ function renderHub(S) {
 
 <section class="section sec-line" id="venues" aria-labelledby="ev-venues-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">06</span>Venues</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">06</span>공간</div><h2 class="h-l mt-1" id="ev-venues-title">행사가 열리는 두 공간</h2></div><p>두 곳 모두 서울 광진구 능동로13길 39 한아름건물 2층, 건대입구역 인근에 있습니다.</p></div>
     <div class="ev-venues">
       ${venueCard('g1', {
         src: `/assets/img/views/m/${SP[VENUES.g1.space].cover}.webp`,
@@ -457,7 +457,7 @@ function renderHub(S) {
 
 <section class="section sec-white sec-line" id="faq" aria-labelledby="ev-faq-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">07</span>FAQ</div><h2 class="h-l mt-1" id="ev-faq-title">자주 묻는 질문</h2></div></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">07</span></div><h2 class="h-l mt-1" id="ev-faq-title">자주 묻는 질문</h2></div></div>
     <div class="ev-faq">
       ${HUB.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n      ')}
     </div>
@@ -508,7 +508,7 @@ function renderStory(S, e) {
 
 <section class="section" id="flow" aria-labelledby="ev-flow-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Timeline</div><h2 class="h-l mt-1" id="ev-flow-title">당일 흐름</h2></div><p>${esc(st.flowNote)}으로 ${isPast(e) ? '순서만 ' : ''}정리했습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>일정</div><h2 class="h-l mt-1" id="ev-flow-title">당일 흐름</h2></div><p>${esc(st.flowNote)}으로 ${isPast(e) ? '순서만 ' : ''}정리했습니다.</p></div>
     <ol class="ev-flow">
       ${st.flow.map(([time, h, d], i) => `<li>${isPast(e) ? `<span class="t">${String(i + 1).padStart(2, '0')}</span>` : /^\d\d:\d\d$/.test(time) ? `<time datetime="${e.date}T${time}">${time}</time>` : `<span class="t ko">${esc(time)}</span>`}<div><b>${esc(h)}</b>${d ? `<p>${esc(d)}</p>` : ''}</div></li>`).join('\n      ')}
     </ol>${st.programs ? `
@@ -520,7 +520,7 @@ function renderStory(S, e) {
 
 <section class="section sec-white sec-line" id="space" aria-labelledby="ev-space-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Layout</div><h2 class="h-l mt-1" id="ev-space-title">공간을 이렇게 썼습니다</h2></div><p>메가스팟 ${v.label}을 구역별로 어떻게 나눠 썼는지 사진과 함께 정리했습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>배치</div><h2 class="h-l mt-1" id="ev-space-title">공간을 이렇게 썼습니다</h2></div><p>메가스팟 ${v.label}을 구역별로 어떻게 나눠 썼는지 사진과 함께 정리했습니다.</p></div>
     <div class="ev-zones n${st.zones.length}">
       ${st.zones.map(z => { const i = pic(z.img); return `<figure class="ev-zone"><img src="${i.thumb}" alt="${esc(z.img.alt)}" width="720" height="540" loading="lazy" decoding="async"><figcaption><b>${esc(z.h)}</b><p>${esc(z.p)}</p></figcaption></figure>`; }).join('\n      ')}
     </div>${st.notice ? `
@@ -530,7 +530,7 @@ function renderStory(S, e) {
 
 <section class="section sec-line" id="photos" aria-labelledby="ev-photos-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Photos</div><h2 class="h-l mt-1" id="ev-photos-title">현장 사진</h2></div><p>사진을 누르면 크게 볼 수 있습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>사진</div><h2 class="h-l mt-1" id="ev-photos-title">현장 사진</h2></div><p>사진을 누르면 크게 볼 수 있습니다.</p></div>
     <div data-event-gallery data-event-caption="${esc(st.galleryCaption)}">
       <div class="event-photo-grid">${figs}</div>
     </div>
@@ -540,7 +540,7 @@ function renderStory(S, e) {
 ${st.stories ? `
 <section class="section sec-line" id="stories" aria-labelledby="ev-stories-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Stories</div><h2 class="h-l mt-1" id="ev-stories-title">${esc(st.stories.title)}</h2></div><p>${esc(st.stories.desc)}</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>이야기</div><h2 class="h-l mt-1" id="ev-stories-title">${esc(st.stories.title)}</h2></div><p>${esc(st.stories.desc)}</p></div>
     <div data-event-gallery data-event-caption="${esc(st.stories.caption)}">
       <div class="ev-stories">${st.stories.items.map(g => `<figure class="event-photo"><a href="${g.src}" data-event-photo data-title="${esc(g.title)}" aria-label="${esc(g.title)} 크게 보기"><img src="${g.thumb}" alt="${esc(g.alt)}" width="480" height="854" loading="lazy" decoding="async"></a><figcaption>${esc(g.title)}</figcaption></figure>`).join('')}</div>
     </div>
@@ -550,7 +550,7 @@ ${st.stories ? `
 ` : ''}
 <section class="section sec-white sec-line" id="sources" aria-labelledby="ev-src-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Online</div><h2 class="h-l mt-1" id="ev-src-title">온라인에 올라온 소식</h2></div><p>주최 측 안내와 보도, 후기를 원문으로 연결했습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>온라인</div><h2 class="h-l mt-1" id="ev-src-title">온라인에 올라온 소식</h2></div><p>주최 측 안내와 보도, 후기를 원문으로 연결했습니다.</p></div>
     <p class="ev-voices">${esc(st.voices)}</p>
     <ul class="ev-src with-thumbnails">
       ${kinds.flatMap(k => e.sources.filter(s => s.kind === k)).map(s => newsRow({ ...s, event: e }, true, false)).join('\n      ')}
@@ -560,7 +560,7 @@ ${st.stories ? `
 
 <section class="section sec-line" id="tips" aria-labelledby="ev-tips-title">
   <div class="container">
-    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Plan yours</div><h2 class="h-l mt-1" id="ev-tips-title">비슷한 행사를 준비한다면</h2></div><p>이 행사에서 눈여겨볼 점을 준비하는 분의 입장에서 정리했습니다.</p></div>
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>준비하기</div><h2 class="h-l mt-1" id="ev-tips-title">비슷한 행사를 준비한다면</h2></div><p>이 행사에서 눈여겨볼 점을 준비하는 분의 입장에서 정리했습니다.</p></div>
     <ol class="ev-tips">
       ${st.tips.map(x => `<li><span>${esc(x)}</span></li>`).join('\n      ')}
     </ol>
@@ -606,7 +606,7 @@ function homeBlock() {
   <div class="container">
     <div class="ev-band-head">
       <div>
-        <div class="eyebrow">MEGASPOT EVENTS</div>
+        <div class="eyebrow">메가스팟 이벤트</div>
         <h2 id="home-events-title">메가스팟에서 열리는 행사</h2>
         <p>팬미팅과 네트워킹 디너, 뷰잉파티, 해커톤까지. 건대 1호점과 2호점에서 열렸거나 곧 열릴 행사를 모았습니다.</p>
       </div>
@@ -622,7 +622,7 @@ function venueBlock(k) {
   <div class="container">
     <div class="ev-band-head">
       <div>
-        <div class="eyebrow">MEGASPOT EVENTS</div>
+        <div class="eyebrow">메가스팟 이벤트</div>
         <h2 id="venue-events-title">${v.label}에서 열리는 행사</h2>
         <p>이 공간에서 열렸거나 곧 열릴 행사입니다. 어떤 행사가 어떤 구성으로 열리는지 참고해 보세요.</p>
       </div>

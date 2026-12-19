@@ -76,7 +76,7 @@
 .eg-toc ol{display:grid;gap:6px;padding-left:20px;list-style:decimal}
 .eg-toc li{font-size:15px;line-height:1.6}
 /* 한눈에 보기 — 글 맨 위에서 질문에 먼저 답하는 두세 문장 */
-.eg-answer{padding:20px 22px;border:1px solid var(--concrete);border-left:4px solid var(--cobalt);border-radius:var(--radius-lg);background:var(--white)}
+.eg-answer{padding:20px 22px;border:1px solid var(--concrete);border-left:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white)}
 .eg-answer>b{display:block;font-size:13px;font-weight:800;letter-spacing:.04em;color:var(--cobalt);margin-bottom:10px}
 .eg-answer ul{display:grid;gap:8px;padding-left:20px;list-style:disc}
 .eg-answer li{font-size:16px;line-height:1.75;color:var(--ink)}
@@ -94,7 +94,7 @@
 .eg-callout{padding:18px 20px;border-radius:var(--radius-lg);background:var(--cobalt-soft);border:1px solid #C9D6F6}
 .eg-callout b{display:block;font-size:15.5px;color:var(--cobalt-2);margin-bottom:4px}
 .eg-callout p{font-size:15px;line-height:1.75;color:var(--ink)}
-.eg-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 20px;border:1px solid var(--concrete);border-left:4px solid var(--cobalt);border-radius:var(--radius-lg);background:var(--white);transition:border-color .15s}
+.eg-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;padding:18px 20px;border:1px solid var(--concrete);border-left:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white);transition:border-color .15s}
 .eg-cta:hover{border-color:var(--graphite);border-left-color:var(--cobalt)}
 .eg-cta span{font-size:15px;color:var(--ink-2);line-height:1.6;max-width:52ch}
 .eg-cta span b{display:block;font-size:16px;color:var(--graphite)}

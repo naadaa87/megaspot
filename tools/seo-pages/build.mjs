@@ -160,7 +160,7 @@ function hubList(SP, h, heading, lead) {
 <section class="section" id="list">
   <div class="container">
     <div class="pf-sec-head">
-      <div class="eyebrow">01 · Spaces</div>
+      <div class="eyebrow">01 · 공간</div>
       <h2 class="h-l mt-1">${esc(heading)}</h2>
       <p class="hub-count mt-2" id="hub-count">지금 볼 수 있는 공간 <b>${items.length}</b>곳${lead ? ' · ' + esc(lead) : ''}</p>
     </div>
@@ -213,7 +213,7 @@ ${h.table ? `
 <section class="section sec-white sec-line" id="area">
   <div class="container">
     <div class="pf-sec-head">
-      <div class="eyebrow">02 · How much space</div>
+      <div class="eyebrow">02 · 필요한 넓이</div>
       <h2 class="h-l mt-1">${h.table}명이면 몇 평이 필요할까</h2>
       <p class="lead">필요한 면적은 인원보다 배치가 정합니다. 아래는 ${h.table}명이 앉거나 서는 자리만 계산한 면적입니다.</p>
     </div>
@@ -225,7 +225,7 @@ ${h.table ? `
 <section class="section${h.table ? '' : ' sec-white sec-line'}" id="check">
   <div class="container">
     <div class="pf-sec-head">
-      <div class="eyebrow">${h.table ? '03' : '02'} · Checklist</div>
+      <div class="eyebrow">${h.table ? '03' : '02'} · 체크리스트</div>
       <h2 class="h-l mt-1">${esc(h.guideTitle)}</h2>
       <p class="lead">${esc(h.guideLead)}</p>
     </div>
@@ -235,13 +235,13 @@ ${h.table ? `
 </section>
 <section class="section sec-white sec-line" id="faq">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${h.table ? '04' : '03'} · FAQ</div><h2 class="h-l mt-1">자주 묻는 질문</h2></div>
+    <div class="pf-sec-head"><div class="eyebrow">${h.table ? '04' : '03'}</div><h2 class="h-l mt-1">자주 묻는 질문</h2></div>
     ${faqHtml(h.faq)}
   </div>
 </section>
 <section class="section" id="more">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${h.table ? '05' : '04'} · Read next</div><h2 class="h-l mt-1">함께 보면 좋은 글</h2></div>
+    <div class="pf-sec-head"><div class="eyebrow">${h.table ? '05' : '04'} · 이어서 읽기</div><h2 class="h-l mt-1">함께 보면 좋은 글</h2></div>
     ${guideLinks(h.guides, 'c3')}
     <h3 class="mt-4" style="font-size:18px">다른 모음 보기</h3>
     <nav class="hub-nav" style="border-top:0;padding-top:0;margin-top:12px" aria-label="다른 공간 모음"><div class="hub-nav-row"><a href="/venues/">전체 모음</a>${others.map(([slug, label]) => `<a href="${hubPath(slug)}">${esc(label)}</a>`).join('')}<a href="/purpose/">건대 직영 공간 목적별 안내</a></div></nav>
@@ -272,13 +272,13 @@ function renderHubIndex(S, SP) {
 </section>
 <section class="section" id="by-size">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">01 · By headcount</div><h2 class="h-l mt-1">몇 명이 모이나요</h2><p class="lead">가까운 인원을 고르면 그 인원 이상을 받는 공간만 나옵니다. 정확한 인원으로 찾으려면 공간 검색에 인원을 넣어 보세요.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">01 · 인원별</div><h2 class="h-l mt-1">몇 명이 모이나요</h2><p class="lead">가까운 인원을 고르면 그 인원 이상을 받는 공간만 나옵니다. 정확한 인원으로 찾으려면 공간 검색에 인원을 넣어 보세요.</p></div>
     <div class="hub-tiles">${I.sizeTiles.map(([slug, n, b, t]) => `<a class="hub-tile" href="${hubPath(slug)}"><span class="n">${n}<small>명+</small></span><b>${esc(b)}</b><span>${esc(t)}</span><em>공간 둘러보기 →</em></a>`).join('')}</div>
   </div>
 </section>
 <section class="section sec-white sec-line" id="by-purpose">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">02 · By purpose</div><h2 class="h-l mt-1">어떤 모임인가요</h2><p class="lead">같은 인원이라도 파티와 세미나는 봐야 할 조건이 다릅니다. 목적별로 확인할 것을 함께 정리했습니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">02 · 목적별</div><h2 class="h-l mt-1">어떤 모임인가요</h2><p class="lead">같은 인원이라도 파티와 세미나는 봐야 할 조건이 다릅니다. 목적별로 확인할 것을 함께 정리했습니다.</p></div>
     <div class="hub-tiles words">${I.purposeTiles.map(([slug, b, t]) => `<a class="hub-tile" href="${hubPath(slug)}"><b>${esc(b)}</b><span>${esc(t)}</span><em>공간 둘러보기 →</em></a>`).join('')}</div>
     <div class="hub-direct mt-4"><p class="small muted">메가스팟이 직접 운영하는 건대 1호·2호를 목적에 맞게 쓰는 방법은 <a href="/purpose/">모임 목적별 안내</a>에서 사진·배치·요금 예시와 함께 볼 수 있습니다.</p><nav class="hub-nav" style="border-top:0;padding-top:0;margin-top:8px" aria-label="건대 직영 공간 목적별 안내"><div class="hub-nav-row">${(I.directPurpose || []).map(([slug, label]) => `<a href="/purpose/${slug}/">${esc(label)}</a>`).join('')}</div></nav></div>
   </div>
@@ -286,19 +286,19 @@ function renderHubIndex(S, SP) {
 ${list.html.replace('01 · Spaces', '03 · Spaces')}
 <section class="section sec-white sec-line" id="why">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">04 · Why Megaspot</div><h2 class="h-l mt-1">큰 공간만 모으는 이유</h2><p class="lead">50명이 넘는 모임은 찾는 방법부터 다릅니다. 작은 공간 사이에서 큰 공간을 골라내는 수고를 없앴습니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">04 · 메가스팟을 고르는 이유</div><h2 class="h-l mt-1">큰 공간만 모으는 이유</h2><p class="lead">50명이 넘는 모임은 찾는 방법부터 다릅니다. 작은 공간 사이에서 큰 공간을 골라내는 수고를 없앴습니다.</p></div>
     <ul class="hub-checks">${I.why.map(([b, t]) => `<li><b>${esc(b)}</b><span>${esc(t)}</span></li>`).join('')}</ul>
   </div>
 </section>
 <section class="section" id="faq">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">05 · FAQ</div><h2 class="h-l mt-1">자주 묻는 질문</h2></div>
+    <div class="pf-sec-head"><div class="eyebrow">05</div><h2 class="h-l mt-1">자주 묻는 질문</h2></div>
     ${faqHtml(I.faq)}
   </div>
 </section>
 <section class="section sec-white sec-line" id="more">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">06 · Event guide</div><h2 class="h-l mt-1">행사 준비 가이드</h2><p class="lead">필요한 평수 계산부터 견적 확인, 답사, 당일 점검까지. 큰 모임을 준비하는 담당자를 위한 글입니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">06 · 행사 가이드</div><h2 class="h-l mt-1">행사 준비 가이드</h2><p class="lead">필요한 평수 계산부터 견적 확인, 답사, 당일 점검까지. 큰 모임을 준비하는 담당자를 위한 글입니다.</p></div>
     ${guideLinks(I.guides, 'c3')}
     <p class="mt-3"><a class="pf-link" href="/event-guide/">가이드 전체 보기 →</a></p>
   </div>
@@ -350,7 +350,7 @@ function renderGuide(S, g) {
 <header class="hl-hero eg-hero">
   <div class="container eg-narrow">
     ${crumbs(trail)}
-    <div class="eyebrow mt-2">Event guide · ${esc(g.cat)}</div>
+    <div class="eyebrow mt-2">${esc(g.cat)}</div>
     <h1 class="h-xl mt-1" style="font-size:clamp(30px,5vw,50px)">${g.h1}</h1>
     <p class="lead">${esc(g.lead)}</p>
     <div class="eg-meta"><span><b><a href="/about/">메가스팟 운영팀</a></b></span><span>업데이트 <time datetime="${mod}">${mod.replace(/-/g, '.')}</time></span></div>
@@ -366,9 +366,9 @@ ${faq.length ? `<h2 id="faq">자주 묻는 질문</h2>\n${faqHtml(faq)}` : ''}
 </article>
 <section class="section sec-white sec-line">
   <div class="container">
-    ${hubs.length ? `<div class="pf-sec-head"><div class="eyebrow">Venues</div><h2 class="h-l mt-1">이 글과 관련된 공간 모음</h2></div>
+    ${hubs.length ? `<div class="pf-sec-head"><div class="eyebrow">공간</div><h2 class="h-l mt-1">이 글과 관련된 공간 모음</h2></div>
     <div class="hub-links c3">${hubs.map(h => `<a href="${hubPath(h.slug)}"><small>공간 모음</small><b>${esc(h.og)}</b><span>${esc(h.listTitle)}을 한곳에서 봅니다.</span></a>`).join('')}</div>` : ''}
-    <div class="pf-sec-head${hubs.length ? ' mt-4' : ''}"><div class="eyebrow">Read next</div><h2 class="h-l mt-1">이어서 읽기</h2></div>
+    <div class="pf-sec-head${hubs.length ? ' mt-4' : ''}"><h2 class="h-l">이어서 읽기</h2></div>
     ${guideLinks(others.map(x => x.slug), 'c3')}
     <p class="mt-3"><a class="pf-link" href="/event-guide/">가이드 전체 보기 →</a></p>
     <p class="mt-2 small muted">${g.host ? '함께 보면 좋은 안내: <a class="pf-link" href="/host/">호스트 입점 안내</a> · <a class="pf-link" href="/host/register/">공간 등록 신청</a> · <a class="pf-link" href="/advertise/">배너 광고 안내</a>' : '함께 보면 좋은 안내: <a class="pf-link" href="/visit/">사전답사 신청</a> · <a class="pf-link" href="/parking/">주차 안내</a> · <a class="pf-link" href="/help/">자주 묻는 질문 검색</a>'}</p>
@@ -400,20 +400,20 @@ function renderGuideIndex(S) {
 </section>
 <section class="section" id="planner">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">01 · For planners</div><h2 class="h-l mt-1">행사를 준비하는 분께</h2></div>
+    <div class="pf-sec-head"><div class="eyebrow">01 · 행사 담당자</div><h2 class="h-l mt-1">행사를 준비하는 분께</h2></div>
     <nav class="eg-cats" aria-label="가이드 갈래">${cats.map(([cat], i) => `<a href="#cat-${i + 1}">${esc(cat)} <b>${GUIDES.filter(g => !g.host && g.cat === cat).length}</b></a>`).join('')}</nav>
     ${cats.map(([cat, lead], i) => `<div class="eg-cat" id="cat-${i + 1}"><h3 class="h-m">${esc(cat)}</h3><p class="small muted">${esc(lead)}</p><div class="eg-list">${GUIDES.filter(g => !g.host && g.cat === cat).map(card).join('')}</div></div>`).join('\n    ')}
   </div>
 </section>
 <section class="section sec-white sec-line" id="host">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">02 · For hosts</div><h2 class="h-l mt-1">대형 공간을 운영하는 분께</h2><p class="lead">50명 이상을 받는 공간은 작은 공간과 알리는 방법이 다릅니다. 플랫폼 비용을 계산하는 법과 공간 소개에 넣을 정보를 정리했습니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">02 · 호스트</div><h2 class="h-l mt-1">대형 공간을 운영하는 분께</h2><p class="lead">50명 이상을 받는 공간은 작은 공간과 알리는 방법이 다릅니다. 플랫폼 비용을 계산하는 법과 공간 소개에 넣을 정보를 정리했습니다.</p></div>
     <div class="eg-list">${GUIDES.filter(g => g.host).map(card).join('')}</div>
   </div>
 </section>
 <section class="section" id="venues">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">03 · Venues</div><h2 class="h-l mt-1">인원·목적별 공간 모음</h2><p class="lead">읽은 기준으로 바로 공간을 찾아보세요.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">03 · 공간</div><h2 class="h-l mt-1">인원·목적별 공간 모음</h2><p class="lead">읽은 기준으로 바로 공간을 찾아보세요.</p></div>
     ${hubNav('')}
     <p class="mt-3"><a class="pf-link" href="/contents/">메가스팟 콘텐츠 전체 보기 →</a> <span class="small muted">메가스팟 소개·예약 방법·건대 대관·행사별 아이디어 글을 함께 모았습니다.</span></p>
   </div>
@@ -452,7 +452,7 @@ function renderContent(S, g) {
 <header class="hl-hero eg-hero">
   <div class="container eg-narrow">
     ${crumbs(trail)}
-    <div class="eyebrow mt-2">MEGASPOT contents · ${esc(g.cat)}</div>
+    <div class="eyebrow mt-2">${esc(g.cat)}</div>
     <h1 class="h-xl mt-1" style="font-size:clamp(30px,5vw,50px)">${g.h1}</h1>
     <p class="lead">${esc(g.lead)}</p>
     <div class="eg-meta"><span><b><a href="/about/">메가스팟 운영팀</a></b></span><span>업데이트 <time datetime="${mod}">${mod.replace(/-/g, '.')}</time></span></div>
@@ -469,11 +469,11 @@ ${faq.length ? `<h2 id="faq">자주 묻는 질문</h2>\n${faqHtml(faq)}` : ''}
 </article>
 <section class="section sec-white sec-line">
   <div class="container">
-    ${hubs.length ? `<div class="pf-sec-head"><div class="eyebrow">Venues</div><h2 class="h-l mt-1">이 글과 관련된 공간 모음</h2></div>
+    ${hubs.length ? `<div class="pf-sec-head"><div class="eyebrow">공간</div><h2 class="h-l mt-1">이 글과 관련된 공간 모음</h2></div>
     <div class="hub-links c3">${hubs.map(h => `<a href="${hubPath(h.slug)}"><small>공간 모음</small><b>${esc(h.og)}</b><span>${esc(h.listTitle)}을 한곳에서 봅니다.</span></a>`).join('')}</div>` : ''}
-    <div class="pf-sec-head${hubs.length ? ' mt-4' : ''}"><div class="eyebrow">Read next</div><h2 class="h-l mt-1">이어서 읽기</h2></div>
+    <div class="pf-sec-head${hubs.length ? ' mt-4' : ''}"><h2 class="h-l">이어서 읽기</h2></div>
     ${contentLinks(others.map(x => x.slug), 'c3')}
-    <div class="pf-sec-head mt-4"><div class="eyebrow">Event guide</div><h2 class="h-m mt-1">행사 준비 가이드</h2></div>
+    <div class="pf-sec-head mt-4"><div class="eyebrow">행사 가이드</div><h2 class="h-m mt-1">행사 준비 가이드</h2></div>
     ${guideLinks(guideNext, 'c3')}
     <p class="mt-3"><a class="pf-link" href="/contents/">메가스팟 콘텐츠 전체 보기 →</a> · <a class="pf-link" href="/event-guide/">행사 준비 가이드 →</a> · <a class="pf-link" href="/help/">자주 묻는 질문 검색 →</a></p>
   </div>
@@ -517,45 +517,45 @@ function renderContentIndex(S) {
 </section>
 <section class="section" id="keywords" aria-labelledby="ct-kw">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">Search</div><h2 class="h-l mt-1" id="ct-kw">찾는 말로 바로 가기</h2><p class="lead">자주 찾는 말과 그 답이 있는 화면을 이어 두었습니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">검색</div><h2 class="h-l mt-1" id="ct-kw">찾는 말로 바로 가기</h2><p class="lead">자주 찾는 말과 그 답이 있는 화면을 이어 두었습니다.</p></div>
     <ul class="ct-chips">${I.keywords.map(([k, href]) => `<li><a href="${href}">${esc(k)}</a></li>`).join('')}</ul>
   </div>
 </section>
 ${I.cats.map(([cat, lead], i) => `<section class="section${i % 2 ? '' : ' sec-white sec-line'}" id="cat-${i + 1}">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${String(i + 1).padStart(2, '0')} · Contents</div><h2 class="h-l mt-1">${esc(cat)}</h2><p class="lead">${esc(lead)}</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">${String(i + 1).padStart(2, '0')} · 콘텐츠</div><h2 class="h-l mt-1">${esc(cat)}</h2><p class="lead">${esc(lead)}</p></div>
     <div class="eg-list">${CONTENTS.filter(g => g.cat === cat).map(card).join('')}</div>${i === 0 ? `
     <div class="hub-links c3 mt-3">${brand.map(([h, t, d]) => `<a href="${h}"><small>메가스팟</small><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</div>` : ''}
   </div>
 </section>`).join('\n')}
 <section class="section sec-white sec-line" id="guides">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 1).padStart(2, '0')} · Event guide</div><h2 class="h-l mt-1">행사 준비 가이드 ${planner.length}편</h2><p class="lead">장소 고르기부터 예산, 큐시트, 음식, 초대까지 큰 모임을 준비하는 담당자를 위한 글입니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 1).padStart(2, '0')} · 행사 가이드</div><h2 class="h-l mt-1">행사 준비 가이드 ${planner.length}편</h2><p class="lead">장소 고르기부터 예산, 큐시트, 음식, 초대까지 큰 모임을 준비하는 담당자를 위한 글입니다.</p></div>
     ${GUIDE_INDEX.cats.filter(([cat]) => planner.some(g => g.cat === cat)).map(([cat]) => `<h3 class="h-m mt-3">${esc(cat)}</h3>${guideLinks(planner.filter(g => g.cat === cat).map(g => g.slug), 'c3')}`).join('\n    ')}
     <p class="mt-3"><a class="pf-link" href="/event-guide/">행사 준비 가이드 첫 화면 →</a></p>
   </div>
 </section>
 <section class="section" id="venues">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 2).padStart(2, '0')} · Venues</div><h2 class="h-l mt-1">인원·목적·지역별 공간 모음</h2><p class="lead">50명·100명·200명 행사장부터 송년회·워크숍·팝업 장소까지, 조건별로 바로 공간을 찾아보세요.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 2).padStart(2, '0')} · 공간</div><h2 class="h-l mt-1">인원·목적·지역별 공간 모음</h2><p class="lead">50명·100명·200명 행사장부터 송년회·워크숍·팝업 장소까지, 조건별로 바로 공간을 찾아보세요.</p></div>
     ${hubNav('')}
   </div>
 </section>
 <section class="section sec-white sec-line" id="purpose">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 3).padStart(2, '0')} · Purpose</div><h2 class="h-l mt-1">목적별 안내 · 메가스팟 건대</h2><p class="lead">건대 직영 홀에서 세미나, 워크숍, 파티, 공연, 촬영을 열 때의 배치와 요금 예시입니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 3).padStart(2, '0')} · 목적</div><h2 class="h-l mt-1">목적별 안내 · 메가스팟 건대</h2><p class="lead">건대 직영 홀에서 세미나, 워크숍, 파티, 공연, 촬영을 열 때의 배치와 요금 예시입니다.</p></div>
     <div class="hub-links c3">${purpose.map(([h, t]) => `<a href="${h}"><small>목적별 안내</small><b>${esc(t)}</b></a>`).join('')}</div>
   </div>
 </section>
 <section class="section" id="tools">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 4).padStart(2, '0')} · Free tools</div><h2 class="h-l mt-1">무료 모임 도구</h2><p class="lead">경품 추첨, 팀 나누기, 돌림판, 빙고, 퀴즈, 밸런스 게임, 웰컴 스크린을 설치 없이 큰 화면에 띄워 씁니다.</p></div>
+    <div class="pf-sec-head"><div class="eyebrow">${String(I.cats.length + 4).padStart(2, '0')} · 무료 도구</div><h2 class="h-l mt-1">무료 모임 도구</h2><p class="lead">경품 추첨, 팀 나누기, 돌림판, 빙고, 퀴즈, 밸런스 게임, 웰컴 스크린을 설치 없이 큰 화면에 띄워 씁니다.</p></div>
     <div class="hub-links c3">${play.map(([h, t]) => `<a href="${h}"><small>모임 도구</small><b>${esc(t)}</b></a>`).join('')}</div>
   </div>
 </section>
 <section class="section sec-white sec-line" id="faq">
   <div class="container">
-    <div class="pf-sec-head"><div class="eyebrow">FAQ</div><h2 class="h-l mt-1">메가스팟에 대해 자주 묻는 질문</h2></div>
+    <div class="pf-sec-head"><div class="eyebrow">자주 묻는 질문</div><h2 class="h-l mt-1">메가스팟에 대해 자주 묻는 질문</h2></div>
     ${faqHtml(faq)}
     <p class="mt-3 small muted">더 많은 질문은 <a class="pf-link" href="/help/">자주 묻는 질문 검색</a>에서 찾을 수 있습니다.</p>
   </div>
@@ -633,7 +633,7 @@ function factsHtml() {
   ];
   return `<section class="section sec-white sec-line" id="facts">
   <div class="container">
-    <div class="eyebrow">At a glance</div>
+    <div class="eyebrow">한눈에 보기</div>
     <h2 class="h-l mt-1">한눈에 보는 메가스팟</h2>
     <dl class="about-facts">${rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
     <p class="small muted mt-2">요금과 조건은 ${esc(P.version.replace(/^.*?(v[\d.]+).*$/, '요금표 $1'))} 기준이며, 날짜·요일·인원에 따라 달라집니다. 정확한 금액은 <a class="read-more" href="/inquiry/">예약 신청 화면</a>에서 계산됩니다.</p>
@@ -661,7 +661,7 @@ function llmsText() {
 // 서비스·공간 화면 아래쪽의 ‘함께 읽으면 좋은 글’ — 관련 글로 이어지는 길을 만들어 둡니다
 function relatedHtml(slugs) {
   const pick = slugs.map(slug => { const g = GUIDES.find(x => x.slug === slug); if (!g) throw new Error('함께 읽을 글이 없습니다: ' + slug); return g; });
-  return `<section class="section sec-white sec-line" id="read-next"><div class="container"><div class="eyebrow">Event guide</div><h2 class="h-m">함께 읽으면 좋은 글</h2><nav class="read-next" aria-label="관련 행사 준비 가이드">${pick.map(g => `<a href="${guidePath(g.slug)}"><b>${esc(text(g.h1))} →</b><span>${esc(g.card)}</span></a>`).join('')}</nav><p class="mt-2 small"><a class="read-more" href="/event-guide/">행사 준비 가이드 모두 보기 →</a></p></div></section>`;
+  return `<section class="section sec-white sec-line" id="read-next"><div class="container"><div class="eyebrow">행사 가이드</div><h2 class="h-m">함께 읽으면 좋은 글</h2><nav class="read-next" aria-label="관련 행사 준비 가이드">${pick.map(g => `<a href="${guidePath(g.slug)}"><b>${esc(text(g.h1))} →</b><span>${esc(g.card)}</span></a>`).join('')}</nav><p class="mt-2 small"><a class="read-more" href="/event-guide/">행사 준비 가이드 모두 보기 →</a></p></div></section>`;
 }
 export function buildBlocks() {
   return {

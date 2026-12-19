@@ -26,7 +26,7 @@
 .cs-photos figure:first-child img{aspect-ratio:16/9}
 .cs-photos figcaption{font-size:13px;color:var(--ink-2);margin-top:4px}
 .cs-text{margin-top:20px;font-size:16px;line-height:1.8}
-.cs-quote{margin:22px 0 0;padding:16px 20px;border-left:4px solid var(--cobalt);background:#F6F8FE;border-radius:0 10px 10px 0}
+.cs-quote{margin:22px 0 0;padding:16px 20px;border-left:1px solid var(--concrete);background:#F6F8FE;border-radius:0 10px 10px 0}
 .cs-quote p{margin:0;font-size:16px;line-height:1.7}
 .cs-quote cite{display:block;margin-top:8px;font-style:normal;font-size:13px;font-weight:700;color:var(--ink-2)}
 .cs-consent{margin-top:16px}
