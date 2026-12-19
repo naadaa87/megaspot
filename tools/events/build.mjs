@@ -537,7 +537,17 @@ function renderStory(S, e) {
     <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.galleryNote)}</p>
   </div>
 </section>
-
+${st.stories ? `
+<section class="section sec-line" id="stories" aria-labelledby="ev-stories-title">
+  <div class="container">
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Stories</div><h2 class="h-l mt-1" id="ev-stories-title">${esc(st.stories.title)}</h2></div><p>${esc(st.stories.desc)}</p></div>
+    <div data-event-gallery data-event-caption="${esc(st.stories.caption)}">
+      <div class="ev-stories">${st.stories.items.map(g => `<figure class="event-photo"><a href="${g.src}" data-event-photo data-title="${esc(g.title)}" aria-label="${esc(g.title)} 크게 보기"><img src="${g.thumb}" alt="${esc(g.alt)}" width="480" height="854" loading="lazy" decoding="async"></a><figcaption>${esc(g.title)}</figcaption></figure>`).join('')}</div>
+    </div>
+    <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.stories.note)}</p>
+  </div>
+</section>
+` : ''}
 <section class="section sec-white sec-line" id="sources" aria-labelledby="ev-src-title">
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Online</div><h2 class="h-l mt-1" id="ev-src-title">온라인에 올라온 소식</h2></div><p>주최 측 안내와 보도, 후기를 원문으로 연결했습니다.</p></div>
