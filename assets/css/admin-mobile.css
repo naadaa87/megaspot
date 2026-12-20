@@ -98,9 +98,9 @@
 /* 모바일 점검 (2026-12-16): 손가락으로 누르기 어려운 작은 링크·버튼·접기 줄의 누르는 영역을 넓힙니다.
    글줄 안의 링크는 위아래 여백을 늘리고 같은 만큼 바깥 여백을 줄여, 보이는 줄 간격은 그대로 두고 누르는 영역만 키웁니다. */
 @media(max-width:600px){
- .page-admin .adm-view :is(a[href^="tel:"],.linkish,#view-search-perf a,#view-talent a,#view-event-cases a,#view-spacecloud-blocks a:not(.btn)){display:inline-block;padding-top:9px;padding-bottom:9px;margin-top:-9px;margin-bottom:-9px}
+ .page-admin .adm-view :is(a[href^="tel:"]:not(.btn),.linkish,#view-search-perf a,#view-talent a,#view-event-cases a,#view-spacecloud-blocks a:not(.btn)){display:inline-block;padding-top:9px;padding-bottom:9px;margin-top:-9px;margin-bottom:-9px}
  .page-admin .adm-view details:not(.adm-help)>summary{padding-top:10px;padding-bottom:10px}
- .page-admin .deposit-state{min-height:36px;padding-left:10px;padding-right:10px}
+
  .page-admin #view-revenue :is(.revenue-profit-toggle,.ch-name){min-height:40px}
  .page-admin #view-revenue .rcomp-component-button{min-width:44px}
 }
@@ -117,3 +117,9 @@ body.page-admin .toast{bottom:calc(28px + env(safe-area-inset-bottom,0px))}
 body.page-admin .adm-drawer-panel{padding-right:env(safe-area-inset-right,0px);padding-top:env(safe-area-inset-top,0px)}
 body.page-admin dialog.adm-pop.adm-pop-drawer[open]{padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-top:env(safe-area-inset-top,0px)}
 body.page-admin dialog.adm-pop.adm-pop-confirm[open]{max-height:calc(100dvh - 48px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}
+
+/* 버튼 크기 맞추기 (2026-12-20): 보증금 상태 칩은 옆 버튼(btn-xs·btn-sm)과 같은 높이·글자 크기.
+   예약 현황 결제 선택칸은 굵은 글씨 대신 다른 선택칸과 같은 굵기, 선택칸 아래에 같은 글을 한 번 더 보이지 않습니다 */
+body.page-admin .deposit-state{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:var(--adm-btn-h-sm);padding:3px 10px;font-size:12.5px;line-height:1.4;vertical-align:middle}
+#view-resv .rs-payment-status{font-weight:500}
+@media(max-width:1000px){#view-resv .rs-payment-current{display:none}}
