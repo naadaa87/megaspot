@@ -110,3 +110,7 @@
 .page-admin :is(#view-bookings,#adm-drawer) .rs-acts-v2{margin-top:8px;padding-top:8px;border-top:1px solid var(--concrete-2)}
 .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-note{flex:1 1 100%;align-self:center}
 .page-admin #adm-drawer .dr-bk .booking-settlement{margin:6px 0 0}
+/* 문의 상세 '연결된 예약'은 가로 줄 세우기(flex)라 버튼 묶음이 글자 폭만큼 좁아져 '더보기'가 세로로 꺾였습니다 (2026-12-20).
+   버튼 묶음과 수납 요약은 한 줄을 다 쓰고, 버튼 글자는 줄바꿈하지 않습니다 */
+.page-admin #adm-drawer .dr-bk>:is(.rs-acts-v2,.booking-settlement){flex:1 1 100%;width:100%;min-width:0}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-v2 :is(.rs-act-next,.rs-acts-more>summary){white-space:nowrap}
