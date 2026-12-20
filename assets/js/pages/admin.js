@@ -815,7 +815,7 @@
       +(previousEstimate?'<details class="dr-sec"><summary><h3 style="display:inline">이전 요금 안내</h3>'+(previousEstimate.total!=null?' <b>'+esc(won(previousEstimate.total))+'</b>':'')+'</summary>'+(previousEstimate.text?'<pre class="dr-pre">'+esc(previousEstimate.text)+'</pre>':'')+'</details>':'')
       +'<div class="dr-sec"><h3>진행 체크리스트</h3><div class="dr-checks">'+CHECKS.map(function(c){ if(c[0]==='deposit_paid'&&depositStatus)return '<span class="chk">예약금 입금 확인 · '+depositStatus+' (자동)</span>'; var v=ch[c[0]]; return '<label class="chk"><input type="checkbox" data-chk="'+c[0]+'"'+(v?' checked':'')+'> '+esc(c[0]==='guide_sent'&&(cur.bookings||[]).filter(function(b){return b.status!=='cancelled';}).length>1?'연결된 예약 전체 현장 안내 확인':c[1])+(v&&typeof v==='string'?' <small>'+esc(v.slice(5,16))+'</small>':'')+'</label>'; }).join('')+'</div></div>'
       +'<div class="dr-sec"><h3>저장한 견적</h3>'+((cur.quotes||[]).length?cur.quotes.map(function(q){ return '<div class="dr-quote"><div><b>'+esc(q.quote_no)+'</b> <span class="small muted">'+esc(String(q.created_at).slice(0,16))+'</span></div><b>'+esc(won(q.total))+'</b><button class="btn btn-light btn-sm" type="button" data-openq="'+esc(q.quote_no)+'">열기</button></div>'; }).join(''):'<p class="small muted">아직 저장한 견적이 없습니다.</p>')+'</div>'
-      +((cur.bookings||[]).length?'<div class="dr-sec"><h3>연결된 예약</h3>'+cur.bookings.map(function(b){ return '<div class="dr-bk"><span class="small">'+esc(b.booking_code)+' · '+esc(kd(b.date))+' · '+esc({confirmed:'예약 확정',completed:'이용 완료',payment_review:'결제 완료 · 일정 확인 필요',cancelled:'취소'}[b.status]||b.status)+'</span>'+(b.status==='payment_review'?'<span class="small">예약 목록의 일정 확인 필요 항목에서 검토해 주세요.</span>':'')+(b.status==='confirmed'?guideControl(b.booking_code,b.guide_status):'')+settlementSummary(b)+payoutBookingButton(b.booking_code)+(['confirmed','completed'].includes(b.status)?cdBtn(b.booking_code, b.confirm_issued, 'btn-sm',b.space_id==='food-only')+(b.confirm_issued?'':' <span class="tiny muted">고객에게 보낼 예약확정서를 만들 수 있습니다</span>'):'')+'</div>'; }).join('')+'</div>':'')
+      +((cur.bookings||[]).length?'<div class="dr-sec"><h3>연결된 예약</h3>'+cur.bookings.map(function(b){ return '<div class="dr-bk"><span class="small">'+esc(b.booking_code)+' · '+esc(kd(b.date))+' · '+esc({confirmed:'예약 확정',completed:'이용 완료',payment_review:'결제 완료 · 일정 확인 필요',cancelled:'취소'}[b.status]||b.status)+'</span>'+(b.status==='payment_review'?'<span class="small">예약 목록의 일정 확인 필요 항목에서 검토해 주세요.</span>':'')+(b.space_id==='food-only'?(b.status==='confirmed'?guideControl(b.booking_code,b.guide_status):'')+settlementSummary(b)+payoutBookingButton(b.booking_code)+(['confirmed','completed'].includes(b.status)?cdBtn(b.booking_code, b.confirm_issued, 'btn-sm',true):''):settlementSummary(b,true)+bookingActions(b,{act:'drawer',money:true}))+'</div>'; }).join('')+'</div>':'')
       +'<div class="dr-sec"><h3>운영 메모</h3><textarea class="textarea" id="dr-memo" style="min-height:90px" placeholder="통화 내용, 확정 금액, 특이사항">'+esc(it.memo||'')+'</textarea><button class="btn btn-light btn-sm mt-1" type="button" id="dr-memo-save">메모 저장</button></div>'
       +'<details class="dr-sec"><summary><h3 style="display:inline">문의 원문 · 변경 기록</h3></summary><pre class="dr-pre">'+esc(d.summary||'')+'</pre>'+((cur.log||[]).map(logLine).join(''))+'</details>'
       +(it.status===DELETED?'<div class="form-note" id="dr-del-msg" hidden></div>':'<div class="dr-sec dr-danger"><h3>문의 삭제</h3><p class="tiny muted">테스트·중복·스팸 문의를 목록에서 제외합니다. 확정 예약이 걸린 문의는 예약을 먼저 취소해야 합니다.</p><button class="btn btn-danger btn-sm" type="button" id="dr-del">이 문의 삭제</button><div class="form-note" id="dr-del-msg" hidden></div></div>');
@@ -2826,7 +2826,7 @@
   // 인원은 input에서 갱신합니다. blur의 change에서 '넣기' 버튼을 다시 만들면 첫 클릭이 사라집니다.
   $('#bk-people').addEventListener('input', bkSync);
   $('#bk-pkgs').addEventListener('click', function(e){ var b=e.target.closest('[data-bkpkg]'); if(!b) return; var p=E.findPkg(b.dataset.bkpkg); bkTimes(p.start, p.end); });
-  function settlementSummary(b){var s=b.settlement;if(!s)return '';var text=s.cancellation?'취소 수수료 '+won(s.cancellation.fee)+(s.cancellation.cycle?' · 이번 환불 완료 ':' · 이미 환불 ')+won(s.cycle_refunded??s.refunded)+' · 추가 환불 필요 '+(s.refund_due==null?'확인 필요':won(s.refund_due))+' · 다시 받을 금액 '+(s.balance==null?'확인 필요':won(s.balance)):'현재 수납 '+won(s.net)+(s.reconfirmation?' · 다시 받을 금액 ':' · 잔금 ')+(s.balance==null?'미정':won(s.balance))+' · 초과 수납 환불 필요 '+(s.refund_due==null?'미정':won(s.refund_due));return '<div class="small booking-settlement"><b>'+esc(text)+'</b> <button class="btn btn-light btn-xs" type="button" data-settlement-code="'+esc(b.booking_code)+'">수납·환불 기록</button> <button class="btn btn-light btn-xs" type="button" data-cancellation-code="'+esc(b.booking_code)+'">'+(b.status==='cancelled'?'취소 정산·정산서':'취소·환불 정산')+'</button>'+(b.status==='cancelled'&&b.space_id!=='food-only'?' <button class="btn btn-light btn-xs" type="button" data-reconfirm-code="'+esc(b.booking_code)+'">이 예약 재확정</button>':'')+'</div>';}
+  function settlementSummary(b,textOnly){var s=b.settlement;if(!s)return '';var text=s.cancellation?'취소 수수료 '+won(s.cancellation.fee)+(s.cancellation.cycle?' · 이번 환불 완료 ':' · 이미 환불 ')+won(s.cycle_refunded??s.refunded)+' · 추가 환불 필요 '+(s.refund_due==null?'확인 필요':won(s.refund_due))+' · 다시 받을 금액 '+(s.balance==null?'확인 필요':won(s.balance)):'현재 수납 '+won(s.net)+(s.reconfirmation?' · 다시 받을 금액 ':' · 잔금 ')+(s.balance==null?'미정':won(s.balance))+' · 초과 수납 환불 필요 '+(s.refund_due==null?'미정':won(s.refund_due));if(textOnly)return '<div class="small booking-settlement"><b>'+esc(text)+'</b></div>';return '<div class="small booking-settlement"><b>'+esc(text)+'</b> <button class="btn btn-light btn-xs" type="button" data-settlement-code="'+esc(b.booking_code)+'">수납·환불 기록</button> <button class="btn btn-light btn-xs" type="button" data-cancellation-code="'+esc(b.booking_code)+'">'+(b.status==='cancelled'?'취소 정산·정산서':'취소·환불 정산')+'</button>'+(b.status==='cancelled'&&b.space_id!=='food-only'?' <button class="btn btn-light btn-xs" type="button" data-reconfirm-code="'+esc(b.booking_code)+'">이 예약 재확정</button>':'')+'</div>';}
 
   function bookingFromInquiry(it){
     var d=it.data||{}; $('#bk-ref').value=it.ref; $('#bk-name').value=d.name||it.name||''; $('#bk-phone').value=d.phone||it.phone||''; var second=$('#bk-form [name=phone2]');if(second)second.value=d.phone2||''; $('#bk-date').value=d.date||it.event_date||''; $('#bk-people').value=d.headcount||it.headcount||'';
@@ -2898,6 +2898,8 @@
     $('#bk-list').innerHTML=list.length?list.map(function(b){
       var st={confirmed:['예약 확정','st-ok'],completed:['이용 완료','st-done'],payment_review:['결제 완료 · 일정 확인 필요','st-quote'],cancelled:['취소','st-cancel']}[b.status]||[b.status,''];
       var food=b.space_id==='food-only', shortcuts=food?foodBookingShortcuts(b.inquiry_ref,b.status,b.booking_code,b.food_event):'';
+      // 대관 예약: 결제·보증금·수납 요약은 한 줄로, 작업 버튼은 지금 할 일 1개 + 더보기 (2026-12-20)
+      if(!food) return '<div class="adm-row bk-row-v2"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st '+st[1]+'">'+st[0]+'</span></div>'+serviceChips(b)+'<div class="r2">'+esc(b.multiday_to&&b.multiday_to>b.date?periodText(b.date,b.multiday_to)+' · 연속 대관 '+periodDays(b.date,b.multiday_to)+'일':kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(won(b.amount))+'</b>':'')+'</div>'+(b.memo?'<div class="tiny muted">'+esc(b.memo)+'</div>':'')+'<div class="r3"><span>'+esc(b.booking_code)+(b.inquiry_ref?' · '+esc(b.inquiry_ref):'')+' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>'+(b.phone2?' · <a href="tel:'+esc(b.phone2)+'">'+esc(b.phone2)+'</a>':'')+'</span></div>'+'<div class="bk-money">'+paymentBadge(b,false)+depositStatus(b)+settlementSummary(b,true)+'</div>'+bookingActions(b,{act:'bk',money:true,review:true})+'</div>';
       return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st '+st[1]+'">'+st[0]+'</span>'+depositControl(b)+payoutBookingButton(b.booking_code)+'</div>'+(food&&b.status==='cancelled'?'':serviceChips(b))+paymentBadge(b,false)+settlementSummary(b)+'<div class="r2">'+esc(b.multiday_to&&b.multiday_to>b.date?periodText(b.date,b.multiday_to)+' · 연속 대관 '+periodDays(b.date,b.multiday_to)+'일':kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(won(b.amount))+'</b>':'')+'</div>'+(b.memo?'<div class="tiny muted">'+esc(b.memo)+'</div>':'')+'<div class="r3"><span>'+esc(b.booking_code)+(b.inquiry_ref?' · '+esc(b.inquiry_ref):'')+' · <a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a>'+(b.phone2?' · <a href="tel:'+esc(b.phone2)+'">'+esc(b.phone2)+'</a>':'')+'</span><span'+(food?' class="food-rs-actions"':'')+'>'+shortcuts+(['confirmed','completed'].includes(b.status)?(b.space_id==='food-only'?'':'<button type="button" class="btn btn-light btn-sm" data-refund-code="'+esc(b.booking_code)+'">보증금 환급</button> ')+cdBtn(b.booking_code, b.confirm_issued, 'btn-sm',b.space_id==='food-only')+' ':'')+(b.status==='payment_review'?'<button class="btn btn-primary btn-sm" type="button" data-bk="confirmed" data-code="'+esc(b.booking_code)+'">일정 검토 후 확정</button>':'')+(b.status==='confirmed'?(b.space_id==='food-only'?'':guideControl(b.booking_code,b.guide_status))+(b.multiday_to&&b.multiday_to>=todayIso()?' <span class="small" title="마지막 날 이후에 이용 완료로 바꿀 수 있습니다">연속 대관 ~'+esc(kd(b.multiday_to))+'</span>':' <button class="btn btn-light btn-sm" type="button" data-bk="completed" '+(b.space_id==='food-only'?'data-food-event ':'')+'data-code="'+esc(b.booking_code)+'">이용 완료</button>')+' <button class="btn btn-light btn-sm" type="button" data-bk="cancelled" data-code="'+esc(b.booking_code)+'">취소</button>':'')+'</span></div></div>';
     }).join(''):emptyMsg(service?'현재 예약 상태에 해당하는 식음료 이용 확정 건이 없습니다. 예약 상태나 식음료 필터를 변경해 주세요.':'해당하는 예약이 없습니다.');
   }
@@ -2907,7 +2909,9 @@
   $('#bk-month-filter').addEventListener('change', loadBookings);
   $('#bk-filter').addEventListener('change', loadBookings); $('#bk-service-filter').addEventListener('change', drawBookings); $('#bk-space-filter').addEventListener('change', drawBookings); $('#bk-reload').addEventListener('click', loadBookings);
   $('#bk-list').addEventListener('click', changeDeposit);
+  function completeDateOk(b){ var d=b&&b.dataset&&b.dataset.date; return !d||d<=todayIso()||confirm('아직 이용일('+kd(d)+') 전입니다. 그래도 이용 완료로 바꿀까요?'); }
   $('#bk-list').addEventListener('click', function(e){ var b=e.target.closest('button[data-bk]'); if(!b) return; var s=b.dataset.bk;
+    if(s==='completed'&&!completeDateOk(b)) return;
     if(s==='cancelled'){window.dispatchEvent(new CustomEvent('admin-cancellation-open',{detail:{codes:[b.dataset.code]}}));return;}
     if(!confirm(s==='confirmed'?'일정 검토 후 예약을 확정할까요? 최신 일정이 겹치면 확정하지 않습니다. 확정하면 기존 설정에 따른 안내가 이어집니다.':s==='completed'?(b.hasAttribute('data-food-event')?'식음료 예약을 이용 완료로 처리할까요?':'이용 완료로 처리할까요? 예약자 대표 연락처로 설문 알림톡을 1회 발송합니다. 야간에는 다음 오전 9시부터 발송합니다.'):'이 예약을 취소할까요? 달력의 마감 표시도 풀립니다.')) return;
     A('/bookings/'+b.dataset.code,{method:'PATCH', body:{status:s,confirm_review:s==='confirmed'}}).then(function(){ M.toast(s==='completed'&&!b.hasAttribute('data-food-event')?'이용 완료로 변경했습니다. 설문 알림톡 발송 상태는 이용 의견에서 확인해 주세요.':'변경했습니다.'); loadBookings(); }).catch(function(x){ if(!guard(x)) M.toast(x.message); }); });
@@ -3158,36 +3162,51 @@
       +'<td class="rs-c-more"><button type="button" class="rs-more-btn" data-rs-more="'+moreId+'" aria-expanded="'+open+'" aria-controls="'+moreId+'" aria-label="'+esc((it.name||'')+' 자세히 · 결제·보증금·상태 변경')+'">자세히<span aria-hidden="true"> ⌄</span></button></td></tr>'
       +detail;
   }
-  /* 예약 현황 '자세히' 작업 버튼 (2026-12-20 시안): 대관 예약은 지금 할 일 1개만 앞에 두고
-     나머지는 '더보기' 안에 문서 · 연락 · 돈 · 예약 상태로 나눠 둡니다. 전화는 연락처 번호를 누릅니다 */
-  function rsBookingActions(it,past){
-    var code=it.code, live=['confirmed','completed'].includes(it.status), b=function(attr,label,cls){ return '<button class="btn btn-light btn-xs'+(cls?' '+cls:'')+'" type="button" '+attr+'>'+label+'</button>'; };
+  /* 대관 예약 작업 버튼 (2026-12-20): 지금 할 일 1개만 앞에 두고 나머지는 '더보기' 안에
+     문서 · 연락 · 돈 · 예약 상태로 나눕니다. 일자별 예약('자세히') · 예약 관리 목록 · 달력에서 연 문의 상세가 같이 씁니다.
+     opts.act: 상태 변경 버튼 속성(rsact=일자별, bk=예약 관리, drawer=문의 상세) · opts.money: 수납·정산 버튼까지 넣기 · opts.review: 일정 검토 후 확정 */
+  function rsBookingActions(it,past){ return bookingActions(it,{act:'rsact'}); }
+  function bookingCanComplete(it,today){ return it.status==='confirmed'&&!(it.multiday_to&&it.multiday_to>=today); }
+  function bookingActions(it,opts){
+    opts=opts||{};
+    var code=it.code||it.booking_code, name=it.name||it.customer_name||'', act=opts.act||'rsact', today=(typeof RS!=='undefined'&&RS.today)||todayIso();
+    var live=['confirmed','completed'].includes(it.status), last=it.multiday_to&&it.multiday_to>it.date?it.multiday_to:it.date;
+    var b=function(attr,label,cls){ return '<button class="btn btn-light btn-xs'+(cls?' '+cls:'')+'" type="button" '+attr+'>'+label+'</button>'; };
+    var statusAttr=function(s){ return 'data-'+(act==='drawer'?'drawer-bk':act)+'="'+s+'" data-code="'+esc(code)+'" data-date="'+esc(last||'')+'"'; };
+    var s=it.settlement, cancelled=it.status==='cancelled';
     var items={
-      quote:it.code&&!it.ref&&['confirmed','completed','payment_review'].includes(it.status)?b('data-booking-breakdown="'+esc(code)+'"','견적 내역'):'',
+      review:opts.review&&it.status==='payment_review'?b(statusAttr('confirmed'),'일정 검토 후 확정'):'',
+      quote:code&&!(it.ref||it.inquiry_ref)&&['confirmed','completed','payment_review'].includes(it.status)?b('data-booking-breakdown="'+esc(code)+'"','견적 내역'):'',
       cdoc:live&&code?'<button class="btn btn-light btn-xs cdoc-btn'+(it.confirm_issued?' on':'')+'" type="button" data-cdoc="'+esc(code)+'" title="'+(it.confirm_issued?'예약확정서 발급됨 · 다시 열기':'예약확정서 만들기')+'">'+(it.confirm_issued?'확정서 ✓':'확정서')+'</button>':'',
       portal:live&&code?b('data-portal-code="'+esc(code)+'"','통합 안내'):'',
       guide:it.status==='confirmed'&&code?guideControl(code,it.guide_status):'',
       notice:live&&code?b('data-notification-code="'+esc(code)+'"','알림 현황'):'',
       contacts:live&&code?b('data-booking-contacts="'+esc(code)+'"','연락처 관리'):'',
+      feedback:opts.money&&it.status==='completed'&&code?b('data-open-feedback="'+esc(code)+'"','이용 의견'):'',
+      settle:opts.money&&s&&code?b('data-settlement-code="'+esc(code)+'"','수납·환불 기록'):'',
+      refund:opts.money&&live&&code?b('data-refund-code="'+esc(code)+'"','보증금 환급'):'',
       payout:live&&code?payoutBookingButton(code):'',
-      done:it.status==='confirmed'&&past&&!(it.multiday_to&&it.multiday_to>=RS.today)?b('data-rsact="completed" data-code="'+esc(code)+'"','이용 완료'):'',
-      cancel:it.status==='confirmed'?b('data-rsact="cancelled" data-code="'+esc(code)+'"','예약 취소','rs-act-danger'):''
+      cancelSettle:opts.money&&s&&code?b('data-cancellation-code="'+esc(code)+'"',cancelled?'취소 정산·정산서':'취소·환불 정산'):'',
+      reconfirm:opts.money&&s&&cancelled&&code?b('data-reconfirm-code="'+esc(code)+'"','이 예약 재확정'):'',
+      done:bookingCanComplete(it,today)&&code?b(statusAttr('completed'),'이용 완료'):'',
+      cancel:it.status==='confirmed'&&code?b(statusAttr('cancelled'),'예약 취소','rs-act-danger'):''
     };
-    // 지금 할 일: 확정 예약은 준비가 덜 된 것부터(확정서 → 이용 안내 → 통합 안내), 다 됐으면 알림 현황. 이용 완료 예약은 지급·환급
-    var r=RS.ready&&RS.ready[code], next='';
+    // 지금 할 일: 이용일이 지났으면 이용 완료, 아니면 준비가 덜 된 것부터(확정서 → 이용 안내 → 통합 안내), 다 됐으면 알림 현황
+    var r=typeof RS!=='undefined'&&RS.ready&&RS.ready[code], next='';
     if(it.status==='confirmed'){
-      if(r) next=!r.confirmation.complete?'cdoc':!r.guide.complete?'guide':!r.portal.complete?'portal':'notice';
+      if(items.done&&last&&last<=today) next='done';
+      else if(r) next=!r.confirmation.complete?'cdoc':!r.guide.complete?'guide':!r.portal.complete?'portal':'notice';
       else next=!it.confirm_issued?'cdoc':it.guide_status!=='delivered'?'guide':'notice';
-      if(items.done) next='done';
-    } else if(it.status==='completed') next='payout';
-    else if(it.status==='payment_review') next='quote';
-    var lead={cdoc:'확정서 발급',guide:'이용 안내 보내기',portal:'통합 안내 보내기',notice:'알림 현황',done:'이용 완료 처리',payout:'지급·환급 보기',quote:'견적 내역'};
-    var primary=next&&items[next]?items[next].replace('btn btn-light btn-xs','btn btn-primary btn-xs rs-act-next').replace(/>([^<]*)(<small>|<\/button>)/,'>'+lead[next]+(next==='cdoc'&&it.confirm_issued?' ✓':'')+'$2'):'';
-    if(next==='cdoc'&&it.confirm_issued) primary=primary.replace('확정서 발급 ✓','확정서 다시 보기');
-    var groups=[['문서',['quote','cdoc','guide','portal']],['연락',['notice','contacts']],['돈',['payout']],['예약 상태',['done','cancel']]];
+    } else if(it.status==='completed') next=opts.money?'settle':'payout';
+    else if(it.status==='payment_review') next=items.review?'review':'quote';
+    else if(cancelled) next='cancelSettle';
+    var lead={cdoc:it.confirm_issued?'확정서 다시 보기':'확정서 발급',guide:'이용 안내 보내기',portal:'통합 안내 보내기',notice:'알림 현황',done:'이용 완료 처리',payout:'지급·환급 보기',quote:'견적 내역',settle:'수납·환불 기록',review:'일정 검토 후 확정',cancelSettle:'취소 정산·정산서'};
+    var primary=next&&items[next]?items[next].replace('btn btn-light btn-xs','btn btn-primary btn-xs rs-act-next').replace(/>([^<]*)(<small>|<\/button>)/,'>'+lead[next]+'$2'):'';
+    var groups=[['문서',['quote','cdoc','guide','portal']],['연락',['notice','contacts','feedback']],['돈',['settle','refund','payout','cancelSettle']],['예약 상태',['review','done','reconfirm','cancel']]];
     var body=groups.map(function(g){ var list=g[1].filter(function(k){ return k!==next&&items[k]; }).map(function(k){ return items[k]; }); return list.length?'<div class="rs-act-group"><span class="rs-act-group-k">'+g[0]+'</span><div class="rs-act-group-v">'+list.join('')+'</div></div>':''; }).join('');
-    if(!primary&&!body) return '';
-    return '<div class="rs-more-acts rs-acts-v2">'+primary+(body?'<details class="rs-acts-more"><summary aria-label="'+esc((it.name||'')+' 예약 작업 더보기')+'">더보기</summary><div class="rs-acts-more-body">'+body+'</div></details>':'')+'</div>';
+    var wait=it.status==='confirmed'&&!items.done&&it.multiday_to?'<span class="tiny muted rs-act-note">연속 대관 마지막 날('+esc(kd(it.multiday_to))+') 뒤에 이용 완료로 바꿀 수 있습니다</span>':'';
+    if(!primary&&!body) return wait;
+    return '<div class="rs-more-acts rs-acts-v2">'+primary+(body?'<details class="rs-acts-more"><summary aria-label="'+esc(name+' 예약 작업 더보기')+'">더보기</summary><div class="rs-acts-more-body">'+body+'</div></details>':'')+wait+'</div>';
   }
   $('#view-resv').addEventListener('click', function(e){ var vd=e.target.closest('[data-vday]'); if(vd){ e.stopPropagation(); $('#vs-from').value=vd.dataset.vday; $('#vs-to').value=vd.dataset.vday; VS.range='custom'; $$('#view-visits [data-vrange]').forEach(function(b){ b.classList.remove('on'); }); go('visits'); return; } var r=e.target.closest('[data-range]'); if(r){ setRange(r.dataset.range); loadResv(); return; } var t=e.target.closest('#rs-tabs [data-kind]'); if(t){ RS.kind=t.dataset.kind; drawResv(); } });
   /* '자세히' 줄 열고 닫기 — 다시 그려도 열어 둔 줄은 그대로 둡니다 */
@@ -3302,9 +3321,24 @@
     if(c){ e.stopPropagation(); var it=RS.items.filter(function(x){ return x.kind==='pending' && x.ref===c.dataset.rsconfirm; })[0]; if(it) openConfirm(confirmFromRs(it)); return; }
     var b=e.target.closest('button[data-rsact]');
     if(b){ e.stopPropagation(); var s=b.dataset.rsact;
+      if(s==='completed'&&!completeDateOk(b)) return;
       if(s==='cancelled'){window.dispatchEvent(new CustomEvent('admin-cancellation-open',{detail:{codes:[b.dataset.code]}}));return;}
       if(!confirm(s==='confirmed'?'일정 검토 후 예약을 확정할까요? 최신 일정이 겹치면 확정하지 않습니다. 확정하면 기존 설정에 따른 안내가 이어집니다.':s==='completed'?(b.hasAttribute('data-food-event')?'식음료 예약을 이용 완료로 처리할까요?':'이용 완료로 처리할까요? 예약자 대표 연락처로 설문 알림톡을 1회 발송합니다. 야간에는 다음 오전 9시부터 발송합니다.'):'이 예약을 취소할까요? 달력의 마감 표시도 풀립니다.')) return;
       A('/bookings/'+b.dataset.code,{method:'PATCH', body:{status:s}}).then(function(){ M.toast(s==='completed'&&!b.hasAttribute('data-food-event')?'이용 완료로 변경했습니다. 설문 알림톡 발송 상태는 이용 의견에서 확인해 주세요.':'변경했습니다.'); loadResv(); }).catch(function(x){ if(!guard(x)) M.toast(x.message); }); return; }
+  });
+
+  // 문의 상세(달력·문의 목록에서 열림)의 연결된 예약: 이용 완료 · 예약 취소 (2026-12-20)
+  $('#adm-drawer').addEventListener('click', function(e){
+    var b=e.target.closest('button[data-drawer-bk]'); if(!b) return; e.stopPropagation(); var s=b.dataset.drawerBk, code=b.dataset.code;
+    if(s==='cancelled'){window.dispatchEvent(new CustomEvent('admin-cancellation-open',{detail:{codes:[code]}}));return;}
+    if(s!=='completed'||!completeDateOk(b)) return;
+    if(!confirm('이용 완료로 처리할까요? 예약자 대표 연락처로 설문 알림톡을 1회 발송합니다. 야간에는 다음 오전 9시부터 발송합니다.')) return;
+    b.disabled=true;
+    A('/bookings/'+code,{method:'PATCH', body:{status:'completed'}}).then(function(){
+      M.toast('이용 완료로 변경했습니다. 설문 알림톡 발송 상태는 이용 의견에서 확인해 주세요.');
+      if(cur&&cur.item) openInquiry(cur.item.ref);
+      if(!$('#view-calendar').hidden) loadCalendar();
+    }).catch(function(x){ b.disabled=false; if(!guard(x)) M.toast(x.message); });
   });
 
   /* =================== 예약 확정 창 (예약 문의 → 예약 확정 한 번에) =================== */

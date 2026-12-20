@@ -78,27 +78,35 @@
 }
 
 /* '자세히' 작업 버튼 시안 (2026-12-20): 지금 할 일 1개 + 더보기(문서·연락·돈·예약 상태) */
-.page-admin #view-resv .rs-acts-v2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
-.page-admin #view-resv .rs-acts-v2>.rs-act-next{flex:0 1 auto}
-.page-admin #view-resv .rs-acts-more{flex:0 1 auto;min-width:0}
-.page-admin #view-resv .rs-acts-more[open]{flex:1 1 100%}
-.page-admin #view-resv .rs-acts-more>summary{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-height:var(--adm-btn-h-sm);padding:3px 12px;border:1px solid var(--concrete);border-radius:var(--adm-radius,6px);background:#fff;font-size:12.5px;font-weight:700;line-height:1.4;list-style:none;cursor:pointer}
-.page-admin #view-resv .rs-acts-more>summary::-webkit-details-marker{display:none}
-.page-admin #view-resv .rs-acts-more>summary::after{content:'⌄';font-size:14px;line-height:1}
-.page-admin #view-resv .rs-acts-more[open]>summary::after{content:'⌃'}
-.page-admin #view-resv .rs-acts-more>summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
-.page-admin #view-resv .rs-acts-more-body{display:grid;gap:10px;margin-top:8px;padding:12px;border:1px solid var(--concrete-2);border-radius:var(--adm-card-radius,10px);background:#f7f8fa}
-.page-admin #view-resv .rs-act-group{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start}
-.page-admin #view-resv .rs-act-group-k{padding-top:9px;font-size:12px;font-weight:700;color:var(--ink-3)}
-.page-admin #view-resv .rs-act-group-v{display:flex;flex-wrap:wrap;gap:6px}
-.page-admin #view-resv .rs-act-group-v .btn{margin:0}
-.page-admin #view-resv .rs-act-danger{color:#b42318;border-color:#f0c4bf}
-.page-admin #view-resv .rs-tel{font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-v2{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-v2>.rs-act-next{flex:0 1 auto}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more{flex:0 1 auto;min-width:0}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more[open]{flex:1 1 100%}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more>summary{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-height:var(--adm-btn-h-sm);padding:3px 12px;border:1px solid var(--concrete);border-radius:var(--adm-radius,6px);background:#fff;font-size:12.5px;font-weight:700;line-height:1.4;list-style:none;cursor:pointer}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more>summary::-webkit-details-marker{display:none}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more>summary::after{content:'⌄';font-size:14px;line-height:1}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more[open]>summary::after{content:'⌃'}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more>summary:focus-visible{outline:2px solid var(--cobalt);outline-offset:2px}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more-body{display:grid;gap:10px;margin-top:8px;padding:12px;border:1px solid var(--concrete-2);border-radius:var(--adm-card-radius,10px);background:#f7f8fa}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group-k{padding-top:9px;font-size:12px;font-weight:700;color:var(--ink-3)}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group-v{display:flex;flex-wrap:wrap;gap:6px}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group-v .btn{margin:0}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-danger{color:#b42318;border-color:#f0c4bf}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-tel{font-weight:700;color:inherit;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:600px){
- .page-admin #view-resv .rs-acts-v2>.rs-act-next{flex:1 1 0}
- .page-admin #view-resv .rs-acts-more:not([open]){flex:1 1 0}
- .page-admin #view-resv .rs-acts-more>summary{width:100%;justify-content:center;padding-top:3px;padding-bottom:3px}
- .page-admin #view-resv .rs-act-group{grid-template-columns:1fr;gap:6px}
- .page-admin #view-resv .rs-act-group-k{padding-top:0}
- .page-admin #view-resv .rs-act-group-v .btn{flex:1 1 calc(50% - 3px)}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-v2>.rs-act-next{flex:1 1 0}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more:not([open]){flex:1 1 0}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-acts-more>summary{width:100%;justify-content:center;padding-top:3px;padding-bottom:3px}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group{grid-template-columns:1fr;gap:6px}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group-k{padding-top:0}
+ .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-group-v .btn{flex:1 1 calc(50% - 3px)}
 }
+
+/* 예약 관리 목록 · 문의 상세 (2026-12-20): 결제·보증금·수납 요약 한 줄, 작업 버튼은 아래 */
+.page-admin #view-bookings .bk-row-v2 .bk-money{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0}
+.page-admin #view-bookings .bk-row-v2 .bk-money .adm-payment-badge{margin:0;box-sizing:border-box;min-height:var(--adm-btn-h-sm);padding:3px 10px;font-size:12.5px;line-height:1.4}
+.page-admin #view-bookings .bk-row-v2 .bk-money .booking-settlement{flex:1 1 100%;margin:0;color:var(--ink-2)}
+.page-admin :is(#view-bookings,#adm-drawer) .rs-acts-v2{margin-top:8px;padding-top:8px;border-top:1px solid var(--concrete-2)}
+.page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-note{flex:1 1 100%;align-self:center}
+.page-admin #adm-drawer .dr-bk .booking-settlement{margin:6px 0 0}
