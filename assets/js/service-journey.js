@@ -5,7 +5,7 @@
   var label=document.createElement('span'),description=document.createTextNode(''),amount=document.createElement('strong'),link=document.createElement('a');
   amount.className='nw';
   label.append(description,amount);
-  link.href='#calc';link.textContent='구성·견적 보기 ↑';bar.append(label,link);document.body.appendChild(bar);
+  link.href='#calc';link.textContent='구성·견적 보기';bar.append(label,link);document.body.appendChild(bar);
   var quick=document.querySelector('.quick-bar');if(quick)quick.remove();
   function paint(){
     var price=calc.querySelector('.cc-total>b');

@@ -150,7 +150,7 @@ function newsStrip(list, title) {   // 첫 화면 띠 · 공간 상세 구역에
   if (!pick.length) return '';
   return `
       <div class="ev-band-news">
-        <div class="ev-band-news-head"><h3 class="h-s">${title}</h3><a class="read-more" href="/events/#news">소식·후기 ${list.length}건 모두 보기 →</a></div>
+        <div class="ev-band-news-head"><h3 class="h-s">${title}</h3><a class="read-more" href="/events/#news">소식·후기 ${list.length}건 모두 보기</a></div>
         <ul class="ev-src news two">
           ${pick.map(n => newsRow(n)).join('\n          ')}
         </ul>
