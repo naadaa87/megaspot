@@ -27,16 +27,6 @@ h1 em{color:inherit}
 .photo-button{border-radius:14px}
 .event-photo-notice{background:var(--paper);border-color:transparent;border-radius:14px}
 
-/* 파란 포인트 (2026-12-21): 버튼은 검정, 번호·머리글·선택 표시는 파랑 */
-:root{--blue:#1F53D5}
-.section-num{background:var(--blue);border-color:var(--blue);color:#fff}
-.hero .eyebrow,.eyebrow,.mini-label,.equipment-grid span{color:var(--blue)}
-:is(.subtle,.blue-pill,.facility-index,.access-card){background:#EEF3FD;color:var(--blue)}
-.access-card{color:var(--ink)}
-.sidebar nav a.active{color:var(--blue)}
-#check-progress{background:var(--blue)}
-#check-items input,.check-card input{accent-color:var(--blue)}
-.image-badge.blue,.door-marker span{background:var(--blue)}
 /* 모바일: 첫 화면 버튼·시설·장비 바로가기를 한 줄 가로 스크롤로 */
 @media (max-width:600px){
   :is(.hero-actions,.facility-jump,.equipment-jump){display:flex;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:8px;margin-inline:-20px;padding-inline:20px;scroll-padding-inline:20px}
