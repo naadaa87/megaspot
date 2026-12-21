@@ -168,7 +168,7 @@
   function formBlock(name, opt){
     opt = opt || {}; var p = opt.preset || preset() || {}, on = !!p.on, id = 'cat-' + name;
     return '<div class="f cat-ask' + (on ? ' on' : '') + '" data-cat-ask="' + esc(name) + '">'
-      + '<label class="chk cat-ask-on"><input type="checkbox" name="' + name + '_on" value="1"' + (on ? ' checked' : '') + '> <span><b>출장뷔페도 함께 상담받기</b> <span class="muted">1인 ' + esc(won(lowest())) + '부터 · 20인부터 · 부가세 별도</span></span></label>'
+      + '<label class="chk cat-ask-on"><input type="checkbox" name="' + name + '_on" value="1"' + (on ? ' checked' : '') + '> <span><b>출장뷔페</b> <span class="muted">1인 ' + esc(won(lowest())) + '부터 · 20인부터 · 부가세 별도</span></span>' + (/^rv/.test(name) ? '<a class="svc-more" href="/catering/" target="_blank" rel="noopener">메뉴 보기</a>' : '') + '</label>'
       + '<div class="cat-ask-body"' + (on ? '' : ' hidden') + '>'
       + '<div class="field-row"><div class="f"><label for="' + id + '-course">코스</label><select class="select" id="' + id + '-course" name="' + name + '_course">' + courseOptions(p.course) + '</select></div>'
       + '<div class="f"><label for="' + id + '-people">식사 인원</label><input class="input" type="number" inputmode="numeric" min="1" max="350" id="' + id + '-people" name="' + name + '_people" value="' + (p.people || '') + '" placeholder="대관 인원과 같으면 비워 두세요"></div></div>'
