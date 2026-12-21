@@ -3642,3 +3642,7 @@ body:not(.page-admin) .home-intro-cta .btn-light{flex:1 1 0;padding:0 12px}
 @media (min-width:600px){body:not(.page-admin) .home-intro-cta .btn-light{flex:0 0 auto;padding:0 22px}}
 body:not(.page-admin) .home-cta-kakao .ico-talk{width:18px;height:18px;color:#3A1D1D;background:var(--kakao);border-radius:999px;padding:3px}
 body:not(.page-admin) main h1 em{color:inherit}
+/* 언어 안내 띠: 글자·링크·닫기 버튼 세로 가운데 정렬 */
+body:not(.page-admin) .lang-hint .container{align-items:center;min-height:40px;padding-block:0}
+body:not(.page-admin) .lang-hint :is(span,a){display:inline-flex;align-items:center;min-height:40px;line-height:1.2}
+body:not(.page-admin) .lang-hint button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding-block:0}
