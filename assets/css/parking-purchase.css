@@ -204,3 +204,29 @@
 .page-parking-purchase .pk-entry-notice strong { font-size: 17px; }
 .page-parking-purchase .pk-entry-notice p { margin: 5px 0 0; font-size: 14px; line-height: 1.6; }
 .page-parking-purchase .pk-visit-day { margin: 0 0 4px; font-weight: 700; }
+
+/* ===== 심플 테마 (2026-12-21): 회색 카드·흰 선택지·검정 선택 표시 ===== */
+.pk-shell .pk-card{background:#F6F6F6;border:0;border-radius:14px}
+.pk-shell .pk-card h2{font-size:18px;font-weight:700}
+.pk-shell :is(.pk-entry-notice,.pk-notice){background:#F6F6F6;border:0;border-radius:14px;color:var(--ink)}
+.pk-shell .pk-entry-notice{border-left:0!important}
+.pk-shell .pk-notice a{color:var(--ink)}
+.pk-shell .pk-ticket{background:#fff;border:1px solid transparent;border-radius:12px;padding:14px 12px}
+.pk-shell .pk-ticket:has(input:checked){background:#fff;border:1.5px solid #111;padding:13.5px 11.5px}
+.pk-shell .pk-ticket input{accent-color:#111}
+.pk-shell .pk-card :is(input[type=text],input[type=tel],input[type=email],input:not([type]),select,textarea){background:#fff;border:1px solid #E2E2E2;border-radius:10px}
+.pk-shell .pk-card :is(input,select,textarea):focus{border-color:#111;outline:0;box-shadow:0 0 0 3px #1111110f}
+.pk-shell .pk-add-row :is(button,.btn){background:#fff;border:1px solid #D6D6D6;border-radius:999px;color:var(--ink);font-weight:600}
+.pk-shell .pk-vehicle+.pk-vehicle{border-top-color:#E6E6E6}
+.pk-shell :is(.pk-agree,.pk-check) input{accent-color:#111}
+.pk-shell .pk-consents a{color:var(--ink)}
+.pk-shell .pk-ticket{min-height:0;grid-template-columns:auto minmax(0,1fr);align-content:center;row-gap:2px;column-gap:10px;padding:12px 14px}
+.pk-shell .pk-ticket:has(input:checked){padding:11.5px 13.5px}
+.pk-shell .pk-ticket input{grid-row:span 2;align-self:center;margin:0}
+.pk-shell .pk-ticket b{font-size:15px;line-height:1.35}
+.pk-shell .pk-ticket span{font-size:14px;line-height:1.35;color:var(--ink-2)}
+.pk-shell .pk-ticket .pk-ticket-basis{margin-top:4px}
+/* 블루 포인트 두 곳: 고른 주차권, 총 결제금액 */
+.pk-shell .pk-ticket:has(input:checked){border-color:#1F53D5;background:#F3F6FF}
+.pk-shell .pk-ticket input{accent-color:#1F53D5}
+.pk-checkout #pk-total{color:#1F53D5}
