@@ -117,12 +117,8 @@ test('신청 받는 시간 설정', async t => {
 test('홈·공간·예약·안내 화면에서 사전답사 신청과 카톡문의에 접근할 수 있다', () => {
   assert.match(read('tools/site-chrome/partials/footer.html'), /href="\/visit\/">사전답사 신청<\/a>[^<]*<a [^>]*data-kakao>카톡문의/);
   assert.match(read('guide/index.html').split('</main>')[0], /href="\/visit\/">사전답사 신청/);
-  for (const sp of ['megaspot-gundae', 'megaspot-gundae-2']) {
-    const h = read(`spaces/${sp}/index.html`);
-    // 답사·상담 묶음에 사전답사 신청과 카카오톡 문의가 함께 있습니다
-    const ask = h.slice(h.indexOf('id="ask"'), h.indexOf('id="together"'));
-    assert.match(ask, new RegExp(`href="/visit/\\?space=${sp}">사전답사 신청</a>\\s*<a [^>]*data-kakao>카카오톡 문의`));
-  }
+  // 공간 상세의 '답사·상담' 묶음은 뺐습니다(2026-12-21). 답사 신청은 견적 폼 4단계에 있습니다.
+
   assert.match(read('index.html'), /href="\/visit\/">사전답사 신청/);
   assert.match(read('inquiry/index.html'), /href="\/visit\/">사전답사 신청/);
   const page = read('visit/index.html');
