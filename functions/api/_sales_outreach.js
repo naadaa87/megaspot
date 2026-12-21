@@ -147,8 +147,11 @@ const DRAFT_GROUP_SQL = `CASE WHEN NOT EXISTS(${DRAFT_ADDRESSES}) THEN 'noemail'
   WHEN EXISTS(SELECT 1 FROM (${DRAFT_ADDRESSES}) e WHERE e.address NOT IN
     (SELECT g.email FROM sales_outreach_permissions g WHERE g.status='blocked')) THEN 'ready'
   ELSE 'blocked' END`;
+// A draft whose first mail is already scheduled or sent is listed under 예약·발송됨, not with the drafts.
 const DRAFT_FROM = `FROM sales_opportunities o JOIN sales_customers c ON c.id=o.customer_id
-  WHERE TRIM(o.subject)<>'' AND TRIM(o.body)<>'' AND ${FRESH_OPPORTUNITY_SQL}`;
+  WHERE TRIM(o.subject)<>'' AND TRIM(o.body)<>'' AND ${FRESH_OPPORTUNITY_SQL}
+  AND NOT EXISTS(SELECT 1 FROM sales_outreach_jobs started WHERE started.opportunity_id=o.id AND started.mode='campaign'
+    AND started.status IN ('scheduled','sending','uncertain','sent'))`;
 const DRAFT_GROUPS = ['ready', 'noemail', 'blocked'];
 const DRAFT_PAGE = 100;
 

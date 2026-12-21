@@ -60,9 +60,9 @@ for (const size of [1431, 2000]) {
 
     const calls = countCalls(f);
     let result = await f.api(`${root}/drafts/settings`, 'POST', { followups: false, ...all });
-    assert.equal(result.total, size);
+    assert.equal(result.total, size - 1, 'the draft whose mail went out is under 발송됨, not 발송 가능');
     assert.equal(result.changed, size - 1);
-    assert.deepEqual(result.reasons, { '예약·발송됨': 1 });
+    assert.deepEqual(result.reasons, {});
     assert.deepEqual(states(f), { 'canceled/FOLLOWUP_OFF': (size - 1) * 2 });
     assert.ok(calls.queries + calls.batches <= 12, `D1 calls: ${JSON.stringify(calls)}`);
     assert.equal(calls.batches, 1, 'all changes are written in one transaction');
@@ -96,16 +96,16 @@ test('drafts without a plan get one from the template in one batch', async t => 
   assert.equal(f.db.prepare("SELECT body FROM sales_outreach_followups WHERE opportunity_id='c1-o' AND step=3").get().body, '가상 고객 1 3차');
 });
 
-test('the proposal link is set for 2,000 drafts in one statement and skips sent ones', async t => {
+test('the proposal link is set for 2,000 drafts in one statement, sent ones left out', async t => {
   const f = fixture();
   t.after(() => f.db.close());
   seed(f, 1999, { planned: false });
   const before = f.db.prepare("SELECT updated_at FROM sales_opportunities WHERE id='c5-o'").get().updated_at;
   const calls = countCalls(f);
   const result = await f.api(`${root}/drafts/settings`, 'POST', { attach: false, all: true, filters: { group: 'ready' } });
-  assert.equal(result.total, 2000);
+  assert.equal(result.total, 1999, 'the draft whose mail went out is under 발송됨, not 발송 가능');
   assert.equal(result.changed, 1999);
-  assert.deepEqual(result.reasons, { '예약·발송됨': 1 });
+  assert.deepEqual(result.reasons, {});
   assert.equal(calls.batches, 1);
   assert.ok(calls.queries <= 12, `D1 calls: ${JSON.stringify(calls)}`);
   assert.equal(f.db.prepare('SELECT COUNT(*) AS n FROM sales_opportunities WHERE attach_proposal=0').get().n, 1999);
