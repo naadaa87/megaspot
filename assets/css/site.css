@@ -3516,17 +3516,33 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 .nav > a[aria-current="page"]::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:2px;border-radius:2px;background:var(--graphite)}
 .nav a[aria-current="page"]:hover{background:var(--concrete-3)}
 
-/* 1단계 UI 정리 (2026-12-21): 버튼 3종·섹션 간격 통일
-   - 버튼: 주(파랑)·보조(흰 배경+테두리)·작은 알약. 높이 52/40px, 모서리 10px, 굵기 600
-   - 섹션: 위아래 여백 모바일 72px · 태블릿 88px · 데스크톱 120px */
-body:not(.page-admin) .btn{min-height:52px;border-radius:10px;font-weight:600;letter-spacing:-.01em}
-body:not(.page-admin) .btn-lg{min-height:52px;font-size:16px}
-body:not(.page-admin) .btn-sm,
-body:not(.page-admin) .subnav a.btn{min-height:40px;padding:0 16px;font-size:14px;border-radius:999px}
-body:not(.page-admin) .btn-light{border-color:#D6D6D6}
-body:not(.page-admin) .btn-light:hover{border-color:var(--graphite)}
-body:not(.page-admin) .rs-tabs button{min-height:40px}
+
+/* 심플 테마 (2026-12-21): 흰 바탕·무채색·선 대신 면으로 구분
+   - 바탕 흰색, 선·면 색을 중립 회색으로. 주 버튼 검정, 파랑은 링크·포인트에만
+   - 카드는 테두리 없이 연회색 면, 모서리 14px. 버튼 높이 52/40px, 작은 버튼 알약형
+   - 제목은 더 크고 굵게, 자간을 좁게. 섹션 여백 72/88/120px */
+:root{--concrete:#E9E9E9;--concrete-2:#EFEFEF;--concrete-3:#F6F6F6;--ink:#1C1C1C;--ink-2:#5F5F5F;--ink-3:#8A8A8A;--graphite:#111}
+body:not(.page-admin){background:#fff;color:var(--ink)}
+body:not(.page-admin) .site-header{background:rgba(255,255,255,.9);border-bottom-color:transparent}
+body:not(.page-admin) .page-hero{border-bottom:0}
+body:not(.page-admin) .eyebrow{font-family:var(--font-body);font-weight:600;letter-spacing:0;text-transform:none;font-size:14px;color:var(--ink-2)}
+body:not(.page-admin) .h-xl{font-weight:800;letter-spacing:-.035em}
+body:not(.page-admin) .h-l{font-weight:800;letter-spacing:-.03em}
+body:not(.page-admin) .h-m{font-weight:700;letter-spacing:-.025em}
+body:not(.page-admin) .btn{min-height:52px;border-radius:10px;font-weight:600}
+body:not(.page-admin) .btn-primary{background:#000;color:#fff}
+body:not(.page-admin) .btn-primary:hover{background:#333}
+body:not(.page-admin) .btn-light,body:not(.page-admin) .btn-ghost{background:#fff;color:var(--ink);border-color:#D6D6D6}
+body:not(.page-admin) .btn-light:hover,body:not(.page-admin) .btn-ghost:hover{background:#fff;color:var(--ink);border-color:#000}
+body:not(.page-admin) .btn-lg{min-height:52px}
+body:not(.page-admin) .btn-sm,body:not(.page-admin) .subnav a.btn{min-height:40px;padding:0 16px;font-size:14px;border-radius:999px}
+body:not(.page-admin) :is(.card,.space-card,.pcard,.home-venue-card,.home-food-card,.home-contact-card,.df-card,.rv-form,.est-card,.venue-advanced,.venue-banner-card,.plan-wrap,.hp-item){background:var(--concrete-3);border-color:transparent;border-radius:14px;box-shadow:none}
+body:not(.page-admin) .space-card:hover,body:not(.page-admin) .pcard:hover{border-color:transparent;box-shadow:none}
+body:not(.page-admin) .space-card .foot{border-top-color:#E3E3E3}
 body:not(.page-admin) .section{padding-block:72px}
 @media(min-width:600px){body:not(.page-admin) .section{padding-block:88px}}
 @media(min-width:900px){body:not(.page-admin) .section{padding-block:120px}}
 body:not(.page-admin) .section--tight{padding-block:48px}
+body:not(.page-admin) :is(.home-venue-card,.home-food-card,.space-card,.pcard) img{border-radius:0}
+body:not(.page-admin) .hp-item{background:#fff;border-color:transparent;border-bottom:1px solid var(--concrete);border-radius:0}
+body:not(.page-admin) .lang-hint{background:var(--concrete-3);border-bottom:0}
