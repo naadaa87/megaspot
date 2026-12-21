@@ -3515,3 +3515,18 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
 .nav a[aria-current="page"]{background:none;box-shadow:none;color:var(--graphite);font-weight:800}
 .nav > a[aria-current="page"]::after{content:"";position:absolute;left:12px;right:12px;bottom:2px;height:2px;border-radius:2px;background:var(--graphite)}
 .nav a[aria-current="page"]:hover{background:var(--concrete-3)}
+
+/* 1단계 UI 정리 (2026-12-21): 버튼 3종·섹션 간격 통일
+   - 버튼: 주(파랑)·보조(흰 배경+테두리)·작은 알약. 높이 52/40px, 모서리 10px, 굵기 600
+   - 섹션: 위아래 여백 모바일 72px · 태블릿 88px · 데스크톱 120px */
+body:not(.page-admin) .btn{min-height:52px;border-radius:10px;font-weight:600;letter-spacing:-.01em}
+body:not(.page-admin) .btn-lg{min-height:52px;font-size:16px}
+body:not(.page-admin) .btn-sm,
+body:not(.page-admin) .subnav a.btn{min-height:40px;padding:0 16px;font-size:14px;border-radius:999px}
+body:not(.page-admin) .btn-light{border-color:#D6D6D6}
+body:not(.page-admin) .btn-light:hover{border-color:var(--graphite)}
+body:not(.page-admin) .rs-tabs button{min-height:40px}
+body:not(.page-admin) .section{padding-block:72px}
+@media(min-width:600px){body:not(.page-admin) .section{padding-block:88px}}
+@media(min-width:900px){body:not(.page-admin) .section{padding-block:120px}}
+body:not(.page-admin) .section--tight{padding-block:48px}
