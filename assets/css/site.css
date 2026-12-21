@@ -3641,8 +3641,28 @@ body:not(.page-admin) .home-intro-cta .home-cta-main{flex:1 1 100%}
 body:not(.page-admin) .home-intro-cta .btn-light{flex:1 1 0;padding:0 12px}
 @media (min-width:600px){body:not(.page-admin) .home-intro-cta .btn-light{flex:0 0 auto;padding:0 22px}}
 body:not(.page-admin) .home-cta-kakao .ico-talk{width:18px;height:18px;color:#3A1D1D;background:var(--kakao);border-radius:999px;padding:3px}
-body:not(.page-admin) main h1 em{color:inherit}
 /* 언어 안내 띠: 글자·링크·닫기 버튼 세로 가운데 정렬 */
 body:not(.page-admin) .lang-hint .container{align-items:center;min-height:40px;padding-block:0}
 body:not(.page-admin) .lang-hint :is(span,a){display:inline-flex;align-items:center;min-height:40px;line-height:1.2}
 body:not(.page-admin) .lang-hint button{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding-block:0}
+
+/* 심플 테마 4차 (2026-12-21) */
+/* 파란 포인트: 버튼은 검정 그대로, 작은 머리글·아이콘·선택 표시에만 파랑 */
+body:not(.page-admin) .eyebrow{color:var(--cobalt)}
+body:not(.page-admin) .sp-sum-facts > div::before{background:var(--cobalt)}
+body:not(.page-admin) .hp-keys button:is(:hover,.on){border-color:var(--cobalt);color:var(--cobalt);background:var(--cobalt-soft)}
+body:not(.page-admin) .slot-btn.on{border-color:var(--cobalt);background:var(--cobalt-soft);box-shadow:inset 0 0 0 1px var(--cobalt)}
+body:not(.page-admin) .slot-btn.on :is(b,em){color:var(--cobalt-2)}
+body:not(.page-admin) .section-head .eyebrow,body:not(.page-admin) .page-hero .eyebrow{color:var(--cobalt)}
+/* 모바일 칩 줄: 줄바꿈 없이 한 줄, 옆으로 밀어 보기 */
+@media (max-width:599px){
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega),
+  body:not(.page-admin) :is(.space-card,.pcard) .tags,
+  body:not(.page-admin) :is(.peak-tabs,.cc-quick){flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega){margin-inline:calc(var(--gutter) * -1);padding-inline:var(--gutter);scroll-padding-inline:var(--gutter)}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega,.peak-tabs,.cc-quick)::-webkit-scrollbar,
+  body:not(.page-admin) :is(.space-card,.pcard) .tags::-webkit-scrollbar{display:none}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega,.peak-tabs,.cc-quick) > *,
+  body:not(.page-admin) :is(.space-card,.pcard) .tags > *{flex:none;white-space:nowrap}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.peak-tabs,.cc-quick) > :is(a,button,label){min-height:40px;display:inline-flex;align-items:center;font-size:14px}
+}
