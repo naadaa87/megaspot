@@ -13,11 +13,11 @@
     var list=S.photos, summary=$('#media-tabs');
     if(summary) summary.textContent='세팅 예시·현장 사진·3D 조감도 '+list.length+'장';
     var items=list.map(function(p){ return { src:M.imgSrc(p.id,'m'), title:p.title, cap:photoCaption(p), tag:photoTag(p) }; });
-    // 넓은 화면은 9칸(큰 사진 1 + 작은 사진 8), 좁은 화면은 7칸까지 보여 주고 마지막 칸에 '더 보기'를 겹칩니다
-    var show=list.slice(0,9); g.classList.add('g9');
+    // 캐러셀: 사진 전부를 한 줄로 넘겨 봅니다
+    var show=list;
     g.innerHTML=show.map(function(p,i){
-      var more = (i===6 && list.length>7 ? '<span class="more more-m">+'+(list.length-7)+'장 더 보기</span>' : '') + (i===8 && list.length>9 ? '<span class="more more-d">+'+(list.length-9)+'장 더 보기</span>' : '');
-      return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, i===0?'m':'t')+'" alt="메가스팟 건대 2호 — '+esc(p.title)+' ('+esc(photoTag(p))+')" '+(i===0?'':'loading="lazy"')+'>'+'<span class="ph-note">'+esc(photoTag(p))+'</span>'+more+'</button>';
+      var more = '';
+      return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, 'm')+'" alt="메가스팟 건대 2호 — '+esc(p.title)+' ('+esc(photoTag(p))+')" '+(i===0?'':'loading="lazy"')+'>'+'<span class="ph-note">'+esc(photoTag(p))+'</span>'+more+'</button>';
     }).join('');
     g.addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) M.openLightbox(items, +b.dataset.i); });
     var all=$('#open-all-photos'); if(all) all.addEventListener('click', function(){ M.openLightbox(items,0); });

@@ -171,3 +171,7 @@
 .eg-ask>b{display:block;font-size:17px;color:var(--ink)}
 .eg-ask p{margin:6px 0 14px;color:var(--ink-2);font-size:14.5px}
 .eg-ask .row{display:flex;flex-wrap:wrap;gap:8px}
+
+/* 2026-12-21: 계산 결과 숫자를 한 단계 작게 */
+body:not(.page-admin) .cc-out strong{font-size:clamp(22px,5.2vw,28px);font-weight:800}
+body:not(.page-admin) .hub-tile .n{margin-bottom:4px}

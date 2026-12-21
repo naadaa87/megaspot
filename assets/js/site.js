@@ -533,3 +533,21 @@
 
   document.addEventListener('DOMContentLoaded', function(){ initHeader(); initAccount(); initSubnav(); initMeetTabs(); initQuickBar(); initBottomClearance(); initToastRegion(); initAds(); });
 })();
+
+/* 사진 캐러셀 이전/다음 버튼 (2026-12-21): 공간 사진·행사 사진 줄을 옆으로 넘깁니다 */
+(function(){
+  function wire(track){
+    if(track.dataset.carousel) return; track.dataset.carousel='1';
+    var nav=document.createElement('div'); nav.className='ph-car-nav';
+    nav.innerHTML='<button type="button" data-d="-1" aria-label="이전 사진">‹</button><button type="button" data-d="1" aria-label="다음 사진">›</button>';
+    track.insertAdjacentElement('afterend', nav);
+    nav.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return;
+      track.scrollBy({left:(+b.dataset.d)*track.clientWidth*0.85, behavior:'smooth'}); });
+    function sync(){ var max=track.scrollWidth-track.clientWidth-2;
+      nav.hidden=max<=0; nav.children[0].disabled=track.scrollLeft<=2; nav.children[1].disabled=track.scrollLeft>=max; }
+    track.addEventListener('scroll', sync, {passive:true}); addEventListener('resize', sync);
+    new MutationObserver(sync).observe(track,{childList:true}); setTimeout(sync,300);
+  }
+  function scan(){ document.querySelectorAll('.venue-hero-gallery .gallery, .event-photo-grid').forEach(wire); }
+  document.addEventListener('DOMContentLoaded', function(){ scan(); setTimeout(scan,1200); });
+})();

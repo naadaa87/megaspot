@@ -194,7 +194,7 @@ window.MEGASPOT_SPACES = [
     features: ['screen','sound','kitchen','parking','elevator','wifi','booth','stage'],
     themes: ['bright'],
     cover: 'r34-navy-banquet-daylight',
-    coverNote: '네이비 세팅 시안 · 별도 대여',
+    coverNote: '테이블 세팅 시안 · 별도 대여',
     highlights: [
       { k:'400평', v:'초대형 개방형 홀', d:'1호(190평)의 두 배가 넘는 한 층 한 호실. 기둥 외에 시야를 막는 벽이 없습니다' },
       { k:'최대 500명', v:'기준 50명 포함', d:'공간료에 50명이 들어 있고 51명째부터 1명당 1만 원. 배치별 착석 인원은 상담으로 안내' },

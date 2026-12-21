@@ -273,7 +273,7 @@ function renderHubIndex(S, SP) {
 <section class="section" id="by-size">
   <div class="container">
     <div class="pf-sec-head"><div class="eyebrow">01 · By headcount</div><h2 class="h-l mt-1">몇 명이 모이나요</h2><p class="lead">가까운 인원을 고르면 그 인원 이상을 받는 공간만 나옵니다. 정확한 인원으로 찾으려면 공간 검색에 인원을 넣어 보세요.</p></div>
-    <div class="hub-tiles">${I.sizeTiles.map(([slug, n, b, t]) => `<a class="hub-tile" href="${hubPath(slug)}"><span class="n">${n}<small>명+</small></span><b>${esc(b)}</b><span>${esc(t)}</span><em>공간 둘러보기 →</em></a>`).join('')}</div>
+    <div class="hub-tiles">${I.sizeTiles.map(([slug, n, b, t]) => `<a class="hub-tile" href="${hubPath(slug)}"><span class="n">${n}<small>명+</small></span><span>${esc(t)}</span><em>공간 둘러보기 →</em></a>`).join('')}</div>
   </div>
 </section>
 <section class="section sec-white sec-line" id="by-purpose">

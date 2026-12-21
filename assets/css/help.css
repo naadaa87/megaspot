@@ -47,3 +47,19 @@
   .hp-a{padding:0 16px 14px}
   .hp-more{grid-template-columns:1fr}
 }
+
+/* 심플 테마 (2026-12-21): 많이 찾는 단어는 한 줄 가로 스크롤, 질문은 상자 없이 목록 */
+body:not(.page-admin) .hp-sec{background:#fff;padding-top:0}
+body:not(.page-admin) .hp-item{background:none;border:0;border-bottom:1px solid var(--concrete);border-radius:0;box-shadow:none}
+body:not(.page-admin) .hp-item[open]{border-color:var(--concrete);box-shadow:none}
+body:not(.page-admin) .hp-item summary{padding:18px 40px 18px 0}
+body:not(.page-admin) .hp-item summary::after{right:4px}
+body:not(.page-admin) .hp-item > :not(summary){padding-left:0;padding-right:0}
+body:not(.page-admin) .hp-keys button:hover,body:not(.page-admin) .hp-keys button.on{border-color:#000;color:#000;background:var(--concrete-3)}
+@media (max-width:899px){
+  body:not(.page-admin) .hp-keys{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--gutter) * -1);padding-inline:var(--gutter)}
+  body:not(.page-admin) .hp-keys::-webkit-scrollbar{display:none}
+  body:not(.page-admin) .hp-keys > *{flex:none;white-space:nowrap}
+}
+body:not(.page-admin) .hp-src{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:0 16px;border:1px solid #D6D6D6;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
+body:not(.page-admin) .hp-src:hover{border-color:#000}

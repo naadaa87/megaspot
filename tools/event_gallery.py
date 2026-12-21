@@ -248,7 +248,7 @@ def home_second_gallery():
          f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>'),
         ('navy-linen-gallery', '네이비 연회 세팅',
          NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, 1,
-         f'네이비 세팅 시안 · {NAVY_LINEN_NOTE}', ''),
+         f'테이블 세팅 시안 · {NAVY_LINEN_NOTE}', ''),
     ]
     previews, sections = [], []
     remaining = 0
@@ -264,7 +264,7 @@ def home_second_gallery():
     more_sections = '\n            '.join(sections)
     return f'''<div data-event-gallery>
         <div class="home-event-preview">{''.join(previews)}</div>
-        <p class="tiny muted mt-3"><strong>네이비 세팅 시안</strong> · {NAVY_LINEN_NOTE}</p>
+        <p class="tiny muted mt-3"><strong>테이블 세팅 시안</strong> · {NAVY_LINEN_NOTE}</p>
         <details class="home-gallery-more">
           <summary>사진 {remaining}장 더 보기</summary>
           <div class="home-gallery-more-content">
