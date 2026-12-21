@@ -3563,7 +3563,7 @@ body:not(.page-admin) .quick-bar .qb-main{background:#000;border-color:#000;colo
   body:not(.page-admin) .est-mini .btn{background:#fff;color:#000;border-color:#fff}
 }
 /* 견적 폼: 입력칸·선택칸·패키지 한 단계 작게, 인원 빠른 선택 칩 숨김 */
-body:not(.page-admin) .rv :is(.input,.select){min-height:42px;padding:8px 12px;font-size:15px}
+body:not(.page-admin) .rv :is(.input,.select){min-height:42px;padding:8px 12px;font-size:16px}
 body:not(.page-admin) .rv .rc-open-button{min-height:40px;font-size:14px}
 body:not(.page-admin) .rv [data-out="people-pick"]{display:none}
 body:not(.page-admin) .rv .rv-hours-total{font-size:22px}
