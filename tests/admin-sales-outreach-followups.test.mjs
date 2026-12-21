@@ -77,7 +77,8 @@ function setup(t, { scopes = `openid email ${sendScope} ${readScope}` } = {}) {
   const plan = async (steps, status = 200) => {
     const { drafts, threads } = await f.api(root);
     const item = [...drafts, ...threads].find(entry => entry.opportunityId === 'opportunity');
-    return post('followups/save', { opportunityId: 'opportunity', expectedVersion: item.followupVersion, steps }, status);
+    // A draft whose first mail is approved leaves the draft list (it is under 예약).
+    return post('followups/save', { opportunityId: 'opportunity', expectedVersion: item?.followupVersion ?? '', steps }, status);
   };
   const approveFirst = async (accountId, followups = true, status = 201) => {
     const draft = (await f.api(root)).drafts.find(entry => entry.opportunityId === 'opportunity');
@@ -110,7 +111,7 @@ test('approved follow-ups go out in the same Gmail thread and a reply cancels wh
   assert.equal(stale.code, 'OUTREACH_FOLLOWUP_CHANGED');
   await f.approveFirst(accountId);
   assert.deepEqual(f.followupRows().map(row => row.status), ['approved', 'approved']);
-  await f.plan([{ step: 2, delayDays: 1, body: '변경' }], 409);
+  assert.equal((await f.plan([{ step: 2, delayDays: 1, body: '변경' }], 409)).code, 'OUTREACH_FOLLOWUP_LOCKED');
 
   assert.equal((await runSalesOutreach(f.env)).sent, 1);
   assert.equal(f.mail.sent[0].upload, false, 'the first mail links the proposal instead of attaching it');

@@ -120,7 +120,7 @@ test('the customer list filters by mail state and counts the day\'s mail work', 
   assert.equal(mailToday.attention, 2);
   assert.equal(mailToday.dailyLimit, 20);
   assert.equal(mailToday.permissionNeeded, undefined);
-  assert.equal(mailToday.readyToSend, 3, 'every draft with an address that is not blocked');
+  assert.equal(mailToday.readyToSend, 1, 'drafts with an address that is not blocked and no mail scheduled, sending or to check');
 });
 
 test('handling the last open reply clears only the automatic reply-check next contact', async t => {

@@ -41,3 +41,22 @@ test('the mail tab lists 예약 soonest first and 발송됨 newest first, with p
     '발송됨: newest first, with bounce, failure and uncertain ones kept and marked');
   assert.equal(view.sentTotal, 5);
 });
+
+test('a draft whose mail is already scheduled or sent leaves 발송 가능', async t => {
+  const f = fixture();
+  t.after(() => f.db.close());
+  f.db.prepare(`INSERT INTO sales_outreach_accounts(id,email,scopes,status,created_at,updated_at) VALUES ('acc','s@example.test','','connected',?,?)`).run(time, time);
+  const customer = f.db.prepare(`INSERT INTO sales_customers(id,type,name,organizer_category_id,email,created_at,updated_at) VALUES (?,'direct',?,'',?,?,?)`);
+  const draft = f.db.prepare(`INSERT INTO sales_opportunities(id,customer_id,title,subject,body,created_at,updated_at) VALUES (?,?,'제안','제목','본문',?,?)`);
+  const job = f.db.prepare(`INSERT INTO sales_outreach_jobs(id,batch_id,account_id,customer_id,opportunity_id,recipient,subject,body,mode,status,
+    scheduled_at,rfc_message_id,step,created_at,updated_at) VALUES (?,?,'acc',?,?,?,'제목','본문','campaign',?,?,?,1,?,?)`);
+  for (const [id, status] of [['free', ''], ['queued', 'scheduled'], ['going', 'sending'], ['dropped', 'canceled'], ['broken', 'failed']]) {
+    customer.run(id, `고객 ${id}`, `${id}@example.test`, time, time);
+    draft.run(`${id}-o`, id, time, time);
+    if (status) job.run(id, `b-${id}`, id, `${id}-o`, `${id}@example.test`, status, '2026-12-18T01:00:00.000Z', `<${id}@x>`, time, time);
+  }
+  const view = await f.api('sales-crm/outreach');
+  assert.deepEqual(view.drafts.map(item => item.opportunityId).sort(), ['broken-o', 'dropped-o', 'free-o'],
+    'scheduled and sending drafts are in 예약 only; canceled and failed ones can be sent again');
+  assert.equal(view.draftPage.groups.ready, 3);
+});
