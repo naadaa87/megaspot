@@ -1,0 +1,28 @@
+/* 입실 안내 페이지 심플 테마 (2026-12-21)
+   공개 사이트와 같은 인상으로: 흰 바탕·무채색, 주 버튼 검정, 카드는 테두리 없는 연회색 면.
+   빨강(주의)·초록(완료) 같은 의미 색은 그대로 둡니다. 두 입실 페이지(/arrival/space1/, /arrival/space2/) 맨 뒤에서 불러옵니다. */
+:root{--chalk:#fff;--paper:#F6F6F6;--line:#EAEAEA;--concrete:#E9E9E9;--ink:#1C1C1C;--muted:#5F5F5F;--blue:#111;--radius:14px}
+body{background:#fff}
+.logo .en b{color:#1F53D5}
+.header{border-bottom-color:transparent}
+.header-contact,.primary{background:#000;border-color:#000;color:#fff}
+.header-contact:hover,.primary:hover{background:#333;border-color:#333}
+.button{border-color:#D6D6D6;border-radius:10px;font-weight:600}
+.button:hover{background:#fff;border-color:#000}
+.primary:hover{color:#fff}
+.kakao{background:#FEE500;border-color:#FEE500;color:#191919}
+.hero .eyebrow,.eyebrow,.mini-label,.equipment-grid span{font-family:var(--font-body,inherit);font-weight:600;letter-spacing:0;color:var(--muted)}
+h1 em{color:inherit}
+:is(.subtle,.blue-pill,.access-card,.blue-notice,.facility-jump a,.facility-index){background:var(--paper);color:var(--ink);border-color:transparent}
+.facility-jump a{border-radius:999px}
+.image-badge.blue,.door-marker span{background:#111}
+:is(.info-panel,.address-card,.check-card,.equipment-grid,.wifi-card,.function-list,.equipment-instructions li){background:var(--paper);border-color:transparent;border-radius:14px}
+.equipment-grid div,.function-list>div{border-color:#E3E3E3}
+.deposit-card,.contact-section{background:#111;border-radius:14px}
+.contact-section .section-num{background:#fff;color:#111}
+.section-num{background:#111;border-color:#111;color:#fff;border-radius:999px}
+.sidebar nav a.active{color:#000}
+#check-progress{background:#111}
+#check-items input,.check-card input{accent-color:#111}
+.photo-button{border-radius:14px}
+.event-photo-notice{background:var(--paper);border-color:transparent;border-radius:14px}
