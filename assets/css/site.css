@@ -3620,3 +3620,25 @@ body:not(.page-admin) .sp-sum-facts > div{border-color:transparent;border-radius
 @media (max-width:599px){body:not(.page-admin) .sp-sum-facts > div:first-child{border-bottom:1px solid var(--concrete)}}
 @media (min-width:900px){body:not(.page-admin) .venue-hero-gallery .gallery > button,body:not(.page-admin) .venue-hero-gallery .gallery > button.big{flex-basis:min(44%,560px)}}
 @media (max-width:599px){body:not(.page-admin) .home-venue-content > p{margin-bottom:0}body:not(.page-admin) .home-venue-bottom{padding-top:6px}}
+
+/* 심플 테마 3차 (2026-12-21) */
+/* 1. 작은 링크: 본문 속 링크는 줄 높이를 바꾸지 않고 누르는 영역만 넓힘, FAQ 출처 링크는 버튼으로 */
+body:not(.page-admin) main :is(p,li,dd,td,small,.tiny) a:not(.btn){padding-block:6px;margin-block:-6px}
+body:not(.page-admin) main summary{min-height:44px}
+/* 2. 언어 안내 띠: 모바일은 링크 한 줄 */
+body:not(.page-admin) .lang-hint{font-size:13px}
+body:not(.page-admin) .lang-hint .container{min-height:40px;padding-block:0;flex-wrap:nowrap}
+@media (max-width:599px){
+  body:not(.page-admin) .lang-hint .container > span{display:none}
+  body:not(.page-admin) .lang-hint button{min-height:40px;font-size:20px}
+}
+/* 3. 제목 크기 통일: 페이지 제목(h1)과 섹션 제목(h2) */
+body:not(.page-admin) main h1:not(.sr-only){font-size:clamp(30px,4.6vw,52px);line-height:1.2;font-weight:800;letter-spacing:-.035em}
+body:not(.page-admin) main h2.h-l,body:not(.page-admin) main .section-head h2{font-size:clamp(24px,3vw,36px);line-height:1.28;font-weight:800;letter-spacing:-.03em}
+/* 4. 홈 첫 화면: 주 버튼은 '날짜·견적 확인' 하나, 카카오톡·사전답사는 보조 */
+body:not(.page-admin) .home-intro-cta .home-cta-main{flex:1 1 100%}
+@media (min-width:600px){body:not(.page-admin) .home-intro-cta .home-cta-main{flex:0 0 auto}}
+body:not(.page-admin) .home-intro-cta .btn-light{flex:1 1 0;padding:0 12px}
+@media (min-width:600px){body:not(.page-admin) .home-intro-cta .btn-light{flex:0 0 auto;padding:0 22px}}
+body:not(.page-admin) .home-cta-kakao .ico-talk{width:18px;height:18px;color:#3A1D1D;background:var(--kakao);border-radius:999px;padding:3px}
+body:not(.page-admin) main h1 em{color:inherit}

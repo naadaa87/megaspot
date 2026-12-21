@@ -61,3 +61,5 @@ body:not(.page-admin) .hp-keys button:hover,body:not(.page-admin) .hp-keys butto
   body:not(.page-admin) .hp-keys::-webkit-scrollbar{display:none}
   body:not(.page-admin) .hp-keys > *{flex:none;white-space:nowrap}
 }
+body:not(.page-admin) .hp-src{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:0 16px;border:1px solid #D6D6D6;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
+body:not(.page-admin) .hp-src:hover{border-color:#000}
