@@ -155,7 +155,9 @@ def event_photo_grid(asset_dir, photos, featured, caption=''):
 
 def venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
     preview, more = event_photo_grid(asset_dir, photos, featured)
-    remaining = len(photos) - len(featured)
+    # 캐러셀로 보여 주므로 '더 보기' 없이 사진을 모두 한 줄에 넣습니다 (2026-12-21)
+    preview, more = preview + more, ''
+    remaining = 0
     reveal = ''
     if more:
         reveal = f'''
@@ -363,8 +365,7 @@ def build_venue():
     <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
       <h3 class="h-m">디너 행사 현장</h3>
       <p class="small muted mt-1 mb-3">만찬 테이블, 단체 촬영과 패널 토크 · 사진 {len(dinner)}장</p>
-      <div class="event-photo-grid">{dinner_preview}</div>
-      <details class="mt-3"><summary class="btn btn-light">사진 {len(dinner)-len(featured)}장 더 보기</summary><div class="event-photo-grid mt-3">{dinner_more}</div></details>
+      <div class="event-photo-grid">{dinner_preview}{dinner_more}</div>
     </div>
     <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 행사 준비">
       <h3 class="h-m">행사 준비 현장</h3>
