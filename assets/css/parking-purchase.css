@@ -226,3 +226,7 @@
 .pk-shell .pk-ticket b{font-size:15px;line-height:1.35}
 .pk-shell .pk-ticket span{font-size:14px;line-height:1.35;color:var(--ink-2)}
 .pk-shell .pk-ticket .pk-ticket-basis{margin-top:4px}
+/* 블루 포인트 두 곳: 고른 주차권, 총 결제금액 */
+.pk-shell .pk-ticket:has(input:checked){border-color:#1F53D5;background:#F3F6FF}
+.pk-shell .pk-ticket input{accent-color:#1F53D5}
+.pk-checkout #pk-total{color:#1F53D5}
