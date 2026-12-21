@@ -362,7 +362,9 @@ async function overview(env, url) {
       AND EXISTS(SELECT 1 FROM sales_outreach_jobs j WHERE j.opportunity_id=f.opportunity_id AND j.mode='campaign' AND j.step=1
         AND j.status IN ('scheduled','sending','uncertain','sent'))`).first(),
     // '예약': customer mail not out yet, soonest first. '발송됨': mail that went out (or was tried and needs a look), newest first.
-    rows(db.prepare(`${jobSelect} WHERE ${UPCOMING_SQL} ORDER BY j.scheduled_at, j.id LIMIT ${MAIL_LIST_LIMIT}`)),
+    // Same order the sender takes them in, so each one's expected send time can be worked out.
+    rows(db.prepare(`${jobSelect.replace(' FROM ', ', j.account_id AS accountId FROM ')} WHERE ${UPCOMING_SQL}
+      ORDER BY j.scheduled_at, j.created_at, j.id LIMIT ${MAIL_LIST_LIMIT}`)),
     rows(db.prepare(`SELECT j.id, j.mode, j.step, j.opportunity_id AS opportunityId, j.customer_id AS customerId, j.recipient, j.subject,
         j.status, j.scheduled_at AS scheduledAt, j.sent_at AS sentAt, j.error_code AS errorCode, c.name AS customerName,
         EXISTS(SELECT 1 FROM sales_outreach_replies r WHERE r.job_id=j.id AND r.kind='bounce') AS bounced
@@ -384,7 +386,7 @@ async function overview(env, url) {
     senderName: identity?.name || '', senderContact: identity?.contact || '',
     proposal: proposalInfo(identity?.origin || 'https://megaspot.kr') }, accounts, drafts, draftPage: page,
     organizerOptions: organizerOptions(), jobs, replies, threads, alerts,
-    upcoming, upcomingTotal: Number(mailCounts?.upcoming) || 0,
+    upcoming: expectedSendTimes(upcoming, accounts, sendWindow(env), dailyLimit(env)), upcomingTotal: Number(mailCounts?.upcoming) || 0,
     sentMail: sentMail.map(item => ({ ...item, bounced: item.bounced === 1 })), sentTotal: Number(mailCounts?.sent) || 0,
     bouncedMail: bouncedMail.map(item => ({ ...item, bounceSnippet: snippetText(item.bounceSnippet), bounced: true })),
     bounceRate: { sent: bounces.sent30, bounced: bounces.bounced30, days: 30 }, followupsUnapproved: followupWaiting.n,
@@ -606,6 +608,38 @@ export function pacedLimit(window, limit, ms = outreachClock.now()) {
   const span = (window.end - window.start) * 60;
   const elapsed = Math.min(Math.max(kstClock(ms).minutes - window.start * 60, 0), span);
   return Math.min(limit, Math.ceil(limit * Math.min(span, elapsed + POLL_INTERVAL_MS / 60e3) / span));
+}
+
+// When each upcoming mail should go out, following the sender: in order, inside the send window, at most
+// the daily limit a day per account, spread evenly over the window (pacedLimit), on the next run (every five
+// minutes). The gap between mails to one company domain and Gmail pauses are left out, so it is an estimate.
+export function expectedSendTimes(jobs, accounts, window, limit, now = outreachClock.now()) {
+  const span = (window.end - window.start) * 60;
+  const usedToday = new Map(accounts.map(item => [item.id, Number(item.usedToday) || 0]));
+  const today = kstClock(now).date;
+  const accountState = new Map();
+  let lastRun = 0, inRun = 0; // one runner sends SENDS_PER_RUN mails a run, across accounts
+  return jobs.map(({ accountId, ...job }) => {
+    if (job.status === 'sending') return { ...job, expectedAt: new Date(now).toISOString() };
+    const state = accountState.get(accountId) || { date: today, count: usedToday.get(accountId) || 0, floor: now };
+    let at = nextSendStart(window, Math.max(state.floor, Date.parse(job.scheduledAt) || now));
+    for (let guard = 0; guard < 2000; guard++) {
+      const day = kstClock(at);
+      if (day.date !== state.date) Object.assign(state, { date: day.date, count: day.date === today ? usedToday.get(accountId) || 0 : 0 });
+      const opening = day.dayStart + window.start * 3600e3;
+      // The slot-th mail of a day may start once pacedLimit lets that many through.
+      const slot = opening + Math.max(0, state.count * span / limit - POLL_INTERVAL_MS / 60e3) * 60e3;
+      let run = Math.ceil(Math.max(at, slot) / POLL_INTERVAL_MS) * POLL_INTERVAL_MS;
+      if (run === lastRun && inRun >= SENDS_PER_RUN) run += POLL_INTERVAL_MS;
+      if (state.count < limit && inSendWindow(window, run)) { at = run; break; }
+      at = nextSendStart(window, state.count < limit ? run : day.dayStart + DAY_MS);
+    }
+    if (at === lastRun) inRun++; else { lastRun = at; inRun = 1; }
+    state.count++;
+    state.floor = at;
+    accountState.set(accountId, state);
+    return { ...job, expectedAt: new Date(at).toISOString() };
+  });
 }
 
 // The first moment at or after `ms` when campaign mail may go out.

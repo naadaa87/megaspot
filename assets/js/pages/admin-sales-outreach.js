@@ -411,8 +411,22 @@
   function renderScheduled() {
     const jobs = scheduledJobs();
     const total = Number(data.upcomingTotal ?? jobs.length) || 0;
-    return `<section class="so-stack" aria-labelledby="so-scheduled-heading"><h3 id="so-scheduled-heading">예약 <span class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건</span></h3>${moreNote(jobs.length, total)}
-      ${jobs.map((job) => mailRecord(job, { when: `${time(job.scheduledAt)} 예정`, badge: `<span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>` })).join('') || empty('예약된 메일이 없습니다.')}</section>`;
+    const last = jobs.at(-1)?.expectedAt;
+    const delayed = jobs.some(isDelayed);
+    const summary = last ? `<p class="sc-meta so-schedule-note">하루 ${esc(data.configuration.dailyLimit || 20)}통·${esc(windowLabel())}에 차례대로 나갑니다. 마지막 메일은 ${esc(time(last))}쯤 나갈 예정입니다.${delayed ? ' 예약한 시각보다 늦어지는 메일에는 처음 예약한 시각을 함께 적었습니다.' : ''}</p>` : '';
+    return `<section class="so-stack" aria-labelledby="so-scheduled-heading"><h3 id="so-scheduled-heading">예약 <span class="sc-meta">${esc(total.toLocaleString('ko-KR'))}건</span></h3>${summary}${moreNote(jobs.length, total)}
+      ${jobs.map((job) => mailRecord(job, { when: scheduledWhen(job), badge: `<span class="sc-badge">${esc(jobLabels[job.status] || job.status)}</span>` })).join('') || empty('예약된 메일이 없습니다.')}</section>`;
+  }
+
+  // The server works out when each mail should really go (daily limit, send hours, holidays, order).
+  function isDelayed(job) {
+    return Date.parse(job.expectedAt) - Date.parse(job.scheduledAt) > 30 * 60e3;
+  }
+
+  function scheduledWhen(job) {
+    if (job.status === 'sending') return '지금 보내는 중';
+    if (!job.expectedAt) return `${time(job.scheduledAt)} 예정`;
+    return `${time(job.expectedAt)}쯤 발송 예상${isDelayed(job) ? ` (처음 예약 ${time(job.scheduledAt)})` : ''}`;
   }
 
   function sentBadge(job) {
