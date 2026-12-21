@@ -220,3 +220,9 @@
 .pk-shell .pk-vehicle+.pk-vehicle{border-top-color:#E6E6E6}
 .pk-shell :is(.pk-agree,.pk-check) input{accent-color:#111}
 .pk-shell .pk-consents a{color:var(--ink)}
+.pk-shell .pk-ticket{min-height:0;grid-template-columns:auto minmax(0,1fr);align-content:center;row-gap:2px;column-gap:10px;padding:12px 14px}
+.pk-shell .pk-ticket:has(input:checked){padding:11.5px 13.5px}
+.pk-shell .pk-ticket input{grid-row:span 2;align-self:center;margin:0}
+.pk-shell .pk-ticket b{font-size:15px;line-height:1.35}
+.pk-shell .pk-ticket span{font-size:14px;line-height:1.35;color:var(--ink-2)}
+.pk-shell .pk-ticket .pk-ticket-basis{margin-top:4px}
