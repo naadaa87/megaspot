@@ -231,3 +231,20 @@
 .pk-shell .pk-ticket input{accent-color:#1F53D5}
 .pk-checkout #pk-total{color:#1F53D5}
 @media (max-width:599px){.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]){grid-column:1/-1}}
+/* 차량 머리줄: '차량 2' 왼쪽, 삭제 오른쪽 한 줄 (2026-12-22) */
+.pk-shell .pk-vehicle+.pk-vehicle{border-top:0;padding-top:0;margin-top:8px}
+.pk-shell .pk-vehicle>legend{float:left;width:100%;box-sizing:border-box;display:flex;align-items:center;min-height:36px;padding:0;margin:0;font-size:15px;font-weight:700;color:var(--ink)}
+.pk-shell .pk-vehicle+.pk-vehicle>legend{border-top:1px solid #E6E6E6;padding-top:20px;min-height:56px}
+.pk-shell .pk-vehicle>legend+*{clear:both}
+.pk-shell .pk-remove{position:absolute;right:0;top:0;min-height:36px;height:36px;padding:0 14px;font-size:13px;border-radius:999px;background:#fff;border:1px solid #E2E2E2;color:var(--ink-2)}
+.pk-shell .pk-vehicle+.pk-vehicle .pk-remove{top:20px}
+/* 이용시간·취소 안내: 흰 접이식 카드 + 오른쪽 화살표 */
+.pk-shell .pk-details{background:#fff;border:0;border-radius:12px;padding:0;font-size:14px}
+.pk-shell .pk-details>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:52px;padding:0 16px;font-size:15px;font-weight:600}
+.pk-shell .pk-details>summary::-webkit-details-marker{display:none}
+.pk-shell .pk-details>summary::after{content:"";width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .2s}
+.pk-shell .pk-details[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.pk-shell .pk-details[open]>summary{margin:0;border-bottom:1px solid #EFEFEF}
+.pk-shell .pk-details>:not(summary){padding:12px 16px 16px;margin:0}
+.pk-shell .pk-details :is(.pk-notice,.pk-help){background:none;padding:0;border-radius:0;margin:0 0 10px;font-size:13.5px;line-height:1.7;color:var(--ink-2)}
+.pk-shell .pk-details .pk-notice b{color:var(--ink)}
