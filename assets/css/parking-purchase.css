@@ -255,3 +255,7 @@
 .pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]) :is(b,span){grid-column:2}
 .pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]) .pk-ticket-basis{grid-column:3;grid-row:1/span 2;align-self:center;justify-self:end;text-align:right;margin:0;font-size:13px}
 }
+/* 삭제 버튼을 legend 안에 두어 '차량 N'과 같은 줄 오른쪽에 (iOS Safari 위치 어긋남 수정) */
+.pk-shell .pk-vehicle>legend{justify-content:space-between;gap:12px}
+.pk-shell .pk-vehicle .pk-remove,.pk-shell .pk-vehicle+.pk-vehicle .pk-remove{position:static}
+.pk-shell .pk-remove[hidden]{display:none}
