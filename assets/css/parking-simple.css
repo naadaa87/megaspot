@@ -1,0 +1,16 @@
+/* 주차 안내(/parking/) 심플 테마 (2026-12-22): 테두리 없는 회색 카드, 무채색, 파란색은 요금 숫자와 2층 표시에만 */
+.page-parking main{--soft:#F6F6F6}
+.page-parking main :is(.parking-hero,.parking-discover){background:#F6F6F6}
+.page-parking main :is(.pr-step,.pr-extra,.parking-cards article,.parking-standard-rates,.parking-ticket-options>div,.parking-ticket-guide,.parking-public,.pr-guest,.location-map){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.page-parking main .parking-public .tag{background:#fff;border:0}
+.page-parking main .pr-photo{border-radius:14px 14px 0 0}
+.page-parking main .pr-enlarge{background:#ffffffe6;color:#111;border-radius:999px;box-shadow:none;padding:5px 10px}
+.page-parking main .pr-stepno span{background:#111;color:#fff;font-weight:700}
+.page-parking main .parking-num{color:var(--ink)}
+.page-parking main .parking-notice{background:#F6F6F6;color:var(--ink);border-radius:14px}
+.page-parking main .parking-notice a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.page-parking main .location-map-arrow{background:#111;color:#fff}
+.page-parking main .location-map-caption strong{color:var(--ink)}
+.page-parking main .parking-rate{border-color:#E6E6E6}
+.page-parking main .parking-hero h1 em{color:inherit}
+.page-parking main .pr-extra>summary{min-height:52px}
