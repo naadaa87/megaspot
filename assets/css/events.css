@@ -364,3 +364,5 @@
 .page-events .ev-tabs-bar{background:#ffffffeb}
 .page-events main .ev-links a.go{background:#111!important;border-color:#111;color:#fff}
 .page-events .ev-faq summary::after{color:var(--ink)}
+.page-events main .ev-links{gap:8px}
+.page-events main .ev-links a:not(.go){min-height:40px;padding:0 14px;border-radius:10px;gap:8px}
