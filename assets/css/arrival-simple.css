@@ -33,3 +33,15 @@ h1 em{color:inherit}
   :is(.hero-actions,.facility-jump,.equipment-jump)::-webkit-scrollbar{display:none}
   :is(.hero-actions,.facility-jump,.equipment-jump) > *{flex:none;white-space:nowrap;min-height:40px;display:inline-flex;align-items:center;font-size:14px;border-radius:999px;padding-inline:14px}
 }
+
+/* 2차 (2026-12-22): 주차 안내 페이지와 같은 기준으로 남은 색 상자·테두리 정리 */
+:is(.pr-step,.pr-extra,.pr-guest,.equipment-guide,.equipment-downloads a){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.pr-photo{border-radius:14px 14px 0 0}
+.pr-stepno span{background:#111;color:#fff;font-weight:700}
+.pr-enlarge{background:#ffffffe6;color:#111;border-radius:999px;box-shadow:none}
+.notice:is(.green,.amber){background:#F6F6F6;color:var(--ink);border:0;border-radius:14px}
+.notice.amber{box-shadow:inset 3px 0 0 #111}
+.equipment-jump a,.speaker-device{background:#F6F6F6;color:var(--ink)}
+.image-badge:is(.blue,.green-badge){background:#111;color:#fff}
+section:has(> .drf-secondary),section:has(.drf-secondary){border:0;background:#F6F6F6;border-radius:14px}
+.drf-secondary{border-color:#D6D6D6;border-radius:999px}
