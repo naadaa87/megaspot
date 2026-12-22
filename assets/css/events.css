@@ -349,3 +349,23 @@
 .ev-stats li{font-size:14.5px}
 .ev-stats b{font-size:inherit;font-weight:800;color:var(--graphite)}
 .ev-stats li+li::before{content:"·";margin:0 10px;color:var(--ink-3)}
+
+/* ===== 심플 테마 (2026-12-22): 테두리 없는 회색 카드, 카드 안 작은 칸은 흰색, 파랑은 다가오는 행사 날짜·호점 표시만 ===== */
+.page-events main :is(.ev-card,.ev-instagram-card,.ev-venue,.ev-day,.ev-policy,figure){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.page-events main :is(.ev-news,.ev-news-list,.ev-list,ul,ol)>li>a:not(.btn),.page-events main a:has(>.ev-news-thumb),.page-events main a:has(>.k){background:#F6F6F6;border:0;border-radius:14px}
+.page-events main li:has(>a>.ev-news-thumb),.page-events main details{background:#F6F6F6;border:0;border-radius:14px}
+.page-events main :is(.ev-card,.ev-venue,.ev-day) :is(.ev-links a,.ev-tag.t,.ev-date:not(.is-upcoming *)){background:#fff;border:0}
+.page-events main .ev-card:not(.is-upcoming) .ev-date{background:#fff;border:0}
+.page-events main :is(.k,small[class=""]){background:#fff;color:var(--ink)}
+.page-events main .ev-news-thumb{background:#fff}
+.page-events main a.go{background:#111;border-color:#111;color:#fff}
+.page-events main :is(.read-more,.ev-instagram-arrow,details>summary::after){color:var(--ink)}
+.page-events main a.read-more{text-decoration:underline;text-underline-offset:3px}
+.page-events .ev-tabs-bar{background:#ffffffeb}
+.page-events main .ev-links a.go{background:#111!important;border-color:#111;color:#fff}
+.page-events .ev-faq summary::after{color:var(--ink)}
+.page-events main .ev-links{gap:8px}
+.page-events main .ev-links a:not(.go){min-height:40px;padding:0 14px;border-radius:10px;gap:8px}
+/* 한 묶음 안에서 줄이 바뀌는 글만 행간을 좁힘. 항목 사이 간격(gap)은 그대로 */
+.page-events main :is(.ev-news-copy>span:not(.k),.ev-card h3,.ev-card h2,.ev-instagram-caption,.ev-instagram-caption *,.ev-facts dd,.ev-facts dt,.ev-host){line-height:1.38}
+.page-events main .ev-news-copy{gap:4px}
