@@ -374,3 +374,21 @@
 .page-events main .ev-news-more summary:hover{background:#ECECEC;border:0}
 .page-events main .ev-news-more summary:active{transform:scale(.98);background:#E4E4E4}
 .page-events main details.ev-news-more{background:none}
+
+/* 행사 상세(page-event-story) 심플 테마 (2026-12-22) */
+.page-event-story main :is(.ev-table,.ev-programs>li,.ev-tips>li,.ev-more>a,.event-photo){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.page-event-story main .ev-table>div{border-color:#E6E6E6}
+.page-event-story main .ev-flow :is(time,.t){color:var(--ink)}
+.page-event-story main .ev-flow div::before{border-color:#111}
+.page-event-story main :is(.ev-table dd a,.ev-policy a){color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.page-event-story main :is(.ev-flow b,.ev-flow p,.ev-tips li,.ev-more a b){line-height:1.4}
+/* 당일 흐름: 글자를 줄이고, 세로선을 원과 같은 기준(div)에서 그려 원 한가운데를 지나게 함 */
+.page-event-story main .ev-flow li{grid-template-columns:48px minmax(0,1fr);gap:14px;padding-bottom:20px}
+.page-event-story main .ev-flow li:last-child{padding-bottom:0}
+.page-event-story main .ev-flow li::before{display:none}
+.page-event-story main .ev-flow :is(time,.t,.t.ko){font-size:14px;font-weight:600;line-height:21px;padding:0}
+.page-event-story main .ev-flow b{font-size:15px;line-height:21px}
+.page-event-story main .ev-flow p{font-size:14px;line-height:1.5;margin-top:2px}
+.page-event-story main .ev-flow div{padding-left:24px}
+.page-event-story main .ev-flow div::before{box-sizing:border-box;top:5px;width:11px;height:11px;border-width:2px;z-index:1}
+.page-event-story main .ev-flow li:not(:last-child) div::after{content:"";position:absolute;left:5px;top:10px;bottom:-30px;width:1px;background:#D6D6D6}
