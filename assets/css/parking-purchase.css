@@ -230,4 +230,4 @@
 .pk-shell .pk-ticket:has(input:checked){border-color:#1F53D5;background:#F3F6FF}
 .pk-shell .pk-ticket input{accent-color:#1F53D5}
 .pk-checkout #pk-total{color:#1F53D5}
-.pk-shell .pk-ticket[data-ticket="24h"]{grid-column:auto}
+@media (max-width:599px){.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]){grid-column:1/-1}}
