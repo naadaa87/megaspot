@@ -3671,3 +3671,15 @@ body:not(.page-admin) label.chk:has(.svc-more){display:flex;align-items:center;g
 body:not(.page-admin) label.chk .svc-more{margin-left:auto;flex:none;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #D6D6D6;border-radius:999px;background:#fff;color:var(--ink);font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap}
 /* 카카오톡 버튼: 텍스트 앞 말풍선 아이콘 (2026-12-21) */
 body:not(.page-admin) .btn-kakao:not(:has(svg,img,.ico-talk))::before{content:"";flex:none;width:18px;height:18px;margin-right:8px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.2C6.6 3.2 2.3 6.6 2.3 10.9c0 2.7 1.8 5.1 4.5 6.5l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.5.1 1 .1 1.5.1 5.4 0 9.7-3.4 9.7-7.8S17.4 3.2 12 3.2z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3.2C6.6 3.2 2.3 6.6 2.3 10.9c0 2.7 1.8 5.1 4.5 6.5l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.5.1 1 .1 1.5.1 5.4 0 9.7-3.4 9.7-7.8S17.4 3.2 12 3.2z'/%3E%3C/svg%3E") center/contain no-repeat}
+/* 이용 안내(/guide/) 심플 테마 (2026-12-22): 테두리 없는 회색 카드, 무채색 아이콘·번호. 상태 배지 색은 의미가 있어 유지 */
+.page-guide main :is(.gq-card,li.step,.read-next a,.partner-band,.pb-card,.host-banner,.notice){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.page-guide main .partner-band::before{display:none}
+.page-guide main .gq-ico{background:#fff;color:var(--ink)}
+.page-guide main .gq-go{background:#111;color:#fff}
+.page-guide main .gq-k,.page-guide main .step .n{color:var(--ink)}
+.page-guide main .pb-tag{background:#fff;color:var(--ink)}
+.page-guide main .tbl{border-color:#EAEAEA;border-radius:12px}
+.page-guide .subnav{background:#ffffffeb}
+.page-guide main .numbered li::before,.page-guide main details>summary::after,.page-guide main .pb-card .go{color:var(--ink)}
+.page-guide main .ask-band::after{display:none}
+.page-guide main :is(.small,.read-more) a,.page-guide main a.read-more{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
