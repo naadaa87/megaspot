@@ -374,3 +374,11 @@
 .page-events main .ev-news-more summary:hover{background:#ECECEC;border:0}
 .page-events main .ev-news-more summary:active{transform:scale(.98);background:#E4E4E4}
 .page-events main details.ev-news-more{background:none}
+
+/* 행사 상세(page-event-story) 심플 테마 (2026-12-22) */
+.page-event-story main :is(.ev-table,.ev-programs>li,.ev-tips>li,.ev-more>a,.event-photo){background:#F6F6F6;border:0;border-radius:14px;box-shadow:none}
+.page-event-story main .ev-table>div{border-color:#E6E6E6}
+.page-event-story main .ev-flow :is(time,.t){color:var(--ink)}
+.page-event-story main .ev-flow div::before{border-color:#111}
+.page-event-story main :is(.ev-table dd a,.ev-policy a){color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.page-event-story main :is(.ev-flow b,.ev-flow p,.ev-tips li,.ev-more a b){line-height:1.4}
