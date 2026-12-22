@@ -366,3 +366,6 @@
 .page-events .ev-faq summary::after{color:var(--ink)}
 .page-events main .ev-links{gap:8px}
 .page-events main .ev-links a:not(.go){min-height:40px;padding:0 14px;border-radius:10px;gap:8px}
+/* 한 묶음 안에서 줄이 바뀌는 글만 행간을 좁힘. 항목 사이 간격(gap)은 그대로 */
+.page-events main :is(.ev-news-copy>span:not(.k),.ev-card h3,.ev-card h2,.ev-instagram-caption,.ev-instagram-caption *,.ev-facts dd,.ev-facts dt,.ev-host){line-height:1.38}
+.page-events main .ev-news-copy{gap:4px}
