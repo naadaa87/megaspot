@@ -3684,3 +3684,4 @@ body:not(.page-admin) .btn-kakao:not(:has(svg,img,.ico-talk))::before{content:""
 .page-guide main .ask-band::after{display:none}
 .page-guide main :is(.small,.read-more) a,.page-guide main a.read-more{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .page-guide main .gq-ico{display:none}.page-guide main .gq-card{grid-template-columns:minmax(0,1fr) auto;padding:18px 18px 18px 20px}.page-guide main .gq-card:hover{box-shadow:none;transform:none}
+.page-guide main .row.between>b[style*="font-size:26px"]{font-size:22px!important;font-weight:800}
