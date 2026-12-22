@@ -369,3 +369,8 @@
 /* 한 묶음 안에서 줄이 바뀌는 글만 행간을 좁힘. 항목 사이 간격(gap)은 그대로 */
 .page-events main :is(.ev-news-copy>span:not(.k),.ev-card h3,.ev-card h2,.ev-instagram-caption,.ev-instagram-caption *,.ev-facts dd,.ev-facts dt,.ev-host){line-height:1.38}
 .page-events main .ev-news-copy{gap:4px}
+/* 더 보기: 점선 대신 버튼처럼, 누르면 살짝 눌리는 느낌 */
+.page-events main .ev-news-more summary{border:0;border-radius:999px;background:#F6F6F6;color:var(--ink);font-weight:600;transition:background-color .15s,transform .1s}
+.page-events main .ev-news-more summary:hover{background:#ECECEC;border:0}
+.page-events main .ev-news-more summary:active{transform:scale(.98);background:#E4E4E4}
+.page-events main details.ev-news-more{background:none}
