@@ -3685,3 +3685,73 @@ body:not(.page-admin) .btn-kakao:not(:has(svg,img,.ico-talk))::before{content:""
 .page-guide main :is(.small,.read-more) a,.page-guide main a.read-more{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .page-guide main .gq-ico{display:none}.page-guide main .gq-card{grid-template-columns:minmax(0,1fr) auto;padding:18px 18px 18px 20px}.page-guide main .gq-card:hover{box-shadow:none;transform:none}
 .page-guide main .row.between>b[style*="font-size:26px"]{font-size:22px!important;font-weight:800}
+
+/* ===== 나머지 공개 페이지 심플 테마 (2026-12-22) =====
+   카드는 테두리 없는 회색 면, 카드 안 작은 칸은 흰색, 라벨·번호·링크는 검정.
+   그대로 두는 것: 선택된 항목 표시, 계산 결과 금액, 상태·성수기 배지, 1·2호점 구분 색, 입력칸·표의 선 */
+/* 1. 카드 */
+body:not(.page-admin):not(.page-hostcenter) main :is(
+  .notice,.step,.read-next>a,.hub-links>a,.hub-tile,.hub-checks>li,.hub-after,.pf-faq>details,.pf-box,.hl-types>div,.hl-facts>div,.hl-steps>li,.hl-plan,.hl-refund,.hl-vs:not(.us),
+  .eg-card,.eg-answer,.eg-toc,.eg-ask,.eg-cta,.ct-stats>li,.ct-cta,.kit-tool,.kit-faq>details,.kit-steps>li,.kit-panel,.kit-evbar,.prod-card,.pb-card,.partner-band,.host-banner,.pp-both-card,.fam-card,.fam-band,.fam-facts>li,.fam-scn>li,
+  .pf-card,.m-group,.slot-card,.br-strengths>li,.br-faq>details,.br-pains>li,.br-name-card,.br-person,.br-answer-box,.br-stat-grid,
+  .cat-course,.drinks-card,.cat-example,.cat-bbq-addons,.cat-props,.cat-live,.cat-band,.cocktail-menu,.cocktail-price,.cocktail-field-grid>figure,.reception-item,.reception-services>a,.cf-format,.cf-package,.cf-value-package,
+  .cl-inc>li,.cl-why>li,.cl-fit>li,.cl-ch>li,.cl-facts>li,.cl-menu>a,.cl-steps>li,.cl-layout,.cl-perks>li,.cl-ways>a,.cl-flow,.cl-ex>li,.cl-venue,.cl-letter,.cl-refs,.cl-calc,.cl-stack,.cl-year,.cl-contact,
+  .gp-docs>a,.gp-facts>li,.gp-steps>li,.gp-ways>a,.gp-layout,.gp-kinds>li,.gp-perks>li,.gp-svc>a,.gp-pay-flow>li,.gp-equip>div,.gp-food-card,.gp-hall,.gp-glance,.gp-who-panel,.gp-calc,.gp-sum,.gp-tpl,.gp-contact,.gp-access>dl,.gp-banner>ul,
+  .tl-steps>li,.tl-points>li,.tl-match,.ms-choice,.mt-card,.mn-verify,.fs,.pl-ask>li,.pl-flow>li,.empty,.agree-box,.sp-join-card,.pkg-card,.special-card,.ex-card:not(.is-peak),.inc,
+  .vf,.venue-banner-specs>div,.venue-reservation-steps>li,.i-specs>li,.home-person,.ev-row>a,.reservation-calendar,.rv-availability:not([data-state="blocked"],[data-state="error"])
+){background-color:#F6F6F6;border-color:transparent;border-radius:14px;box-shadow:none}
+body:not(.page-admin) main :is(.partner-band,.host-banner)::before{display:none}
+/* 2. 카드 안의 작은 칸은 흰색 */
+body:not(.page-admin):not(.page-hostcenter) main :is(.gp-who-plan,.gp-who-qa,.gp-tpl>pre,.kit-panel .kit-panel,.tl-match-list>button:not(.on),.tl-picked,.rc-month,.qz-board>span,.ms-choice .ms-tag,.pf-box .pf-box,.kit-panel .empty,.pf-box .empty,.fs .notice,.kit-panel .tm,.cat-props>div){background-color:#fff;border-color:transparent;box-shadow:none}
+/* 3. 칩·태그: 테두리 없이. 흰 바탕에서는 회색, 카드 안에서는 흰색. 선택된 칩은 검정 */
+body:not(.page-admin):not(.page-hostcenter) main :is(.tag,.chip,.hub-nav-row>a,.eg-cats>a,.ct-jump>a,.cf-filters>button,.reception-jump>a,.cocktail-category-nav>a,.meet-tabs>a,.ask-four>span,.gp-price-tabs>button,.cs-filter>button,.vf-tag):not(.on,.is-on,.is-active,.active,[aria-current],[aria-selected="true"],[aria-pressed="true"],.sec-dark *){background-color:#F6F6F6;border-color:transparent;box-shadow:none;color:var(--ink)}
+body:not(.page-admin):not(.page-hostcenter) main :is(.space-card,.pcard,.venue-advanced,.kit-panel,.pf-box,.cat-course,.cat-band,.eg-card,.gp-who-panel,.gp-hall,.gp-calc,.cl-calc,.cl-venue,.cl-letter,.vf,.slot-card,.fam-card,.tl-match,.pkg-card,.plan-wrap) :is(.tag,.chip,.vf-tag):not(.on,.is-on,[aria-pressed="true"]){background-color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main :is(.hub-nav-row>a,.eg-cats>a,.ct-jump>a,.cf-filters>button,.reception-jump>a,.cocktail-category-nav>a,.meet-tabs>a,.cs-filter>button):is(.on,.is-on,.is-active,.active,[aria-current],[aria-selected="true"],[aria-pressed="true"]){background-color:#111;border-color:#111;color:#fff;box-shadow:none}
+/* 4. 라벨·번호·바로가기 글자는 검정 */
+body:not(.page-admin):not(.page-hostcenter) main :is(
+  .step .n,.hub-tile>em,.hub-links small,.hub-checks .n,.eg-card>small,.eg-card>em,.eg-cta>em,.eg-answer>b,.pf-link,.pb-tag,.pb-card .go,.kit-tool .go,.kit-tag,.fam-card .go,.fam-rel,.fam-when>b,.fam-facts .use,.fam-facts .fl,.fb-bldg>b,.tp-txt>small,.pf-k,
+  .hl-facts b,.ct-stats b,.ask-four small,.chapter,.pp-both-more>a,.read-more,.linkish,.m-tags>li,.m-more>summary,.br-k,.br-word,.br-person-role,.br-person-facts>li,.br-answer-box>h2,.br-next>time,
+  .cocktail-menu small,.cocktail-price small,.cocktail-price>a,.cocktail-field-grid small,.cl-why .n,.cl-fit .use,.cl-ch .ch,.cl-facts .k,.cl-inc .k,.cl-menu .p,.cl-steps .no,.cl-ex .pp,.cl-ways .ic,.cl-venue .size,
+  .gp-glance dt,.gp-access dt,.gp-svc em,.gp-food-card>em,.gp-food-card .p,.gp-hall .size,.gp-faq-group>h3,.gp-who-en,.gp-who-plan>h4,.gp-who-qa>h4,.gp-kinds li>span,.gp-cta-links>a,.pl-flow small,.ms-tag,.vf b,.zn,.space-help>summary,.home-gallery-more>summary,.home-food-keyword,.home-location,.df-cal-link,.i-tag,.i-ko-link,.i-specs dt,.mb-doors>span,.foot>span:not(.price),.cm-sec-head>a,.go
+):not(.btn,.sec-dark *,.br-cta-box *,.on *){color:var(--ink)}
+body:not(.page-admin):not(.page-hostcenter) main :is(p,li,dd,td,.small,.lead,.auth-links,.notice div,.eg-foot,.eg-body,.home-contact-links,.venue-contact-links) > a:not([class]):not(.sec-dark *,.br-cta-box *,.ev-row *,.cl-contact *){color:var(--ink);text-decoration-color:currentColor;text-underline-offset:3px}
+body:not(.page-admin):not(.page-hostcenter) main .h-xl em{color:inherit}
+body:not(.page-admin) main :is(.pf-faq,.kit-faq,.br-faq) summary::after{color:var(--ink)}
+body:not(.page-admin):not(.page-hostcenter) main :is(.fs>legend .n,.fs legend .n,legend>span.n,.pl-form legend>span,.tl-step){background-color:#111;color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main :is(.pb-tag,.kit-tag,.ms-tag,.m-tags>li){background-color:#fff}
+/* 5. 바탕: 띠 모양 메뉴와 베이지 섹션은 흰색 */
+body:not(.page-admin) .subnav{background:#ffffffeb}
+body:not(.page-admin) .subnav a.on:not(.btn){color:var(--ink);border-bottom-color:#111}
+body:not(.page-admin) main :is(.br-hero,.br-answer,.br-stats,.ev-band){background-color:#fff}
+body:not(.page-admin) main .br-cta-box{background:#111}
+body:not(.page-admin) main .br-cta-box :is(.eyebrow,p){color:#C9C9C9}
+body:not(.page-admin) main .br-cta-box .btn-primary{color:#111}
+body:not(.page-admin) main :is(.br-hero-photo,.cat-hero-ph>img,.cocktail-hero-photo>img,.i-hero-img>img){box-shadow:none}
+/* 6. 묶음별 남은 요소 */
+body:not(.page-admin):not(.page-hostcenter) main :is(.hp-src,.hp-keys>button,.hp-more>a,.hp-cat:not(.on),.mb-other-card,.ap-guide>li,.hl-tier>div:not(.is-mega),.cl-venue .spec>span){background-color:#F6F6F6;border-color:transparent;box-shadow:none}
+.page-about main li>a:is([class=""],:not([class])):has(.tp-txt){background-color:#F6F6F6;border-color:transparent;border-radius:14px}
+body:not(.page-admin):not(.page-hostcenter) main .cl-venue .spec>span{background-color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main :is(.cat-course h4>span,.hero-mega>span,.hub-checks .n,.hub-tile .n,.pf-sec-head .n,.cm-card .k,.cl-flow .no,.fam-facts .fl,.fam-facts .use,.fam-card .use,.fam-card .fl,.fam-scn .fl,.m-now span,.br-strengths b,.br-person b,.br-answer-box b,.pkg-price>small,.out,.tiny,.space-card .foot>span:not(.price)):not(.sec-dark *,.br-cta-box *,.btn){color:var(--ink)}
+.page-community main .k{color:var(--ink)}
+/* 7. 어두운 안내 카드: 공통 .card 규칙이 회색으로 덮어 흰 글자가 안 보이던 것을 검정 바탕으로 되돌림 */
+body:not(.page-admin) main :is(.card-cobalt,.card-dark){background:#111;border-color:#111;color:#fff}
+body:not(.page-admin) main :is(.card-cobalt,.card-dark) .eyebrow{color:#C9C9C9}
+body:not(.page-admin) main :is(.card-cobalt,.card-dark) .btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+body:not(.page-admin):not(.page-hostcenter) main :is(.cl-ways,.gp-ways)>a.main{background-color:#111;border-color:#111;color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main :is(.cl-ways,.gp-ways)>a.main .go{color:#fff}
+body:not(.page-admin) main .br-cta-box .btn-primary{background:#fff;color:#111;border-color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main .meet-tabs>a[aria-current="page"] :is(b,small){color:#fff}
+/* 8. 회색 카드 안에 든 카드는 흰색 */
+body:not(.page-admin):not(.page-hostcenter) main :is(:is(.card,.pcard,.auth-card,.venue-advanced,.kit-panel,.pf-box) :is(.notice,.agree-box,.empty,.vf),.cat-live,.cc-step .cat-bbq-addons,.fs .mn-verify,.fs .cp:not(.on),:is(.cl-ways,.gp-ways)>a:not(.main),.partner-band .pb-card,:is(.cat-course,.cat-props) .tag){background-color:#fff}
+body:not(.page-admin):not(.page-hostcenter) main .pp-both-links>a{background-color:#F6F6F6;border-color:transparent}
+.page-my-booking main>.section{background:#fff}
+/* 9. 안내 위주 페이지: 장식으로 쓰던 파랑·주황(번호 원, 안내 상자, 버튼)을 무채색으로. 계산 결과·핵심 숫자만 파랑 */
+:is(.page-about,.page-club,.page-family,.page-advertise,.page-group,.page-host,.page-hub,.page-guide-article,.page-guide-index,.page-content-index,.page-purpose,.page-community,.page-i18n,.page-play-hub) main{--cobalt:#111;--cobalt-2:#333;--cobalt-soft:#EFEFEF;--rust:#333;--rust-soft:#EFEFEF}
+:is(.page-group .gp-sum>strong,.page-club .cl-calc strong,.page-brand .br-stat-grid b){color:#1F53D5}
+body:not(.page-admin) main .host-banner .btn{background:#111;border-color:#111;color:#fff}
+:is(.page-kit,.page-planning,.page-talent,.page-meetups,.page-reception,.page-catering,.page-cocktail,.page-products,.page-product,.page-my-booking) main{--cobalt-soft:#EFEFEF}
+body:not(.page-admin) main .hero-mega>span{background-color:#F6F6F6;color:var(--ink)}
+body:not(.page-admin) main .hero-mega>span b{color:var(--ink)}
+body:not(.page-admin) main :is(.kit-steps,.pl-flow)>li::before{background-color:#111;color:#fff}
+body:not(.page-admin) main :is(.tl-steps,.numbered)>li::before{color:var(--ink)}
+body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
