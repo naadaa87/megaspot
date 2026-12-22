@@ -105,3 +105,8 @@
 #rf-bank-form .rf-actions{align-items:flex-end}
 #rf-bank-form .rf-actions>label{display:grid;gap:6px;flex:1 1 220px;min-width:0;max-width:100%}
 #rf-bank-form input[type=file]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+/* 심플 테마 (2026-12-22): 흰 바탕, 회색 카드, 검정 버튼 */
+.deposit-page{background:#fff}
+.deposit-page [data-deposit-account]{background:#F6F6F6;border-color:transparent;border-radius:14px}
+.deposit-page .drf-primary{background:#111;border-color:#111}
+.deposit-page .drf-kicker{color:#6b6b6b}
