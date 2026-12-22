@@ -248,3 +248,10 @@
 .pk-shell .pk-details>:not(summary){padding:12px 16px 16px;margin:0}
 .pk-shell .pk-details :is(.pk-notice,.pk-help){background:none;padding:0;border-radius:0;margin:0 0 10px;font-size:13.5px;line-height:1.7;color:var(--ink-2)}
 .pk-shell .pk-details .pk-notice b{color:var(--ink)}
+/* 모바일 당일권·24시간권: 설명을 오른쪽 끝에 (2026-12-22) */
+@media (max-width:599px){
+.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]){grid-template-columns:auto auto minmax(0,1fr)}
+.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]) input{grid-column:1;grid-row:1/span 2}
+.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]) :is(b,span){grid-column:2}
+.pk-shell .pk-ticket:is([data-ticket="daily"],[data-ticket="24h"]) .pk-ticket-basis{grid-column:3;grid-row:1/span 2;align-self:center;justify-self:end;text-align:right;margin:0;font-size:13px}
+}
