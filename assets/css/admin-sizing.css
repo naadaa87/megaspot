@@ -10,7 +10,7 @@
  --adm-field-h:40px;--adm-field-h-sm:32px;--adm-field-h-lg:56px;
  --adm-field-fs:14px;--adm-field-fs-sm:13px;--adm-field-fs-lg:22px;
  --adm-btn-h:40px;--adm-btn-h-sm:32px;--adm-btn-h-lg:44px;
- --adm-radius:6px;--adm-card-radius:10px;--adm-chip-radius:999px;--adm-card-pad:20px
+ --adm-radius:8px;--adm-card-radius:14px;--adm-chip-radius:999px;--adm-card-pad:20px
 }
 /* 휴대폰과 터치 화면: 누르기 좋은 높이, 아이폰이 확대하지 않는 16px 글자 */
 @media(max-width:600px),(pointer:coarse){

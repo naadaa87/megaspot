@@ -50,7 +50,7 @@
 .aiv-themes label:has(input:checked){border-color:var(--cobalt);box-shadow:0 0 0 2px var(--cobalt-soft)}
 .aiv-themes input{position:absolute;opacity:0;pointer-events:none}
 .aiv-themes .sw{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.12)}
-.aiv-themes .sw-chalk{background:#F1EFEB}.aiv-themes .sw-cobalt{background:#1F53D5}.aiv-themes .sw-graphite{background:#262B2E}.aiv-themes .sw-rust{background:#B35632}
+.aiv-themes .sw-chalk{background:#EEEEEE}.aiv-themes .sw-cobalt{background:#1F53D5}.aiv-themes .sw-graphite{background:#262B2E}.aiv-themes .sw-rust{background:#B35632}
 .aiv-checks{display:flex;flex-wrap:wrap;gap:8px 16px}
 .aiv-checks label{flex-direction:row;align-items:center;gap:6px;font-weight:600}
 .aiv-checks input,.aiv-recips input{accent-color:var(--cobalt);width:18px;height:18px}

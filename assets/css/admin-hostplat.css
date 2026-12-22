@@ -52,7 +52,7 @@
 
 /* 공간 등록 대행 (2026-11-14) */
 .hp-files{display:grid;gap:6px;margin:6px 0}
-.hp-files>div{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #E6E2DB;border-radius:var(--radius,8px);background:#fff;font-size:13px;min-width:0}
+.hp-files>div{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #E1E1E1;border-radius:var(--radius,8px);background:#fff;font-size:13px;min-width:0}
 .hp-files .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hp-files small{color:#6B7178;white-space:nowrap}
 .hp-ext{flex:none;min-width:38px;padding:2px 5px;border-radius:var(--radius-sm,6px);background:#EAF0FC;color:#1A45B0;font-size:11px;font-weight:800;text-align:center}

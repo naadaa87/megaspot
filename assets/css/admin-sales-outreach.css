@@ -207,7 +207,7 @@
 .so-flag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.6; white-space: nowrap; }
 .so-flag-link { background: #e8f0fe; color: #1a4fa3; }
 .so-flag-on { background: #e7f4ec; color: #1d6b3c; }
-.so-flag-none { background: transparent; color: var(--ink-3, #6b7280); box-shadow: inset 0 0 0 1px var(--concrete-3, #d6d3cc); font-weight: 600; }
+.so-flag-none { background: transparent; color: var(--ink-3, #6b7280); box-shadow: inset 0 0 0 1px var(--concrete-3, #D2D2D2); font-weight: 600; }
 .so-followup-none { display: flex; gap: 6px; align-items: baseline; }
 @media (min-width:1001px) { .so-row { grid-template-columns: 28px minmax(0, 1.4fr) minmax(0, 1.2fr) 82px 96px; } }
 .so-row-flags { flex-direction: column; align-items: flex-start; gap: 3px; }

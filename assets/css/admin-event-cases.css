@@ -4,7 +4,7 @@
 .ec-view .adm-head a{color:#1F53D5;text-decoration:underline}
 .ec-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .ec-list{display:grid;gap:10px;margin-top:10px}
-.ec-item{border-left:4px solid #E6E2DB}
+.ec-item{border-left:4px solid #E1E1E1}
 .ec-item.ec-published{border-left-color:#2E7D4F}
 .ec-item.ec-draft{border-left-color:#A36A00}
 .ec-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
@@ -22,7 +22,7 @@
 .ec-wide{grid-column:1/-1}
 .ec-chks{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
 .ec-chk{display:inline-flex!important;align-items:center;gap:6px;font-weight:600!important}
-.ec-consent{border:1px solid #D5D0C8;border-radius:12px;padding:12px 14px;background:#FAFAF8}
+.ec-consent{border:1px solid #CFCFCF;border-radius:12px;padding:12px 14px;background:#FAFAF8}
 .ec-consent legend{font-weight:800;padding:0 6px}
 .ec-consent legend small{font-weight:500;color:#6B7178}
 .ec-confirm{display:flex!important;align-items:flex-start;gap:8px;font-weight:700}
