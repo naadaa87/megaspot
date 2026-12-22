@@ -179,7 +179,7 @@
 .revenue-month-display { display:none; }
 .revenue-scope-space select { width:142px; }
 .revenue-scope-form .revenue-custom-dates { position:relative; border:0; padding:0; margin:0; }
-.revenue-scope-form .revenue-custom-dates > summary { display:flex; align-items:center; min-height:35px; padding:5px 8px; border:1px solid #d9d7d2; border-radius:var(--radius-sm,6px); background:#fff; font-size:11px; list-style:none; }
+.revenue-scope-form .revenue-custom-dates > summary { display:flex; align-items:center; min-height:35px; padding:5px 8px; border:1px solid #D6D6D6; border-radius:var(--radius-sm,6px); background:#fff; font-size:11px; list-style:none; }
 .revenue-scope-form .revenue-custom-dates > summary::-webkit-details-marker { display:none; }
 .revenue-scope-form .revenue-custom-dates > summary:after { content:'⌄'; margin-left:7px; }
 .revenue-scope-form .revenue-date-fields { position:absolute; right:0; top:100%; z-index:12; width:370px; max-width:calc(100vw - 36px); margin:8px 0 0; padding:14px; background:#fff; border:1px solid #dddfe5; border-radius:var(--radius,8px); box-shadow:0 10px 35px #16284d1a; gap:10px; }

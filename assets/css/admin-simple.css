@@ -1,0 +1,95 @@
+/* 관리자 심플 테마 (2026-12-22) — 공개 페이지·호스트센터와 같은 모양.
+   흰 바탕, 테두리 없는 회색 카드, 카드 안 칸은 흰색, 주요 버튼·선택 메뉴는 검정.
+   파랑은 '지금 고른 것'의 테두리, 합계 금액, 새 문의·진행 상태에만 씁니다. 확정·대기·취소·미수 색은 화면별 CSS 그대로입니다.
+   크기(높이·글자)는 여기서 정하지 않습니다 → admin-sizing.css
+   :is(#adm-simple,.page-admin) 은 화면별 #view-… 규칙보다 앞서게 하려고 쓴 것으로, 그런 id 요소는 없습니다. */
+.page-admin{
+ --concrete:#D6D6D6;--concrete-2:#E8E8E8;--concrete-3:#F6F6F6;--chalk:#F6F6F6;
+ --graphite:#111;--graphite-2:#333;--ink:#1C1C1C;--ink-2:#4F4F4F;--ink-3:#686868;
+ background:#fff;color:#1C1C1C
+}
+/* 메뉴·머리 */
+:is(#adm-simple,.page-admin) .adm-badge{background:#fff;color:#111}
+:is(#adm-simple,.page-admin) .adm-workspace-tabs{background:#F1F1F1}
+:is(#adm-simple,.page-admin) .adm-notify-btn:is(:hover,[aria-expanded=true]){border-color:#111;color:#111}
+:is(#adm-simple,.page-admin) :is(.adm-notify-item,.adm-notify-all):hover{background:#F6F6F6}
+:is(#adm-simple,.page-admin) .adm-notify-all{color:var(--ink)}
+:is(#adm-simple,.page-admin) .adm-login-card{background:#F6F6F6;border-color:transparent;border-radius:14px;box-shadow:none}
+
+/* 버튼: 주요 버튼 검정. 바로 옆의 검정 보조 버튼은 흰색으로 내려 한 줄에 하나만 강조합니다 */
+:is(#adm-simple,.page-admin) .btn-primary{background:#111;border-color:#111;color:#fff}
+:is(#adm-simple,.page-admin) .btn-primary:hover{background:#333;border-color:#333}
+:is(#adm-simple,.page-admin) .btn-primary~:is(.btn-graphite,.btn-dark){background:#fff;border-color:#CFCFCF;color:#111}
+:is(#adm-simple,.page-admin) .btn-primary~:is(.btn-graphite,.btn-dark):hover{border-color:#111}
+:is(#adm-simple,.page-admin) .btn-light:hover{border-color:#111;color:#111}
+
+/* 카드 */
+:is(#adm-simple,.page-admin) :is(.adm-card,.adm-table,.kpi,.kpi-tile,.vs-strip,.sc-today,.rs-group,.br-summary>div,.rf-intake,.rf-row,.lg-tile,.co-tile,.nc-sum-card,.aiv-tile,.aiv-kbar,.act-tile,.ch-link,.adm-list>.adm-row,.hp-row,.hp-card,.tla-row){background:#F6F6F6;border-color:transparent;box-shadow:none}
+:is(#adm-simple,.page-admin) :is(.kpi,.kpi-tile,.vs-strip,.sc-today,.rs-group,.adm-table,.rf-intake,.rf-row,.lg-tile,.co-tile,.nc-sum-card,.aiv-tile,.aiv-kbar,.act-tile,.adm-list>.adm-row,.hp-row,.hp-card){border-radius:14px}
+/* 카드 안에서는 회색 칸을 흰색으로 */
+:is(#adm-simple,.page-admin) :is(.adm-card,.dr-sec,.rf-intake,.rf-row,.hp-card){--concrete-3:#fff;--chalk:#fff}
+/* 카드 안의 카드는 구분선만 (admin-sizing.css 상자 규칙과 같음) */
+:is(#adm-simple,.page-admin) .adm-card .adm-card{background:transparent;border-color:var(--concrete-2);border-radius:0}
+:is(#adm-simple,.page-admin) .adm-card :is(.adm-list>.adm-row,.kpi,.aiv-tile,.act-tile,.tla-row){background:#fff}
+/* 지금 고른 칸 */
+:is(#adm-simple,.page-admin) :is(.kpi.hot,.lg-tile.on,.co-tile.on,.nc-sum-card.on,.sc-stat[aria-pressed=true]){background:#F3F6FF;border-color:#1F53D5;box-shadow:none}
+/* 눌러 여는 줄 */
+:is(#adm-simple,.page-admin) :is(.adm-table .tr:not(.th),.kpi:not(.hot),.adm-row[data-ref],.hp-row,.nc-sum-card:not(.on),.lg-tile:not(.on),.co-tile:not(.on)):is(:hover,:focus-visible){background:#ECECEC;border-color:transparent}
+:is(#adm-simple,.page-admin) .adm-table .tr.sel{background:#E9EEFB}
+
+/* 표 */
+:is(#adm-simple,.page-admin) th{background-color:transparent}
+:is(#adm-simple,.page-admin) .adm-table .ref{color:var(--ink)}
+
+/* 문의 상세 등 옆 서랍 */
+:is(#adm-simple,.page-admin) .adm-drawer-body{background:#fff}
+:is(#adm-simple,.page-admin) .dr-sec{background:#F6F6F6;border-color:transparent;border-radius:14px;box-shadow:none}
+
+/* 오늘 할 일처럼 구분선으로 나눈 줄은 카드 바탕 그대로 */
+:is(#adm-simple,.page-admin) .dash-group .adm-list>.adm-row{background:transparent}
+:is(#adm-simple,.page-admin) .dash-group .adm-list>.adm-row[data-ref]:is(:hover,:focus-visible){background:#ECECEC}
+
+/* 화면별 요약 칸 */
+:is(#adm-simple,.page-admin) :is(.mbr-tile,.sp-tile,.kpi-help,.payout-count,..lg-chip){background:#F6F6F6;border-color:transparent;border-radius:14px}
+:is(#adm-simple,.page-admin) .kpi-tile-main{border-top-color:transparent}
+:is(#adm-simple,.page-admin) .revenue-booking-card{border-radius:14px;box-shadow:none}
+:is(#adm-simple,.page-admin) .revenue-booking-booked{background:#111;border-color:#111}
+:is(#adm-simple,.page-admin) .revenue-booking-booked :is(h3,span,small){color:#D8D8D8}
+/* 카드 안의 선택칸·상자: 흰 바탕만, 고른 것은 파란 테두리 그대로 */
+:is(#adm-simple,.page-admin) :is(.adm-card,.dr-sec,.rf-intake) :is(.chk:not(:has(input:checked)),.ct-c:not(.on),.ct-ck,.stm-item,.apl-inquiry,.rcomp-total,.rcomp-parking,.revenue-profit-metrics>article,.revenue-profit-cocktail,.kpi-help){background:#fff;border-color:transparent}
+
+/* 보기 전환: 고른 쪽 검정 */
+:is(#adm-simple,.page-admin) :is(.food-booking-switch,.revenue-trend-view-options){background:#F1F1F1;border-color:transparent}
+:is(#adm-simple,.page-admin) .food-booking-switch .food-booking-filter:not([aria-pressed=true]){color:var(--ink-2)}
+:is(#adm-simple,.page-admin) :is(.food-booking-switch .food-booking-filter[aria-pressed=true],.br-tabs [aria-pressed=true],.act-types button[aria-pressed=true],.revenue-trend-view-options [aria-pressed=true],.kpi-seg input:checked+span,.sm-tabs button.on,.chip.on,.lg-seg.on){background:#111;border-color:#111;color:#fff}
+:is(#adm-simple,.page-admin) .act-types button:is(:hover,:focus-visible){border-color:#111}
+:is(#adm-simple,.page-admin) :is(.sc-page-tab[aria-pressed=true],.sc-detail-tab[aria-selected=true],.lg-modes button.on,.pla-tabs button.on,.tla-tabs button[aria-selected=true]){color:#111;border-bottom-color:#111}
+:is(#adm-simple,.page-admin) :is(.lg-tabs button:not(.on) b,.co-tabs button:not(.on) b,.tla-tabs em){color:inherit}
+
+/* 제목·링크는 검정 (밑줄로 구분) */
+:is(#adm-simple,.page-admin) :is(.adm-card h3,.ct-fq em,.dr-space){color:var(--ink)}
+:is(#adm-simple,.page-admin) :is(.linkish,.sc-text-link,.lg-link,.revenue-text-button,.rcomp-component-button,.rcomp-reference-source a,.aiv-go,.apl-inquiry-choose,.adm-head a:not(.btn),.sp-todo a,.hp-kv a,.tla-dl a,.tla-contact a,#pla-pane p a:not(.btn)){color:var(--ink)}
+:is(#adm-simple,.page-admin) :is(.kpi-astable,.kpi-help,.revenue-reconcile,.ec-pick,.mbr-test,.tla-more,.pa-resolution,.sc-add-activity)>summary{color:var(--ink)}
+:is(#adm-simple,.page-admin) .hp-card>summary::after{color:var(--ink-2)}
+:is(#adm-simple,.page-admin) .kpi-jump a:is(:hover,:focus-visible){border-color:#111;color:#111}
+
+/* 안내 글 상자: 연한 파랑 → 무채색 (노랑·빨강 주의 상자는 그대로) */
+:is(#adm-simple,.page-admin) :is(.br-note,.bn-note,.gm-notice,.apl-help,.q-link){background:#F6F6F6;border-color:transparent;color:var(--ink-2)}
+:is(#adm-simple,.page-admin) .adm-card :is(.br-note,.bn-note,.gm-notice,.apl-help,.q-link){background:#fff}
+
+/* 좁은 칸에서 넘치거나 끊기지 않게 */
+:is(#adm-simple,.page-admin) .q-result-wrap .q-btns{display:flex;flex-wrap:wrap}
+:is(#adm-simple,.page-admin) .q-result-wrap .q-btns>*{flex:1 1 140px;min-width:0}
+:is(#adm-simple,.page-admin) .kpi-tile-value{letter-spacing:-.04em;white-space:nowrap}
+@media(max-width:600px){:is(#adm-simple,.page-admin) .kpi-tile-value{font-size:clamp(16px,4.8vw,19px)}}
+:is(#adm-simple,.page-admin) .apl-preview-pay{background:#111;border-color:#111}
+:is(#adm-simple,.page-admin) :is(.cmd-tile:not(.hot),.aiv-row,.revenue-booking-received,.rf-callout,.revenue-reconcile){background:#F6F6F6;border-color:transparent;border-radius:14px;box-shadow:none}
+:is(#adm-simple,.page-admin) :is(.adm-card .revenue-reconcile,.rcomp-category,.revenue-category){background:#fff}
+:is(#adm-simple,.page-admin) :is(.cmd-tile:not(.hot):not(:disabled),.aiv-row,.revenue-booking-received):is(:hover,:focus-visible){background:#ECECEC}
+:is(#adm-simple,.page-admin) .cmd-tabs button.on{border-bottom-color:#111}
+/* 창(팝업·서랍) 안 */
+:is(#adm-simple,.page-admin) .lg-form{background:#F6F6F6;border-color:transparent}
+:is(#adm-simple,.page-admin) .lg-src{border-color:transparent}
+:is(#adm-simple,.page-admin) .lg-journal tbody tr:hover{background:#F6F6F6}
+:is(#adm-simple,.page-admin) .revenue-booking-tabs [aria-pressed=true]{background:#111;border-color:#111;color:#fff}
+:is(#adm-simple,.page-admin) .revenue-booking-open-label{color:var(--ink-2)}

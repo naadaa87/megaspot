@@ -17,7 +17,7 @@
  .page-admin #view-revenue .revenue-scope-controls :is(.input,.select,.btn) { padding-left:10px; padding-right:10px; }
  .page-admin #view-revenue .revenue-scope-controls .btn { font-size:14px; }
  /* iOS can paint native month fields beyond their declared size. Only this shell is visible. */
- .page-admin #view-revenue .revenue-month-field { position:relative; display:grid; place-items:center; width:100%; min-width:0; min-inline-size:0; height:44px; min-height:44px; max-height:44px; box-sizing:border-box; overflow:hidden; border:1px solid var(--concrete,#d9d7d2); border-radius:var(--radius,8px); background:#fff; }
+ .page-admin #view-revenue .revenue-month-field { position:relative; display:grid; place-items:center; width:100%; min-width:0; min-inline-size:0; height:44px; min-height:44px; max-height:44px; box-sizing:border-box; overflow:hidden; border:1px solid var(--concrete,#D6D6D6); border-radius:var(--radius,8px); background:#fff; }
  .page-admin #view-revenue .revenue-month-field:focus-within { outline:2px solid #2454d8; outline-offset:2px; }
  .page-admin #view-revenue .revenue-month-display { display:block; max-width:100%; padding:0 6px; font-size:16px; font-weight:650; line-height:1.4; white-space:nowrap; pointer-events:none; }
  .page-admin #view-revenue .revenue-month-field .input { position:absolute; inset:0; display:block; width:100%; max-width:100%; min-width:0; min-inline-size:0; height:100%; min-height:0; max-height:44px; margin:0; padding:0; border:0; opacity:0; cursor:pointer; pointer-events:auto; font-size:16px; }
