@@ -319,10 +319,10 @@
   }
   .page-event-story #photos .event-photo:first-child { grid-column: 1 / -1; }
   .page-event-story #photos .event-photo {
-    background: var(--white);
-    border: 1px solid var(--concrete-2);
+    background: #F6F6F6;
+    border: 0;
   }
-  .page-event-story #photos .event-photo > a { border-radius: var(--radius) var(--radius) 0 0; }
+  .page-event-story #photos .event-photo > a { border-radius: 14px 14px 0 0; }
   .page-event-story #photos .event-photo > figcaption {
     position: static;
     padding: 8px 10px;
