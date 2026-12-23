@@ -89,7 +89,6 @@
 /* 시작일·종료일 이름표가 칸 위에 붙으므로 '~'는 입력칸 높이에 맞춰 가운데 둡니다. */
 .page-admin .rs-dates:has(>.adm-filter-field){align-items:end}
 .page-admin .rs-dates:has(>.adm-filter-field)>span{display:flex;align-items:center;min-height:var(--adm-field-h,40px)}
-@media(min-width:1281px){.page-admin #view-resv .rs-filters{grid-template-columns:repeat(5,minmax(0,1fr))}.page-admin #rs-search{grid-column:span 4}.page-admin .rs-filters>.reservation-filter-reset{grid-column:auto;width:100%}}
 /* Reserve a readable action column instead of squeezing labels into vertical text. */
 .reservation-primary-actions>.btn{flex:1 1 64px;padding-left:8px;padding-right:8px}
 .reservation-more>summary{width:100%;white-space:nowrap}
@@ -97,4 +96,41 @@
 @media(min-width:1001px){
  .page-admin #view-resv .rs-table th:nth-child(1){width:5%}.page-admin #view-resv .rs-table th:nth-child(2){width:9%}.page-admin #view-resv .rs-table th:nth-child(3){width:12%}.page-admin #view-resv .rs-table th:nth-child(4){width:5%}.page-admin #view-resv .rs-table th:nth-child(5){width:4%}.page-admin #view-resv .rs-table th:nth-child(6){width:9%}.page-admin #view-resv .rs-table th:nth-child(7){width:15%}.page-admin #view-resv .rs-table th:nth-child(8){width:7%}.page-admin #view-resv .rs-table th:nth-child(9){width:8%}.page-admin #view-resv .rs-table th:nth-child(10){width:11%}.page-admin #view-resv .rs-table th:nth-child(11){width:15%}
  .page-admin #view-resv .reservation-primary-actions .btn{font-size:12px}
+}
+
+/* 일자별·예약 목록 필터 (휴대폰은 위·admin-mobile.css 규칙 그대로)
+   601px부터: 기간을 한 줄에 모으고 조건은 네 칸씩. 1281px부터: 일자별은 '기간·구분' 한 줄 + '조건·검색' 한 줄. */
+@media(min-width:601px){
+ .page-admin #view-resv .rs-bar{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:12px;margin:0 0 12px;padding:0;border:0}
+ .page-admin #view-resv .rs-range{flex:none;gap:6px}
+ .page-admin #view-resv :is(.rs-range .chip,#rs-tabs>button){height:var(--adm-btn-h);min-height:var(--adm-btn-h);padding:0 13px}
+ .page-admin #view-resv .rs-month-choice{flex:1 1 140px;max-width:190px;gap:8px;font-size:13px;font-weight:650}
+ .page-admin #view-resv .rs-dates{flex:1 1 280px;max-width:380px;gap:8px}
+ .page-admin #view-resv .rs-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ .page-admin #view-resv #rs-search{grid-column:span 2}
+ .page-admin #view-resv #rs-search-clear:disabled{display:none}
+ .page-admin #view-resv #rs-search:has(#rs-search-clear:disabled){grid-template-columns:minmax(0,1fr)}
+ .page-admin #view-resv .rs-filters>.reservation-filter-reset{grid-column:auto;width:100%}
+ .page-admin #view-bookings .adm-booking-filters{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:12px}
+ .page-admin #view-bookings .adm-booking-filters>label{font-size:13px;font-weight:650;color:var(--ink)}
+ .page-admin #view-bookings .adm-booking-filters>label:has(#bk-q){grid-column:auto}
+ .page-admin :is(#view-resv .adm-filter-panel,#view-bookings .adm-booking-filters) :is(.input,.select){font-weight:400}
+ .page-admin :is(#view-resv .adm-filter-panel,#view-bookings .adm-booking-filters,#view-calendar .adm-calendar-filters) .select{min-width:0;padding-left:10px;padding-right:26px}
+}
+@media(min-width:1281px){
+ .page-admin #view-resv .adm-filter-panel{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+ .page-admin #view-resv .adm-filter-panel>:is(.rs-bar,.rs-filters){display:contents}
+ .page-admin #view-resv #rs-tabs{flex:none;gap:6px}
+ .page-admin #view-resv .rs-filters>label{flex:1 1 0;min-width:0;order:2}
+ .page-admin #view-resv .rs-filters>label:has(#rs-status){flex-grow:1.6}
+ .page-admin #view-resv #rs-search{flex:1.7 1 0;order:2}
+ .page-admin #view-resv .rs-filters>.reservation-filter-reset{flex:none;width:auto;white-space:nowrap;order:2}
+ /* 기간 줄과 조건 줄을 나누는 빈 줄바꿈 */
+ .page-admin #view-resv .rs-filters::before{content:"";flex:0 0 100%;height:0;order:1}
+ .page-admin #view-bookings .adm-booking-filters{display:flex;gap:8px}
+ .page-admin #view-bookings .adm-booking-filters>label{flex:1 1 104px}
+ .page-admin #view-bookings .adm-booking-filters>label:has(#bk-month-filter){flex-basis:132px}
+ .page-admin #view-bookings .adm-booking-filters>label:has(#bk-filter){flex:1.4 1 150px}
+ .page-admin #view-bookings .adm-booking-filters>label:has(#bk-q){flex:2.4 1 116px}
+ .page-admin #view-bookings .adm-booking-filters>.reservation-filter-reset{flex:none;white-space:nowrap}
 }
