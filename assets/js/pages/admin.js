@@ -259,7 +259,7 @@
       $('#dash-soon').innerHTML=(d.soon||[]).length?d.soon.map(function(i){ var dd=E?E.diffDays(d.today,i.event_date):''; return row(i, (dd===0?'오늘':'D-'+dd)+' · 아직 '+i.status); }).join(''):emptyMsg('14일 안에 미확정인 행사가 없습니다.');
       // 일정 묶음은 이번 주(7일)만 보여 주고, 나머지는 예약 현황으로 넘깁니다.
       var weekBk=(d.upcoming||[]).filter(function(b){ return !E||E.diffDays(d.today,b.date)<7; }), laterBk=(d.upcoming_count||(d.upcoming||[]).length)-weekBk.length;
-      $('#dash-upcoming').innerHTML=weekBk.length?weekBk.map(function(b){ var dd=E?E.diffDays(d.today,b.date):''; if(typeof b.food_event==='string')b.food_event=JSON.parse(b.food_event); return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<span class="st st-ok">'+(dd===0?'오늘':'D-'+dd)+'</span></div><div class="r2">'+esc(kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(man(b.amount))+'</b>':'')+'</div><div class="r3"><span>'+esc(b.booking_code)+'</span><a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a></div></div>'; }).join(''):emptyMsg('7일 안에 잡힌 예약이 없습니다.');
+      $('#dash-upcoming').innerHTML=weekBk.length?weekBk.map(function(b){ var dd=E?E.diffDays(d.today,b.date):''; if(typeof b.food_event==='string')b.food_event=JSON.parse(b.food_event); return '<div class="adm-row"'+(b.inquiry_ref?' data-ref="'+esc(b.inquiry_ref)+'"':'')+'><div class="r1"><b>'+esc(b.customer_name)+'</b>'+spaceTag(b.space_id)+'<em class="rs-d'+(dd===0?' today':'')+'">'+(dd===0?'오늘':'D-'+dd)+'</em></div><div class="r2">'+esc(kd(b.date))+' · '+esc(b.food_event?[foodEventTime(b.food_event),b.food_event.location].filter(Boolean).join(' · '):b.start_h!=null&&b.end_h!=null?hl(b.start_h)+'–'+hl(b.end_h):(SLOT[b.slot]||b.slot||''))+(b.headcount?' · '+b.headcount+'명':'')+(b.amount!=null?' · <b>'+esc(man(b.amount))+'</b>':'')+'</div><div class="r3"><span>'+esc(b.booking_code)+'</span><a href="tel:'+esc(b.phone)+'">'+esc(b.phone)+'</a></div></div>'; }).join(''):emptyMsg('7일 안에 잡힌 예약이 없습니다.');
       if(laterBk>0) $('#dash-upcoming').insertAdjacentHTML('beforeend','<p class="dash-later small muted">다음 주 이후 14일 안에 '+laterBk+'건 더 있습니다. <button type="button" class="linkish" data-go="resv">예약 현황에서 보기</button></p>');
       var mo=d.month||{};
       $('#dash-orders').innerHTML=(d.orders_recent||[]).length?d.orders_recent.map(function(o){ return orderRow(o); }).join(''):emptyMsg('온라인 결제 주문이 아직 없습니다.');
@@ -3944,7 +3944,7 @@
   }
   function visitCard(v, today){
     var dd=(v.date&&E)?E.diffDays(today||todayIso(), v.date):null;
-    return '<div class="adm-row vs-card" data-dvisit="'+v.id+'" tabindex="0"><div class="r1"><b>'+esc(v.name)+'</b>'+spaceTag(v.space_id)+vBadge(v)+(dd===0?'<span class="st st-pay">오늘</span>':dd!=null&&dd>0?'<span class="tiny muted">D-'+dd+'</span>':'')+'</div>'
+    return '<div class="adm-row vs-card" data-dvisit="'+v.id+'" tabindex="0"><div class="r1"><b>'+esc(v.name)+'</b>'+spaceTag(v.space_id)+(dd===0?'<em class="rs-d today">오늘</em>':dd!=null&&dd>0?'<em class="rs-d">D-'+dd+'</em>':'')+vBadge(v)+'</div>'
       +'<div class="r2">'+esc(vWhen(v,true))+(v.people?' · '+v.people+'명':'')+(v.staff?' · 담당 '+esc(v.staff):'')+'</div>'
       +'<div class="r3"><span>'+esc(v.ref)+(v.inquiry_ref?' · 문의 '+esc(v.inquiry_ref):'')+'</span>'+(v.phone?'<a href="tel:'+esc(v.phone)+'">'+esc(v.phone)+'</a>':'')+'</div></div>';
   }
@@ -3954,7 +3954,7 @@
     return '<div class="dr-sec dr-visits"><h3 class="row between" style="gap:8px">현장답사 <button class="btn btn-light btn-xs" type="button" id="dr-visit-add">+ 답사 일정 추가</button></h3>'
       +(d.visit_wish&&!vs.length?'<div class="dr-vwish">고객이 홈페이지에서 <b>현장답사를 먼저 하고 싶다</b>고 체크했습니다. '+esc([d.visit_wish.date?kd(d.visit_wish.date):'', d.visit_wish.time?d.visit_wish.time+' 무렵':'', d.visit_wish.note||''].filter(Boolean).join(' · '))+'</div>':'')
       +(vs.length?vs.map(function(v){ var cl=vClash(v.clashes); return '<button type="button" class="dr-visit" data-dvid="'+v.id+'"><span class="dv1">'+vBadge(v)+'<b>'+esc(vWhen(v,true))+'</b>'+(v.people?' · '+v.people+'명':'')+(v.staff?' · 담당 '+esc(v.staff):'')+spaceTag(v.space_id)+'</span>'
-        +'<span class="dv2">'+esc([v.ref, vWish(v), v.memo, v.result_label?'결과: '+v.result_label+(v.result_note?' ('+v.result_note+')':''):''].filter(Boolean).join(' · '))+'</span>'+(cl.length?'<span class="dv-warn">⚠ '+esc(cl.join(' / '))+'</span>':'')+'</button>'; }).join('')
+        +'<span class="dv2">'+esc([v.ref, vWish(v), v.memo, v.result_label?'결과: '+v.result_label+(v.result_note?' ('+v.result_note+')':''):''].filter(Boolean).join(' · '))+'</span>'+(cl.length?'<span class="dv-warn">'+esc(cl.join(' / '))+'</span>':'')+'</button>'; }).join('')
         :'<p class="small muted">아직 잡힌 현장답사가 없습니다. 고객이 공간을 먼저 보고 싶어 하면 일정을 추가해 두세요. 일자별 현장답사에서 한눈에 볼 수 있습니다.</p>')
       +'</div>';
   }
@@ -4039,16 +4039,16 @@
     var tel=String(v.phone||'').replace(/[^0-9+]/g,''), cl=vClash(v.clashes), act='';
     if(tel) act+='<a class="btn btn-light btn-xs" href="tel:'+esc(tel)+'">전화</a>';
     if(v.status==='scheduled') act+='<button class="btn btn-light btn-xs" type="button" data-vsact="done" data-vid="'+v.id+'">완료</button><button class="btn btn-light btn-xs" type="button" data-vsact="noshow" data-vid="'+v.id+'">노쇼</button>';
-    if(v.status==='requested') act+='<button class="btn btn-light btn-xs btn-ok" type="button" data-vsedit="'+v.id+'">일정 잡기</button>';
+    if(v.status==='requested') act+='<button class="btn btn-primary btn-xs" type="button" data-vsedit="'+v.id+'">일정 잡기</button>';
     if(vActive(v)) act+='<button class="btn btn-light btn-xs" type="button" data-vsguide="'+v.id+'">안내문</button><button class="btn btn-light btn-xs" type="button" data-vsact="cancelled" data-vid="'+v.id+'">취소</button>';
     return '<tr class="rs-row vs-row v-'+esc(v.status)+(v.status==='cancelled'?' cancelled':'')+(past?' past':'')+(cl.length?' clash':'')+'" data-vrow="'+v.id+'" tabindex="0">'
       +'<td class="vs-time" data-th="시간"><b>'+(v.time?esc(v.time):'미정')+'</b>'+(v.time?'<small>~'+esc(vEnd(v.time,v.duration))+' · '+esc(durText(v.duration))+'</small>':'<small>시간 조율 중</small>')+'</td>'
-      +'<td data-th="상태">'+vBadge(v)+(v.source==='web'?'<span class="tag-rv">홈페이지</span>':'')+'</td>'
-      +'<td data-th="오시는 분"><b>'+esc(v.name)+'</b>'+spaceTag(v.space_id)+(v.phone?'<small>'+esc(v.phone)+'</small>':'')+'</td>'
+      +'<td data-th="상태">'+vBadge(v)+'</td>'
+      +'<td data-th="오시는 분" class="vs-who"><span class="inq-who"><b>'+esc(v.name)+'</b>'+spaceTag(v.space_id)+'</span>'+(v.phone?'<small class="inq-phone">'+esc(v.phone)+'</small>':'')+(v.source==='web'?'<small class="inq-via">홈페이지 신청</small>':'')+'</td>'
       +'<td data-th="인원">'+(v.people?v.people+'명':'-')+'</td>'
       +'<td data-th="문의">'+(v.inquiry_ref?'<button type="button" class="linkish" data-vinq="'+esc(v.inquiry_ref)+'">'+esc(v.inquiry_ref)+'</button><small>'+esc([v.inq_status, v.inq_date?'이용일 '+kd(v.inq_date):'', v.inq_headcount?v.inq_headcount+'명':'', v.booking_code?'예약 '+v.booking_code:''].filter(Boolean).join(' · '))+'</small>':'<span class="tiny muted">단독 답사</span>')+'</td>'
       +'<td data-th="담당">'+esc(v.staff||'-')+'</td>'
-      +'<td class="vs-memo"'+(v.memo||v.wish||v.result_label||cl.length?' data-th="메모"':'')+'>'+esc(v.memo||'')+(v.wish?'<small>'+esc(vWish(v))+'</small>':'')+(v.result_label?'<small>결과: '+esc(v.result_label)+(v.result_note?' · '+esc(v.result_note):'')+'</small>':'')+(cl.length?'<span class="vs-clash">⚠ '+esc(cl.join(' / '))+'</span>':'')+'</td>'
+      +'<td class="vs-memo"'+(v.memo||v.wish||v.result_label||cl.length?' data-th="메모"':'')+'>'+esc(v.memo||'')+(v.wish?'<small>'+esc(vWish(v))+'</small>':'')+(v.result_label?'<small>결과: '+esc(v.result_label)+(v.result_note?' · '+esc(v.result_note):'')+'</small>':'')+(cl.length?'<span class="vs-clash">'+esc(cl.join(' / '))+'</span>':'')+'</td>'
       +'<td class="rs-acts">'+act+'</td></tr>';
   }
   function drawVisits(){
