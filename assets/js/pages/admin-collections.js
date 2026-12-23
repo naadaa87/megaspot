@@ -70,7 +70,7 @@
     else if(x.bucket==='due'||x.bucket==='past') chips.push('<span class="co-chip co-warn">결제 요청 기록 없음</span>');
     var ex=x.exception?'<p class="co-ex"><b>예외 · '+esc(x.exception.type_label)+'</b>'+(x.exception.note?' — '+esc(x.exception.note):'')+' <span class="muted">('+esc(kst(x.exception.at))+')</span></p>':(x.note?'<p class="co-ex co-note">비고 — '+esc(x.note)+'</p>':'');
     return '<article class="adm-card co-row co-b-'+esc(x.bucket)+(x.overdue?' is-overdue':'')+'" data-co="'+esc(x.code)+'">'
-      +'<div class="co-top"><span class="co-d'+(x.d<=0?' is-today':'')+'">'+esc(dlabel(x.d,x))+'</span><div class="co-who"><b>'+esc(x.name)+'</b>'+(x.org?' <span class="muted">'+esc(x.org)+'</span>':'')
+      +'<div class="co-top"><div class="co-who"><div class="inq-who"><b>'+esc(x.name)+'</b>'+(x.org?'<span class="muted">'+esc(x.org)+'</span>':'')+'<em class="rs-d'+(x.d===0?' today':x.d<0?' over':'')+'">'+esc(dlabel(x.d,x))+'</em></div>'
       +'<p class="small muted">'+esc(useWhen(x))+' · '+esc(x.space)+(x.headcount?' · '+esc(x.headcount)+'명':'')+' · '+esc(x.code)+' · <a href="tel:'+esc(x.phone)+'">'+esc(x.phone)+'</a></p></div>'
       +'<div class="co-money"><span>이용료 '+won(x.amount)+'</span><span>받은 금액 '+won(x.received)+'</span><b>'+(x.amount==null?'금액 미정':x.balance>0?'남은 금액 '+won(x.balance):'완납')+'</b></div></div>'
       +'<div class="co-mid">'+due+dep+chips.join('')+'</div>'+ex

@@ -8,6 +8,7 @@
 :is(#adm-chips,.page-admin) :is(.tag-sp,.tag-rv,.rs-peak,.rs-d,.dr-fam .ch-tag){display:inline-block;width:max-content;max-width:100%;box-sizing:border-box;min-height:22px;padding:2px 7px;margin:0 0 0 6px;border:0;border-radius:6px;background:#EAEAEA;color:#4F4F4F;font-size:12px;font-style:normal;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
 :is(#adm-chips,.page-admin) :is(.r1,.rs-dhead,.inq-who,.cf-who,.dr-fam)>:is(.tag-sp,.tag-rv,.rs-peak,.rs-d,.ch-tag){margin-left:0}
 :is(#adm-chips,.page-admin) .rs-d.today{background:#111;color:#fff}
+:is(#adm-chips,.page-admin) .rs-d.over{background:#F9E0D8;color:#94401F}
 :is(#adm-chips,.page-admin) .rs-c-who>b{margin-right:6px}
 :is(#adm-chips,.page-admin) .rs-c-who>.tag-sp{margin-left:0}
 /* 문의 경로는 글자 */
@@ -15,8 +16,8 @@
 :is(#adm-chips,.page-admin) :is(.r1,.cf-who,.rs-more) .ch-tag{color:var(--ink-2)}
 
 /* 2. 상태 */
-:is(#adm-chips,.page-admin) :is(.st,.kind,.tag-cat,.cat-st:not(.adm-service-edit),.rs-ready,.co-chip,.co-flag,.mbr-yes,.mbr-no,.revenue-checks-badge){display:inline-block;box-sizing:border-box;min-height:24px;padding:3px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
-:is(#adm-chips,.page-admin) .rs-ready{border-radius:12px}
+:is(#adm-chips,.page-admin) :is(.st,.kind,.tag-cat,.cat-st:not(.adm-service-edit),.rs-ready,.co-chip,.co-flag,.mbr-yes,.mbr-no,.revenue-checks-badge,.rs-clash,.vs-clash){display:inline-block;box-sizing:border-box;min-height:24px;padding:3px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
+:is(#adm-chips,.page-admin) :is(.rs-ready,.vs-clash){border-radius:12px}
 :is(#adm-chips,.page-admin) .food-agenda .tag-sp{min-height:24px;padding:3px 9px;border-radius:999px}
 :is(#adm-chips,.page-admin) .st-new{background:#DCE6FD;color:#1744B3}
 :is(#adm-chips,.page-admin) .st-quote{color:#7A4E00}
@@ -24,7 +25,8 @@
 :is(#adm-chips,.page-admin) .st-done{background:#E8E8E8;color:#4F4F4F}
 :is(#adm-chips,.page-admin) .is-today>.rs-dhead .st-new{background:#fff}
 :is(#adm-chips,.page-admin) .co-flag.co-red{background:#F9E0D8;color:#94401F}
-:is(#adm-chips,.page-admin) .co-flag.co-amber{background:#FBE7B8;color:#6B4700}
+:is(#adm-chips,.page-admin) .co-flag.co-amber{background:#FBE3D2;color:#94401F}
+:is(#adm-chips,.page-admin) :is(.co-flag,.co-chip):not(.co-red,.co-amber,.co-ok,.co-warn){background:#E8E8E8;color:#4F4F4F}
 
 /* 3. 누르는 것 */
 :is(#adm-chips,.page-admin) :is(.adm-payment-badge,.deposit-state,.cat-st.adm-service-edit){display:inline-flex;justify-self:start;align-items:center;justify-content:flex-start;gap:7px;box-sizing:border-box;width:auto;max-width:100%;min-height:var(--adm-btn-h-sm);padding:4px 10px;margin:0;border:1px solid #D6D6D6;border-radius:var(--adm-radius);background:#fff;color:#1C1C1C;font-size:13px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer}
@@ -49,7 +51,23 @@
 :is(#adm-chips,.page-admin) .adm-table .tr .inq-via{color:var(--ink-3)}
 :is(#adm-chips,.page-admin) .inq-extra{display:flex;flex-wrap:wrap;gap:2px 8px}
 :is(#adm-chips,.page-admin) .inq-extra .came{margin:0;font-size:12px;font-weight:600}
+:is(#adm-chips,.page-admin) .vs-who .inq-who{display:inline-flex;max-width:100%}
+:is(#adm-chips,.page-admin) .rs-table .vs-who .inq-phone{font-size:13px;color:var(--ink-2)}
+@media(min-width:1001px){
+ /* 답사 줄의 버튼이 세 줄로 쌓이지 않게 마지막 칸을 넓힙니다 */
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(1){width:12%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(2){width:8%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(3){width:17%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(4){width:5%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(5){width:16%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(6){width:7%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(7){width:15%}
+ :is(#adm-chips,.page-admin) .vs-table th:nth-child(8){width:20%}
+}
 @media(max-width:600px){
+ :is(#adm-chips,.page-admin) .vs-row td.vs-who{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:start}
+ :is(#adm-chips,.page-admin) .vs-row td.vs-who::before{grid-column:1;grid-row:1 / span 3}
+ :is(#adm-chips,.page-admin) .vs-row td.vs-who>*{grid-column:2;margin-left:0}
  :is(#adm-chips,.page-admin) #cal-grid .cal-payment-badge{min-height:32px}
 }
 @media print{:is(#adm-chips,.page-admin) :is(.adm-payment-badge,.deposit-state,.adm-service-edit){border:0;padding:0}}
