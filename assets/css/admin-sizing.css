@@ -25,7 +25,7 @@
 /* 입력칸 */
 .page-admin :is(.input,.select){height:var(--adm-field-h);min-height:var(--adm-field-h);padding-top:0;padding-bottom:0;font-size:var(--adm-field-fs);line-height:1.4;border-radius:var(--adm-radius)}
 .page-admin .textarea{font-size:var(--adm-field-fs);border-radius:var(--adm-radius)}
-.page-admin :is(td,th) :is(.input,.select),.page-admin #cal-grid select,.page-admin :is(.input,.select).adm-field-sm{height:var(--adm-field-h-sm);min-height:var(--adm-field-h-sm);font-size:var(--adm-field-fs-sm)}
+.page-admin :is(td,th) :is(.input,.select),.page-admin #cal-grid select,.page-admin :is(.input,.select).adm-field-sm,:is(#adm-chips,.page-admin) .select.rs-payment-status{height:var(--adm-field-h-sm);min-height:var(--adm-field-h-sm);font-size:var(--adm-field-fs-sm)}
 .page-admin .apl-money-input :is(input,.input),.page-admin :is(.input,.select).adm-field-lg{height:var(--adm-field-h-lg);min-height:var(--adm-field-h-lg);font-size:var(--adm-field-fs-lg)}
 
 /* 버튼: 글이 길면 늘어나도록 높이는 최소값만 정합니다 */
