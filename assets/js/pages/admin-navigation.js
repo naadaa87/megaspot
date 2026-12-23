@@ -131,9 +131,9 @@
   function setTabs(key){var set=tabSets[key];if(set.items.length>1)set.items.forEach(function(t){tabs(t[0],set.items,set.label,key);});}
   Object.keys(tabSets).forEach(function(key){if(key!=='payout')setTabs(key);});
   ['resv','bookings','calendar'].forEach(function(id){$('#view-'+id+' h1').textContent='예약 현황';});
-  // Keep month navigation immediately above the calendar, next to the space filter.
+  // 달 이동은 필터와 섞지 않고 달력 카드 맨 위에 둡니다.
   var calendarView=$('#view-calendar'),calendarTabs=calendarView.querySelector('.adm-workspace-tabs'),monthControls=$('#cal-prev').parentElement;
-  var calendarNavigation=document.createElement('div');calendarNavigation.className='adm-calendar-toolbar';var calendarFilter=$('#cal-filter').parentElement;calendarFilter.before(calendarNavigation);calendarNavigation.appendChild(calendarFilter);calendarNavigation.appendChild($('#cal-service-filter').parentElement);calendarNavigation.appendChild($('#cal-filter-reset'));monthControls.classList.add('adm-calendar-month-controls');calendarNavigation.appendChild(monthControls);
+  var calendarNavigation=document.createElement('div');calendarNavigation.className='adm-calendar-toolbar';var calendarFilter=$('#cal-filter').parentElement;calendarFilter.before(calendarNavigation);calendarNavigation.appendChild(calendarFilter);calendarNavigation.appendChild($('#cal-service-filter').parentElement);calendarNavigation.appendChild($('#cal-filter-reset'));monthControls.classList.add('adm-calendar-month-controls');$('#view-calendar .adm-calendar-panel').prepend(monthControls);
   var calendarGrid=$('#cal-grid'),calendarScroll=document.createElement('div');calendarScroll.className='adm-calendar-scroll';calendarGrid.before(calendarScroll);calendarScroll.appendChild(calendarGrid);
   var calendarHint=document.createElement('p');calendarHint.className='adm-calendar-swipe-hint small muted';calendarHint.textContent='달력을 좌우로 스크롤하면 다른 요일을 볼 수 있습니다.';calendarScroll.before(calendarHint);
   var foodTabs=[['catering','출장뷔페'],['reception','테이블·박스 케이터링'],['cocktail','출장 칵테일']];

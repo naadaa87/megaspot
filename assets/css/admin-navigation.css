@@ -91,7 +91,6 @@
 /* Calendar days expand with their bookings; scrolling belongs to the page. */
 #view-calendar .adm-calendar-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 8px}
 #view-calendar .adm-calendar-toolbar>.f{flex:1 1 180px;margin:0}
-#view-calendar .adm-calendar-month-controls{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:nowrap;margin-left:auto}
 #view-calendar .adm-cal{grid-template-rows:28px;grid-auto-rows:minmax(160px,auto);gap:6px}
 #view-calendar .adm-cal .dc{min-height:160px;max-height:none;height:auto;overflow:visible;overscroll-behavior:auto;padding:8px;gap:6px}
 #view-calendar .adm-cal .ev,#view-calendar .adm-cal .cal-booked span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
@@ -99,14 +98,13 @@
 @media(max-width:600px){
  #view-calendar .adm-calendar-toolbar{gap:10px}
  #view-calendar .adm-calendar-toolbar>.f{max-width:100%!important;flex-basis:100%}
- #view-calendar .adm-calendar-month-controls{width:auto;max-width:100%;gap:6px}
  #view-calendar .adm-calendar-month-controls .btn{padding:0 8px;font-size:12px}
  #view-calendar .adm-calendar-month-controls .cal-title{font-size:14px;min-width:96px;white-space:nowrap}
  #view-calendar .adm-cal{grid-auto-rows:minmax(120px,auto);gap:3px}
  #view-calendar .adm-cal .dc{min-height:120px;padding:4px;gap:4px}
  #view-calendar .adm-cal .ev{padding:3px;font-size:10.5px}
 }
-@media print{#view-calendar .adm-calendar-toolbar{display:none!important}}
+@media print{#view-calendar :is(.adm-calendar-toolbar,.adm-calendar-month-controls .btn){display:none!important}}
 @media(max-width:600px){
  .page-admin #adm-notify-panel,.page-admin #pa-payment-alerts .adm-notify-panel{position:fixed;top:76px;left:12px;right:12px;width:auto;max-width:none;max-height:calc(var(--mobile-visible-height,100dvh) - 96px)}
 }
