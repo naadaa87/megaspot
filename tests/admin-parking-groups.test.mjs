@@ -94,3 +94,13 @@ test('모두 읽음은 통합 결제의 모든 차량을 읽고 이후 들어온
  const after=await(await f.call('admin/payment-alerts','GET',undefined,null,true)).json();assert.equal(after.payment_count,1);assert.deepEqual(after.unread_oids,[next.oid]);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM admin_parking_payment_reads').get().n,2);
  assert.ok(f.db.prepare('SELECT status FROM parking_orders WHERE payment_oid=?').all(batch.oid).every(p=>p.status==='waiting'));
 });
+
+test('결제가 100건을 넘어도 전체 목록은 D1 바인딩 한도 안에서 조회된다',async t=>{
+ const f=fixture(t),p=await f.buy();await f.feedback(p);
+ const copy=(table,key,row)=>{const cols=Object.keys(row);f.db.prepare('INSERT INTO '+table+'('+cols.join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').run(...cols.map(c=>row[c]));};
+ const order=f.db.prepare('SELECT * FROM orders WHERE oid=?').get(p.oid),car=f.db.prepare('SELECT * FROM parking_orders WHERE oid=?').get(p.oid);
+ for(let i=0;i<120;i++){const oid='MSBULK'+String(i).padStart(4,'0');const {id:_o,...o}=order,{id:_c,...c}=car;copy('orders','oid',{...o,oid});copy('parking_orders','oid',{...c,oid,payment_oid:null,token_hash:car.token_hash+i});}
+ const r=await list(f,'filter=all');
+ assert.equal(r.payment_count,121);assert.equal(r.items.length,121);assert.ok(r.items.every(x=>x.matched));
+ const q=await list(f,'filter=all&q=MSBULK0001');assert.equal(q.items.length,1);assert.equal(q.items[0].oid,'MSBULK0001');
+});
