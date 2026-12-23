@@ -547,6 +547,8 @@
       nav.hidden=max<=0; nav.children[0].disabled=track.scrollLeft<=2; nav.children[1].disabled=track.scrollLeft>=max; }
     track.addEventListener('scroll', sync, {passive:true}); addEventListener('resize', sync);
     new MutationObserver(sync).observe(track,{childList:true}); setTimeout(sync,300);
+    // 접힌 '더 보기' 안의 사진 줄은 펼친 뒤에야 폭이 생기므로, 폭이 바뀔 때마다 다시 계산합니다
+    if(window.ResizeObserver) new ResizeObserver(sync).observe(track);
   }
   function scan(){ document.querySelectorAll('.venue-hero-gallery .gallery, .event-photo-grid').forEach(wire); }
   document.addEventListener('DOMContentLoaded', function(){ scan(); setTimeout(scan,1200); });

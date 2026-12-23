@@ -3590,7 +3590,7 @@ body:not(.page-admin) .venue-hero-gallery .gallery > button.big{flex-basis:min(8
 body:not(.page-admin) .event-photo-grid > .event-photo{flex-basis:min(80%,380px);aspect-ratio:auto}
 body:not(.page-admin) .venue-hero-gallery .gallery .more{display:none}
 .ph-car-nav{display:none}
-@media (min-width:900px){
+@media (min-width:900px),(hover:hover) and (pointer:fine){
   .ph-car-nav:not([hidden]){display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
   .ph-car-nav button{width:40px;height:40px;border:1px solid #D6D6D6;border-radius:999px;background:#fff;font-size:22px;line-height:1;color:var(--ink);cursor:pointer}
   .ph-car-nav button:hover:not(:disabled){border-color:#000}
