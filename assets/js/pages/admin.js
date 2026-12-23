@@ -2160,6 +2160,8 @@
       +'<footer class="qp-foot">이 견적은 유효기간까지 같은 조건으로 적용합니다. 예약금 결제가 끝나면 예약이 확정되며, 날짜·시간·인원이 바뀌면 금액을 다시 안내드립니다. '+esc(D.version)+quotePhotographyNotice()+'</footer></div>'
       +window.MEGASPOT_QUOTE_POLICY.html(spaceName(Q.space));
   }
+  // 출장뷔페(식음료 단독) 견적서의 문의 전화는 대관 대표 번호와 다릅니다.
+  var FOOD_QUOTE_PHONE='010-8540-1886';
   function renderFoodSheet(contact,stamp){
     var tax=foodQuoteTax();
     var time=foodQuoteTimeText(Q);
@@ -2185,7 +2187,7 @@
         return '<li>'+esc(row[0]+' '+row[1]).replace(/\n/g,'<br>')+'</li>';
       }).join('')+'</ul>':'')
       +(Q.note?'<ul class="qp-notes"><li>'+esc(Q.note).replace(/\n/g,'<br>')+'</li></ul>':'')
-      +'<footer class="qp-foot">'+esc([contact.phone,contact.email,'megaspot.kr'].filter(Boolean).join(' · '))+quotePhotographyNotice()+'</footer></div>';
+      +'<footer class="qp-foot">'+esc([FOOD_QUOTE_PHONE,contact.email,'megaspot.kr'].filter(Boolean).join(' · '))+quotePhotographyNotice()+'</footer></div>';
   }
   function loadRecentQuotes(){
     A('/quotes').then(function(r){ var l=(r.items||[]).slice(0,12);
