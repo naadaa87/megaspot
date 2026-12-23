@@ -134,3 +134,22 @@
  .page-admin #view-bookings .adm-booking-filters>label:has(#bk-q){flex:2.4 1 116px}
  .page-admin #view-bookings .adm-booking-filters>.reservation-filter-reset{flex:none;white-space:nowrap}
 }
+
+/* 문의 관리 필터: 601px부터 조건 한 줄 + 검색·초기화 한 줄, 1281px부터 전부 한 줄. 휴대폰은 admin-mobile.css 그대로 */
+@media(min-width:601px){
+ .page-admin #view-inq .inq-filter-panel{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .page-admin #view-inq .inq-filter-panel :is(.input,.select){font-weight:400}
+ .page-admin #view-inq #inq-search{grid-column:span 2;grid-template-columns:minmax(0,1fr)}
+ .page-admin #view-inq .inq-filter-field>span{line-height:1.5}
+ .page-admin #view-inq .inq-search-controls{display:flex;gap:8px}
+ .page-admin #view-inq .inq-search-controls .input{flex:1 1 0;width:auto}
+ .page-admin #view-inq .inq-filter-panel #inq-search .btn{flex:none;min-width:0;white-space:nowrap}
+ .page-admin #view-inq #inq-search-clear:disabled{display:none}
+ .page-admin #view-inq .inq-filter-footer{display:contents}
+ .page-admin #view-inq .inq-filter-footer>span{display:none}
+ .page-admin #view-inq .inq-filter-panel #inq-filter-reset{width:100%;min-width:0;white-space:nowrap}
+}
+@media(min-width:1281px){
+ .page-admin #view-inq .inq-filter-panel{grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)) minmax(0,2.8fr) auto}
+ .page-admin #view-inq #inq-search{grid-column:auto}
+}
