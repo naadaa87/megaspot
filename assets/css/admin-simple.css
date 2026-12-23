@@ -50,7 +50,7 @@
 :is(#adm-simple,.page-admin) .dash-group .adm-list>.adm-row[data-ref]:is(:hover,:focus-visible){background:#ECECEC}
 
 /* 화면별 요약 칸 */
-:is(#adm-simple,.page-admin) :is(.mbr-tile,.sp-tile,.kpi-help,.payout-count,..lg-chip){background:#F6F6F6;border-color:transparent;border-radius:14px}
+:is(#adm-simple,.page-admin) :is(.mbr-tile,.sp-tile,.kpi-help){background:#F6F6F6;border-color:transparent;border-radius:14px}
 :is(#adm-simple,.page-admin) .kpi-tile-main{border-top-color:transparent}
 :is(#adm-simple,.page-admin) .revenue-booking-card{border-radius:14px;box-shadow:none}
 :is(#adm-simple,.page-admin) .revenue-booking-booked{background:#111;border-color:#111}

@@ -5,10 +5,11 @@
    드롭다운 높이는 admin-sizing.css 가 정합니다. #adm-chips 는 화면별 규칙보다 앞서게 하려고 쓴 것으로, 그런 id 요소는 없습니다. */
 
 /* 1. 정보 */
-:is(#adm-chips,.page-admin) :is(.tag-sp,.tag-rv,.rs-peak,.rs-d,.dr-fam .ch-tag){display:inline-block;width:max-content;max-width:100%;box-sizing:border-box;min-height:22px;padding:2px 7px;margin:0 0 0 6px;border:0;border-radius:6px;background:#EAEAEA;color:#4F4F4F;font-size:12px;font-style:normal;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
+:is(#adm-chips,.page-admin) :is(.tag-sp,.tag-rv,.rs-peak,.rs-d,.dr-fam .ch-tag,.tag-ch,.tag-k,.qp-tag,.hp-tier,.hp-ext,.sc-auto,.so-flag-off,.mbr-chip,.cmd-chip,.nc-tpl-g,.tla-tag,.lg-d,.pa-day-today,.cf-who .tag,.dr-sec .tag,.ch-sub span,.apl-preview-tags span){display:inline-block;width:max-content;max-width:100%;box-sizing:border-box;min-height:22px;padding:2px 7px;margin:0 0 0 6px;border:0;border-radius:6px;background:#EAEAEA;color:#4F4F4F;font-size:12px;font-style:normal;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
 :is(#adm-chips,.page-admin) :is(.r1,.rs-dhead,.inq-who,.cf-who,.dr-fam)>:is(.tag-sp,.tag-rv,.rs-peak,.rs-d,.ch-tag){margin-left:0}
-:is(#adm-chips,.page-admin) .rs-d.today{background:#111;color:#fff}
-:is(#adm-chips,.page-admin) .rs-d.over{background:#F9E0D8;color:#94401F}
+:is(#adm-chips,.page-admin) :is(.r1>:is(.tag-ch,.tag-k,.hp-tier,.mbr-chip,.cmd-chip,.tla-tag),.cf-who>.tag,.ch-sub span,.apl-preview-tags span,.hp-ext,.nc-tpl-g,.lg-d){margin-left:0}
+:is(#adm-chips,.page-admin) :is(.rs-d.today,.lg-d.is-today,.pa-day-today){background:#111;color:#fff}
+:is(#adm-chips,.page-admin) :is(.rs-d.over,.lg-d.is-past){background:#F9E0D8;color:#94401F}
 :is(#adm-chips,.page-admin) .rs-c-who>b{margin-right:6px}
 :is(#adm-chips,.page-admin) .rs-c-who>.tag-sp{margin-left:0}
 /* 문의 경로는 글자 */
@@ -16,8 +17,9 @@
 :is(#adm-chips,.page-admin) :is(.r1,.cf-who,.rs-more) .ch-tag{color:var(--ink-2)}
 
 /* 2. 상태 */
-:is(#adm-chips,.page-admin) :is(.st,.kind,.tag-cat,.cat-st:not(.adm-service-edit),.rs-ready,.co-chip,.co-flag,.mbr-yes,.mbr-no,.revenue-checks-badge,.rs-clash,.vs-clash){display:inline-block;box-sizing:border-box;min-height:24px;padding:3px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
+:is(#adm-chips,.page-admin) :is(.st,.kind,.tag-cat,.cat-st:not(.adm-service-edit),.rs-ready,.co-chip,.co-flag,.mbr-yes,.mbr-no,.revenue-checks-badge,.rs-clash,.vs-clash,.ct-target-k,.rf-tag,.rf-notice-state,.sc-st,.sc-mail,.sc-badge,.so-seq,.hp-flag,.pla-badge,.cr-pill,.ec-pill,.lg-chip,.lg-st:not(.lg-bal),.lg-k,.tla-pill,.nc-pill,.nc-sum-row em,.br-badge,.gm-status,.payout-state,.pk-state,.apl-status,.cmd-chip:is(.rep,.chk,.pick,.pin)){display:inline-block;box-sizing:border-box;min-height:24px;padding:3px 9px;border:0;border-radius:999px;font-size:12px;font-weight:600;line-height:18px;letter-spacing:0;vertical-align:middle}
 :is(#adm-chips,.page-admin) :is(.rs-ready,.vs-clash){border-radius:12px}
+:is(#adm-chips,.page-admin) :is(.nc-pill,.cr-pill){margin-right:4px}
 :is(#adm-chips,.page-admin) .food-agenda .tag-sp{min-height:24px;padding:3px 9px;border-radius:999px}
 :is(#adm-chips,.page-admin) .st-new{background:#DCE6FD;color:#1744B3}
 :is(#adm-chips,.page-admin) .st-quote{color:#7A4E00}
@@ -27,6 +29,20 @@
 :is(#adm-chips,.page-admin) .co-flag.co-red{background:#F9E0D8;color:#94401F}
 :is(#adm-chips,.page-admin) .co-flag.co-amber{background:#FBE3D2;color:#94401F}
 :is(#adm-chips,.page-admin) :is(.co-flag,.co-chip):not(.co-red,.co-amber,.co-ok,.co-warn){background:#E8E8E8;color:#4F4F4F}
+/* 상태 색은 다섯 가지: 회색 기본, 파랑 진행, 초록 완료, 노랑 확인, 주황 입금·기한, 붉은색 실패·지남 */
+:is(#adm-chips,.page-admin) :is(.ct-target-k,.rf-tag,.rf-notice-state,.sc-st,.sc-mail,.sc-badge,.so-seq,.hp-flag,.pla-badge,.cr-pill,.ec-pill,.lg-chip,.lg-st:not(.lg-bal),.lg-k,.tla-pill,.nc-pill,.nc-sum-row em,.br-badge,.gm-status,.payout-state,.pk-state,.apl-status,.lg-chip.lg-mute){background:#E8E8E8;color:#4F4F4F}
+:is(#adm-chips,.page-admin) :is(.ct-target-k,.rf-notice-state:is([data-status=queued],[data-status=sending],[data-status=accepted]),.sc-mail-active,.sc-badge-active,.so-seq-active,.pla-badge,.cr-unread,.cr-same,.lg-inquiry-tag,.lg-st-unbilled:not(.lg-bal),.lg-k-receipt,.tla-p-quoted,.nc-pill.nc-wait,.nc-sum-row .nc-wait,.gm-accepted,.gm-queued,.gm-sending,.payout-state[data-lane=today],.pk-tone-progress.pk-state,.cmd-chip.pick){background:#DCE6FD;color:#1744B3}
+:is(#adm-chips,.page-admin) :is(.ct-target-k.bk,.rf-tag.ok,.rf-notice-state[data-status=delivered],.sc-st-done,.sc-mail-good,.sc-mail-reply,.sc-badge-good,.so-seq-good,.cr-scheduled,.cr-done,.ec-p-published,.lg-chip.lg-ok,.lg-st-paid:not(.lg-bal),.lg-k-deposit_in,.tla-p-confirmed,.tla-p-published,.nc-pill.nc-ok,.nc-sum-row .nc-ok,.br-badge.br-good,.gm-delivered,.payout-state[data-lane=completed],.pk-tone-success.pk-state,.apl-status-paid){background:#E3F2E8;color:#24663F}
+:is(#adm-chips,.page-admin) :is(.rf-tag.warn,.rf-notice-state:is([data-status=unknown],[data-status=review]),.sc-st-todo,.sc-st-review,.sc-mail-warn,.hp-flag,.cr-requested,.ec-p-draft,.lg-chip.lg-amber,.lg-st-partial:not(.lg-bal),.lg-k-charge,.tla-p-checking,.tla-p-draft,.nc-pill.nc-check,.nc-sum-row .nc-check,.br-badge.br-pending,.payout-state[data-lane=review],.pk-tone-waiting.pk-state,.apl-status-processing,.apl-status-attention,.cmd-chip.chk){background:#FBF1D9;color:#7A4E00}
+:is(#adm-chips,.page-admin) :is(.lg-st-unpaid:not(.lg-bal),.tla-p-new){background:#FBE3D2;color:#94401F}
+:is(#adm-chips,.page-admin) :is(.rf-notice-state[data-status=failed],.sc-mail-stop,.so-seq-stop,.cr-cancelled,.cr-noshow,.lg-chip.lg-red,.lg-k-refund,.lg-k-deposit_out,.lg-k-discount,.nc-pill.nc-fail,.nc-sum-row .nc-fail,.gm-unknown,.gm-failed,.payout-state[data-lane=overdue],.pk-tone-attention.pk-state,.cmd-chip.rep){background:#F9E0D8;color:#94401F}
+:is(#adm-chips,.page-admin) :is(.sc-badge-return,.lg-st-over:not(.lg-bal)){background:#EFE5FA;color:#542675}
+:is(#adm-chips,.page-admin) :is(.cmd-chip.pin){background:#111;color:#fff}
+:is(#adm-chips,.page-admin.page-admin) span.cmd-chip.chk:not(.x){background:#FBF1D9;color:#7A4E00}
+:is(#adm-chips,.page-admin) .sc-mail::before{content:none}
+:is(#adm-chips,.page-admin) .lg-d{min-width:0}
+/* '필수' 표시는 바탕 없이 글자만 */
+:is(#adm-chips,.page-admin) :is(.rf-required,.act-required-badge,.apl-required){padding:0;border:0;background:none;color:#B4532F;font-size:12px;font-weight:600}
 
 /* 3. 누르는 것 */
 :is(#adm-chips,.page-admin) :is(.adm-payment-badge,.deposit-state,.cat-st.adm-service-edit){display:inline-flex;justify-self:start;align-items:center;justify-content:flex-start;gap:7px;box-sizing:border-box;width:auto;max-width:100%;min-height:var(--adm-btn-h-sm);padding:4px 10px;margin:0;border:1px solid #D6D6D6;border-radius:var(--adm-radius);background:#fff;color:#1C1C1C;font-size:13px;font-weight:600;line-height:1.4;text-align:left;cursor:pointer}
@@ -40,6 +56,19 @@
 :is(#adm-chips,.page-admin) :is(button.deposit-state,.adm-payment-badge,.adm-service-edit,.select.rs-payment-status):hover:not(:disabled){border-color:#111}
 /* 누를 수 없는 보증금 표시는 테두리 없이 */
 :is(#adm-chips,.page-admin) span.deposit-state{padding-inline:0;border-color:transparent;background:none;cursor:default}
+/* 다른 화면으로 가는 버튼 */
+:is(#adm-chips,.page-admin) .rs-vchip{padding:4px 10px;border:1px solid #D6D6D6;border-radius:var(--adm-radius);background:#fff;color:#1C1C1C;font-size:13px;font-weight:600}
+:is(#adm-chips,.page-admin) .rs-vchip:hover{border-color:#111;background:#fff;color:#1C1C1C}
+:is(#adm-chips,.page-admin) .dash-chip{min-height:36px;padding:0 14px;border:1px solid #D6D6D6;border-radius:999px;background:#fff;color:#1C1C1C;font-size:13px;font-weight:600}
+:is(#adm-chips,.page-admin) .dash-chip.hot::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#D9822B}
+:is(#adm-chips,.page-admin) .dash-chip:hover{border-color:#111}
+/* 목록 위 묶음 고르기: 고른 것만 검정 */
+:is(#adm-chips,.page-admin) :is(.adm-view .chip,.co-tabs button,.lg-tabs button,.nc-tabs button,.cr-tabs button,.sm-tabs button,.sc-stat){border:1px solid #D6D6D6;border-radius:999px;background:#fff;color:#4F4F4F;font-size:13px;font-weight:600}
+:is(#adm-chips,.page-admin) .payout-counts .payout-count{min-height:36px;padding:0 14px;gap:6px;border:1px solid #D6D6D6;border-radius:999px;background:#fff;color:#4F4F4F;font-size:13px;font-weight:600}
+:is(#adm-chips,.page-admin) .dash-chip.payout-count{flex-grow:0}
+:is(#adm-chips,.page-admin) .br-tabs button{border-radius:999px;font-size:13px;font-weight:600}
+:is(#adm-chips,.page-admin) .sc-stat :is(span,strong){font-size:13px;font-weight:600;color:inherit}
+:is(#adm-chips,.page-admin) :is(.adm-view .chip.on,.co-tabs button.on,.lg-tabs button.on,.nc-tabs button.on,.cr-tabs button.on,.sm-tabs button.on,.sc-stat[aria-pressed=true]){border-color:#111;background:#111;color:#fff}
 /* 달력 칸 안: 좁아서 한 단계 작게 */
 :is(#adm-chips,.page-admin) #cal-grid .cal-payment-badge{display:flex;width:100%;min-height:28px;padding:3px 6px;margin:5px 0 0;gap:5px;border-color:transparent;font-size:12px;letter-spacing:-.03em;white-space:nowrap;overflow:hidden}
 :is(#adm-chips,.page-admin) #cal-grid .select.rs-payment-status{width:100%;padding:0 20px 0 18px;border-color:transparent;background-position:left 6px center,right 6px center}

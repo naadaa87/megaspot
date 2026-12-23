@@ -320,7 +320,7 @@
       drawRenewal(r.renewal_due||[]); drawTemplates(r.templates||[]);
       chips($('#hp-nt-filter'), [['all','전체',0],['sent','발송',0],['attention','확인 필요',0]], NT.f);
       box.innerHTML=NT.items.length?NT.items.map(function(n){
-        return '<details class="adm-row hp-notice"><summary><span class="r1">'+st(n.status, n.status_label)+'<b>'+esc(n.kind_label)+'</b>'+(n.channel?'<span class="hp-flag">'+esc(n.channel)+'</span>':'')+'<span class="small">'+esc(n.host_name)+' · 번호 끝 '+esc(n.receiver_last4)+'</span></span><span class="r3"><span>'+esc(n.ref)+'</span><span>'+esc(kst(n.created_at))+'</span></span></summary>'
+        return '<details class="adm-row hp-notice"><summary><span class="r1">'+st(n.status, n.status_label)+'<b>'+esc(n.kind_label)+'</b>'+(n.channel?'<span class="tag-k">'+esc(n.channel)+'</span>':'')+'<span class="small">'+esc(n.host_name)+' · 번호 끝 '+esc(n.receiver_last4)+'</span></span><span class="r3"><span>'+esc(n.ref)+'</span><span>'+esc(kst(n.created_at))+'</span></span></summary>'
           +'<pre class="hp-msg">'+esc(n.msg)+'</pre>'+(n.error?'<p class="small" style="color:var(--rust)">'+esc(n.error)+'</p>':'')+'</details>'; }).join(''):X.emptyMsg('보낸 알림이 없습니다.');
     }).catch(X.fail(box));
   }
