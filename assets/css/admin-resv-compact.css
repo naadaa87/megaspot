@@ -105,7 +105,6 @@
 
 /* 예약 관리 목록 · 문의 상세 (2026-12-20): 결제·보증금·수납 요약 한 줄, 작업 버튼은 아래 */
 .page-admin #view-bookings .bk-row-v2 .bk-money{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:8px 0}
-.page-admin #view-bookings .bk-row-v2 .bk-money .adm-payment-badge{margin:0;box-sizing:border-box;min-height:var(--adm-btn-h-sm);padding:3px 10px;font-size:12.5px;line-height:1.4}
 .page-admin #view-bookings .bk-row-v2 .bk-money .booking-settlement{flex:1 1 100%;margin:0;color:var(--ink-2)}
 .page-admin :is(#view-bookings,#adm-drawer) .rs-acts-v2{margin-top:8px;padding-top:8px;border-top:1px solid var(--concrete-2)}
 .page-admin :is(#view-resv,#view-bookings,#adm-drawer) .rs-act-note{flex:1 1 100%;align-self:center}
