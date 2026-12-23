@@ -6,7 +6,7 @@
  [['rs-from','시작일'],['rs-to','종료일'],['rs-space','호점'],['rs-ch','문의 경로'],['rs-status','예약 상태'],['rs-payment-filter','결제 상태'],['rs-service-filter','식음료']].forEach(function(x){wrapField(x[0],x[1]);});
  function panel(before,children){var box=document.createElement('div');box.className='adm-card adm-filter-panel';before.before(box);children.forEach(function(el){if(el)box.appendChild(el);});return box;}
  panel($('#view-resv .rs-bar'),[$('#view-resv .rs-bar'),$('#view-resv .rs-filters')]);
- panel($('#view-calendar .adm-calendar-toolbar'),[$('#view-calendar .adm-calendar-toolbar'),$('#view-calendar .adm-calendar-extra-filters')]);
+ panel($('#view-calendar .adm-calendar-toolbar'),[$('#view-calendar .adm-calendar-toolbar'),$('#view-calendar .adm-calendar-extra-filters'),$('#cal-filter-reset')]).classList.add('adm-calendar-filters');
  var search=$('#rs-search'),searchLabel=document.createElement('label');searchLabel.htmlFor='rs-q';searchLabel.textContent='고객·예약 검색';searchLabel.className='adm-filter-search-label';search.prepend(searchLabel);
  var revenue=$('#revenue-form');revenue.classList.add('adm-card','adm-filter-panel');$('#view-revenue .revenue-page-head').after(revenue);
  function groupActions(root){root.querySelectorAll('.rs-acts,.adm-row .r3>span:last-child').forEach(function(cell){
