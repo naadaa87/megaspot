@@ -120,8 +120,8 @@ ${S.naver}
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Black+Han+Sans&display=swap"></noscript>
 <link rel="stylesheet" href="/assets/css/site.css?v=${v.site}">
 <link rel="stylesheet" href="/assets/css/events.css?v=${v.ev}">
 ${o.gallery ? `<link rel="stylesheet" href="/assets/css/event-gallery.css?v=${v.gal}">\n` : ''}<script type="application/ld+json">${ld({ '@context': 'https://schema.org', '@graph': o.graph })}</script>

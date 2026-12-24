@@ -1079,3 +1079,14 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **이메일(선택)**: Cloudflare 에 `RESEND_API_KEY`·`MAIL_FROM` 이 있으면 ① 접수 확인(고객, 이메일을 적은 경우) ② 제안 도착(고객, 관리자가 ‘이메일로도 알리기’를 고른 경우) ③ 새 요청·브리프 완료·고객 글·진행 결정(운영팀, `PLANNING_ALERT_TO` 없으면 대표 메일)이 나갑니다. 설정이 없으면 아무것도 보내지 않습니다. 코드 `functions/api/_planning_mail.js`.
 - **서버**: `functions/api/planning.js`(고객: 접수 POST · 조회 GET · 브리프 PUT · `action` accept/message/task), `functions/api/_planning_admin.js`(관리자 `/api/hq/planning`), `functions/api/_planning.js`(공통). 표 `planning_requests` 에 `brief`·`work` 칸을 더했고(기존 DB 에는 첫 요청 때 자동으로 추가), 주고받은 글은 새 표 `planning_messages` 입니다.
 - 시험 `node --test tests/planning-flow.test.mjs tests/hostplat.test.mjs`.
+
+## 검색 노출 — 첫 화면 속도와 로봇이 보는 사진 (2026-12-24)
+
+구글 서치콘솔에서 색인된 주소가 8개뿐이고 건대 1호·2호 상세가 '크롤링됨 – 현재 색인이 생성되지 않음'이어서, 상세 화면이 무겁고 대표 사진이 HTML 에 없던 점을 고쳤습니다. 진단과 운영자가 할 일은 프로젝트 문서 `megaspot-search-diagnosis-2026-12-24`에 있습니다.
+
+- **본문 글꼴**: Pretendard 통짜 파일(약 2MB) 대신 필요한 글자 묶음만 받는 `pretendardvariable-dynamic-subset.min.css`를 씁니다. 모든 화면과 화면을 만드는 도구(`tools/seo-pages`·`kit-pages`·`events`·`i18n`)에 같은 주소가 들어 있습니다.
+- **제목용 글꼴**(Anton·Black Han Sans): 스타일을 `media="print" onload="this.media='all'"`로 불러 화면 그리기를 막지 않습니다. 스크립트가 꺼진 경우는 `<noscript>`로 불러옵니다. 결제 화면(`/payment/`)은 바깥 스타일을 쓰지 않아 그대로입니다.
+- **건대 1호·2호 첫 사진 구역**: `#gallery` 안 사진을 HTML 에 미리 넣습니다(`tools/space-gallery/build.mjs`). 스크립트를 실행하지 않는 검색·AI 로봇도 사진과 설명을 읽고, 첫 사진은 `fetchpriority="high"`로 바로 불러옵니다. `space.js`·`space2.js`는 같은 사진이 이미 있으면 다시 그리지 않습니다.
+  - 사진 목록(`assets/js/data/visuals.js`, `spaces.js`의 2호 `photos`)을 바꾼 뒤에는 `node tools/space-gallery/build.mjs`를 실행합니다. `--check`는 확인만 합니다.
+- 로컬 같은 서버에서 잰 건대 1호 상세(휴대폰 기준 Lighthouse): 가장 큰 사진이 뜨는 시간 약 16초 → 약 4초, 전송량 약 5.0MB → 약 3.6MB.
+- 점검: `tests/search-speed.test.mjs`
