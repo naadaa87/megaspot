@@ -24,10 +24,6 @@ const endsAt = (date, hour) => Date.parse(date + 'T00:00:00+09:00') + hour * 360
 const clock = hour => String(hour).padStart(2, '0') + ':00';
 const channel = "COALESCE(CASE WHEN json_valid(i.data) THEN json_extract(i.data,'$.channel') END,'')";
 
-export function requiresManualSpacecloudBlock(product) {
-  // This product stays manual until the worker can verify its public calendar.
-  return product === gundaeAllDayProduct;
-}
 
 export function spacecloudSegments(date, start, end) {
   if (!isDate(date) || !Number.isInteger(start) || !Number.isInteger(end) ||
