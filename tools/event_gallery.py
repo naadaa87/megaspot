@@ -89,6 +89,35 @@ OB_YEAR_END_PHOTOS = [
     (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
     (4, '케이터링 이용 현장', '음식과 꽃으로 꾸민 케이터링 테이블을 이용하는 참석자들'),
 ]
+HANATOUR_ASSET_DIR = '/assets/img/events/2026-12-24-hanatour-mingling'
+HANATOUR_TITLE = '하나투어 글로벌 밍글링 타임 서울편'
+HANATOUR_PHOTOS = [
+    (7, '스크린과 도시별 테이블', 'MERRY MINGLING 화면 앞에 도시 이름 팻말을 올린 긴 테이블'),
+    (8, '측면에서 본 메인 홀', '스크린 옆 바 카운터와 도시별 테이블'),
+    (2, '행사 전 테이블 세팅', '도시 이름과 번호 팻말을 올린 긴 테이블과 펜던트 조명'),
+    (9, '크리스마스 포토존', '흰 트리와 리본 상자, 오로라 풍선으로 꾸민 포토존'),
+    (10, '포토존 측면', '오로라 풍선과 반짝이 트리가 놓인 포토존 옆모습'),
+    (1, '입구 현수막', '하나투어 글로벌 밍글링 타임 서울 편 현수막'),
+    (6, '입구 복도', '겨울 리스로 꾸민 입구 복도와 안쪽 포토존'),
+    (5, '겨울 리스 장식', '벽등과 겨울 리스로 꾸민 입구 복도'),
+    (3, '항공권 모양 입장권', '접수대에 놓인 항공권 모양 입장권'),
+    (4, '매칭 추첨함', '하나투어 로고와 WOMEN·MEN 추첨함'),
+]
+AIR_YEAR_END_ASSET_DIR = '/assets/img/events/2026-12-18-air-yearend'
+AIR_YEAR_END_TITLE = '기업 송년회 2026 AIR Year-End Party'
+AIR_YEAR_END_PHOTOS = [
+    (6, '무대와 메인 홀', '무대 앞 테이블에 모인 송년회 참석자들'),
+    (5, '홀 전경', '긴 메인 홀에 줄지어 놓인 테이블'),
+    (7, '레크리에이션', '무대 진행에 박수를 치는 참석자들'),
+    (8, '테이블 사이', '테이블 사이에 서서 진행을 지켜보는 참석자'),
+    (9, '무대 옆 룰렛', '무대 옆 룰렛과 포토월 쪽 테이블'),
+    (11, '홀 안쪽까지', '홀 안쪽까지 이어진 좌석'),
+    (10, '포토월과 경품 테이블', '은색 커튼 포토월과 경품 추첨 테이블'),
+    (1, '준비한 선물', '입구 카운터에 쌓아 둔 선물 상자'),
+    (2, '새해 포토존', 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
+    (3, '포토존 정면', '은색 커튼과 크리스마스 풍선 포토존 정면'),
+    (4, '옷걸이 존', '참석자 외투를 거는 행거'),
+]
 DINNER_PHOTOS = [
     (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
     (2, '스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
@@ -248,9 +277,10 @@ def home_second_gallery():
          FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, 17,
          '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅',
          f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>'),
-        ('navy-linen-gallery', '네이비 연회 세팅',
-         NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, 1,
-         f'테이블 세팅 시안 · {NAVY_LINEN_NOTE}', ''),
+        ('air-year-end-gallery', AIR_YEAR_END_TITLE,
+         AIR_YEAR_END_ASSET_DIR, AIR_YEAR_END_PHOTOS, 6,
+         f'메가스팟 건대 2호 · {AIR_YEAR_END_TITLE}',
+         '<p class="tiny muted mt-3">참석자 얼굴은 모자이크 처리했습니다.</p>'),
     ]
     previews, sections = [], []
     remaining = 0
@@ -266,7 +296,6 @@ def home_second_gallery():
     more_sections = '\n            '.join(sections)
     return f'''<div data-event-gallery>
         <div class="home-event-preview">{''.join(previews)}</div>
-        <p class="tiny muted mt-3"><strong>테이블 세팅 시안</strong> · {NAVY_LINEN_NOTE}</p>
         <details class="home-gallery-more">
           <summary>사진 {remaining}장 더 보기</summary>
           <div class="home-gallery-more-content">
@@ -283,9 +312,11 @@ def event_gallery_section():
     for directory,i,title,alt in ordered:
         version = '-redacted' if (directory, i) == (FOLDER_ASSET_DIR, 2) else ''
         cards.append(f'''<figure class="event-photo"><a href="{directory}/photo-{i:02}{version}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{directory}/thumb-{i:02}{version}.jpg" alt="{alt} · 참석자 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>''')
+    hana_cards, _ = event_photo_grid(HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, [i for i, _t, _a in HANATOUR_PHOTOS], f'메가스팟 건대 1호점 · {HANATOUR_TITLE}')
     preview=''.join(cards[:len(featured)])
-    rest=''.join(cards[len(featured):])
-    more=f'<details class="home-gallery-more"><summary>현장 사진 {len(cards)-len(featured)}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
+    rest=hana_cards+''.join(cards[len(featured):])
+    more_count=len(cards)-len(featured)+len(HANATOUR_PHOTOS)
+    more=f'<details class="home-gallery-more"><summary>현장 사진 {more_count}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
     return f'''<!-- EVENT_GALLERY_START -->
 <section class="section" id="event-gallery" aria-labelledby="home-gallery-title">
   <div class="container">
@@ -300,7 +331,7 @@ def event_gallery_section():
     <section class="home-gallery-venue" id="gallery-gundae-1" aria-labelledby="gallery-gundae-1-title" tabindex="-1">
       <header class="home-gallery-venue-head">
         <h3 class="h-l" id="gallery-gundae-1-title">건대 1호점</h3>
-        <p>만찬과 뷔페 리셉션 등 실제 행사 사진 {len(PHOTOS)}장</p>
+        <p>하나투어 밍글링 타임, 만찬과 뷔페 리셉션 등 실제 행사 사진 {len(PHOTOS)+len(HANATOUR_PHOTOS)}장</p>
       </header>
       <div data-event-gallery data-event-caption="메가스팟 건대 1호점 · 실제 행사 현장">
         <div class="home-event-preview">{preview}</div>{more}
@@ -311,7 +342,7 @@ def event_gallery_section():
     <section class="home-gallery-venue" id="gallery-gundae-2" aria-labelledby="gallery-gundae-2-title" tabindex="-1">
       <header class="home-gallery-venue-head">
         <h3 class="h-l" id="gallery-gundae-2-title">건대 2호점</h3>
-        <p>팬미팅 현장과 기본 가구·조명 배치, 연회 세팅 시안</p>
+        <p>기업 송년회와 팬미팅 현장, 기본 가구·조명 배치</p>
       </header>
       {home_second_gallery()}
     </section>
@@ -352,6 +383,10 @@ def build_venue():
         'MISOPE_YEAR_END', 'misope-year-end-gallery', MISOPE_YEAR_END_TITLE, '행사 현장',
         f'메가스팟 건대 1호 · {MISOPE_YEAR_END_TITLE}', MISOPE_YEAR_END_ASSET_DIR, MISOPE_YEAR_END_PHOTOS, (2, 1, 3),
     )
+    hanatour = venue_album(
+        'HANATOUR', 'hanatour-mingling-gallery', HANATOUR_TITLE, '행사 현장 · 2026년 12월 24일',
+        f'메가스팟 건대 1호 · {HANATOUR_TITLE}', HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, (7, 9, 2),
+    )
     year_end = venue_album(
         'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '송년 만찬과 케이터링 세팅',
         f'메가스팟 건대 1호 · {OB_YEAR_END_TITLE}', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
@@ -360,6 +395,7 @@ def build_venue():
 <section class="section sec-white sec-line" id="event-gallery">
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
+{hanatour}
 {misope_year_end}
 {year_end}
     <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
