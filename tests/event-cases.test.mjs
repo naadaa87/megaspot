@@ -35,7 +35,7 @@ test('동의 기록이 없으면 공개할 수 없고, 사진·이름·한마디
   let r = await admin(env, `event-cases/${ref}/status`, 'POST', { status: 'published' }); assert.equal(r.status, 400); assert.match(r.body.error, /동의 기록/);
   await admin(env, `event-cases/${ref}`, 'PUT', { consent: { ...CONSENT, confirmed: false } });
   assert.equal((await admin(env, `event-cases/${ref}/status`, 'POST', { status: 'published' })).status, 400, '확인 체크가 없으면 안 됨');
-  await admin(env, `event-cases/${ref}`, 'PUT', { consent: CONSENT, photos: [{ src: '/assets/img/events/20261102/photo-01.jpg', alt: '전체 배치' }] });
+  await admin(env, `event-cases/${ref}`, 'PUT', { consent: CONSENT, photos: [{ src: '/assets/img/events/halloween-party/photo-01.jpg', alt: '전체 배치' }] });
   r = await admin(env, `event-cases/${ref}/status`, 'POST', { status: 'published' }); assert.equal(r.status, 400); assert.match(r.body.error, /사진 공개 동의/);
   await admin(env, `event-cases/${ref}`, 'PUT', { consent: { ...CONSENT, scope: ['story', 'photos'] }, org_label: 'OO협회' });
   r = await admin(env, `event-cases/${ref}/status`, 'POST', { status: 'published' }); assert.match(r.body.error, /주최 측 이름/);
