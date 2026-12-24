@@ -53,3 +53,8 @@ test('service session failure occurs before writes and mismatched URLs are rejec
   assert.deepEqual(f.log,[]);
   assert.throws(()=>validatedEntry({...draft,host_url:'https://partner.spacecloud.kr/reservation-calendar?product=110429&space=67179'}));
 });
+test('건대 1호 올데이 상품은 올데이 방식으로 검증한다',()=>{
+  const entry=validatedEntry({...draft,product:140187,host_url:'https://partner.spacecloud.kr/reservation-calendar?product=140187&space=81999'});
+  assert.equal(entry.mode,'all_day');assert.equal(entry.product_name,'건대1호점 올데이 대관');
+  assert.throws(()=>validatedEntry({...draft,product:140187}),ReviewRequired);
+});

@@ -30,22 +30,15 @@ test('worker has scoped authentication and reports only its working status',asyn
   assert.deepEqual(admin.items.map(item=>item.product),[110429,110782,110785]);
   assert.doesNotMatch(JSON.stringify(admin),new RegExp(secret));
 });
-test('the new All Day card can be blocked and released manually without dispatching it to the worker',async t=>{
+test('건대 1호 올데이도 시간제와 함께 작업기로 막고, 취소하면 둘 다 해제한다',async t=>{
   const f=setup(t,'megaspot-gundae');
-  const {items}=await f.api('spacecloud-blocks');
-  const manual=items.find(x=>x.product===140187);
-  const job=await f.claim();
-  assert.equal(job.entry.product,140188);
-  await f.finish(job);
-  assert.equal(await f.claim(),null);
-  await f.api('spacecloud-blocks','POST',{id:manual.id,action:'block'});
+  const claimed=[];
+  for(let job;(job=await f.claim());){claimed.push(job.entry.product+':'+job.entry.action);await f.finish(job);}
+  assert.deepEqual(claimed.sort(),['140187:block','140188:block']);
   f.db.prepare("UPDATE bookings SET status='cancelled' WHERE booking_code='BK-TEST'").run();
-  const release=await f.claim();
-  assert.equal(release.entry.product,140188);
-  assert.equal(release.entry.action,'release');
-  await f.finish(release);
-  assert.equal(await f.claim(),null);
-  await f.api('spacecloud-blocks','POST',{id:manual.id,action:'release'});
+  const released=[];
+  for(let job;(job=await f.claim());){released.push(job.entry.product+':'+job.entry.action);await f.finish(job);}
+  assert.deepEqual(released.sort(),['140187:release','140188:release']);
   assert.deepEqual((await f.api('spacecloud-blocks')).items,[]);
 });
 test('concurrent runs lease only one product and keep the prior administrator ledger intact',async t=>{
