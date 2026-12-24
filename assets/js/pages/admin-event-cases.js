@@ -10,7 +10,7 @@
   var main=document.querySelector('.adm-main'); if(!main) return;
   var esc=X.esc;
   // 홈페이지에 이미 있는 실제 행사 준비 현장 사진 (얼굴 가림 처리본)
-  var PICK=[]; [['20261104-wine-setting',7,''],['20261102',5,''],['20261102-folder',10,'']].forEach(function(s){ for(var i=1;i<=s[1];i++){ var n=('0'+i).slice(-2), f=(s[0]==='20261102-folder'&&i===2)?'photo-02-redacted':'photo-'+n; PICK.push({src:'/assets/img/events/'+s[0]+'/'+f+'.jpg',thumb:'/assets/img/events/'+s[0]+'/'+f.replace('photo','thumb')+'.webp'}); } });
+  var PICK=[]; [['wine-dinner',7,''],['halloween-party',5,''],['reception',10,'']].forEach(function(s){ for(var i=1;i<=s[1];i++){ var n=('0'+i).slice(-2), f=(s[0]==='reception'&&i===2)?'photo-02-redacted':'photo-'+n; PICK.push({src:'/assets/img/events/'+s[0]+'/'+f+'.jpg',thumb:'/assets/img/events/'+s[0]+'/'+f.replace('photo','thumb')+'.webp'}); } });
   var V=document.createElement('section'); V.id='view-event-cases'; V.className='adm-view ec-view'; V.hidden=true;
   V.innerHTML='<header class="adm-head"><div><h1>행사 사례</h1><p class="small muted">주최 측 동의를 받은 행사만 홈페이지 <a href="/cases/" target="_blank" rel="noopener">행사 사례</a>에 공개됩니다. 동의 기록을 남겨야 공개할 수 있고, 한 번 공개한 사례는 숨김으로만 내릴 수 있습니다.</p></div>'
     +'<div class="ec-acts"><button type="button" class="btn btn-primary btn-sm" id="ec-new">새 사례 쓰기</button></div></header>'

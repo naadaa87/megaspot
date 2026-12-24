@@ -337,7 +337,7 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 ### 실제 행사 현장 사진 (`/#event-gallery`, 2026-11-02)
 
 - 총 15장: `건대/메가스팟 건대 사진 모음/실제 행사 사진` 폴더의 얼굴 흐림 처리 사진 10장을 먼저 보여 주고, 앞서 모자이크·밝기 보정한 파티 사진 5장을 이어서 보여 줍니다. 확대본까지 검토한 공개 이미지만 사용하며, 폴더의 원본 PNG는 수정하지 않습니다.
-- 폴더 사진: `assets/img/events/20261102-folder/photo-01.jpg` ~ `photo-10.jpg`. 기존 파티 사진: `assets/img/events/20261102/photo-01.jpg` ~ `photo-05.jpg`. 각 폴더의 `thumb-*.jpg`는 목록용으로 지연 로딩하며, 확대 화면도 얼굴이 가려진 공개본을 사용합니다.
+- 폴더 사진: `assets/img/events/reception/photo-01.jpg` ~ `photo-10.jpg`. 기존 파티 사진: `assets/img/events/halloween-party/photo-01.jpg` ~ `photo-05.jpg`. 각 폴더의 `thumb-*.jpg`는 목록용으로 지연 로딩하며, 확대 화면도 얼굴이 가려진 공개본을 사용합니다.
 - 정적 섹션 생성: `tools/event_gallery.py` (`python tools/event_gallery.py`로 홈페이지 재생성). 실제 행사 현장 15장은 홈페이지에만 표시합니다. 케이터링 페이지의 케이터링 테이블 참고 사진 8장은 별도로 유지합니다. 스타일과 사진 확대 연결은 `assets/css/event-gallery.css`, `assets/js/event-gallery.js`가 담당합니다.
 - 행사명·고객사·제공한 케이터링 상품은 사진으로 임의 확정하지 않고, 보이는 모임의 모습만 제목으로 안내합니다.
 
@@ -1057,16 +1057,15 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **외국어 문의**: 문의 화면에서 보낸 내용은 기존 `/api/inquiry` 로 '문의 관리'에 들어옵니다. 국제 전화번호(+ 국가번호)를 받고, `문의 원문`에 `[해외 문의 · 영어 화면]` 같은 한국어 요약(공간·이용일·시간·인원·답장 방법)을 붙입니다. 고객이 쓴 글은 원문 그대로입니다.
 - 외국어 화면의 FAQ 는 한국어 질문 모음(`/help/`)에 넣지 않습니다(`tools/faq/build.mjs` 에서 제외).
 
-## 메가스팟 이벤트 — 호점별 행사 소식·레퍼런스 (`/events/`, 2026-12-02)
-메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사를 모아 보여 주는 메뉴입니다. 머리말·전체 메뉴·꼬리말에 '메가스팟 이벤트'가 있고, 첫 화면과 공간 상세에도 행사 구역이 들어갑니다.
+## 메가스팟 이벤트 — 행사 포트폴리오 (`/events/`, 2026-12-02 · 2026-12-24 개편)
+메가스팟에서 어떤 행사가 어떻게 열리는지 보여 주는 레퍼런스 화면입니다. 2026-12-24에 행사 소식지(날짜·주최·원문 링크)에서 **이름과 날짜가 없는 포트폴리오**로 바꿨습니다.
 
-- **화면**: `/events/`(다가오는 행사 · 지난 행사 · 소식·후기 · 인스타그램 사진 · 같은 날 두 홀 · 행사 유형 · 두 공간 · 자주 묻는 질문, 호점별로 골라 보기 `#gundae-1` `#gundae-2`) · `/events/<slug>/`(행사 기록 — 당일 흐름, 공간 구성, 현장 사진, 온라인에 올라온 소식, 준비 팁).
-- **고치는 곳**: `tools/events/events.mjs` 한 곳입니다. 행사를 더하거나 고친 뒤 `ASOF`(기준일)를 그날로 바꾸고 `node tools/events/build.mjs` → `node tools/faq/build.mjs` 순서로 돌립니다(확인만: `--check`). 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌립니다.
-- **만들어지는 것**: `events/index.html`, `events/<slug>/index.html`(`story` 가 있는 행사), 첫 화면의 `<!-- events:home:start -->` 구간, 건대 1호·2호 상세의 `<!-- events:venue:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '메가스팟 이벤트' 구역. 표시된 구간은 손으로 고치지 않습니다.
-- **다가오는 / 지난 행사**: 저장되는 화면은 `ASOF` 기준으로 나뉘고, 방문자 화면에서는 `assets/js/pages/events.js` 가 방문한 날 기준으로 다시 나눠 지난 행사를 아래로 옮기고 D-day 를 붙입니다. 그래서 행사가 끝난 뒤 바로 다시 만들지 않아도 됩니다.
-- **올리는 기준**: 주최 측이 장소와 일정을 공개한 행사만, 주최 측 안내·보도·현장 기록으로 확인한 내용만 적고 출처를 링크합니다. 확인하지 못한 인원·금액, 주최 측 담당자 이름·전화·입금 계좌, 참가비는 넣지 않습니다. 인물 얼굴이 크게 나온 사진은 쓰지 않고, 참석자 얼굴은 가림 처리한 사진만 씁니다. 주최 측이 원하면 바로 내립니다(목록에서 지우고 다시 만들기).
-- **소식·후기 (`/events/#news`, 2026-12-05)**: 행사마다 적은 `sources`(주최 측 안내·보도·후기)가 '행사 후기 · 언론 보도 · 주최 측 공지' 세 묶음으로 모여 나옵니다. 묶는 기준은 `NEWS_GROUPS`, 행사 카드가 없는 소식은 `NEWS`(`url`·`about`·`order` 필수)에 적습니다. 첫 화면 띠와 공간 상세 구역에는 그 가운데 후기·보도 4건이 행사가 겹치지 않게 골라져 들어갑니다. 게시일(`date`)은 확인한 것만 적고, 직접 열어 확인하지 못한 글(예: 열리지 않는 블로그 글)은 넣지 않습니다.
-- **사진**: `assets/img/events/<날짜-행사>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540)를 `{ dir, n }` 으로 가리키거나, `{ src, thumb }` 으로 직접 적습니다.
+- **화면**: `/events/`(현장 사진 사례 · 그 밖의 행사 · 후기 · 준비 방법 · 유형별 안내 · 두 공간 · 자주 묻는 질문, 골라 보기 `#type-corp` `#type-campus` `#type-learn` `#type-show` `#type-social` `#gundae-1` `#gundae-2`) · `/events/<slug>/`(행사 사례 — 흐름, 공간 구성, 사진, 팁).
+- **고치는 곳**: `tools/events/events.mjs` 한 곳입니다. `REFS`(사례), `STORIES`(자세한 사례 화면), `REVIEWS`(후기), `KNOWHOW`(준비 방법)를 고치고 `ASOF` 를 그날로 바꾼 뒤 `node tools/events/build.mjs` → `node tools/faq/build.mjs` → `node tools/asset-version.mjs` 순서로 돌립니다(확인만: `--check`).
+- **싣지 않는 것**: 날짜·요일·시각, 주최한 기업·단체·학교 이름, 행사 고유 이름, 출연자 이름, 바깥 링크, 참가비, 담당자 연락처. 날짜와 링크는 빌드가 막지만 **이름은 사람이 확인해야 합니다.** 저장소가 공개이므로 실제 이름을 주석이나 파일 이름에도 적지 않습니다.
+- **사진**: `assets/img/events/<행사 종류>/` 의 `photo-NN`·`thumb-NN`(720×540)을 `{ dir, n, ext }` 로 가리킵니다. 현수막·스크린·포스터·명찰의 이름과 날짜, 참석자 얼굴을 가린 사진만 올립니다. 공간 상세와 첫 화면의 사진 모음은 `tools/event_gallery.py` 가 만들고 같은 기준을 따릅니다.
+- **예정 행사**: `until: 'YYYY-MM'` 을 적으면 '예정' 표시가 붙고, 그 달이 되면 `assets/js/pages/events.js` 가 표시를 숨깁니다.
+- **내려 달라는 요청**: 주최 측이 원하면 이름을 뺀 소개도 지우고 다시 올리지 않습니다.
 - 모양 `assets/css/events.css`, 시험 `node --test tests/events.test.mjs`. 주최 측 동의를 받아 자세히 소개하는 '행사 사례'(`/cases/`, 관리자에서 등록)와는 따로 운영합니다.
 
 ## 행사 준비 맡기기 — 접수부터 정산까지 한 흐름으로 (`/planning/`, 2026-12-15)
@@ -1080,3 +1079,14 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **이메일(선택)**: Cloudflare 에 `RESEND_API_KEY`·`MAIL_FROM` 이 있으면 ① 접수 확인(고객, 이메일을 적은 경우) ② 제안 도착(고객, 관리자가 ‘이메일로도 알리기’를 고른 경우) ③ 새 요청·브리프 완료·고객 글·진행 결정(운영팀, `PLANNING_ALERT_TO` 없으면 대표 메일)이 나갑니다. 설정이 없으면 아무것도 보내지 않습니다. 코드 `functions/api/_planning_mail.js`.
 - **서버**: `functions/api/planning.js`(고객: 접수 POST · 조회 GET · 브리프 PUT · `action` accept/message/task), `functions/api/_planning_admin.js`(관리자 `/api/hq/planning`), `functions/api/_planning.js`(공통). 표 `planning_requests` 에 `brief`·`work` 칸을 더했고(기존 DB 에는 첫 요청 때 자동으로 추가), 주고받은 글은 새 표 `planning_messages` 입니다.
 - 시험 `node --test tests/planning-flow.test.mjs tests/hostplat.test.mjs`.
+
+## 검색 노출 — 첫 화면 속도와 로봇이 보는 사진 (2026-12-24)
+
+구글 서치콘솔에서 색인된 주소가 8개뿐이고 건대 1호·2호 상세가 '크롤링됨 – 현재 색인이 생성되지 않음'이어서, 상세 화면이 무겁고 대표 사진이 HTML 에 없던 점을 고쳤습니다. 진단과 운영자가 할 일은 프로젝트 문서 `megaspot-search-diagnosis-2026-12-24`에 있습니다.
+
+- **본문 글꼴**: Pretendard 통짜 파일(약 2MB) 대신 필요한 글자 묶음만 받는 `pretendardvariable-dynamic-subset.min.css`를 씁니다. 모든 화면과 화면을 만드는 도구(`tools/seo-pages`·`kit-pages`·`events`·`i18n`)에 같은 주소가 들어 있습니다.
+- **제목용 글꼴**(Anton·Black Han Sans): 스타일을 `media="print" onload="this.media='all'"`로 불러 화면 그리기를 막지 않습니다. 스크립트가 꺼진 경우는 `<noscript>`로 불러옵니다. 결제 화면(`/payment/`)은 바깥 스타일을 쓰지 않아 그대로입니다.
+- **건대 1호·2호 첫 사진 구역**: `#gallery` 안 사진을 HTML 에 미리 넣습니다(`tools/space-gallery/build.mjs`). 스크립트를 실행하지 않는 검색·AI 로봇도 사진과 설명을 읽고, 첫 사진은 `fetchpriority="high"`로 바로 불러옵니다. `space.js`·`space2.js`는 같은 사진이 이미 있으면 다시 그리지 않습니다.
+  - 사진 목록(`assets/js/data/visuals.js`, `spaces.js`의 2호 `photos`)을 바꾼 뒤에는 `node tools/space-gallery/build.mjs`를 실행합니다. `--check`는 확인만 합니다.
+- 로컬 같은 서버에서 잰 건대 1호 상세(휴대폰 기준 Lighthouse): 가장 큰 사진이 뜨는 시간 약 16초 → 약 4초, 전송량 약 5.0MB → 약 3.6MB.
+- 점검: `tests/search-speed.test.mjs`
