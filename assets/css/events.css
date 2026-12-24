@@ -392,3 +392,26 @@
 .page-event-story main .ev-flow div{padding-left:24px}
 .page-event-story main .ev-flow div::before{box-sizing:border-box;top:5px;width:11px;height:11px;border-width:2px;z-index:1}
 .page-event-story main .ev-flow li:not(:last-child) div::after{content:"";position:absolute;left:5px;top:10px;bottom:-30px;width:1px;background:#D6D6D6}
+
+/* 행사 카드 링크 버튼 (2026-12-24)
+   - 공통 심플 테마의 '.go 글자는 검정' 규칙이 검정 버튼 글자를 덮어써서 글자가 안 보이던 문제 수정
+   - 높이를 하나로 맞추고, 모바일에서는 기록 보기(검정) 아래에 외부 링크를 같은 너비의 목록으로 둡니다 */
+.page-events main .ev-links{gap:8px;align-items:stretch}
+.page-events main .ev-links a,.page-events main .ev-links a:not(.go){min-height:42px;padding:0 16px;border:0;border-radius:999px;gap:8px;font-size:14px;font-weight:600;line-height:1.2;transition:background-color .15s,transform .1s}
+/* 본문 링크 터치 영역 규칙(site.css, p a 위아래 -6px)이 버튼끼리 겹치게 하므로 끕니다 */
+.page-events main .ev-links a{margin-block:0!important;padding-block:0!important}
+.page-events main .ev-links a.go,.page-events main .ev-links a.go *{color:#fff!important}
+.page-events main .ev-links a.go{background:#111!important;font-weight:700}
+.page-events main .ev-links a.go:hover{background:#333!important}
+.page-events main .ev-links a:not(.go){background:#fff;color:var(--ink)}
+.page-events main .ev-links a:not(.go):hover{background:#ECECEC;color:var(--ink)}
+.page-events main .ev-links a:active{transform:scale(.98)}
+.page-events main .ev-links a b{font-weight:700;color:var(--ink)}
+.page-events main .ev-links a small{font-size:13px;font-weight:500;color:var(--ink-3)}
+.page-events main .ev-links a:not(.go)>span[aria-hidden]{color:var(--ink-3);font-size:13px}
+@media (max-width:599px){
+  .page-events main .ev-links{flex-direction:column}
+  .page-events main .ev-links a,.page-events main .ev-links a:not(.go){width:100%;min-height:46px;border-radius:12px}
+  .page-events main .ev-links a.go{justify-content:center}
+  .page-events main .ev-links a:not(.go)>span[aria-hidden]{margin-left:auto}
+}
