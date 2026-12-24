@@ -357,5 +357,8 @@
   <url><loc>https://megaspot.kr/events/company-party/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.7</priority>
     <image:image><image:loc>https://megaspot.kr/assets/img/events/company-party-hall2/photo-06.webp</image:loc><image:title>메가스팟 건대 2호점 — 무대와 경품 추첨이 있는 기업 송년회</image:title></image:image>
   </url>
+  <url><loc>https://megaspot.kr/events/solo-travelers/</loc><lastmod>2026-12-24</lastmod><changefreq>monthly</changefreq><priority>0.7</priority>
+    <image:image><image:loc>https://megaspot.kr/assets/img/events/solo-travelers/photo-09.webp</image:loc><image:title>메가스팟 건대 1호점 — 혼자 온 여행자들의 네트워킹</image:title></image:image>
+  </url>
   <!-- events:end -->
 </urlset>

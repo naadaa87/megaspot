@@ -41,8 +41,8 @@
 .evp-grid,.evp-notes,.evp-reviews,.evp-know,.evp-rows,.evp-chips{list-style:none;margin:0;padding:0}
 .evp-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 @media (min-width:1000px){.evp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.evp-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
-/* 자세한 사례 4건은 크게(두 칸), 나머지는 세 칸 — 골라 보기를 쓰면 모두 같은 크기로 */
-@media (min-width:1000px){[data-ev-root]:not([data-ev-on]) .evp-grid.lead{grid-template-columns:repeat(6,minmax(0,1fr))}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li{grid-column:span 2}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li:nth-child(-n+4){grid-column:span 3}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li:nth-child(-n+4) .evp-photo{aspect-ratio:16/10}}
+/* 앞의 두 건은 크게(두 칸), 나머지는 세 칸 — 골라 보기를 쓰면 모두 같은 크기로 */
+@media (min-width:1000px){[data-ev-root]:not([data-ev-on]) .evp-grid.lead{grid-template-columns:repeat(6,minmax(0,1fr))}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li{grid-column:span 2}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li:nth-child(-n+2){grid-column:span 3}[data-ev-root]:not([data-ev-on]) .evp-grid.lead>li:nth-child(-n+2) .evp-photo{aspect-ratio:16/10}}
 .evp-card{display:flex;min-width:0}
 .evp-card>a{display:flex;flex-direction:column;width:100%;border-radius:14px;overflow:hidden;background:#F6F6F6;color:var(--ink)}
 .evp-photo{display:block;aspect-ratio:4/3;background:#ECECEC;overflow:hidden}
