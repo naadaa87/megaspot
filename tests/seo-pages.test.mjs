@@ -90,20 +90,29 @@ test('공간 모음의 직영 공간 카드는 공간 정보 파일의 면적·�
   for (const [slug] of NAV.flatMap(g => g.items)) assert.ok(HUBS.some(h => h.slug === slug), '메뉴에만 있는 모음: ' + slug);
 });
 
-test('면적 환산과 입점 이용료 문구가 기준값과 맞는다', () => {
+test('면적 환산과 입점 무료 문구가 기준값과 맞는다', () => {
   assert.equal(cap.need(100, 'standing'), '약 17평'); assert.equal(cap.need(100, 'round'), '31~34평'); assert.equal(cap.need(200, 'theater'), '34~45평'); assert.equal(cap.need(50, 'classroom'), '20~25평');
   assert.deepEqual(cap.m2Per(cap.layout('round')), [1.02, 1.11]); assert.deepEqual(cap.perPyeong(cap.layout('theater')), [4.4, 5.9]);
   const calc = JSON.parse(files['event-guide/capacity/index.html'].match(/data-calc="([^"]*)"/)[1].replace(/&quot;/g, '"'));
   assert.deepEqual(calc.layouts.map(l => [l.id, l.sqft]), cap.LAYOUTS.map(l => [l.id, l.sqft])); assert.equal(calc.pyeong, cap.PYEONG);
+  // 입점은 무료 (2026-12-25) — 예전 무료 기간·월 정액 금액이 글에 남아 있으면 안 됩니다
   const fee = files['event-guide/space-platform-fee/index.html'], p12 = PLATFORM.plans.find(p => p.months === 12);
-  assert.ok(fee.includes(`공간이 공개된 날부터 ${PLATFORM.freeMonths}개월은 무료`)); assert.ok(fee.includes(`월 ${p12.monthly / 10000}만 원(12개월)`));
+  assert.equal(PLATFORM.free, true);
+  assert.ok(fee.includes('기간 제한 없이 계속 무료입니다') && fee.includes('메가스팟은 무료형입니다'));
+  assert.ok(!fee.includes(`${PLATFORM.freeMonths}개월은 무료`) && !fee.includes(`월 ${p12.monthly / 10000}만 원(12개월)`));
 });
 
-test('무료 기간은 어디서나 ‘공간 공개 후 2개월’로 안내한다', () => {
-  const skip = new Set(['node_modules', '.git', 'tests', 'tools']), bad = /지금 입점하면\s*2개월|입점 ?등록 시 2개월|등록 후 2개월 무료|입점 후 2개월 무료/;
+test('입점은 어디서나 ‘기간 제한 없는 무료’로 안내한다 (예전 2개월 무료·월 정액 문구 없음)', () => {
+  const skip = new Set(['node_modules', '.git', 'tests', 'tools']), bad = /지금 입점하면\s*2개월|입점 ?등록 시 2개월|등록 후 2개월 무료|입점 후 2개월 무료|공개 후 2개월|2개월은 무료|2개월 무료|월 정액 이용료만|입점 안내 ?· ?이용료/;
   const walk = dir => readdirSync(new URL(dir, root)).flatMap(n => { if (skip.has(n)) return []; const p = dir + n; return statSync(new URL(p, root)).isDirectory() ? walk(p + '/') : /\.(html|js|xml)$/.test(n) ? [p] : []; });
-  for (const f of walk('./')) assert.ok(!bad.test(read(f)), f + ' 에 예전 무료 기간 문구가 남아 있습니다');
-  assert.ok(read('host/index.html').includes('공간 공개 후 2개월 무료'));
+  // 호스트센터·관리자 스크립트에는 예전 결제 건을 보여 주는 화면이 남아 있어 따로 봅니다
+  const legacy = new Set(['./assets/js/pages/host-center.js', './assets/js/pages/admin-hostplat.js']);
+  for (const f of walk('./')) if (!legacy.has(f)) assert.ok(!bad.test(read(f)), f + ' 에 예전 유료 입점 문구가 남아 있습니다');
+  const host = read('host/index.html');
+  assert.ok(host.includes('기간 제한 없이 계속 무료') && host.includes('입점·등록·수수료 모두 무료'));
+  assert.ok(!host.includes('id="hc-plan"'), '등록 기간을 고르는 칸은 없어야 합니다');
+  assert.ok(read('terms/index.html').includes('id="host-fee"') && read('terms/index.html').includes('무료로 이용할 수 있는 기간에는 제한이 없고'));
+  assert.ok(read('llms.txt').includes('기간 제한 없이 무료입니다'));
 });
 
 test('검색엔진 안내 파일과 공통 메뉴에 새 페이지가 들어 있다', () => {
@@ -130,14 +139,14 @@ function fixture() {
   add('SP-2611-BBBB', { name: '인천 컨벤션', region: 'incheon', address: '인천 연수구 센트럴로 1', capacity: 400, area: 300, types: ['conference', 'expo'] });
   add('SP-2611-CCCC', { name: '홍대 파티홀', capacity: 60, area: 55, types: ['partyroom'], price: 500000, data: { price: { modes: ['package'] } } });
   add('SP-2611-DDDD', { name: '심사 중인 공간', status: 'review', capacity: 500, area: 500, types: ['hall'] });
-  add('SP-2611-EEEE', { name: '기간이 끝난 공간', capacity: 500, area: 500, types: ['hall'], until: past });
+  add('SP-2611-EEEE', { name: '예약 받기를 멈춘 공간', status: 'paused', capacity: 500, area: 500, types: ['hall'], until: past });
   db.prepare("INSERT INTO host_photos (pid, space_ref, host_id, sort, mime, body, created_at) VALUES ('abcdefghijklmnop1234','SP-2611-AAAA',1,0,'image/jpeg','x',?)").run(now);
   return { env, today };
 }
 const staticPage = slug => () => Promise.resolve(new Response(files['venues/' + (slug ? slug + '/' : '') + 'index.html'], { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }));
 const get = (env, slug, next = staticPage(slug)) => serveHub({ env, request: new Request('https://megaspot.test/venues/' + (slug ? slug + '/' : '')), next });
 
-test('조건에 맞는 공개 공간만 고른다 (인원·유형·지역, 심사 중·기간 만료 제외)', async () => {
+test('조건에 맞는 공개 공간만 고른다 (인원·유형·지역, 심사 중·멈춘 공간 제외)', async () => {
   const { env } = fixture(), ids = async f => (await hubSpaces(env, f)).map(c => c.id);
   assert.deepEqual(await ids({ people: 0, types: [], region: '' }), ['SP-2611-BBBB', 'SP-2611-AAAA', 'SP-2611-CCCC']);   // 초대형 먼저, 인원 많은 순
   assert.deepEqual(await ids({ people: 100, types: [], region: '' }), ['SP-2611-BBBB', 'SP-2611-AAAA']);

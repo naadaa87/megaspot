@@ -10,7 +10,7 @@
 //   GET  /api/hq/notices[?status=]           PUT notices/templates · POST notices/templates/check · POST notices/renewal-run  (호스트 알림 기록 · 알림톡 템플릿 · 무료 종료 안내)
 import { json, err, hasDb, readJson, str, num, isDate, now, kstToday, log, requireAdmin, sameOrigin } from '../_lib.js';
 import { safeJson, httpsUrl } from '../_platform.js';
-import { PLATFORM, PLAN, SPACE_STATUS, BOOKING_STATUS, ADDON_STATUS, ADDON_LABEL, PLANNING_STATUS, BILLING_STATUS, TYPE_LABEL, REGION_LABEL, SPACE_REF, BOOKING_CODE, listedUntil, photoUrl, safeArr, addMonths, addDays, bookingToken, planningToken } from '../_hostplat.js';
+import { PLATFORM, PLAN, SPACE_STATUS, BOOKING_STATUS, ADDON_STATUS, ADDON_LABEL, PLANNING_STATUS, BILLING_STATUS, TYPE_LABEL, REGION_LABEL, SPACE_REF, BOOKING_CODE, listedUntil, isListed, visibleSql, photoUrl, safeArr, addMonths, addDays, bookingToken, planningToken } from '../_hostplat.js';
 import { viewBooking, addonsFor } from '../_hostbook.js';
 import { hqPlanning, planningTodo } from '../_planning_admin.js';   // 행사 준비 요청 (2026-12-15 확장)
 import { BILL_REF, CANCEL_STATUS, billView, ensurePay, markPaid, finalizeRefund, refundCalc, onlinePay } from '../_hostbilling.js';
@@ -22,7 +22,7 @@ const d10 = s => String(s || '').slice(0, 10);
 function spaceRow(r) {
   const until = listedUntil(r);
   return { ref: r.ref, name: r.name, status: r.status, status_label: SPACE_STATUS[r.status] || r.status, region: r.region, region_label: REGION_LABEL[r.region] || '', address: r.address || '', capacity: r.capacity, area: r.area, tier: r.tier,
-    types: safeArr(r.types).map(t => TYPE_LABEL[t] || t), price_from: r.price_from, free_until: r.free_until || '', paid_until: r.paid_until || '', listed_until: until, visible: r.status === 'live' && until >= kstToday(), plan: r.plan || '', boost: r.boost || 0,
+    types: safeArr(r.types).map(t => TYPE_LABEL[t] || t), price_from: r.price_from, free_until: r.free_until || '', paid_until: r.paid_until || '', listed_until: until, free: PLATFORM.free, visible: isListed(r), plan: r.plan || '', boost: r.boost || 0,
     review_note: r.review_note || '', memo: r.memo || '', submitted_at: r.submitted_at || '', approved_at: r.approved_at || '', created_at: r.created_at, updated_at: r.updated_at || '',
     host: { code: r.host_code, name: r.host_name, phone: r.host_phone, email: r.host_email, company: r.host_company || '' }, photos: r.photos ?? undefined, cover: r.cover ? photoUrl(r.cover, true) : '' };
 }
@@ -40,22 +40,23 @@ export async function onRequest(ctx) {
     if (path === 'assist' || path.startsWith('assist/')) { const r = await hqAssist({ env, request, path, method, url }); if (r) return r; }
     if (path === 'summary' && method === 'GET') {
       const one = async (sql, ...b) => ((await env.DB.prepare(sql).bind(...b).first()) || {}).n || 0, t = kstToday();
-      return json({ ok: true, review: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'review'"), live: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'live' AND (COALESCE(free_until,'') >= ? OR COALESCE(paid_until,'') >= ?)", t, t),
+      return json({ ok: true, review: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'review'"), live: await one(`SELECT COUNT(*) AS n FROM host_spaces WHERE ${visibleSql('host_spaces')}`, t, t),
         assist_new: await one("SELECT COUNT(*) AS n FROM host_assist WHERE status = 'new'"), assist_open: await one("SELECT COUNT(*) AS n FROM host_assist WHERE status IN ('new','checking','working','confirm')"),
         hosts: await one("SELECT COUNT(*) AS n FROM hosts WHERE status = 'active'"), bookings_new: await one("SELECT COUNT(*) AS n FROM host_bookings WHERE status = 'new'"), bookings_open: await one("SELECT COUNT(*) AS n FROM host_bookings WHERE status IN ('new','quoted','pending','confirmed')"),
         addons_new: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status = 'new'"), addons_open: await one("SELECT COUNT(*) AS n FROM hq_addons WHERE status IN ('new','talking','confirmed')"), planning_new: await one("SELECT COUNT(*) AS n FROM planning_requests WHERE status = 'new'"), planning_todo: await planningTodo(env),
         // 운영팀이 처리할 이용료 일: 계좌이체 입금 확인 + 중도 해지 환불 + 확인이 필요한 결제
         billing_requested: await one("SELECT COUNT(*) AS n FROM host_billing b LEFT JOIN host_billing_pay p ON p.ref = b.ref WHERE (b.status = 'requested' AND COALESCE(p.method, 'bank') = 'bank') OR (b.status = 'paid' AND p.cancel_status = 'requested') OR COALESCE(p.alert, '') <> ''"),
-        expiring: await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'live' AND MAX(COALESCE(free_until,''), COALESCE(paid_until,'')) BETWEEN ? AND ?", t, addDays(t, 14)) });
+        // 무료 운영 중에는 등록 기간이 끝나는 공간이 없습니다
+        free: PLATFORM.free, expiring: PLATFORM.free ? 0 : await one("SELECT COUNT(*) AS n FROM host_spaces WHERE status = 'live' AND MAX(COALESCE(free_until,''), COALESCE(paid_until,'')) BETWEEN ? AND ?", t, addDays(t, 14)) });
     }
     // ---------- 입점 공간 · 심사 ----------
     if (path === 'spaces' && method === 'GET') {
       const status = str(q.get('status'), 12), where = [], bind = [];
-      if (status === 'expired') { where.push("s.status = 'live' AND MAX(COALESCE(s.free_until,''), COALESCE(s.paid_until,'')) < ?"); bind.push(kstToday()); }
+      if (status === 'expired') { where.push(PLATFORM.free ? '0 = 1 AND ? IS NOT NULL' : "s.status = 'live' AND MAX(COALESCE(s.free_until,''), COALESCE(s.paid_until,'')) < ?"); bind.push(kstToday()); }
       else if (status) { if (!SPACE_STATUS[status]) return err('상태를 확인해 주세요.'); where.push('s.status = ?'); bind.push(status); }
       const { results } = await env.DB.prepare(`${SPACE_SQL} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY CASE s.status WHEN 'review' THEN 0 WHEN 'fix' THEN 1 WHEN 'live' THEN 2 WHEN 'draft' THEN 3 ELSE 4 END, s.id DESC LIMIT 500`).bind(...bind).all();
       const { results: cnt } = await env.DB.prepare('SELECT status, COUNT(*) AS n FROM host_spaces GROUP BY status').all();
-      return json({ ok: true, statuses: SPACE_STATUS, counts: Object.fromEntries((cnt || []).map(c => [c.status, c.n])), items: (results || []).map(spaceRow), today: kstToday(), free_months: PLATFORM.freeMonths });
+      return json({ ok: true, statuses: SPACE_STATUS, counts: Object.fromEntries((cnt || []).map(c => [c.status, c.n])), items: (results || []).map(spaceRow), today: kstToday(), free_months: PLATFORM.freeMonths, free: PLATFORM.free });
     }
     let m = path.match(/^spaces\/(SP-[A-Z0-9-]+)$/);
     if (m) {
@@ -63,10 +64,10 @@ export async function onRequest(ctx) {
       const row = await env.DB.prepare(`${SPACE_SQL} WHERE s.ref = ?`).bind(m[1]).first(); if (!row) return err('공간을 찾을 수 없습니다.', 404, 'NOT_FOUND');
       if (method === 'PATCH') {
         const d = await readJson(request), a = str(d.action, 12), t = now(), today = kstToday(), set = {};
-        if (a === 'approve') {   // 공개 — 처음 승인할 때 무료 등록 기간(2개월)을 자동으로 넣습니다
+        if (a === 'approve') {   // 공개 — 무료 운영 중에는 등록 기간을 넣지 않습니다(기간 제한 없음). 예전 기준에서는 처음 승인할 때 무료 등록 기간을 넣었습니다
           if (!['review', 'fix', 'hidden', 'rejected', 'draft'].includes(row.status)) return err('이미 공개 중인 공간입니다.');
           set.status = 'live'; set.approved_at = row.approved_at || t; set.review_note = '';
-          if (!row.free_until && !row.paid_until) set.free_until = addDays(addMonths(today, PLATFORM.freeMonths), -1);
+          if (!PLATFORM.free && !row.free_until && !row.paid_until) set.free_until = addDays(addMonths(today, PLATFORM.freeMonths), -1);
         } else if (a === 'fix') { const note = str(d.note, 600); if (!note) return err('호스트에게 알릴 보완 내용을 적어 주세요.'); set.status = 'fix'; set.review_note = note; }
         else if (a === 'reject') { set.status = 'rejected'; set.review_note = str(d.note, 600); }
         else if (a === 'hide') { set.status = 'hidden'; if (d.note !== undefined) set.review_note = str(d.note, 600); }
