@@ -40,8 +40,110 @@ h1 em{color:inherit}
 .pr-stepno span{background:#111;color:#fff;font-weight:700}
 .pr-enlarge{background:#ffffffe6;color:#111;border-radius:999px;box-shadow:none}
 .notice:is(.green,.amber){background:#F6F6F6;color:var(--ink);border:0;border-radius:14px}
-.notice.amber{box-shadow:inset 3px 0 0 #111}
 .equipment-jump a,.speaker-device{background:#F6F6F6;color:var(--ink)}
 .image-badge:is(.blue,.green-badge){background:#111;color:#fff}
-section:has(> .drf-secondary),section:has(.drf-secondary){border:0;background:#F6F6F6;border-radius:14px}
+[data-deposit-account]:has(.drf-secondary){border:0;background:#F6F6F6;border-radius:14px}
 .drf-secondary{border-color:#D6D6D6;border-radius:999px}
+
+/* 3차 (2026-12-25): 번호·영문 라벨·기호 아이콘을 없애고, 긴 설명은 드롭다운으로 접음 */
+.section-head{display:block;margin-bottom:16px}
+.section-head h2{letter-spacing:-.03em}
+.ar-sub{color:var(--muted);margin:0 0 12px}
+.ar-box{background:var(--paper);border-radius:14px;padding:18px 20px;margin-top:16px;font-size:15px;line-height:1.7}
+.ar-box>strong{display:block;font-size:16px;line-height:1.5}
+.ar-box>p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.ar-box ol{margin:8px 0 0;padding-left:20px;font-size:14px}
+.ar-box li+li{margin-top:4px}
+.ar-key{background:#111;color:#fff}
+.ar-key>p{color:#CFCFCF}
+
+/* 이름 : 내용 줄 */
+.ar-rows{margin:16px 0 0;font-size:15px;line-height:1.6}
+.ar-rows>div{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}
+.ar-rows>div:last-child{border-bottom:0}
+.ar-rows dt{color:var(--muted)}
+.ar-rows dd{margin:0;font-weight:500}
+.ar-rows small{display:block;font-size:13px;font-weight:400;color:var(--muted);margin-top:2px}
+.ar-box .ar-rows{margin-top:6px}
+.ar-box .ar-rows>div{padding:9px 0;border-color:#E3E3E3}
+.ar-box .ar-rows>div:last-child{padding-bottom:0}
+.ar-access{background:var(--paper);border-radius:14px;padding:6px 20px;margin:0 0 12px}
+.ar-access>div{border-color:#E3E3E3}
+.ar-access dd>strong{font-size:18px;letter-spacing:.02em}
+
+/* 드롭다운: 화살표는 하나로 통일 */
+.ar-folds{margin-top:16px;border-top:1px solid var(--line)}
+.ar-folds>details{margin:0;border:0;border-bottom:1px solid var(--line)}
+.ar-folds summary,.ar-tip summary,.pr-extra>summary,#refund details>summary{display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none;font-size:15px;line-height:1.5}
+.ar-folds summary{padding:15px 0}
+.ar-folds>details>div{padding:0 0 16px;font-size:14px;line-height:1.7}
+:is(.ar-folds,.ar-tip,.equipment-guide) summary::-webkit-details-marker{display:none}
+:is(.ar-folds summary,.ar-tip summary,.pr-extra>summary,#refund details>summary)::after,.equipment-guide>summary:after{content:'';position:static;flex:none;width:8px;height:8px;margin:-4px 3px 0 auto;border:solid #777;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .15s}
+:is(.ar-folds details[open]>summary,.ar-tip[open]>summary,.pr-extra[open]>summary,#refund details[open]>summary)::after,.equipment-guide[open]>summary:after{content:'';margin-top:4px;transform:rotate(-135deg)}
+.ar-folds p,.ar-tip p{margin:0 0 6px;font-size:14px}
+.ar-folds :is(p,ul):last-child,.ar-tip p:last-child{margin-bottom:0}
+.ar-folds ul{margin:0}
+.ar-folds .text-link{margin:0;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.equipment-guide{margin:8px 0}
+.equipment-guide>summary{min-height:0;padding:16px 20px}
+.equipment-guide[open]>summary{border-bottom:0}
+.equipment-guide>.equipment-body{padding:2px 20px 20px}
+.equipment-summary{padding-right:0}
+.equipment-summary small{font-size:13px;margin-top:1px}
+.equipment-body>:first-child{margin-top:0}
+.equipment-body .ar-rows>div{border-color:#E3E3E3}
+.equipment-body .ar-box:not(.ar-key){background:#fff}
+
+/* 스피커 연결 두 가지 방법 */
+.ar-modes{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ar-modes>section{background:#fff;border-radius:12px;padding:18px}
+.ar-modes h4{font-size:17px;margin:0;letter-spacing:-.02em}
+.ar-modes .ar-when{color:var(--muted);font-size:14px;margin:2px 0 12px}
+.ar-modes ol{margin:0;padding-left:19px;font-size:15px;line-height:1.65}
+.ar-modes li+li{margin-top:6px}
+.ar-modes .button{margin-top:14px}
+.ar-path{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 0 0}
+.ar-tip{margin:14px 0 0;border:0;border-top:1px solid var(--line)}
+.ar-tip summary{padding:12px 0 0;font-size:14px;color:var(--muted)}
+.ar-tip>div{padding:8px 0 0}
+
+/* 카드 머리 라벨·링크·보증금 */
+.address-card :is(.pill,.blue-pill){padding:0;background:none;color:var(--muted);font-weight:500;margin:0 0 4px}
+.section .address-card>p{margin-top:4px}
+.content>.notice{border-radius:14px}
+:is(#banner-specifications .note a,.ar-download a){color:#111;text-decoration:underline;text-underline-offset:3px}
+.refund-summary{background:var(--paper);border-radius:14px}
+.event-photo-notice a{color:#111}
+
+/* 주차 */
+.parking-prices dt small{font-size:13px;font-weight:400;color:var(--muted);margin-left:6px}
+.parking-ticket .parking-pay{justify-content:center}
+.parking-grid{align-items:start}
+.parking-route-guide{margin:20px 0 0}
+.parking-route-guide .pr-step{background:#fff}
+.parking-route-guide .pr-copy{padding:14px 16px 16px}
+.parking-route-guide .pr-copy h3{font-size:16px;margin-bottom:4px}
+.parking-route-guide .pr-copy p{font-size:14px;line-height:1.65}
+.parking-route-guide .pr-extra{background:#fff;margin-top:16px}
+
+/* 시설·장비 */
+.equipment-grid div{padding:16px 18px}
+.equipment-grid p{margin-top:2px}
+.ar-rules article{padding:13px 0}
+.ar-rules h3{font-size:16px}
+.ar-rules p{margin-top:2px}
+.ar-download{margin:16px 0 0}
+.expand svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hero-parking .hero-parking-pay{justify-content:center}
+
+/* 아래 메뉴: 선 아이콘 */
+.bottom-nav a{gap:4px;font-weight:500}
+.bottom-nav svg{width:22px;height:22px;fill:none;stroke:#111;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:600px){
+  .ar-rows>div{grid-template-columns:108px minmax(0,1fr);gap:12px}
+  .ar-modes{grid-template-columns:1fr}
+  .equipment-guide>summary{padding:15px 16px}
+  .equipment-guide>.equipment-body{padding:2px 16px 18px}
+  .equipment-summary strong{font-size:16px}
+  .equipment-summary small{font-size:13px}
+}
