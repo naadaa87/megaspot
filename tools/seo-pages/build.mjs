@@ -4,7 +4,7 @@
 //   node tools/seo-pages/build.mjs --check   저장된 파일이 최신인지 확인만 합니다 (다르면 종료 코드 1)
 //  · 내용은 venues.mjs(공간 모음) · guides.mjs(가이드 글) · capacity.mjs(면적 기준)에 있습니다.
 //  · 머리말·꼬리말과 자산 버전은 about/index.html · planning/index.html 에서 읽어 오므로, 공통 메뉴가 바뀌면 다시 실행하면 됩니다.
-//  · 직영 공간의 면적·최대 인원은 assets/js/data/spaces.js, 입점 이용료는 functions/api/_hostplat.js 의 값을 씁니다.
+//  · 직영 공간의 면적·최대 인원은 assets/js/data/spaces.js, 입점 기준은 functions/api/_hostplat.js 의 값을 씁니다(입점은 무료).
 //  · 가이드 글 속 금액 예시(시간당 요금·패키지·보증금·환불 기준)는 assets/js/data/pricing-gundae.js 에서 계산합니다. 요금표를 고치면 다시 실행하세요.
 //  · 소개 화면(about/)의 '한눈에 보는 메가스팟'과 각 서비스의 관련 글 구역도 갱신합니다.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -182,10 +182,10 @@ const hostStrip = () => `
     <div class="pf-strip light">
       <div>
         <h2>이런 공간을 운영하고 계신가요</h2>
-        <p>50명 이상 모일 수 있거나 50평이 넘는 공간이라면 메가스팟에 올려 보세요. 입점·등록 비용과 결제 수수료가 없고, 등록 기간에 따른 월 정액 이용료만 냅니다.</p>
-        <ul><li>결제 수수료 0원</li><li>공간 공개 후 ${PLATFORM.freeMonths}개월 무료</li><li>50명 또는 50평 이상</li></ul>
+        <p>50명 이상 모일 수 있거나 50평이 넘는 공간이라면 메가스팟에 무료로 올려 보세요. 입점·등록 비용, 이용료, 결제 수수료가 모두 없습니다.</p>
+        <ul><li>입점·등록·이용료 0원</li><li>결제 수수료 0원</li><li>50명 또는 50평 이상</li></ul>
       </div>
-      <div class="row"><a class="btn btn-primary" href="/host/register/">입점 신청</a><a class="btn btn-light" href="/host/">입점 안내·이용료</a></div>
+      <div class="row"><a class="btn btn-primary" href="/host/register/">입점 신청</a><a class="btn btn-light" href="/host/">입점 안내</a></div>
     </div>
   </div>
 </section>`;
@@ -629,7 +629,7 @@ function factsHtml() {
     ['주차', `건물 주차장 ${g1.parking.spaces}여 대 (유료) · <a href="/parking/">주차 안내</a>`],
     ['함께 준비하는 것', '<a href="/catering/">출장뷔페</a> · <a href="/reception/">케이터링</a> · <a href="/cocktail/">출장 칵테일</a> · <a href="/mc/">사회자 섭외</a> · <a href="/planning/">행사 준비 맡기기</a>'],
     ['문의', '<a href="tel:01023849580" data-phone>010-2384-9580</a> · <a href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 채널</a> · <a href="/inquiry/">예약·견적 문의</a> (평일 10:00–19:00)'],
-    ['공간 입점', `최대 인원 50명 이상 또는 면적 50평 이상인 공간. 예약 금액에 붙는 수수료 없이 월 정액 이용료, 공간 공개 후 ${PLATFORM.freeMonths}개월 무료 · <a href="/host/">입점 안내</a>`]
+    ['공간 입점', `최대 인원 50명 이상 또는 면적 50평 이상인 공간. 입점·등록·이용료와 예약 수수료가 모두 무료(기간 제한 없음) · <a href="/host/">입점 안내</a>`]
   ];
   return `<section class="section sec-white sec-line" id="facts">
   <div class="container">

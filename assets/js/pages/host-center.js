@@ -1,4 +1,4 @@
-/* 호스트센터(/host/center/) — 홈 · 문의·예약 · 일정 · 고객 · 공간 정보 · 통계 · 정산 · 이용료 · 계정
+/* 호스트센터(/host/center/) — 홈 · 문의·예약 · 일정 · 고객 · 공간 정보 · 통계 · 정산 · 이용 요금(무료) · 계정
    서버: /api/hosts/* (functions/api/hosts/[[path]].js). 결제는 고객에게 직접 받고, 여기서는 받은 금액을 기록합니다.
    2026-11-13: 메가스팟 밖(전화·카카오톡·다른 예약 플랫폼 등)에서 받은 예약도 접수 경로와 함께 넣어 한곳에서 관리합니다.
                휴대폰 홈 화면에 추가하면 앱처럼 열립니다(/host/manifest.webmanifest · /host/sw.js). 화면이 좁으면 아래쪽 메뉴를 씁니다.
@@ -78,11 +78,11 @@
   var fabBtn=$('#hc-fab'); if(fabBtn) fabBtn.addEventListener('click', function(){ manualBooking(ST.tab==='calendar'&&CAL.pick?{ date:CAL.pick }:{}); });
   // 좁은 화면의 ‘더보기’ — 아래쪽 메뉴에 없는 화면과 도움말
   var moreBtn=$('#hc-more'); if(moreBtn) moreBtn.addEventListener('click', function(){
-    var items=[['space','공간 정보','소개·요금·사진 고치기, 심사 요청'],['stats','통계','노출·조회·문의 흐름'],['settlement','정산','월별 매출·받을 금액·접수 경로별'],['billing','이용료','등록 기간·결제 내역'],['account','계정','담당자·알림 연락처·비밀번호']];
+    var items=[['space','공간 정보','소개·요금·사진 고치기, 심사 요청'],['stats','통계','노출·조회·문의 흐름'],['settlement','정산','월별 매출·받을 금액·접수 경로별'],['billing','이용 요금','입점·등록·이용 무료'],['account','계정','담당자·알림 연락처·비밀번호']];
     var body=drawer('더보기', '<div class="hc-more">'+items.map(function(x){ return '<a href="#'+x[0]+'" data-close><b>'+x[1]+'</b><span>'+x[2]+'</span></a>'; }).join('')+'</div>'
       +(INST.standalone()?'':'<div class="hc-sec"><h3>홈 화면에 추가</h3><p class="small">휴대폰 홈 화면에 아이콘을 만들어 두면 앱처럼 바로 열립니다.</p><div><button class="btn btn-primary btn-sm" type="button" data-install>방법 보기</button></div></div>')
       +help('호스트센터 사용법이나 입점 절차가 궁금하면 메가스팟 카카오톡 채널로 물어보세요.', ST.cur||'')
-      +'<div class="hc-acts"><a class="btn btn-light btn-sm" href="/host/">입점 안내·이용료</a><a class="btn btn-light btn-sm" href="'+(ST.host&&ST.host.member?'/mypage/':'/')+'">고객 화면으로</a><button class="btn btn-ghost btn-sm" type="button" data-logout>로그아웃</button></div>');
+      +'<div class="hc-acts"><a class="btn btn-light btn-sm" href="/host/">입점 안내</a><a class="btn btn-light btn-sm" href="'+(ST.host&&ST.host.member?'/mypage/':'/')+'">고객 화면으로</a><button class="btn btn-ghost btn-sm" type="button" data-logout>로그아웃</button></div>');
     body.onclick=function(e){ if(e.target.closest('[data-install]')) return INST.guide(); if(e.target.closest('[data-logout]')) return $('#hc-logout').click(); var a=e.target.closest('a[href^="#"]'); if(a){ e.preventDefault(); closeDrawer(); location.hash=a.getAttribute('href'); if(ST.tab===a.getAttribute('href').slice(1)) show(ST.tab); } };
   });
   document.addEventListener('click', function(e){ if(e.target.closest('[data-install]') && !e.target.closest('#hc-d-body')) INST.guide(); });
@@ -135,6 +135,8 @@
     else if(s.status==='rejected'||s.status==='hidden'){ kind='bad'; title=s.status==='rejected'?'입점이 반려되었습니다':'운영팀이 공간을 숨겼습니다'; body='<p>'+esc(s.review_note||'자세한 내용은 운영팀에 문의해 주세요.')+'</p>'; }
     else if(s.status==='paused'){ kind='warn'; title='예약 받기를 잠시 멈췄습니다'; body='<p>검색과 상세 화면에 보이지 않습니다. 다시 받을 준비가 되면 켜 주세요.</p>'; btn='<button class="btn btn-primary btn-sm" type="button" data-resume="'+esc(s.ref)+'">다시 공개하기</button>'; }
     else if(s.status==='live' && !s.visible){ kind='bad'; title='등록 기간이 끝나 검색에서 내려갔습니다'; body='<p>'+esc(S.kdate(until))+'에 끝났습니다. 등록 기간을 고르면 다시 공개됩니다. 수수료는 없고 월 정액 이용료만 냅니다.</p>'; btn='<a class="btn btn-primary btn-sm" href="#billing">등록 기간 고르기 →</a>'; }
+    else if(s.free){ kind='live'; title='공개 중 · 무료'; body='<p>검색과 상세 화면에 공개되어 있습니다. 입점·등록·이용 요금은 무료이고, 기간 제한이 없습니다.</p>';
+      btn='<a class="btn btn-light btn-sm" href="/spaces/view/?id='+encodeURIComponent(s.ref)+'" target="_blank" rel="noopener">내 공간 페이지 ↗</a>'; }
     else { kind=left!=null&&left<=14?'warn':'live'; var free=s.free_until && s.free_until>=(s.paid_until||''); title='공개 중'+(left!=null?' · '+(free?'무료 등록 ':'등록 ')+'D-'+Math.max(0,left):'');
       body=free?'<p>무료 등록 기간은 <b>'+esc(S.kdate(until))+'</b>까지입니다. 이 기간 안에 등록 기간을 결제해 두면 무료 기간이 끝난 다음 날부터 끊기지 않고 이어집니다. 끝나기 30일 전과 7일 전에는 알림톡으로도 알려 드립니다.</p>'
         :'<p>등록 기간은 <b>'+esc(S.kdate(until))+'</b>까지입니다.'+(left!=null&&left<=14?' 끝나기 전에 등록 기간을 골라 주세요.':'')+'</p>';
@@ -175,7 +177,7 @@
       +'<div class="hc-grid c21" style="margin-top:14px"><div><div class="hc-card"><h2>오늘부터 일주일 일정 <a class="pf-link" href="#calendar" style="font-size:13.5px">일정 전체</a></h2><div id="hm-ag">'+empty('불러오는 중…')+'</div></div>'
       +'<div class="hc-card"><h2>먼저 볼 문의·예약 <a class="pf-link" href="#bookings" style="font-size:13.5px">전체 보기</a></h2><div id="hm-list" class="hc-list">'+empty('불러오는 중…')+'</div></div></div>'
       +'<div><div class="hc-card"><h2>최근 30일 <a class="pf-link" href="#stats" style="font-size:13.5px">통계</a></h2><div id="hm-stats"></div></div><div class="hc-card" id="hm-save"></div>'
-      +'<div class="hc-card"><h2>도움이 필요하면</h2><p class="small">공간 등록, 예약 처리, 이용료 결제가 헷갈리면 메가스팟 카카오톡 채널로 물어보세요. 확인하는 대로 답해 드립니다.</p><div class="hc-acts mt-1">'+kakao('카카오톡 문의')+(INST.standalone()?'':'<button class="btn btn-light btn-sm" type="button" data-install>홈 화면에 추가</button>')+'</div></div></div></div>';
+      +'<div class="hc-card"><h2>도움이 필요하면</h2><p class="small">공간 등록이나 예약 처리가 헷갈리면 메가스팟 카카오톡 채널로 물어보세요. 확인하는 대로 답해 드립니다.</p><div class="hc-acts mt-1">'+kakao('카카오톡 문의')+(INST.standalone()?'':'<button class="btn btn-light btn-sm" type="button" data-install>홈 화면에 추가</button>')+'</div></div></div></div>';
     var ok=fresh(); api('/schedule?'+q('from='+ST.today+'&to='+addD(ST.today, 6))).then(function(r){ if(!ok()) return; var it=r.items.filter(function(b){ return b.status!=='new'&&b.status!=='quoted'; });
       $('#hm-ag').innerHTML=agendaHtml(it, r.blocks, { none:'앞으로 일주일 동안 확정·대기 중인 예약이 없습니다. 전화·카카오톡·다른 플랫폼에서 받은 예약도 ‘+ 예약 등록’으로 넣어 두면 여기에 함께 보입니다.' }); }).catch(function(){ $('#hm-ag').innerHTML=''; });
     $$('[data-missing]', main).forEach(function(ul){ api('/spaces/'+ul.getAttribute('data-missing')).then(function(r){ ul.innerHTML=(r.missing||[]).length?r.missing.map(function(m){ return '<li>'+esc(m)+'</li>'; }).join(''):'<li>필요한 항목을 모두 채웠습니다. 공간 정보에서 심사를 요청해 주세요.</li>'; }).catch(function(){ ul.innerHTML=''; }); });
@@ -530,14 +532,14 @@
     var pre=['draft','fix','rejected'].indexOf(s.status)>=0, pct=Math.round(rd/req.length*80+cd/rec.length*20), step=pre?(rd===req.length?1:0):s.status==='review'?2:3;
     var name={}; SECS.forEach(function(x){ name[x[0]]=x[1]; });
     var lead=s.status==='fix'?'운영팀의 보완 요청을 확인하고 고친 뒤 다시 심사를 요청해 주세요.':s.status==='rejected'?'반려 사유를 확인해 주세요. 고친 뒤 다시 심사를 요청할 수 있습니다.':s.status==='review'?'메가스팟 운영팀이 내용을 확인하고 있습니다. 기다리는 동안에도 내용과 사진은 고칠 수 있습니다.'
-      :pre?'필수 항목을 채우고 맨 아래 <b>저장하고 심사 요청</b>을 누르면 운영팀이 확인합니다. 공간이 공개되는 날부터 2개월은 무료입니다.':'공개 중입니다. 고친 내용은 저장하는 즉시 공간 페이지에 반영됩니다. 권장 항목을 채울수록 고객이 공간을 이해하기 쉽습니다.';
+      :pre?'필수 항목을 채우고 맨 아래 <b>저장하고 심사 요청</b>을 누르면 운영팀이 확인합니다. 입점·등록·이용은 모두 무료입니다.':'공개 중입니다. 고친 내용은 저장하는 즉시 공간 페이지에 반영됩니다. 권장 항목을 채울수록 고객이 공간을 이해하기 쉽습니다.';
     var miss=req.filter(function(x){ return !x[3]; }), extra=(SP.missing||[]).filter(function(m){ return !/주소|최대 이용 인원|면적|공간 유형|요금|소개|사진|50명/.test(m); });
     el.innerHTML='<div class="hc-guide-head"><div><h2>공간 등록 안내</h2><p>'+lead+'</p></div><div class="hc-meter" aria-label="작성 정도 '+pct+'%"><b>'+pct+'%</b><span>필수 '+rd+'/'+req.length+' · 권장 '+cd+'/'+rec.length+'</span><i><em style="width:'+pct+'%"></em></i></div></div>'
-      +'<ol class="hc-steps">'+['공간 정보 채우기','저장하고 심사 요청','운영팀 확인','공개 · 2개월 무료'].map(function(t, i){ return '<li class="'+(i<step?'done':i===step?'now':'')+'"><i>'+(i<step?'✓':i+1)+'</i><span>'+t+'</span></li>'; }).join('')+'</ol>'
+      +'<ol class="hc-steps">'+['공간 정보 채우기','저장하고 심사 요청','운영팀 확인','공개 · 무료'].map(function(t, i){ return '<li class="'+(i<step?'done':i===step?'now':'')+'"><i>'+(i<step?'✓':i+1)+'</i><span>'+t+'</span></li>'; }).join('')+'</ol>'
       +(miss.length||extra.length?'<div class="hc-need"><b>'+(pre?'심사 요청까지 채울 항목':'비어 있는 필수 항목')+'</b>'+miss.map(function(x){ return '<a href="#sp-'+x[0]+'" data-jump="sp-'+x[0]+'">'+esc(name[x[0]])+' · '+esc(x[1])+'</a>'; }).join('')+extra.map(function(m){ return '<span>'+esc(m)+'</span>'; }).join('')+'</div>'
         :'<div class="hc-need ok"><b>필수 항목을 모두 채웠습니다.</b>'+(pre?'<span>저장한 뒤 맨 아래 ‘저장하고 심사 요청’을 눌러 주세요.</span>':'')+'</div>')
       +(rec.some(function(x){ return !x[3]; })?'<div class="hc-need soft"><b>채우면 좋은 항목</b>'+rec.filter(function(x){ return !x[3]; }).map(function(x){ return '<a href="#sp-'+x[0]+'" data-jump="sp-'+x[0]+'">'+esc(x[1])+'</a>'; }).join('')+'</div>':'')
-      +'<details class="hc-tip"><summary>처음이라면: 이 순서로 채우세요</summary><div><ol><li><b>기본 정보</b> — 이름, 주소, 최대 인원, 면적, 유형 (3분)</li><li><b>사진</b> — 휴대폰 사진 3장 이상 바로 올리기 (올리는 즉시 저장)</li><li><b>요금</b> — 평소 받는 금액 그대로. 정하기 어려우면 ‘견적 문의’</li><li><b>소개·시설</b> — ‘예시 틀 넣기’를 눌러 빈칸을 채우듯이</li><li><b>문의·결제·사업자</b> — 나중에 채워도 심사 요청은 됩니다</li><li><b>저장하고 심사 요청</b> — 운영팀이 확인한 뒤 공개되고, 그날부터 2개월 무료</li></ol><p class="small">중간에 나가도 <b>저장</b>만 해 두면 다음에 이어서 쓸 수 있습니다.</p></div></details>'
+      +'<details class="hc-tip"><summary>처음이라면: 이 순서로 채우세요</summary><div><ol><li><b>기본 정보</b> — 이름, 주소, 최대 인원, 면적, 유형 (3분)</li><li><b>사진</b> — 휴대폰 사진 3장 이상 바로 올리기 (올리는 즉시 저장)</li><li><b>요금</b> — 평소 받는 금액 그대로. 정하기 어려우면 ‘견적 문의’</li><li><b>소개·시설</b> — ‘예시 틀 넣기’를 눌러 빈칸을 채우듯이</li><li><b>문의·결제·사업자</b> — 나중에 채워도 심사 요청은 됩니다</li><li><b>저장하고 심사 요청</b> — 운영팀이 확인한 뒤 공개됩니다. 입점·등록·이용은 무료</li></ol><p class="small">중간에 나가도 <b>저장</b>만 해 두면 다음에 이어서 쓸 수 있습니다.</p></div></details>'
       +'<div class="hc-acts"><a class="btn btn-light btn-sm" href="/event-guide/space-listing-checklist/" target="_blank" rel="noopener">대형 공간 소개 작성 가이드 ↗</a><a class="btn btn-light btn-sm" href="/spaces/view/?id='+encodeURIComponent(s.ref)+'"'+(INST.standalone()?'':' target="_blank" rel="noopener"')+' data-preview>고객 화면 미리보기 ↗</a>'+kakao('등록 문의')+'</div>';
     // 바로가기 칸 표시: 필수가 빠지면 점, 다 채우면 ✓
     SECS.forEach(function(x){ var a=main.querySelector('.hc-toc [data-jump="sp-'+x[0]+'"]'); if(!a) return; var mine=c.filter(function(y){ return y[0]===x[0]; }), need=mine.some(function(y){ return y[2]&&!y[3]; }), ok=mine.length&&mine.every(function(y){ return y[3]; });
@@ -642,7 +644,7 @@
     var sb=$('#sp-submit'); if(sb) sb.addEventListener('click', function(){
       save().then(function(r){ if((r.missing||[]).length){ M.toast(r.missing[0]); $('#sp-guide').scrollIntoView({block:'start', behavior:'smooth'}); return; }
         return api('/spaces/'+s.ref+'/submit', { method:'POST' }).then(function(){ M.toast('심사를 요청했습니다. 확인이 끝나면 호스트센터에 표시됩니다.'); return reload(); }).then(function(){ location.hash='#home'; }); }).catch(oops); });
-    var pz=$('#sp-pause'); if(pz) pz.addEventListener('click', function(){ if(!confirm('예약 받기를 잠시 멈출까요? 검색과 상세 화면에서 내려갑니다. 등록 기간은 그대로 흐릅니다.')) return; api('/spaces/'+s.ref+'/pause',{method:'POST'}).then(function(){ M.toast('잠시 멈췄습니다.'); return reload(); }).then(function(){ show('space'); }).catch(oops); });
+    var pz=$('#sp-pause'); if(pz) pz.addEventListener('click', function(){ if(!confirm('예약 받기를 잠시 멈출까요? 검색과 상세 화면에서 내려갑니다. 언제든 다시 켤 수 있습니다.')) return; api('/spaces/'+s.ref+'/pause',{method:'POST'}).then(function(){ M.toast('잠시 멈췄습니다.'); return reload(); }).then(function(){ show('space'); }).catch(oops); });
     // 사진
     $('#sp-file').addEventListener('change', function(){ var files=Array.prototype.slice.call(this.files||[]); this.value=''; upload(files); });
     function upload(files){
@@ -891,12 +893,33 @@
       setTimeout(waitPay, 2500);
     }).catch(function(){ PAYWAIT.ref=''; });
   }
+  // 무료 운영 중인 이용 요금 화면 — 내야 할 요금이 없고, 무료로 바뀌기 전의 신청·결제 기록만 남아 있으면 보여 줍니다
+  function freeBilling(r, list){
+    var html=head('이용 요금', '메가스팟은 입점·등록·이용이 모두 무료입니다. 기간 제한이 없고, 예약 금액에 대한 결제 수수료도 없습니다.')
+      +'<div class="hc-card"><h2>내야 할 요금이 없습니다</h2><ul class="hc-rule"><li>공간 등록과 공개, 호스트센터 이용에 요금이 없습니다.</li><li>공개한 공간은 호스트가 예약 받기를 멈추거나 등록을 해지할 때까지 계속 검색에 보입니다.</li><li>고객이 낸 예약 금액은 수수료 없이 호스트가 모두 받습니다.</li></ul></div>';
+    html+=list.map(function(s){
+      var mine=r.items.filter(function(b){ return b.space===s.ref; }), pend=mine.filter(function(b){ return b.status==='requested'; })[0], act=mine.filter(function(b){ return b.active; });
+      if(!pend && !act.length) return '';
+      var h='<div class="hc-card"><h2><span>'+S.tierBadge(s.tier)+' '+esc(s.name)+' <span class="pf-st '+esc(s.status)+'">'+esc(s.status_label)+'</span></span><small>무료로 바뀌기 전의 신청·결제</small></h2>';
+      h+=act.map(function(b){
+        var c=b.cancel&&b.cancel.status==='requested'?b.cancel:null;
+        return '<div class="hc-bill'+(c?' warn':'')+'"><div><b>'+b.months+'개월 등록</b> · '+esc(b.period_from)+' ~ '+esc(b.period_to)+' · '+esc(won(b.amount))+' <span class="small muted">('+esc(b.method_label)+')</span></div>'
+          +(c?'<p>'+esc(S.kdate(c.base))+'에 중도 해지를 신청했습니다. 환불 예정 금액은 <b>'+esc(won(c.calc.refund))+'</b>이고, 운영팀이 영업일 기준 7일 안에 처리합니다.</p><div class="row"><button class="btn btn-light btn-sm" type="button" data-uncancel="'+esc(b.ref)+'">해지 신청 철회</button></div>'
+            :'<p>무료로 바뀌기 전에 결제하신 등록 기간입니다. 환불이 궁금하면 운영팀에 문의해 주세요.</p><div class="row"><button class="btn btn-ghost btn-sm" type="button" data-cancel="'+esc(b.ref)+'">중도 해지 신청</button></div>')+'</div>'; }).join('');
+      if(pend) h+='<div class="hc-bill pay"><div><b>'+pend.months+'개월 등록</b> · '+feeLine(pend)+'</div><p>지금은 무료라 결제하실 필요가 없습니다. 이 신청은 취소해 주세요.</p><div class="row"><button class="btn btn-primary btn-sm" type="button" data-withdraw="'+esc(pend.ref)+'">신청 취소</button></div></div>';
+      return h+'</div>'; }).join('');
+    if(r.items.length) html+='<div class="hc-card"><h2>예전 결제 내역</h2><div class="hc-scroll"><table class="hc-table"><thead><tr><th>신청일</th><th>공간</th><th>등록 기간</th><th>적용 기간</th><th class="r">결제 금액</th><th>결제 방법</th><th>상태</th></tr></thead><tbody>'+r.items.map(function(b){ var s=space(b.space);
+        return '<tr><td>'+esc(String(b.created_at).slice(0,10))+'</td><td>'+esc(s?s.name:b.space)+'</td><td>'+b.months+'개월</td><td>'+esc(b.period_from)+' ~ '+esc(b.period_to)+'</td><td class="r">'+esc(won(b.amount))+'<small class="muted" style="display:block">부가세 '+esc(won(b.vat))+' 포함</small></td><td>'+esc(b.method_label)+'</td><td>'+S.st(b.status, b.status_label)+(b.refund_amount!=null?'<small class="muted" style="display:block">환불 '+esc(won(b.refund_amount))+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></div></div>';
+    return html+help('입점이나 호스트센터 사용법이 궁금하면 물어보세요.');
+  }
   VIEWS.billing=function(){
     var ok=fresh(); api('/billing').then(function(r){ if(!ok()) return;
       var list=ST.cur?r.spaces.filter(function(s){ return s.ref===ST.cur; }):r.spaces, PL={}; r.plans.forEach(function(p){ PL[p.id]=p; });
       // 결제창에서 돌아왔을 때 이미 결제가 반영돼 있으면 바로 알립니다
       if(PAYWAIT.ref && r.items.some(function(x){ return x.ref===PAYWAIT.ref && x.status==='paid'; })){ PAYWAIT.ref=''; PAYWAIT.note=''; M.toast('결제가 확인되었습니다. 등록 기간이 적용되었습니다.'); reload().catch(function(){}); }
-      var html=head('이용료', '결제 수수료 없이 등록 기간에 따른 월 정액만 냅니다. 금액은 공간 한 곳 기준이고 부가세는 별도입니다. 공간이 공개된 날부터 '+r.free_months+'개월은 무료입니다.')
+      // 무료 운영 중에는 결제할 것이 없습니다. 예전 신청·결제 기록만 정리해 보여 줍니다 (2026-12-25)
+      var html; if(r.free) html=freeBilling(r, list); else {
+      html=head('이용료', '결제 수수료 없이 등록 기간에 따른 월 정액만 냅니다. 금액은 공간 한 곳 기준이고 부가세는 별도입니다. 공간이 공개된 날부터 '+r.free_months+'개월은 무료입니다.')
         +(PAYWAIT.ref?'<p class="pf-msg ok" role="status">결제 결과를 확인하고 있습니다. 잠시만 기다려 주세요.</p>':PAYWAIT.note?'<p class="pf-msg warn" role="status">'+esc(PAYWAIT.note)+'</p>':'');
       html+=list.map(function(s){
         var mine=r.items.filter(function(b){ return b.space===s.ref; }), pend=mine.filter(function(b){ return b.status==='requested'; })[0], act=mine.filter(function(b){ return b.active; }), can=s.status==='live'||s.status==='paused';
@@ -930,6 +953,7 @@
       html+=help('이용료 결제, 세금계산서, 중도 해지가 궁금하면 물어보세요.')+'<div class="hc-card"><h2>결제 내역</h2>'+(r.items.length?'<div class="hc-scroll"><table class="hc-table"><thead><tr><th>신청일</th><th>공간</th><th>등록 기간</th><th>적용 기간</th><th class="r">결제 금액</th><th>결제 방법</th><th>상태</th></tr></thead><tbody>'+r.items.map(function(b){ var s=space(b.space);
           return '<tr><td>'+esc(String(b.created_at).slice(0,10))+'</td><td>'+esc(s?s.name:b.space)+'</td><td>'+b.months+'개월</td><td>'+esc(b.period_from)+' ~ '+esc(b.period_to)+'</td><td class="r">'+esc(won(b.amount))+'<small class="muted" style="display:block">부가세 '+esc(won(b.vat))+' 포함</small></td><td>'+esc(b.method_label)+'</td><td>'+S.st(b.status, b.status_label)+(b.refund_amount!=null?'<small class="muted" style="display:block">환불 '+esc(won(b.refund_amount))+'</small>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>':'<p class="small muted">아직 내역이 없습니다.</p>')+'</div>'
         +'<div class="hc-card"><h2>중도 해지와 환불</h2><ul class="hc-rule"><li>유료 등록 기간이 시작되기 전에 해지하면 결제한 금액을 모두 돌려드립니다.</li><li>유료 등록 기간이 시작된 뒤에 해지하면 남은 기간에 해당하는 금액(일할 계산)의 '+r.fee.refundRate+'%를 환불합니다.</li><li>해지를 신청한 날까지는 이용한 것으로 계산하고, 환불은 영업일 기준 7일 안에 결제한 수단으로 처리합니다.</li></ul><p class="pf-help">자세한 기준은 <a href="/terms/#host-fee" target="_blank" rel="noopener">이용약관 제7조의6</a>에 있습니다.</p></div>';
+      }
       main.innerHTML=html;
       // 고른 기간의 결제 금액과 적용 기간
       list.forEach(function(s){ var out=main.querySelector('[data-sum="'+s.ref+'"]'); if(!out) return;
@@ -947,7 +971,7 @@
           show('billing'); }).catch(function(e){ btn.disabled=false; oops(e); }); }); });
       main.querySelectorAll('[data-pay]').forEach(function(btn){ btn.addEventListener('click', function(){ btn.disabled=true;
         api('/billing/'+encodeURIComponent(btn.getAttribute('data-pay'))+'/pay', { method:'POST' }).then(function(x){ if(!goPay(x.payurl)) btn.disabled=false; }).catch(function(e){ btn.disabled=false; oops(e); }); }); });
-      main.querySelectorAll('[data-withdraw]').forEach(function(btn){ btn.addEventListener('click', function(){ if(!confirm('이 신청을 취소할까요? 등록 기간을 다시 고를 수 있습니다.')) return;
+      main.querySelectorAll('[data-withdraw]').forEach(function(btn){ btn.addEventListener('click', function(){ if(!confirm('이 신청을 취소할까요?')) return;
         api('/billing/'+encodeURIComponent(btn.getAttribute('data-withdraw'))+'/withdraw', { method:'POST' }).then(function(){ M.toast('신청을 취소했습니다.'); show('billing'); }).catch(oops); }); });
       main.querySelectorAll('[data-uncancel]').forEach(function(btn){ btn.addEventListener('click', function(){ if(!confirm('중도 해지 신청을 철회할까요? 등록 기간이 그대로 유지됩니다.')) return;
         api('/billing/'+encodeURIComponent(btn.getAttribute('data-uncancel'))+'/cancel-withdraw', { method:'POST' }).then(function(){ M.toast('해지 신청을 철회했습니다.'); show('billing'); }).catch(oops); }); });
@@ -978,12 +1002,12 @@
       +'<div class="field-row two"><div class="f"><label>담당자 이름 <span class="pf-req">*</span></label><input class="input" name="name" required maxlength="40" value="'+esc(h.name)+'"></div><div class="f"><label>휴대폰 <span class="pf-req">*</span></label><input class="input" name="phone" type="tel" required value="'+esc(h.phone)+'"></div></div>'
       +'<div class="field-row two"><div class="f"><label>상호</label><input class="input" name="company" maxlength="60" value="'+esc(h.company)+'"></div><div class="f"><label>사업자등록번호</label><input class="input" name="biz_no" maxlength="20" value="'+esc(h.biz_no)+'"></div></div>'
       +'<h2 style="margin-top:6px">알림 받을 연락처</h2><div class="field-row two"><div class="f"><label>알림 받을 휴대폰</label><input class="input" name="notify_phone" type="tel" value="'+esc(st.notify_phone||h.phone)+'"></div><div class="f"><label>알림 받을 이메일</label><input class="input" name="notify_email" type="email" value="'+esc(st.notify_email||h.email)+'"></div></div>'
-      +'<label class="chk"><input type="checkbox" name="notify_on"'+(st.notify_on===false?'':' checked')+'><span>새 문의·견적 수락·입금 알림·취소·심사 결과·이용료·무료 기간 종료 안내 받기</span></label>'
+      +'<label class="chk"><input type="checkbox" name="notify_on"'+(st.notify_on===false?'':' checked')+'><span>새 문의·견적 수락·입금 알림·취소·심사 결과 안내 받기</span></label>'
       +'<p class="pf-help">알림은 위 휴대폰 번호로 카카오 알림톡이나 문자로 갑니다. 알림에는 고객 이름과 연락처를 넣지 않으니, 내용은 호스트센터에서 확인해 주세요. 끄더라도 호스트센터 홈과 문의·예약 메뉴에는 그대로 표시됩니다.</p><div><button class="btn btn-primary" type="submit">저장</button></div></form>'
       +(h.member?'<div class="hc-card hc-form"><h2>로그인 계정</h2><p>메가스팟 회원 계정 <b>'+esc(h.member_email||h.email)+'</b>으로 로그인합니다. 고객 화면(마이페이지)과 호스트센터를 같은 계정으로 오갈 수 있습니다.</p><p class="pf-help">비밀번호와 회원 정보는 마이페이지에서 바꿉니다.</p><div><a class="btn btn-light" href="/mypage/">마이페이지로 가기</a></div></div></div>'
       :'<form class="hc-card hc-form" id="pw-form" novalidate><h2>비밀번호 바꾸기</h2><div class="f"><label>지금 비밀번호</label><input class="input" name="current" type="password" required autocomplete="current-password"></div><div class="f"><label>새 비밀번호 (8자 이상)</label><input class="input" name="next" type="password" required minlength="8" autocomplete="new-password"></div><p class="pf-msg" id="pw-msg" hidden></p><div><button class="btn btn-light" type="submit">비밀번호 바꾸기</button></div></form></div>');
     main.insertAdjacentHTML('beforeend', '<div class="hc-grid c2" style="margin-top:14px"><div class="hc-card"><h2>홈 화면에 추가</h2><p class="small">'+(INST.standalone()?'지금 홈 화면 앱으로 쓰고 있습니다.':'휴대폰 홈 화면에 호스트센터 아이콘을 만들어 두면 앱처럼 바로 열립니다. 따로 내려받는 앱은 없습니다.')+'</p>'+(INST.standalone()?'':'<div class="mt-1"><button class="btn btn-primary btn-sm" type="button" data-install>방법 보기</button></div>')+'</div>'
-      +'<div class="hc-card"><h2>메가스팟에 문의</h2><p class="small">호스트센터 사용법, 입점 심사, 이용료가 궁금하면 카카오톡 채널로 물어보세요.</p><div class="mt-1">'+kakao('카카오톡 문의')+'</div></div></div>');
+      +'<div class="hc-card"><h2>메가스팟에 문의</h2><p class="small">호스트센터 사용법이나 입점 심사가 궁금하면 카카오톡 채널로 물어보세요.</p><div class="mt-1">'+kakao('카카오톡 문의')+'</div></div></div>');
     var f=$('#ac-form'); telFmt(f.elements.phone); telFmt(f.elements.notify_phone);
     f.addEventListener('submit', function(e){ e.preventDefault(); if(!M.validate(f)) return; api('/me', { method:'PUT', body:{ name:v(f,'name'), phone:v(f,'phone'), company:v(f,'company'), biz_no:v(f,'biz_no'), settings:{ notify_phone:v(f,'notify_phone'), notify_email:v(f,'notify_email'), notify_on:f.elements.notify_on.checked } } }).then(function(){ M.toast('저장했습니다.'); return reload(); }).then(function(){ $('#hc-who').textContent=ST.host.name+' 님'; }).catch(oops); });
     var pf=$('#pw-form'); if(pf) pf.addEventListener('submit', function(e){ e.preventDefault(); if(!M.validate(pf)) return; var m=$('#pw-msg'); m.hidden=true;

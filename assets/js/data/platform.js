@@ -1,4 +1,4 @@
-/* 입점 호스트 플랫폼 기준값 — 입점 기준 · 공간 유형 · 지역 · 시설 · 본사 부가서비스 · 이용료 플랜
+/* 입점 호스트 플랫폼 기준값 — 입점 기준 · 공간 유형 · 지역 · 시설 · 본사 부가서비스 · 무료 운영(free) · 예전 이용료 플랜
    서버 사본: functions/api/_hostplat.js 의 PLATFORM (두 곳이 같아야 합니다 · tests/hostplat.test.mjs 가 확인) */
 window.MEGASPOT_PLATFORM = {
   "tiers": [
@@ -316,6 +316,7 @@ window.MEGASPOT_PLATFORM = {
       "link": ""
     }
   ],
+  "free": true,
   "freeMonths": 2,
   "fee": {
     "per": "space",

@@ -6,7 +6,7 @@
   <atom:link href="https://megaspot.kr/rss.xml" rel="self" type="application/rss+xml"/>
   <description>50명부터 500명까지 큰 모임에 맞는 대형·초대형 공간을 모아 찾고 예약하는 플랫폼. 건대입구 190평·400평 직영 홀 안내와 인원·목적별 공간 모음, 행사 준비 가이드를 전합니다.</description>
   <language>ko</language>
-  <lastBuildDate>Sat, 12 Dec 2026 09:00:00 +0900</lastBuildDate>
+  <lastBuildDate>Fri, 25 Dec 2026 09:00:00 +0900</lastBuildDate>
   <item>
    <title>메가스팟 건대 1호 | 건대입구 190평 대관 · 최대 200명 · 200인치 빔프로젝터</title>
    <link>https://megaspot.kr/spaces/megaspot-gundae/</link>
@@ -490,7 +490,7 @@
    <link>https://megaspot.kr/event-guide/</link>
    <guid isPermaLink="true">https://megaspot.kr/event-guide/</guid>
    <description>몇 평이 필요한지, 예산은 어떻게 나누는지, 진행표는 어떻게 쓰는지. 장소 고르기부터 계약, 식음료, 당일 진행까지 큰 모임을 준비하는 담당자를 위한 실무 가이드를 모았습니다.</description>
-   <pubDate>Fri, 27 Nov 2026 09:00:00 +0900</pubDate>
+   <pubDate>Fri, 25 Dec 2026 09:00:00 +0900</pubDate>
   </item>
   <item>
    <title>행사 인원별 필요 평수 계산기 | 배치별 수용 인원 기준표 — 메가스팟</title>
@@ -633,11 +633,11 @@
    <pubDate>Fri, 27 Nov 2026 09:00:00 +0900</pubDate>
   </item>
   <item>
-   <title>공간 예약 플랫폼 수수료 계산법 | 수수료형과 월 정액형 비교 — 메가스팟</title>
+   <title>공간 예약 플랫폼 수수료 계산법 | 수수료형·정액형·무료형 비교 — 메가스팟</title>
    <link>https://megaspot.kr/event-guide/space-platform-fee/</link>
    <guid isPermaLink="true">https://megaspot.kr/event-guide/space-platform-fee/</guid>
-   <description>공간을 플랫폼에 올릴 때 드는 비용은 예약마다 떼는 수수료형과 기간마다 내는 정액형으로 나뉩니다. 대관 단가가 큰 대형 공간이라면 어느 쪽이 유리한지 계산해 봅니다.</description>
-   <pubDate>Fri, 27 Nov 2026 09:00:00 +0900</pubDate>
+   <description>공간을 플랫폼에 올릴 때 드는 비용은 예약마다 떼는 수수료형, 기간마다 내는 정액형, 받지 않는 무료형으로 나뉩니다. 대관 단가가 큰 대형 공간에서는 차이가 얼마나 나는지 계산해 봅니다.</description>
+   <pubDate>Fri, 25 Dec 2026 09:00:00 +0900</pubDate>
   </item>
   <item>
    <title>대형 공간 소개에 꼭 넣을 정보 10가지 | 문의가 오는 상세페이지 — 메가스팟</title>

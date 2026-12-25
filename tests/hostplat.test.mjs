@@ -55,6 +55,7 @@ test('화면용 기준값(platform.js)과 서버 기준값이 같고, 서버 표
   assert.equal(names(a), names(b));
   // 이용료(부가세 별도 · 공간 한 곳 기준): 12개월 월 10만 · 6개월 월 15만 · 3개월 월 20만 · 1개월 월 25만, 2개월 무료
   assert.deepEqual(PLATFORM.plans.map(p => [p.months, p.monthly, p.daily]), [[12, 100000, 3300], [6, 150000, 5000], [3, 200000, 6600], [1, 250000, 8300]]); assert.equal(PLATFORM.freeMonths, 2);
+  assert.equal(PLATFORM.free, true, '입점·등록·이용은 무료 (2026-12-25)');
   assert.equal(PLATFORM.typeGroups.flatMap(g => g.types).length, 22); assert.deepEqual(PLATFORM.regions.map(r => r[1]), ['서울', '인천', '경기', '그 외 지역']);
 });
 
@@ -78,7 +79,8 @@ test('예상 금액: 시간 대관(최소 시간·주말)·패키지·인원 추
   e = estimate(d, { mode: 'hourly', date: wd }); assert.equal(e.ok, false);
 });
 
-test('입점 신청 → 정보·사진 채우기 → 심사 요청 → 본사 승인(2개월 무료) → 검색·상세 공개', async () => {
+test('입점 신청 → 정보·사진 채우기 → 심사 요청 → 본사 승인(2개월 무료) → 검색·상세 공개', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(), h = f.host('a');
   assert.equal((await h('me')).status, 401);
   assert.equal((await h('signup', 'POST', { ...SIGNUP, space: { ...SPACE, capacity: 30, area: 20 } })).json.code, 'TOO_SMALL');
