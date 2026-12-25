@@ -24,8 +24,8 @@ switchToggle.addEventListener('click', () => {
   document.querySelector('#switch-photo').dataset.caption = showingOriginal ? '실제 조명 스위치 · 표시 없는 원본 사진' : '조명 점등 방향 · 가운데 검은색 3구는 왼쪽, X 표시 4구는 조작 제외';
 });
 const checks = [...document.querySelectorAll('#check-items input')];
-try { const stored = JSON.parse(sessionStorage.getItem('megaspot-checkout-v1') || '[]'); checks.forEach((input, i) => input.checked = stored[i] === true); } catch {}
-function updateChecks() { const count = checks.filter(input => input.checked).length; document.querySelector('#check-count').textContent = `${count} / ${checks.length} 완료`; document.querySelector('#check-progress').style.width = `${count / checks.length * 100}%`; document.querySelector('#check-done').hidden = count !== checks.length; try { sessionStorage.setItem('megaspot-checkout-v1', JSON.stringify(checks.map(input => input.checked))); } catch {} }
+try { const stored = JSON.parse(sessionStorage.getItem('megaspot-checkout-v2') || '[]'); checks.forEach((input, i) => input.checked = stored[i] === true); } catch {}
+function updateChecks() { const count = checks.filter(input => input.checked).length; document.querySelector('#check-count').textContent = `${count} / ${checks.length} 완료`; document.querySelector('#check-progress').style.width = `${count / checks.length * 100}%`; document.querySelector('#check-done').hidden = count !== checks.length; try { sessionStorage.setItem('megaspot-checkout-v2', JSON.stringify(checks.map(input => input.checked))); } catch {} }
 checks.forEach(input => input.addEventListener('change', updateChecks));
 document.querySelector('#check-reset').addEventListener('click', () => { checks.forEach(input => input.checked = false); updateChecks(); notify('퇴실 체크리스트를 초기화했습니다.'); }); updateChecks();
 const navLinks = [...document.querySelectorAll('.sidebar nav a')];
