@@ -3803,3 +3803,12 @@ body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
 .univ-sheet-later{margin-top:12px;padding:8px 12px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink-3);text-decoration:underline;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.univ-sheet-dim,.univ-sheet-panel,.univ-sheet.is-out .univ-sheet-panel,.univ-sheet-btn{transition:none}}
 .univ-sheet-panel:focus{outline:none}
+/* PC(가로 768px 이상)는 바텀시트 대신 화면 가운데에 뜨는 보통 모달로 보여 줍니다 (2026-12-26 운영자 요청)
+   살짝 아래에서 커지며 나타나고(0.35초), 닫을 때는 0.25초에 흐려지며 사라집니다. 모바일은 위의 바텀시트 그대로입니다. */
+@media (min-width:768px){
+  .univ-sheet[open]{align-items:center}
+  .univ-sheet-panel{width:min(calc(100% - 48px),440px);max-height:calc(100dvh - 48px);padding:52px 28px 22px;border:1px solid #E6E9EF;border-radius:24px;box-shadow:0 24px 64px rgba(20,28,40,.18);opacity:0;transform:translateY(16px) scale(.96);transition:opacity .35s ease,transform .35s cubic-bezier(.2,.8,.2,1)}
+  .univ-sheet.is-in .univ-sheet-panel{opacity:1;transform:none}
+  .univ-sheet.is-out .univ-sheet-dim{transition-duration:.25s}
+  .univ-sheet.is-out .univ-sheet-panel{opacity:0;transform:translateY(8px) scale(.98);transition:opacity .25s ease,transform .25s ease}
+}
