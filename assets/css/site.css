@@ -3755,3 +3755,14 @@ body:not(.page-admin) main .hero-mega>span b{color:var(--ink)}
 body:not(.page-admin) main :is(.kit-steps,.pl-flow)>li::before{background-color:#111;color:#fff}
 body:not(.page-admin) main :is(.tl-steps,.numbered)>li::before{color:var(--ink)}
 body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
+
+/* ---------- 대학(원)생 단체 할인 띠 배너 (tools/univ/band.mjs · 2026-12-26) ---------- */
+.univ-band{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin:20px 0;padding:16px 20px;border-radius:var(--radius);background:var(--cobalt-soft);border:1px solid #C9D6F6;color:var(--ink)}
+.univ-band-txt{display:grid;gap:4px;min-width:0;flex:1 1 320px}
+.univ-band-tag{font-size:13px;font-weight:700;color:var(--cobalt-2)}
+.univ-band-title{font-size:clamp(17px,2.2vw,20px);line-height:1.35;word-break:keep-all}
+.univ-band-sub{font-size:14px;color:var(--ink-2);word-break:keep-all}
+.univ-band-cta{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:560px){.univ-band{padding:14px 16px}.univ-band-cta,.univ-band-cta .btn{width:100%}.univ-band-cta .btn{justify-content:center}}
+.univ-hint{margin-top:8px;padding:8px 12px;border-radius:var(--radius);background:var(--cobalt-soft);font-size:14px;word-break:keep-all}
+.univ-hint a{color:var(--cobalt-2);font-weight:700;text-decoration:underline}
