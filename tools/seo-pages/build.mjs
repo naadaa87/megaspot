@@ -16,6 +16,7 @@ import { HUBS, INDEX as HUB_INDEX, NAV, DIRECT_COPY, UPDATED as HUB_UPDATED } fr
 import { GUIDES, INDEX as GUIDE_INDEX, UPDATED as GUIDE_UPDATED, RELATED } from './guides.mjs';
 import { CONTENTS, INDEX as CONTENT_INDEX, UPDATED as CONTENT_UPDATED } from './contents.mjs';
 import { GROUP, groupPage } from './group.mjs';
+import { univBand, UNIV_BANDS } from '../univ/band.mjs';
 import * as cap from './capacity.mjs';
 import { PLATFORM } from '../../functions/api/_hostplat.js';
 import { PLACE, TOUR_3D } from '../../functions/api/_site_info.js';
@@ -204,7 +205,7 @@ function renderHub(S, SP, h) {
     <div class="row">
       <a class="btn btn-primary btn-lg" href="${h.search[0]}">${esc(h.search[1])} <span class="arrow">→</span></a>
       <a class="btn btn-light btn-lg" href="#list">공간 목록 보기</a>
-    </div>
+    </div>${h.slug === 'campus' ? '\n    ' + univBand(UNIV_BANDS['venues/campus/index.html']) : ''}
     ${hubNav(h.slug)}
   </div>
 </section>
