@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { univBand, UNIV_BANDS } from '../tools/univ/band.mjs';
+import { univBand, univLink, univSheet, UNIV_BANDS, UNIV_HOME } from '../tools/univ/band.mjs';
 import { cameFrom, REF_TAG, onRequestPost as inquire } from '../functions/api/inquiry.js';
 import { fixture } from './helpers/admin-fixture.mjs';
 
@@ -23,8 +23,22 @@ test('배너: 정해 둔 화면마다 같은 문구와 각자의 꼬리표로 �
   assert.throws(() => univBand('sf-home'));
 });
 
+test('홈: 띠 배너 대신 한 줄 링크와 아래에서 올라오는 안내 창', () => {
+  const html = read(UNIV_HOME.page);
+  assert.equal(html.split(univLink(UNIV_HOME.link)).length - 1, 1, '한 줄 링크');
+  assert.equal(html.split(univSheet(UNIV_HOME.sheet)).length - 1, 1, '안내 창');
+  assert.ok(!html.includes('class="univ-band"'), '홈에는 띠 배너를 두지 않음');
+  assert.match(html, /<script src="\/assets\/js\/univ-sheet\.js\?v=[^"]+" defer><\/script>/);
+  const sheet = univSheet(UNIV_HOME.sheet);
+  assert.match(sheet, /<dialog class="univ-sheet"[^>]*aria-labelledby="univ-sheet-title"/);
+  assert.match(sheet, /data-univ-close aria-label="닫기"/);
+  assert.match(sheet, /href="\/univ\/\?ref=ms-home-pop">혜택 신청하기</);
+  assert.match(sheet, /data-univ-hide>7일 동안 보지 않기</);
+  assert.ok(!Object.values(UNIV_BANDS).includes(UNIV_HOME.sheet) && UNIV_HOME.link !== UNIV_HOME.sheet);
+});
+
 test('할인 숫자에는 늘 "최대"를 붙이고, 위치는 1번 출구 도보 5분', () => {
-  const texts = [univBand('ms-home'), read('univ/index.html'), read('assets/js/pricing-ui-v3.2.js')];
+  const texts = [univBand('ms-home'), univLink('ms-home'), univSheet('ms-home-pop'), read('univ/index.html'), read('assets/js/pricing-ui-v3.2.js')];
   for (const t of texts) for (const m of t.matchAll(/(\S*)\s?(40|20)%/g)) assert.match(m[1], /최대$/, m[0]);
   assert.match(univBand('ms-home'), /건대입구역 1번 출구 도보 5분/);
   assert.match(read('univ/index.html'), /건대입구역 1번 출구 도보 5분/);

@@ -3766,3 +3766,40 @@ body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
 @media (max-width:560px){.univ-band{padding:14px 16px}.univ-band-cta,.univ-band-cta .btn{width:100%}.univ-band-cta .btn{justify-content:center}}
 .univ-hint{margin-top:8px;padding:8px 12px;border-radius:var(--radius);background:var(--cobalt-soft);font-size:14px;word-break:keep-all}
 .univ-hint a{color:var(--cobalt-2);font-weight:700;text-decoration:underline}
+
+/* ---------- 홈 대학(원)생 단체 안내 창 (tools/univ/band.mjs 의 univSheet · assets/js/univ-sheet.js) ----------
+   운영자가 고른 참고 사이트(디자인 랩) Modal 의 움직임을 따릅니다.
+   어두운 배경 rgba(59,68,83,.4) · 위 모서리 28px 판이 아래에서 0.5초에 올라오고(빠르게 시작해 천천히 멈춤),
+   닫을 때는 0.7초에 내려갑니다. 버튼은 누르는 동안 살짝 작아지고 밝아집니다. */
+.univ-link{margin:14px 0 18px;font-size:15px;word-break:keep-all}
+.univ-link a{display:inline-block;padding:8px 14px;border-radius:16px;line-height:1.5;background:var(--cobalt-soft);color:var(--cobalt-2);font-weight:600}
+.univ-link a:hover{background:#D9E3FA}
+.univ-link b{font-weight:800}
+.univ-sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--ink)}
+.univ-sheet::backdrop{background:transparent}
+.univ-sheet[open]{display:flex;align-items:flex-end;justify-content:center}
+.univ-sheet-dim{position:absolute;inset:0;background:rgba(59,68,83,.4);opacity:0;transition:opacity .5s ease}
+.univ-sheet-panel{position:relative;display:flex;flex-direction:column;align-items:center;width:min(100%,440px);max-height:calc(100dvh - 24px);overflow:auto;padding:48px 20px calc(18px + env(safe-area-inset-bottom));border:1px solid #E6E9EF;border-bottom:0;border-radius:28px 28px 0 0;background:#fff;box-shadow:0 4px 16px rgba(0,0,0,.08);text-align:center;transform:translateY(101%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.univ-sheet.is-in .univ-sheet-dim{opacity:1}
+.univ-sheet.is-in .univ-sheet-panel{transform:none}
+.univ-sheet.is-out .univ-sheet-dim{opacity:0;transition-duration:.7s}
+.univ-sheet.is-out .univ-sheet-panel{transform:translateY(101%);transition:transform .7s cubic-bezier(.12,.9,.25,1)}
+.univ-sheet-x{position:absolute;top:14px;right:14px;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--ink-2);cursor:pointer}
+.univ-sheet-x:hover{background:var(--concrete-3);color:var(--ink)}
+.univ-sheet-tag{font-size:13px;font-weight:700;color:var(--cobalt-2)}
+.univ-sheet-title{margin:6px 0 0;font-size:20px;line-height:1.4;font-weight:700;letter-spacing:-.3px;word-break:keep-all}
+.univ-sheet-rates{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin:18px 0 0}
+.univ-sheet-rates li{display:grid;gap:2px;padding:12px 8px;border-radius:12px;background:#F6F8FA}
+.univ-sheet-rates span{font-size:13px;color:var(--ink-2)}
+.univ-sheet-rates b{font-size:24px;line-height:1.2;color:var(--cobalt)}
+.univ-sheet-desc{margin:12px 0 0;font-size:14px;color:var(--ink-2);word-break:keep-all}
+.univ-sheet-cta{display:grid;gap:8px;width:100%;margin-top:22px}
+.univ-sheet-btn{position:relative;display:grid;place-items:center;height:52px;overflow:hidden;border-radius:12px;font-size:16px;font-weight:600;letter-spacing:-.3px;transition:transform .12s ease}
+.univ-sheet-btn::after{content:'';position:absolute;inset:0;background:currentColor;opacity:0;transition:opacity .12s ease}
+.univ-sheet-btn:active{transform:scale(.96)}
+.univ-sheet-btn:active::after{opacity:.15}
+.univ-sheet-btn.is-main{background:var(--cobalt);color:#fff}
+.univ-sheet-btn.is-kakao{background:var(--kakao,#FEE500);color:var(--kakao-ink,#191919)}
+.univ-sheet-later{margin-top:12px;padding:8px 12px;border:0;background:none;font:inherit;font-size:13px;color:var(--ink-3);text-decoration:underline;cursor:pointer}
+@media (prefers-reduced-motion:reduce){.univ-sheet-dim,.univ-sheet-panel,.univ-sheet.is-out .univ-sheet-panel,.univ-sheet-btn{transition:none}}
+.univ-sheet-panel:focus{outline:none}
