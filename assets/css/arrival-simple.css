@@ -147,3 +147,9 @@ h1 em{color:inherit}
   .equipment-summary strong{font-size:16px}
   .equipment-summary small{font-size:13px}
 }
+
+/* 가로 사진(앰프·무대·스크린 버튼): 잘리지 않게 원래 비율로 */
+.equipment-body .ar-photo img,.equipment-body .photo-pair .ar-photo img{aspect-ratio:auto;max-height:none}
+.equipment-body>.ar-photo{margin-bottom:14px;max-width:600px}
+.equipment-body>.photo-pair+p{margin-top:8px}
+.equipment-body>p+.ar-photo{margin-top:-4px}
