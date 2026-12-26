@@ -1,12 +1,12 @@
 /* 홈 대학(원)생 단체 안내 창 (2026-12-26)
-   - 홈에 들어오고 2초 뒤 한 번 뜹니다. 모바일은 아래에서 올라오는 판, PC(768px 이상)는 화면 가운데 모달입니다(창 내용: tools/univ/band.mjs 의 univSheet).
+   - 홈에 들어오면 바로 한 번 뜹니다. 모바일은 아래에서 올라오는 판, PC(768px 이상)는 화면 가운데 모달입니다(창 내용: tools/univ/band.mjs 의 univSheet).
    - X · 바깥 어두운 곳 · Esc 로 닫으면 이번 방문(탭) 동안 다시 띄우지 않고, '7일 동안 보지 않기'는 이 브라우저에서 7일 동안 숨깁니다.
    - 대학생 혜택 화면(/univ/)에서 돌아왔거나 다른 창(사진 크게 보기 등)이 열려 있으면 띄우지 않습니다.
    - 네이티브 <dialog> 의 showModal 을 써서 키보드 이동이 창 안에 머물고, 닫으면 원래 자리로 돌아갑니다. */
 (function(){
   var d=document.getElementById('univ-sheet');
   if(!d || typeof d.showModal!=='function') return;
-  var HIDE='ms_univ_hide', SES='ms_univ_closed', WEEK=7*864e5, DELAY=2000;
+  var HIDE='ms_univ_hide', SES='ms_univ_closed', WEEK=7*864e5;
   var reduce=!!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function hidden(){ try{ return !!sessionStorage.getItem(SES) || (+localStorage.getItem(HIDE)||0)>Date.now(); }catch(e){ return false; } }
   function fromUniv(){ try{ var r=document.referrer?new URL(document.referrer):null; return !!r && r.host===location.host && /^\/univ\//.test(r.pathname); }catch(e){ return false; } }
@@ -44,5 +44,6 @@
     else if(t.closest('[data-kakao]')) close(false);
     else if(t.closest('.univ-sheet-btn')) remember(false);
   });
-  setTimeout(open, DELAY);
+  // 홈에 들어오면 바로 띄웁니다(2026-12-26 운영자 요청 — 이전에는 2초 뒤였습니다)
+  open();
 })();
