@@ -274,7 +274,7 @@ function card(e) {
   const date = past ? `<div class="ev-date is-month"><b>${p.m}월</b><small>${p.y}</small></div>`
     : `<div class="ev-date"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b><small>${p.y}</small></div>`;
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
-      ${date}${c ? `\n      <a class="ev-cover${poster ? ' is-poster' : ''}" href="${esc(coverLink)}"${opensImage ? ' target="_blank" rel="noopener"' : ''} aria-label="${esc(e.title)} ${coverLabel}"><img src="${esc(c.thumb)}" alt="${esc(image.alt)}" width="${image.width || 720}" height="${image.height || 540}" loading="lazy" decoding="async"></a>` : ''}
+      ${date}${c ? `\n      <a class="ev-cover${poster ? ' is-poster' : ''}" href="${esc(coverLink)}"${opensImage ? ' target="_blank" rel="noopener"' : ''} aria-label="${esc(e.title)} ${coverLabel}"><img src="${esc(c.thumb)}" alt="${esc(image.alt)}" width="${image.width || 720}" height="${image.height || 540}" loading="lazy" decoding="async">${image.credit ? `<small class="ev-cover-credit">사진 · ${esc(image.credit)}</small>` : ''}</a>` : ''}
       <div class="ev-body">
         <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag d" data-ev-dday></span></div>
         <h3>${title}</h3>
