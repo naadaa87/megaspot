@@ -53,6 +53,7 @@ export const HUB = {
 // 같은 날 두 홀에서 따로 열린(열리는) 행사 — [날짜, [slug, slug]]
 export const SAME_DAY = [
   ['2026-11-28', ['rocky-fanmeeting-2026', 'the-table-2026']],
+  ['2026-12-18', ['air-year-end-party-2026', 'gsis-winter-gala-2026']],
 ];
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
