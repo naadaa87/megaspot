@@ -4,6 +4,7 @@
 //   node tools/kit-pages/build.mjs --check   저장된 파일이 최신인지 확인만 합니다 (다르면 종료 코드 1)
 //  · 머리말·꼬리말과 공통 자산 버전은 about/index.html 에서 읽어 오므로, 공통 메뉴가 바뀌면 다시 실행하면 됩니다.
 //  · 화면을 움직이는 코드는 assets/js/kit/*.js, 모양은 assets/css/kit.css 에 있습니다.
+import { publicDesign } from '../public-design.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { GUIDES } from '../seo-pages/guides.mjs';   // 화면 아래 ‘함께 읽으면 좋은 글’에 쓰는 가이드 제목·소개
 import path from 'node:path';
@@ -543,7 +544,7 @@ function block(src, body, before) {
   return src.slice(0, i) + next + src.slice(i);
 }
 export function buildAll() {
-  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, p.html]));
+  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, publicDesign(p.file, p.html)]));
   files['sitemap.xml'] = block(read('sitemap.xml'), pages.filter(p => p.index).map(p => `  <url><loc>${SITE}${p.path}</loc><lastmod>${UPDATED}</lastmod><changefreq>monthly</changefreq><priority>${p.priority}</priority></url>`).join('\n'), '</urlset>');
   return { pages, files };
 }

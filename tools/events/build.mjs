@@ -13,6 +13,7 @@
 // 내용은 events.mjs 한 곳에 있습니다. 머리말·꼬리말은 about/index.html 에서 가져오므로
 // 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌린 뒤 이 도구를 돌립니다.
 // 자주 묻는 질문 모음(/help/)에도 들어가므로 마지막에 `node tools/faq/build.mjs` 를 돌려 주세요.
+import { publicDesign } from '../public-design.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -354,6 +355,7 @@ function renderHub(S) {
           <li><a href="#news"><b>${news.length}</b>소식·후기</a></li>
         </ul>
         <div class="ev-hero-cta">
+          <a class="btn btn-light ms-promo-link" href="/univ/?ref=ms-events">대학(원)생 단체 할인</a>
           <a class="btn btn-primary" href="/#date-first">날짜·견적 확인</a>
           <a class="btn btn-light" href="/visit/">사전답사 신청</a>
           <a class="btn btn-light" href="#instagram">인스타그램 사진 보기</a>
@@ -690,6 +692,7 @@ export function buildAll() {
   files['index.html'] = withAssets(patch(read('index.html'), 'home', homeBlock(), '<!-- EVENT_GALLERY_START -->', false, 'index.html'));
   files['spaces/megaspot-gundae/index.html'] = withAssets(patch(read('spaces/megaspot-gundae/index.html'), 'venue', venueBlock('g1'), '<!-- VENUE_EVENT_GALLERY_END -->', true, '건대 1호 상세'));
   files['spaces/megaspot-gundae-2/index.html'] = withAssets(patch(read('spaces/megaspot-gundae-2/index.html'), 'venue', venueBlock('g2'), '<!-- ===== 공간 구조와 동선 ===== -->', false, '건대 2호 상세'));
+  for (const file of Object.keys(files)) files[file] = publicDesign(file, files[file]);
   Object.assign(files, feeds());
   return { files, events: EVENTS };
 }

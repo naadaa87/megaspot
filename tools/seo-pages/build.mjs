@@ -7,6 +7,7 @@
 //  · 직영 공간의 면적·최대 인원은 assets/js/data/spaces.js, 입점 이용료는 functions/api/_hostplat.js 의 값을 씁니다.
 //  · 가이드 글 속 금액 예시(시간당 요금·패키지·보증금·환불 기준)는 assets/js/data/pricing-gundae.js 에서 계산합니다. 요금표를 고치면 다시 실행하세요.
 //  · 소개 화면(about/)의 '한눈에 보는 메가스팟'과 각 서비스의 관련 글 구역도 갱신합니다.
+import { publicDesign } from '../public-design.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -672,7 +673,7 @@ export function buildBlocks() {
   };
 }
 export function buildAll() {
-  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, p.html]));
+  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, publicDesign(p.file, p.html)]));
   return { pages, files: { ...files, ...buildFeeds(pages), ...buildBlocks() } };
 }
 
