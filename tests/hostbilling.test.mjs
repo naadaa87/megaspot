@@ -91,6 +91,7 @@ test('중도 해지 환불 계산: 시작 전에는 전액, 시작한 뒤에는 
 });
 
 test('온라인 결제: 신청 → 결제창 → 검증된 통보만 결제 완료 → 등록 기간 연장 (반복 통보는 한 번만 반영)', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(), net = mockNet(t, f), { h, ref, free_until } = await f.live();
   let r = await h('billing'); assert.equal(r.json.online, true); assert.equal(r.json.plans[0].total, 1320000); assert.equal(r.json.fee.vat, 'excluded');
   r = await h('billing', 'POST', { space: ref, plan: 'm12', tax_invoice: true });
@@ -123,6 +124,7 @@ test('온라인 결제: 신청 → 결제창 → 검증된 통보만 결제 완�
 });
 
 test('결제 전 취소 · 결제 요청 취소 통보 · 취소한 뒤 열어 둔 결제창으로 낸 결제도 등록 기간에 반영', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(), net = mockNet(t, f), { h, ref } = await f.live();
   let r = await h('billing', 'POST', { space: ref, plan: 'm3' }); const bl = r.json.ref; assert.equal(r.json.amount, 660000);
   // 고객이 결제창에서 취소 → 결제창 주소를 지워 새로 요청할 수 있게
@@ -136,6 +138,7 @@ test('결제 전 취소 · 결제 요청 취소 통보 · 취소한 뒤 열어 �
 });
 
 test('계좌이체 신청 → 본사 입금 확인 · 온라인 결제가 꺼져 있으면 계좌이체만', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(); mockNet(t, f); const { h, ref } = await f.live();
   let r = await h('billing', 'POST', { space: ref, plan: 'm6', method: 'bank', tax_invoice: true }); assert.equal(r.status, 200, JSON.stringify(r.json)); assert.equal(r.json.amount, 990000); assert.equal(r.json.payurl, '');
   assert.equal((await f.hq('summary')).json.billing_requested, 1);
@@ -149,6 +152,7 @@ test('계좌이체 신청 → 본사 입금 확인 · 온라인 결제가 꺼져
 });
 
 test('중도 해지: 신청 → 철회 → 다시 신청 → 본사 환불 처리(잔여금액의 50%) → 등록 기간이 해지일까지로 줄어듦', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(); mockNet(t, f); const { h, ref } = await f.live();
   let r = await h('billing', 'POST', { space: ref, plan: 'm12' }); const bl = r.json.ref; await f.feedback(await f.form(bl, '4'));
   // 유료 기간이 30일 전에 시작된 상태로 맞춤 (365일 가운데 31일 이용)
@@ -173,6 +177,7 @@ test('중도 해지: 신청 → 철회 → 다시 신청 → 본사 환불 처�
 });
 
 test('유료 기간 시작 전 해지는 전액 환불 · 페이앱 취소 통보가 오면 자동으로 마무리', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(); mockNet(t, f); const { h, ref, free_until } = await f.live();
   let r = await h('billing', 'POST', { space: ref, plan: 'm6' }); const bl = r.json.ref; await f.feedback(await f.form(bl, '4'));
   r = await h('billing/' + bl + '/cancel', 'POST', { agree: true }); assert.equal(r.json.calc.started, false); assert.equal(r.json.calc.refund, 990000);

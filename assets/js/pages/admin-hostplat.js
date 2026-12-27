@@ -31,7 +31,7 @@
     s.innerHTML='<header class="adm-head"><div><h1>'+title+'</h1><p class="small muted">'+desc+'</p></div><button class="btn btn-light btn-sm" type="button" data-hp-reload="'+id+'">새로고침</button></header>'+body;
     main.appendChild(s); return s;
   }
-  view('hp-spaces', '입점 심사·공간', '호스트가 심사를 요청한 공간을 확인해 공개하거나 보완을 요청합니다. 처음 공개할 때 무료 등록 기간(2개월)이 자동으로 들어갑니다.',
+  view('hp-spaces', '입점 심사·공간', '호스트가 심사를 요청한 공간을 확인해 공개하거나 보완을 요청합니다. 입점·등록·이용은 모두 무료이고, 공개한 공간은 기간 제한 없이 검색에 보입니다(2026-12-25부터).',
     '<div class="pf-filter" id="hp-sp-filter" role="group" aria-label="상태"></div><div id="hp-sp-list" class="adm-list"></div>');
   view('hp-bookings', '호스트 예약·문의', '입점 공간으로 들어온 예약 요청과 호스트가 직접 등록한 예약입니다. 진행과 결제는 호스트가 맡고, 여기서는 내용을 확인합니다.',
     '<div class="pf-filter" id="hp-bk-filter" role="group" aria-label="상태"></div><div class="row" style="gap:6px;margin-bottom:12px"><input class="input" id="hp-bk-q" placeholder="고객·공간·호스트·예약번호로 찾기" style="max-width:320px"></div><div id="hp-bk-list" class="adm-list"></div>');
@@ -39,12 +39,12 @@
     '<div class="pf-filter" id="hp-ad-filter" role="group" aria-label="상태"></div><div id="hp-ad-list" class="adm-list"></div>');
   // 행사 준비 요청 화면의 안쪽은 admin-planning.js 가 채웁니다 (2026-12-15)
   view('hp-planning', '행사 준비 요청', '‘행사 준비 맡기기’로 들어온 요청과 카카오톡·전화로 받아 직접 등록한 요청입니다. 접수 → 상담·브리프 → 제안 → 계약 → 준비 → 완료 순서로 진행합니다.', '<div id="pla"></div>');
-  view('hp-billing', '입점 이용료', '공간 한 곳 기준 월 정액(부가세 별도)입니다. 온라인 결제는 결제가 확인되면 등록 기간이 자동으로 적용되고, 계좌이체 신청과 중도 해지 환불은 여기서 처리합니다.',
+  view('hp-billing', '입점 이용료', '2026-12-25부터 입점은 무료라 새 이용료 신청·결제를 받지 않습니다. 그 전에 들어온 신청과 결제, 중도 해지 환불만 여기서 처리합니다.',
     '<div class="pf-filter" id="hp-bl-filter" role="group" aria-label="상태"></div><div id="hp-bl-list" class="adm-list"></div>');
-  view('hp-notices', '호스트 알림', '새 문의·견적 수락·입금 알림·취소·심사 결과·이용료·무료 기간 종료 안내를 호스트에게 보낸 기록입니다. 받는 번호는 뒤 4자리만 보여 줍니다.',
+  view('hp-notices', '호스트 알림', '새 문의·견적 수락·입금 알림·취소·심사 결과 안내를 호스트에게 보낸 기록입니다. 받는 번호는 뒤 4자리만 보여 줍니다.',
     '<p class="hp-note" id="hp-nt-state" hidden></p>'
     +'<div class="adm-card hp-card"><div class="row between" style="gap:8px;margin-bottom:8px"><h2>무료 기간 종료 안내</h2><button class="btn btn-light btn-sm" type="button" id="hp-rn-run">지금 확인해 보내기</button></div>'
-    +'<p class="small muted">공개된 공간의 무료 등록 기간이 끝나기 30일 전과 7일 전에 등록 연장 안내를 한 번씩 보냅니다. 10시~20시 사이에 15분마다 자동으로 확인하고, 이미 등록 기간을 결제한 공간은 빼고 보냅니다.</p><div id="hp-rn-list" class="hp-rn"></div></div>'
+    +'<p class="small muted">입점이 무료로 바뀌어(2026-12-25) 등록 연장 안내는 보내지 않습니다. 아래 목록은 비어 있는 것이 정상입니다.</p><div id="hp-rn-list" class="hp-rn"></div></div>'
     +'<details class="adm-card hp-card" id="hp-tp"><summary><b>알림톡 템플릿 코드</b> <span class="small muted" id="hp-tp-sum"></span></summary>'
     +'<p class="small muted" style="margin:8px 0">알리고에 아래 본문 그대로 템플릿을 등록하고 승인받은 뒤, 발급된 코드를 넣고 <b>승인 확인</b>을 누르세요. 승인이 확인된 종류만 알림톡으로 보내고(받지 못하면 문자로 대신), 나머지는 문자로 보냅니다. 버튼은 모두 ‘호스트센터 열기’ 하나(웹링크 https://megaspot.kr/host/center/)입니다. 알리고 연결 서버의 ALIGO_HOST_TEMPLATE_CODES 에도 같은 코드를 넣어야 합니다.</p>'
     +'<form id="hp-tp-form"><div id="hp-tp-list" class="hp-tp"></div><div class="row" style="gap:6px;margin-top:10px"><button class="btn btn-primary btn-sm" type="submit">코드 저장</button><button class="btn btn-light btn-sm" type="button" id="hp-tp-check">승인 확인</button></div></form></details>'
@@ -83,7 +83,7 @@
       box.innerHTML=SP.items.length?SP.items.map(function(s){
         return '<div class="adm-row hp-row" data-hp="'+esc(s.ref)+'" tabindex="0"><div class="r1">'+tier(s.tier)+'<b>'+esc(s.name)+'</b>'+st(s.status, s.status_label)+(s.status==='live'&&!s.visible?'<span class="st st-cancel">기간 만료</span>':'')+'<span class="small muted">'+esc(s.address&&s.address.indexOf(s.region_label)===0?s.address:[s.region_label, s.address].filter(Boolean).join(' · '))+'</span></div>'
           +'<div class="r2">'+esc([s.area?s.area+'평':'', s.capacity?'최대 '+s.capacity+'명':'', s.price_from?won(s.price_from)+'부터':'견적 문의', '사진 '+(s.photos||0)+'장', (s.types||[]).join('·')].filter(Boolean).join(' · '))+'</div>'
-          +'<div class="r3"><span>'+esc(s.host.name)+' · '+esc(s.host.phone)+(s.host.company?' · '+esc(s.host.company):'')+'</span><span>'+esc(s.ref)+(s.listed_until?' · '+esc(s.listed_until)+'까지':'')+(s.submitted_at?' · 심사 요청 '+esc(d10(s.submitted_at)):'')+'</span></div></div>'; }).join('')
+          +'<div class="r3"><span>'+esc(s.host.name)+' · '+esc(s.host.phone)+(s.host.company?' · '+esc(s.host.company):'')+'</span><span>'+esc(s.ref)+(s.free?'':(s.listed_until?' · '+esc(s.listed_until)+'까지':''))+(s.submitted_at?' · 심사 요청 '+esc(d10(s.submitted_at)):'')+'</span></div></div>'; }).join('')
         :X.emptyMsg(SP.f==='review'?'심사를 기다리는 공간이 없습니다.':'해당하는 공간이 없습니다.');
     }).catch(X.fail(box));
   }
@@ -114,7 +114,7 @@
         +'<div class="f"><label>호스트에게 알릴 내용 (보완 요청·반려·숨김 사유)</label><textarea class="textarea" name="note" rows="2" maxlength="600" placeholder="예: 사진이 어두워 공간이 잘 보이지 않습니다. 밝은 사진으로 3장 이상 올려 주세요."></textarea></div>'
         +'<div class="f"><label>운영 메모 (호스트에게 보이지 않음)</label><textarea class="textarea" name="memo" rows="2" maxlength="2000">'+esc(s.memo)+'</textarea></div>'
         +'<div class="row" style="gap:6px">'+(canApprove?'<button class="btn btn-primary btn-sm" type="button" data-a="approve">승인하고 공개</button>':'')+'<button class="btn btn-light btn-sm" type="button" data-a="fix">보완 요청</button>'+(s.status==='live'||s.status==='paused'?'<button class="btn btn-light btn-sm" type="button" data-a="hide">숨김</button>':'<button class="btn btn-light btn-sm" type="button" data-a="reject">반려</button>')
-        +'<button class="btn btn-light btn-sm" type="button" data-a="update">기간·메모만 저장</button></div><p class="tiny muted mt-1">처음 승인하면 오늘부터 2개월 무료 등록 기간이 자동으로 들어갑니다. 등록 기간이 지나면 검색에서 내려갑니다.</p></form>');
+        +'<button class="btn btn-light btn-sm" type="button" data-a="update">기간·메모만 저장</button></div><p class="tiny muted mt-1">입점은 무료이고 기간 제한이 없습니다. 승인하면 바로 공개되고, 위 날짜 칸은 무료로 바뀌기 전의 기록이라 비워 두어도 됩니다.</p></form>');
       b.onclick=function(e){ var a=e.target.closest('[data-a]'); if(!a) return; var f=$('#hp-sp-form'), act=a.getAttribute('data-a'), body={ action:act, memo:f.elements.memo.value, boost:f.elements.boost.value, free_until:f.elements.free_until.value, paid_until:f.elements.paid_until.value };
         if(act!=='update'&&act!=='approve') body.note=f.elements.note.value; if(act==='approve' && !s.free_until && !s.paid_until){ delete body.free_until; delete body.paid_until; }
         if(act==='fix' && !f.elements.note.value.trim()){ M.toast('호스트에게 알릴 보완 내용을 적어 주세요.'); return f.elements.note.focus(); }
@@ -327,7 +327,7 @@
   bindChips($('#hp-nt-filter'), function(f){ NT.f=f; loadNotices(); });
   function drawRenewal(list){
     $('#hp-rn-list').innerHTML=list.length?'<table class="hp-lines"><tbody>'+list.map(function(x){ return '<tr><td>'+esc(x.name)+'<small>'+esc(x.ref)+' · 무료 등록 '+esc(x.free_until)+'까지</small></td><td>D-'+x.left+' · '+(x.stage==='d7'?'7일 전 안내':'30일 전 안내')+'</td></tr>'; }).join('')+'</tbody></table>'
-      :'<p class="small muted">앞으로 30일 안에 무료 기간이 끝나는 공간이 없습니다.</p>';
+      :'<p class="small muted">안내할 공간이 없습니다.</p>';
   }
   function drawTemplates(list){
     var ready=list.filter(function(t){ return t.ready; }).length, coded=list.filter(function(t){ return t.code; }).length;

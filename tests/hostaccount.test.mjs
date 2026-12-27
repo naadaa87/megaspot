@@ -10,6 +10,7 @@ import { onRequest as hostsApi } from '../functions/api/hosts/[[path]].js';
 import { onRequest as hqApi } from '../functions/api/hq/[[path]].js';
 import { onRequest as venuesApi } from '../functions/api/venues/[[path]].js';
 import { hostRenewalTick, hostRenewalDue } from '../functions/api/_hostrenewal.js';
+import { PLATFORM } from '../functions/api/_hostplat.js';
 import { HOST_TEMPLATES, HOST_BUTTONS, hostNoticeFromSms, hostNoticeText } from '../functions/api/_hostnotify.js';
 import { kstToday } from '../functions/api/_lib.js';
 import { relayRequest, relayLedger } from '../deploy/aligo-relay/server.mjs';
@@ -113,6 +114,7 @@ test('예전 호스트 전용 계정: 회원으로 로그인한 상태에서 호
 });
 
 test('무료 등록 종료 30일 전·7일 전 안내: 단계별로 한 번씩, 결제했으면 보내지 않음, 10~20시에만', async t => {
+  PLATFORM.free = false; t.after(() => { PLATFORM.free = true; });   // 2026-12-25 이전(유료 등록 기간) 규칙을 점검합니다. 지금은 무료 운영이라 실제로는 쓰이지 않습니다
   const f = fixture(), sent = relayMock(t, f), p = f.person(), ref = await f.liveHost(p);
   const setFree = n => f.db.prepare('UPDATE host_spaces SET free_until = ? WHERE ref = ?').run(day(n), ref);
   sent.length = 0;

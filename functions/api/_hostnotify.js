@@ -8,6 +8,7 @@
 //  · 알림에는 고객 이름·연락처를 넣지 않습니다. 호스트센터에서 로그인한 뒤 확인합니다.
 import { now, str, sha256 } from './_lib.js';
 import { safeJson } from './_platform.js';
+import { PLATFORM } from './_hostplat.js';
 import { aligoProvider, guidePhone } from './_guide_messages.js';
 
 const RELAY = 'https://relay.naranhistory.com/megaspot/aligo';
@@ -58,7 +59,7 @@ export function hostNoticeParts(kind, v = {}) {
   let key = '', vars = { 공간명: space }, hash = v.code ? '#b=' + v.code : '';
   if (['inquiry', 'accepted', 'paid_notice', 'message'].includes(kind)) { key = kind; vars = booking; }
   else if (kind === 'cancel') { key = v.requested ? 'cancel_request' : 'cancel'; vars = booking; }
-  else if (kind === 'review') { key = { live: 'review_live', fix: 'review_fix', rejected: 'review_rejected' }[v.result] || ''; hash = v.result === 'fix' && v.ref ? '#space=' + v.ref : '#home'; vars.등록종료일 = kdayFull(v.until); }
+  else if (kind === 'review') { key = { live: 'review_live', fix: 'review_fix', rejected: 'review_rejected' }[v.result] || ''; hash = v.result === 'fix' && v.ref ? '#space=' + v.ref : '#home'; vars.등록종료일 = PLATFORM.free ? '해지하실 때' : kdayFull(v.until); }   // 무료 운영 중: '등록 기간: 해지하실 때까지'
   else if (kind === 'billing') { key = { paid: 'billing_paid', refund: 'billing_refund' }[v.result] || ''; hash = '#billing'; Object.assign(vars, { 시작일: str(v.from, 10), 종료일: str(v.to, 10), 개월: String(v.months || ''), 금액: won(v.amount) }); }
   else if (kind === 'renewal') { key = { d30: 'renew_d30', d7: 'renew_d7' }[v.stage] || ''; hash = '#billing'; Object.assign(vars, { 종료일: kdayFull(v.end), 남은일수: String(Math.max(0, +v.left || 0)) }); }
   const t = HOST_TEMPLATES[key]; if (!t) return null;

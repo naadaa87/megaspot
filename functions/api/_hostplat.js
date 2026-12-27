@@ -1,7 +1,7 @@
 // 입점 호스트 플랫폼 공통 규칙 (2026-11-12)
 //  · 입점 기준·공간 유형·지역·시설·본사 부가서비스·이용료 플랜 (화면용 사본: assets/js/data/platform.js — tests/hostplat.test.mjs 가 같은지 확인)
 //  · 공간 정보 정리(cleanSpace) · 공개 정보(publicSpace) · 예상 금액(estimate) · 호스트 로그인 · 통계 집계
-//  결제는 고객과 호스트가 직접 주고받습니다. 메가스팟은 결제 수수료를 받지 않고, 등록 기간에 따른 월 정액만 받습니다.
+//  결제는 고객과 호스트가 직접 주고받습니다. 메가스팟은 결제 수수료도, 입점 이용료도 받지 않습니다 (2026-12-25 무료 플랫폼으로 전환 · 아래 PLATFORM.free).
 import { str, num, isDate, now, kstToday, getCookie, sha256, hasDb } from './_lib.js';
 import { httpsUrl, phoneOk, timeOk, bounded, safeJson } from './_platform.js';
 import { hmacToken, tokenEq } from './_confirm.js';
@@ -36,9 +36,13 @@ export const PLATFORM = {
     { id: 'manager', label: '현장 매니저', desc: '행사 당일 진행·동선·장비를 현장에서 챙깁니다.', link: '' },
     { id: 'design', label: '디자인·제작물', desc: '현수막·X배너·리플렛 등 행사 제작물을 만듭니다.', link: '' }
   ],
-  // 입점 이용료 (등록 기간에 따른 월 정액 · 결제 수수료 없음)
-  //  · 공간 한 곳 기준(한 호스트가 여러 공간을 등록하면 공간마다 따로) · 표시 금액은 부가세 별도
-  //  · 중도 해지: 유료 기간 시작 전에는 전액, 시작한 뒤에는 남은 기간 금액의 50% 환불 (약관 제7조의6)
+  // 입점·등록·이용은 모두 무료이고 기간 제한이 없습니다 (2026-12-25 운영자 결정).
+  //  · free 가 true 인 동안: 공개 중(live)인 공간은 등록 기간(free_until·paid_until)과 상관없이 검색에 보이고,
+  //    이용료 신청·결제를 받지 않으며, 등록 연장 안내(알림톡)를 보내지 않습니다.
+  //  · 아래 freeMonths·fee·plans 는 그 전에 결제한 이용료 기록을 보여 주고 해지·환불을 계산하는 데만 씁니다.
+  //    다시 유료로 바꾸려면 free 만 false 로 두면 안 됩니다. 무료 기간에 공개한 공간에는 등록 기간이 없으므로 먼저 기간을 넣어야 합니다.
+  free: true,
+  // (예전 기준) 입점 이용료 — 등록 기간에 따른 월 정액 · 공간 한 곳 기준 · 부가세 별도 · 중도 해지 환불(약관 제7조의6 ③)
   freeMonths: 2,
   fee: { per: 'space', vat: 'excluded', vatRate: 10, refundRate: 50 },
   plans: [
@@ -173,8 +177,14 @@ export function cleanSpace(d, { strict = false } = {}) {
 }
 
 // ---------- 공개 정보 ----------
-export function visibleSql(alias = 's') { return `${alias}.status = 'live' AND (COALESCE(${alias}.free_until, '') >= ? OR COALESCE(${alias}.paid_until, '') >= ?)`; }
+// 무료 운영 중에는 공개 중인 공간이 모두 보입니다. 부르는 쪽이 오늘 날짜를 두 번 넘기므로 자리(?) 두 개는 그대로 둡니다.
+export function visibleSql(alias = 's') {
+  return PLATFORM.free ? `${alias}.status = 'live' AND ? = ?`
+    : `${alias}.status = 'live' AND (COALESCE(${alias}.free_until, '') >= ? OR COALESCE(${alias}.paid_until, '') >= ?)`;
+}
 export function listedUntil(row) { return [row.free_until || '', row.paid_until || ''].sort().pop() || ''; }
+// 지금 검색·상세에 보이는 공간인지 (화면 표시용)
+export function isListed(row, today = kstToday()) { return row.status === 'live' && (PLATFORM.free || listedUntil(row) >= today); }
 export function photoUrl(pid, thumb) { return '/api/venues/photo/' + pid + (thumb ? '?t=1' : ''); }
 export function cardSpace(row, cover) {
   const d = safeJson(row.data), p = d.price || {};

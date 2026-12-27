@@ -9,7 +9,7 @@
 // 로그인 쿠키 ms_host (HttpOnly). 모든 조회·변경은 로그인한 호스트의 공간·예약에만 닿습니다.
 import { json, err, hasDb, readJson, str, num, isDate, isEmail, now, later, kstToday, uniqueRef, log, clientIp, tooMany, hit, clearHits, hashPassword, verifyPassword, randomToken, sha256, getCookie, sameOrigin, withCookies, getMember } from '../_lib.js';
 import { safeJson, phoneOk } from '../_platform.js';
-import { PLATFORM, PLAN, SPACE_STATUS, BOOKING_STATUS, BILLING_STATUS, SPACE_REF, BOOKING_CODE, PHOTO_ID, MAX_PHOTOS, HOST_SESSION_DAYS, cleanSpace, tierOf, listedUntil, photoUrl, safeArr, hostCookies, getHost, publicHost,
+import { PLATFORM, PLAN, SPACE_STATUS, BOOKING_STATUS, BILLING_STATUS, SPACE_REF, BOOKING_CODE, PHOTO_ID, MAX_PHOTOS, HOST_SESSION_DAYS, cleanSpace, tierOf, listedUntil, isListed, photoUrl, safeArr, hostCookies, getHost, publicHost,
   bookingToken, addMonths, addDays, STAT_FIELDS, TYPE_LABEL, REGION_LABEL, hostOfMember, memberOfHost } from '../_hostplat.js';
 import { createBooking, viewBooking, hostAction, addonsFor, findOverlaps, CHANNELS } from '../_hostbook.js';
 import { listCustomers, customerDetail, saveCustomer, schedule, icalToken, hostByIcal, icsFeed, CUSTOMER_TAGS } from '../_hostcrm.js';
@@ -59,7 +59,7 @@ function spaceView(row, { full = false } = {}) {
   const until = listedUntil(row), left = daysLeft(until);
   const v = { ref: row.ref, name: row.name, status: row.status, status_label: SPACE_STATUS[row.status] || row.status, region: row.region, region_label: REGION_LABEL[row.region] || '', address: row.address || '',
     capacity: row.capacity, area: row.area, tier: row.tier, types: safeArr(row.types), type_labels: safeArr(row.types).map(t => TYPE_LABEL[t] || t), price_from: row.price_from,
-    free_until: row.free_until || '', paid_until: row.paid_until || '', listed_until: until, days_left: left, plan: row.plan || '', visible: row.status === 'live' && until >= kstToday(),
+    free_until: row.free_until || '', paid_until: row.paid_until || '', listed_until: until, days_left: PLATFORM.free ? null : left, free: PLATFORM.free, plan: row.plan || '', visible: isListed(row),
     review_note: row.review_note || '', submitted_at: row.submitted_at || '', approved_at: row.approved_at || '', created_at: row.created_at, updated_at: row.updated_at || '' };
   if (full) v.data = safeJson(row.data);
   return v;
@@ -392,10 +392,12 @@ export async function onRequest({ request, env, params }) {
       const { results: bills } = await env.DB.prepare('SELECT * FROM host_billing WHERE host_id = ? ORDER BY id DESC LIMIT 100').bind(host.id).all();
       const { results: pays } = await env.DB.prepare('SELECT p.* FROM host_billing_pay p JOIN host_billing b ON b.ref = p.ref WHERE b.host_id = ?').bind(host.id).all();
       const pay = Object.fromEntries((pays || []).map(p => [p.ref, p]));
-      return json({ ok: true, plans: PLATFORM.plans.map(p => ({ ...p, ...feeOf(p) })), fee: PLATFORM.fee, free_months: PLATFORM.freeMonths, online: onlinePay(env), spaces: (spaces || []).map(r => spaceView(r)),
+      // 무료 운영 중(free)에는 고를 요금이 없습니다. 예전에 결제한 기록(items)은 그대로 보여 줍니다.
+      return json({ ok: true, free: PLATFORM.free, plans: PLATFORM.free ? [] : PLATFORM.plans.map(p => ({ ...p, ...feeOf(p) })), fee: PLATFORM.fee, free_months: PLATFORM.freeMonths, online: onlinePay(env), spaces: (spaces || []).map(r => spaceView(r)),
         items: (bills || []).map(b => billView(b, pay[b.ref])) });
     }
     if (path === 'billing' && method === 'POST') {
+      if (PLATFORM.free) return err('지금은 입점·등록·이용이 모두 무료라 결제할 이용료가 없습니다.', 409, 'FREE');
       const d = await readJson(request), row = await spaceOf(env, host, str(d.space, 20)), plan = PLAN[d.plan], how = d.method === 'bank' ? 'bank' : 'online';
       if (!row) return err('공간을 골라 주세요.'); if (!plan) return err('등록 기간을 골라 주세요.');
       if (!['live', 'paused'].includes(row.status)) return err('등록이 끝난(공개 중인) 공간만 이용료를 결제할 수 있습니다.');
@@ -416,6 +418,7 @@ export async function onRequest({ request, env, params }) {
     if (m && method === 'POST') {
       const bill = await env.DB.prepare('SELECT * FROM host_billing WHERE ref = ? AND host_id = ?').bind(m[1], host.id).first(); if (!bill) return err('신청을 찾을 수 없습니다.', 404, 'NOT_FOUND');
       if (m[2] === 'pay') {          // 결제창 열기 (다시 열기 포함)
+        if (PLATFORM.free) return err('지금은 입점·등록·이용이 모두 무료라 결제할 이용료가 없습니다. 이 신청은 취소해 주세요.', 409, 'FREE');
         const row = await spaceOf(env, host, bill.space_ref); if (!row) return err('공간을 찾을 수 없습니다.', 404, 'NOT_FOUND');
         const r = await payRequest(env, url.origin, host, bill, row); if (!r.ok) return err(r.error, r.status || 400, r.code || 'ERR');
         return json({ ok: true, payurl: r.payurl });
