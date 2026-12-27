@@ -202,3 +202,11 @@ html:lang(ja) .i-spec dt,html:lang(zh-Hans) .i-spec dt{text-transform:none;lette
 body:not(.page-admin).page-i18n .section,body:not(.page-admin).page-i18n .section.i-white{background:#fff;border-top:0;border-bottom:0}
 body:not(.page-admin) :is(.i-hall,.i-box,.i-spec div,.i-zones div,.i-rules div,.i-examples li,.i-faq details,.i-chips li){background:var(--concrete-3);border-color:transparent;border-radius:14px}
 body:not(.page-admin) .i-facts{border-color:transparent;border-radius:14px}
+
+/* Allow Japanese and Chinese headings to break between characters on small screens. */
+html:is(:lang(ja),:lang(zh-Hans)) body.ms-live.page-i18n main :is(h1,h2,h3,h4,.i-h1,.i-h2,.i-h3) {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+body.ms-live.page-i18n main :is(.i-head,.i-band-in,.i-hero-in,.i-halls) > * {min-width:0}
+body.ms-live.page-i18n main .i-cta .btn {max-width:100%;white-space:normal}

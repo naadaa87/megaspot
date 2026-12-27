@@ -1,0 +1,149 @@
+/* 건대 지점 상세 · 기존 견적 계산기, 하단 예약 바, 관리자 및 출력 화면과 분리 */
+@media screen {
+body.ms-live.page-space{--hall-blue:#1f53d5;--hall-ink:#1e2225;--hall-gray:#5b6168;--hall-line:#e6e2db;--hall-soft:#f7f5f1;--hall-r:20px;--venue-section-nav-height:63px}
+body.ms-live.page-space #main>:is(.venue-page-hero,.venue-section-nav,.section,.ev-band)>.container,
+body.ms-live.page-space #main>.ms-hall-overview{width:min(var(--ms-w,1360px),100% - 2 * var(--ms-pad,5.35vw));max-width:none;padding-inline:0;margin-inline:auto}
+body.ms-live.page-space .quick-bar .qb-main{background:var(--hall-blue);border-color:var(--hall-blue);color:#fff}
+body.ms-live.page-space .quick-bar :is(.qb-main,.qb-kakao){border-radius:100px}
+body.ms-live.page-space #main .venue-page-hero.ms-hall-ready{background:#fff;padding:0;border:0}
+body.ms-live.page-space .ms-hall-ready :is(.crumbs:not(:focus-within),.lead,.ms-hall-sr){position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;overflow:hidden}
+body.ms-live.page-space #main .ms-hall-ready .venue-hero-main{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:0;padding:clamp(33px,3.4vw,59px) 0 26px}
+body.ms-live.page-space .ms-hall-ready .venue-hero-copy h1{font-size:clamp(2.75rem,4.1vw,4.5rem);font-weight:780;line-height:1.09;letter-spacing:-.06em;color:var(--hall-ink);margin:0 0 12px}
+body.ms-live.page-space .ms-hall-ready h1::after{content:"";display:inline-block;width:.145em;height:.145em;background:var(--hall-blue);border-radius:.022em;margin-left:.083em;vertical-align:baseline}
+body.ms-live.page-space .ms-hall-kicker{font-size:.82rem;font-weight:780;letter-spacing:.12em;color:var(--hall-blue);line-height:1.2;margin:0 0 11px}
+body.ms-live.page-space .ms-hall-ready svg{width:1.25em;height:1.25em;flex:none;vertical-align:middle}
+body.ms-live.page-space .ms-hall-place{display:inline-flex;align-items:center;gap:7px;color:var(--hall-gray);font-size:1rem;line-height:1.45;font-weight:540;letter-spacing:-.025em}
+body.ms-live.page-space .ms-hall-place span{height:11px;width:1px;background:#c4c5ca;margin-inline:4px}
+body.ms-live.page-space .ms-hall-place svg{width:1.11em;stroke-width:2}
+body.ms-live.page-space .ms-hall-place:hover{color:var(--hall-blue)}
+body.ms-live.page-space .ms-hall-actions{display:flex;align-items:center;margin-bottom:3px;gap:10px}
+body.ms-live.page-space .ms-hall-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 23px;border-radius:100px;font-weight:680;font-size:1rem;line-height:1.2;letter-spacing:-.025em;white-space:nowrap}
+body.ms-live.page-space .ms-hall-actions .btn-light{background:white;color:var(--hall-ink);border:1px solid #c9cbd1}
+body.ms-live.page-space .ms-hall-actions .btn-primary{background:var(--hall-blue);color:white;border:1px solid transparent}
+body.ms-live.page-space .ms-hall-actions .btn-light:hover{border-color:var(--hall-ink)}
+body.ms-live.page-space .ms-hall-actions .btn-primary:hover{background:#1744b3}
+body.ms-live.page-space .ms-hall-grid{position:relative;display:grid;grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;gap:8px;border-radius:var(--hall-r);overflow:hidden;aspect-ratio:2.69;background:white}
+body.ms-live.page-space .ms-hall-frame{position:relative;isolation:isolate;overflow:hidden;display:block;width:100%;height:100%;min-width:0;min-height:0;background:var(--hall-soft);padding:0;border:0}
+body.ms-live.page-space .ms-hall-frame:first-child{grid-row:1/3}
+body.ms-live.page-space .ms-hall-frame img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
+body.ms-live.page-space .ms-hall-frame:focus-visible{outline-offset:-4px}
+body.ms-live.page-space .ms-hall-frame span{position:absolute;bottom:16px;left:16px;border-radius:7px;padding:7px 11px;color:white;background:#121520b5;backdrop-filter:blur(10px);font-weight:545;font-size:.88rem;line-height:1.36}
+body.ms-live.page-space .ms-hall-all{position:absolute;right:15px;bottom:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;color:var(--hall-ink);box-shadow:0 2px 7px #0002;font-weight:650;min-height:40px;font-size:.92rem;line-height:1.28;border-radius:36px;padding:0 16px;z-index:1}
+body.ms-live.page-space .ms-hall-all:hover{color:var(--hall-blue)}
+body.ms-live.page-space .ms-hall-facts{display:flex;align-items:center;justify-content:space-between;gap:0;padding:32px 0 26px}
+body.ms-live.page-space .ms-hall-facts>div{display:flex;align-items:center;justify-content:center;gap:18px;padding:0 14px;flex:auto;border-left:1px solid var(--hall-line)}
+body.ms-live.page-space .ms-hall-facts>div:first-child{border:0}
+body.ms-live.page-space .ms-hall-facts svg{width:32px;height:32px;stroke-width:1.5;color:var(--hall-blue)}
+body.ms-live.page-space .ms-hall-facts span{display:block;color:var(--hall-gray);font-size:.94rem;font-weight:530;margin-bottom:4px;line-height:1.4}
+body.ms-live.page-space .ms-hall-facts strong{display:block;color:var(--hall-ink);font-size:clamp(1.32rem,1.83vw,1.89rem);letter-spacing:-.043em;line-height:1.2;font-weight:715}
+body.ms-live.page-space .venue-section-nav.subnav{top:calc(var(--ms-bar,var(--header-h)) + env(safe-area-inset-top));background:#fffffff5;backdrop-filter:blur(16px);border-bottom:1px solid var(--hall-line)}
+/* 운영 목차의 현재 구역 기준선(160px)보다 아래로 밀리지 않도록 조정 */
+body.ms-live.page-space #main section[id]{scroll-margin-top:calc(var(--ms-bar,var(--header-h)) + env(safe-area-inset-top) + var(--venue-section-nav-height) + 9px)}
+body.ms-live.page-space .venue-section-nav.subnav .container{gap:clamp(24px,2.75vw,48px);padding-block:0}
+body.ms-live.page-space .venue-section-nav.subnav a:not(.btn){position:relative;min-height:var(--venue-section-nav-height);padding:0;color:var(--hall-gray);font-size:1.05rem;font-weight:575;border-radius:0;letter-spacing:-.02em}
+body.ms-live.page-space .venue-section-nav.subnav a:not(.btn):is(.on,:hover){color:var(--hall-blue);background:transparent}
+body.ms-live.page-space .venue-section-nav.subnav a.on::after{content:"";position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--hall-blue)}
+body.ms-live.page-space #main .ms-hall-overview{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(358px,1fr);gap:clamp(30px,5vw,86px);align-items:start;padding-block:clamp(43px,4.5vw,74px)}
+body.ms-live.page-space #main .ms-hall-overview :is(.venue-hero-gallery,.sp-sum-sec){padding:0;min-width:0;background:white}
+body.ms-live.page-space #main .ms-hall-overview section>.container{width:100%;padding:0;max-width:none}
+body.ms-live.page-space #main .ms-hall-overview .sp-sum{border:1px solid var(--hall-line);border-radius:var(--hall-r);padding:clamp(20px,2vw,32px)}
+body.ms-live.page-space .ms-hall-overview .sp-sum-head h2{font-size:clamp(1.35rem,1.75vw,1.72rem);letter-spacing:-.043em;font-weight:725}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts{display:block;margin:15px 0 0}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;padding:14px 0;border:0;border-bottom:1px solid var(--hall-line);border-radius:0;background:none}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div::before{display:none}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div:last-child{border:0;padding-bottom:0}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dt{font-weight:565;font-size:.92rem;color:var(--hall-gray);line-height:1.5}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dd{font-weight:655;font-size:1rem;color:var(--hall-ink);line-height:1.44}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dd small{font-weight:460;font-size:.88rem;color:var(--hall-gray);margin-top:3px}
+body.ms-live.page-space #main :is(.ms-hall-title,.section-head .h-l){font-size:clamp(1.95rem,2.74vw,2.83rem);line-height:1.23;font-weight:745;letter-spacing:-.048em;color:var(--hall-ink)}
+body.ms-live.page-space .ms-hall-title{margin:0 0 24px}
+body.ms-live.page-space .ms-hall-overview .gallery>button,
+body.ms-live.page-space .ms-hall-overview .gallery>button.big{flex-basis:90%;aspect-ratio:1.87;max-height:none;border-radius:var(--hall-r)}
+body.ms-live.page-space :is(.media-tabs,.zone-list) button{border-radius:60px;padding-inline:15px;font-size:.93rem;font-weight:580}
+body.ms-live.page-space :is(.media-tabs,.zone-list) button.on{background:var(--hall-ink);color:#fff;border-color:var(--hall-ink)}
+body.ms-live.page-space .zone-list button.on .zn{color:#bdceff}
+body.ms-live.page-space .section-head .lead{font-size:clamp(1.02rem,1.26vw,1.16rem);line-height:1.74;color:#353c43}
+body.ms-live.page-space :is(.venue-booking-section,.venue-faq,#facilities){background:var(--hall-soft)}
+body.ms-live.page-space :is(.vf,.layout-card,.photo-frame,.venue-banner-card,.event-photo,.venue-plan3d-grid figure){border-radius:var(--hall-r);box-shadow:none}
+body.ms-live.page-space :is(.layout-card,.vf){background:#fff;border:1px solid var(--hall-line)}
+body.ms-live.page-space .vf-ico{background:transparent;color:var(--hall-blue);width:34px;height:34px}
+body.ms-live.page-space .vf-ico svg{width:31px;height:31px}
+body.ms-live.page-space .vf h3{letter-spacing:-.035em}
+body.ms-live.page-space .vf h3 b{color:var(--hall-ink)}
+body.ms-live.page-space .vf-tag.inc{background:#eef3ff;border:0;color:var(--hall-blue)}
+body.ms-live.page-space .venue-guide-hours{border:0;background:none;padding:0}
+body.ms-live.page-space .univ-band{display:flex;align-items:center;justify-content:space-between;gap:16px 22px;background:#e8efff;border:none;border-radius:var(--hall-r);margin:0 0 26px;padding:clamp(19px,2.2vw,32px)}
+body.ms-live.page-space .univ-band-txt{gap:5px}
+body.ms-live.page-space :is(.univ-band-title,.univ-band-sub){text-wrap:balance}
+body.ms-live.page-space .univ-band-tag{font-weight:710;font-size:.94rem;color:#1545bd}
+body.ms-live.page-space .univ-band-title{font-size:clamp(1.12rem,1.62vw,1.55rem);letter-spacing:-.04em;line-height:1.34;color:var(--hall-ink)}
+body.ms-live.page-space .univ-band-sub{font-size:.93rem;color:#4f5b70;line-height:1.48}
+body.ms-live.page-space .univ-band-cta .btn{font-weight:650;border-radius:40px;min-height:43px;justify-content:center}
+body.ms-live.page-space .univ-band-cta .btn-primary{background:var(--hall-blue);color:#fff}
+body.ms-live.page-space .univ-band-cta .btn-primary:hover{background:#1744b3}
+body.ms-live.page-space .univ-band-cta .btn-kakao{background:#fee500;color:#191919}
+}
+@media screen and (hover:hover) and (prefers-reduced-motion:no-preference){
+body.ms-live.page-space .ms-hall-frame img{transition:transform .62s cubic-bezier(.22,.6,.3,1)}
+body.ms-live.page-space .ms-hall-frame:hover img{transform:scale(1.035)}
+}
+@media screen and (max-width:1100px){
+body.ms-live.page-space .ms-hall-facts>div{gap:12px}
+body.ms-live.page-space .ms-hall-facts span{font-size:.88rem}
+body.ms-live.page-space .ms-hall-facts svg{width:28px;height:28px}
+body.ms-live.page-space #main .ms-hall-overview{gap:4vw}
+body.ms-live.page-space .zone-list button{padding-inline:10px;font-size:.86rem}
+}
+@media screen and (max-width:880px){
+body.ms-live.page-space{--hall-r:16px;--venue-section-nav-height:54px}
+body.ms-live.page-space #main .ms-hall-ready .venue-hero-main{padding-block:33px 21px}
+body.ms-live.page-space .ms-hall-actions .btn{padding-inline:18px;min-height:45px}
+body.ms-live.page-space .ms-hall-grid{aspect-ratio:2.25;gap:6px}
+body.ms-live.page-space .ms-hall-frame:nth-child(3) span{display:none}
+body.ms-live.page-space .ms-hall-facts{padding-block:23px 14px}
+body.ms-live.page-space .ms-hall-facts>div{padding:0 9px}
+body.ms-live.page-space .ms-hall-facts svg{width:24px;height:24px}
+body.ms-live.page-space .ms-hall-facts strong{font-size:1.25rem}
+body.ms-live.page-space .ms-hall-facts span{font-size:.81rem}
+body.ms-live.page-space .venue-section-nav.subnav a:not(.btn){font-size:1rem}
+body.ms-live.page-space .venue-section-nav.subnav .container{gap:23px}
+body.ms-live.page-space #main .ms-hall-overview{grid-template-columns:minmax(0,1fr);gap:32px;padding-block:38px}
+}
+@media screen and (max-width:650px){
+body.ms-live.page-space{--hall-r:15px;--venue-section-nav-height:51px}
+body.ms-live.page-space #main .ms-hall-ready .venue-hero-main{display:block;padding:25px 0 17px}
+body.ms-live.page-space .ms-hall-ready .venue-hero-copy h1{font-size:clamp(2.15rem,9vw,2.87rem);margin-bottom:8px}
+body.ms-live.page-space .ms-hall-kicker{margin-bottom:8px;font-size:.72rem}
+body.ms-live.page-space .ms-hall-place{font-size:.87rem}
+body.ms-live.page-space .ms-hall-place span{margin-inline:1px}
+body.ms-live.page-space .ms-hall-actions{margin:15px 0 0;display:grid;grid-template-columns:1fr 1.42fr;gap:8px}
+body.ms-live.page-space .ms-hall-actions .btn{min-height:41px;font-size:.94rem;padding:0 9px}
+body.ms-live.page-space .ms-hall-grid{grid-template-columns:1fr 1fr;grid-template-rows:68% 1fr;aspect-ratio:1.11;gap:4px}
+body.ms-live.page-space .ms-hall-frame:first-child{grid-column:1/3;grid-row:auto}
+body.ms-live.page-space .ms-hall-all{top:calc(68% - 48px);right:12px;bottom:auto;font-size:.8rem;min-height:36px;gap:5px;padding:0 12px}
+body.ms-live.page-space .ms-hall-grid .ms-hall-frame span{display:inline-flex;font-size:.75rem;bottom:9px;left:9px;padding:5px 8px;border-radius:6px}
+body.ms-live.page-space .ms-hall-frame:first-child span{bottom:13px;left:12px}
+body.ms-live.page-space.page-space2 .ms-hall-frame:first-child span{top:12px;bottom:auto}
+body.ms-live.page-space .ms-hall-facts{display:grid;grid-template-columns:1fr 1fr;gap:19px 8px;padding:23px 0 15px}
+body.ms-live.page-space .ms-hall-facts>div{justify-content:start;padding:0;border:none;gap:12px}
+body.ms-live.page-space .ms-hall-facts span{margin-bottom:2px}
+body.ms-live.page-space .ms-hall-facts strong{font-size:1.17rem}
+body.ms-live.page-space #main :is(.ms-hall-title,.section-head .h-l){font-size:clamp(1.68rem,7.25vw,2rem)}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div{grid-template-columns:66px minmax(0,1fr);padding-block:12px}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dt{font-size:.84rem}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dd{font-size:.93rem}
+body.ms-live.page-space .ms-hall-overview .sp-sum-facts>div dd small{font-size:.8rem}
+body.ms-live.page-space .univ-band{margin:0 0 19px;padding:19px}
+body.ms-live.page-space .univ-band-cta{display:grid;grid-template-columns:1fr;width:100%}
+body.ms-live.page-space .univ-band-sub{font-size:.85rem}
+}
+@media screen and (max-width:374px){
+body.ms-live.page-space .ms-hall-facts svg{width:22px;height:22px}
+body.ms-live.page-space .ms-hall-facts>div{gap:8px}
+body.ms-live.page-space .ms-hall-facts span{font-size:.75rem}
+body.ms-live.page-space .ms-hall-frame span{font-size:.72rem}
+body.ms-live.page-space .ms-hall-actions .btn{font-size:.875rem}
+}
+@media print{
+body.ms-live.page-space .ms-hall-ready :is(.ms-hall-kicker,.ms-hall-grid,.ms-hall-place,.ms-hall-actions,.ms-hall-facts,h1>span[aria-hidden]){display:none}
+}

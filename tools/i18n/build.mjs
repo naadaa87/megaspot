@@ -7,6 +7,7 @@
 //   요금: assets/js/data/pricing-gundae.js · pricing-gundae2.js   공간: assets/js/data/spaces.js   주차권: functions/api/_parking.js
 // 요금표를 고치면 이 도구를 다시 돌려 주세요 (테스트가 --check 로 확인합니다).
 // 외국어 화면의 머리말·꼬리말은 이 도구가 만들므로 tools/site-chrome 이 건드리지 않습니다 (class 가 다릅니다).
+import { publicDesign } from '../public-design.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -634,7 +635,8 @@ export function buildPages() {
     for (const page of PAGES) {
       const template = L.pages[page.key]; if (!template) throw new Error(`${L.code}: ${page.key} 글이 없습니다`);
       const T = { ...template, title: fill(template.title, V), desc: fill(template.desc, V) };
-      out[`${L.code}/${page.slug}index.html`] = shell(L, page, T, ld(L, D, page, T, V), MAIN[page.key](L, D, V), V);
+      const file = `${L.code}/${page.slug}index.html`;
+      out[file] = publicDesign(file, shell(L, page, T, ld(L, D, page, T, V), MAIN[page.key](L, D, V), V));
     }
   }
   return out;

@@ -1,0 +1,109 @@
+/* Dining, shared by /reception/, /catering/ and /cocktail/ only. */
+body.ms-live.ms-food {
+  --fd-ink:#17191d;
+  --fd-muted:#5b6168;
+  --fd-soft:#f7f5f1;
+  --fd-rule:#dedfe2;
+  --fd-blue:#1f53d5;
+  --fd-bar:64px;
+}
+body.ms-live.ms-food main > .page-hero {padding:0;border:0;background:white}
+.ms-food main > .page-hero .crumbs:not(:focus-within) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.ms-food main .reception-jump[hidden] {display:none!important}
+.ms-fd-head {display:grid;grid-template-columns:minmax(0,.87fr) minmax(0,1.13fr);align-items:stretch;gap:5%;padding-block:clamp(28px,3.3vw,58px)}
+.ms-fd-copy {display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:clamp(30px,3.5vw,62px);padding:12px 0}
+.ms-fd-switch {display:flex;align-items:center;flex-wrap:wrap;column-gap:clamp(13px,1.55vw,29px);font-size:1rem;font-weight:570;letter-spacing:-.027em}
+.ms-live .ms-fd-switch a {padding:5px 0;border-bottom:2px solid transparent;color:var(--fd-muted);text-decoration:none}
+.ms-live .ms-fd-switch a:is([aria-current],:hover,:focus-visible) {color:var(--fd-blue);border-color:currentColor;font-weight:730}
+body.ms-live.ms-food main .ms-fd-title .eyebrow {display:block;color:var(--fd-blue);letter-spacing:.12em;font:inherit;font-size:.82rem;font-weight:780;line-height:1.2;margin:0 0 13px!important}
+.ms-live .ms-fd-title .eyebrow::before,.ms-live .ms-fd-title .eyebrow::after {display:none}
+body.ms-live.ms-food main .ms-fd-title h1 {margin:0 0 21px -.045em;color:var(--fd-ink);font-family:inherit;font-size:clamp(3.35rem,5.15vw,5.25rem);line-height:1.1;letter-spacing:-.065em;font-weight:790}
+body.ms-live.ms-food.page-cocktail main .ms-fd-title h1 {font-size:clamp(2.66rem,4.58vw,4.68rem)}
+body.ms-live.ms-food main .ms-fd-title .lead {color:var(--fd-muted);font-size:clamp(1.09rem,1.38vw,1.29rem);font-weight:450;line-height:1.65;letter-spacing:-.028em;max-width:24em;word-break:keep-all;margin:0}
+.ms-fd-actions {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+body.ms-live.ms-food main .ms-fd-actions .btn {border-radius:999px;min-height:52px;padding:12px 21px;display:inline-flex;align-items:center;justify-content:center;font-size:1rem;font-weight:690;letter-spacing:-.024em;line-height:1.4;white-space:nowrap;text-decoration:none;box-shadow:none}
+body.ms-live.ms-food main .ms-fd-actions .btn-primary {color:white;background:var(--fd-blue);border:1px solid var(--fd-blue)}
+body.ms-live.ms-food main .ms-fd-actions .btn-primary:hover {background:#153eab}
+body.ms-live.ms-food main .ms-fd-actions .btn-light {color:var(--fd-ink);background:#fff;border:1px solid #cdd0d4}
+body.ms-live.ms-food main .ms-fd-actions .btn-light:hover {color:var(--fd-blue);border-color:var(--fd-blue)}
+body.ms-live.ms-food main .ms-fd-cover {grid-area:auto;position:relative;isolation:isolate;min-height:clamp(355px,33.4vw,515px);border-radius:20px;overflow:hidden;background:var(--fd-soft);margin:0}
+body.ms-live.ms-food main .ms-fd-cover img {display:block;position:absolute;inset:0;margin:0;height:100%;width:100%;object-fit:cover;box-shadow:none;border-radius:0}
+body.ms-live.ms-food main .ms-fd-cover figcaption {position:absolute;bottom:19px;left:20px;margin:0;border-radius:50px;padding:8px 15px;color:white;background:#13121185;backdrop-filter:blur(12px);font-size:.84rem;font-weight:500;letter-spacing:-.018em;line-height:1.45}
+.ms-fd-jump {position:sticky;top:var(--ms-bar,82px);background:#fffffff5;backdrop-filter:blur(12px);z-index:8;border-block:1px solid var(--fd-rule)}
+.ms-fd-jump .container,.ms-fd-scroll {display:flex;align-items:center;min-width:0}
+.ms-fd-jump .container {gap:18px;justify-content:space-between;min-height:var(--fd-bar);font-size:1.04rem;font-weight:650;letter-spacing:-.024em;white-space:nowrap}
+.ms-fd-scroll {overflow-x:auto;scrollbar-width:none;gap:clamp(22px,3vw,56px);overscroll-behavior-inline:contain}
+.ms-fd-scroll::-webkit-scrollbar {display:none}
+.ms-live .ms-fd-jump a {color:var(--fd-ink);padding:13px 0;flex:none;text-decoration:none}
+.ms-live .ms-fd-jump .container > a,.ms-live .ms-fd-jump a:hover {color:var(--fd-blue);font-weight:720}
+body.ms-live.ms-food main :is(section,article,details,div):is([id],#calc) {scroll-margin-top:calc(var(--ms-bar,82px) + var(--fd-bar) + 12px)}
+
+/* Original offer details, VAT disclosures and live service links. */
+.ms-food main .ms-fd-notes > div {display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:24px 0 0;margin:0!important}
+.ms-food main .ms-fd-notes > div > div {display:contents}
+.ms-food main .ms-fd-notes :is(.cat-hero-cta,.cat-hero-links,.cocktail-actions,.row,.muted) {margin:0!important}
+.ms-food main .ms-fd-notes .row:empty {display:none}
+.ms-food main .ms-fd-notes .muted {font-size:.88rem;line-height:1.65;letter-spacing:-.02em;word-break:keep-all}
+.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) {display:flex;flex-flow:row wrap;gap:8px 22px;padding:0;margin:0;max-width:none;overflow:visible}
+body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span {display:inline-flex;align-items:baseline;flex-direction:row;background:transparent;min-height:auto;padding:0;font-size:1rem;font-weight:570;gap:4px;line-height:1.55;color:var(--fd-ink)}
+body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span b {font:inherit;font-size:1.15rem;font-weight:750;letter-spacing:-.025em;color:var(--fd-blue)}
+.ms-food .ms-fd-notes .cf-facts small {font-size:inherit;color:inherit}
+.ms-food main .ms-fd-notes .cat-hero-cta {display:flex}
+body.ms-live.ms-food main .ms-fd-notes .btn {min-height:38px;padding:9px 15px;font-size:.9rem}
+.ms-food main .ms-fd-notes .cat-hero-links a {font-size:.9rem;text-decoration:none;color:var(--fd-blue)}
+
+/* Keep production menus, selection states, pricing scripts and quote form controls. */
+body.ms-live.ms-food main .section-head {margin-bottom:clamp(24px,2.65vw,42px)}
+body.ms-live.ms-food main .section :is(.section-head h2,.container > .h-l) {font-weight:750;font-size:clamp(1.85rem,3.1vw,2.85rem);letter-spacing:-.052em;line-height:1.23;word-break:keep-all}
+body.ms-live.ms-food main .section :is(.section-head,.container) > .eyebrow {color:var(--fd-blue);font-weight:750;font-size:.83rem;letter-spacing:.075em}
+body.ms-live.ms-food main .section :is(.cf-format,.cf-package,.cf-value-package,.cocktail-price,.cat-course,.reception-item) {border-radius:18px;box-shadow:none}
+body.ms-live.ms-food main :is(.cat-gallery-media,.cf-gallery,.cocktail-field-grid,.cocktail-menu,.cf-format,.reception-item) img {border-radius:14px}
+body.ms-live.ms-food main .cf-filters button {border-radius:999px;font-weight:650}
+body.ms-live.ms-food main #catalog .cf-filters button[aria-pressed="true"] {background:var(--fd-blue);border-color:var(--fd-blue);color:white}
+body.ms-live.ms-food main #calc {background:var(--fd-soft);border:0}
+.ms-food #calc .cc-grid {display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:start}
+.ms-food #calc .cc-form.card {min-width:0;border:0;padding:0;box-shadow:none;background:transparent}
+.ms-food #calc .cc-step-h {font-size:1.13rem;letter-spacing:-.03em;line-height:1.45;font-weight:740}
+.ms-food #calc .cc-step-h > span:first-child {background:var(--fd-blue);color:#fff}
+.ms-food #calc :is(.cc-opt,select,textarea,input:not([type="checkbox"],[type="radio"],[type="range"],[type="submit"])) {border-radius:12px}
+.ms-food #calc .cc-opt.on {border-color:var(--fd-blue);background:#edf2ff;box-shadow:inset 0 0 0 1px var(--fd-blue)}
+.ms-food #calc .cc-result {position:static;min-width:0;background:white;border-radius:20px;box-shadow:none;border:1px solid var(--fd-rule);padding:clamp(20px,2.35vw,36px)}
+.ms-food #calc .cc-total {display:flex;flex-direction:column;align-items:flex-start;gap:10px;margin:8px 0 16px;padding-bottom:21px;border-bottom:1px solid var(--fd-rule)}
+body.ms-live.ms-food #calc .cc-total b {font-size:clamp(1.6rem,2.7vw,2.3rem);margin:0;color:var(--fd-blue);font-weight:750;letter-spacing:-.035em;line-height:1.15;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(min-width:1000px){
+  .ms-food #calc .cc-grid {grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:clamp(26px,4.5vw,76px)}
+  .ms-food #calc .cc-result {position:sticky;top:calc(var(--ms-bar,82px) + var(--fd-bar) + 18px)}
+}
+@media(max-width:940px) {
+  .ms-fd-head {grid-template-columns:1fr 1fr;gap:24px}
+  .ms-fd-copy {gap:25px}
+  body.ms-live.ms-food main .ms-fd-title h1,body.ms-live.ms-food.page-cocktail main .ms-fd-title h1 {font-size:clamp(2.1rem,4.7vw,2.74rem)}
+  body.ms-live.ms-food main .ms-fd-cover {min-height:320px}
+  body.ms-live.ms-food main .ms-fd-actions .btn {padding-inline:15px;font-size:.94rem}
+}
+@media(max-width:740px) {
+  body.ms-live.ms-food {--fd-bar:51px}
+  .ms-fd-head {grid-template-columns:minmax(0,1fr);gap:20px;padding-block:18px 25px}
+  .ms-fd-copy {display:contents}
+  .ms-fd-switch {grid-row:1;gap:6px 17px;font-size:.94rem}
+  .ms-fd-title {grid-row:2}
+  body.ms-live.ms-food main .ms-fd-title .eyebrow {font-size:.73rem;margin-bottom:9px!important}
+  body.ms-live.ms-food main .ms-fd-title h1 {font-size:clamp(2.5rem,10.5vw,3.1rem);margin-bottom:13px}
+  body.ms-live.ms-food.page-cocktail main .ms-fd-title h1 {font-size:clamp(2.12rem,9vw,2.8rem)}
+  body.ms-live.ms-food main .ms-fd-title .lead {font-size:1rem;line-height:1.56;max-width:31em}
+  body.ms-live.ms-food main .ms-fd-cover {grid-row:3;min-height:0;aspect-ratio:1.64;width:100%;border-radius:15px}
+  body.ms-live.ms-food main .ms-fd-cover figcaption {bottom:12px;left:12px;padding:6px 12px;font-size:.74rem}
+  .ms-fd-actions {grid-row:4;display:grid;grid-template-columns:1.1fr 1fr;gap:8px}
+  body.ms-live.ms-food main .ms-fd-actions .btn {min-width:0;padding:10px 5px;min-height:48px;font-size:clamp(.85rem,3.7vw,.98rem)}
+  .ms-fd-jump .container {gap:12px;font-size:.93rem}
+  .ms-fd-scroll {gap:20px}
+  .ms-food main .ms-fd-notes > div {gap:10px 14px;padding-top:18px}
+  .ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) {gap:6px 14px}
+  body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span {font-size:.88rem}
+  body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span b {font-size:1.02rem}
+  .ms-food main .ms-fd-notes .cat-hero-links {gap:5px 12px}
+  .ms-food main .ms-fd-notes .muted {font-size:.81rem}
+  .ms-food #calc .cc-result {padding:19px 16px}
+  .ms-food #calc .cc-grid {gap:18px}
+}
+body.ms-live.ms-food main .ms-fd-notes .hero-mega{min-width:0;max-width:100%;flex-wrap:wrap!important;white-space:normal;margin-inline:0;padding-inline:0}

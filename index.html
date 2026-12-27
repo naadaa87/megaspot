@@ -58,8 +58,12 @@
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=3649f4ce0b64">
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
 <link rel="stylesheet" href="/assets/css/events.css?v=1b00dfe0b228">
+<link rel="stylesheet" href="/assets/css/public-design.css?v=5f6bafd3fac2">
+<link rel="stylesheet" href="/assets/css/home-design.css?v=926fb39d22b3">
+<script src="/assets/js/pages/home-design.js?v=9449139d4341" defer></script>
+<script src="/assets/js/pages/university-benefit.js?v=559f13401551" defer></script>
 </head>
-<body class="page-home">
+<body class="page-home ms-live">
 <a class="skip-link" href="#main">본문으로 바로가기</a>
 <header class="site-header gnb-header">
   <div class="container">
@@ -162,15 +166,60 @@
 </nav>
 
 <main id="main">
-  <section class="home-spaces" id="spaces-compare" aria-labelledby="home-title">
+
+  <section class="ms-hero" aria-label="메가스팟 건대 공간 사진" aria-roledescription="슬라이드">
+    <div id="heroPics" class="hero-pics"><img class="current" data-label="건대 1호점 · 메인 홀" src="/assets/img/views/v07.jpg" alt="건대 1호점의 긴 테이블과 펜던트 조명, 저녁 풍경" fetchpriority="high">
+      <img aria-hidden="true" data-src="/assets/redesign/d14.jpg" data-label="건대 2호점 · 연회 세팅 예시" alt="원형 테이블과 대형 스크린 두 대가 보이는 2호점 연회 세팅 예시 · 별도 대여">
+      <img aria-hidden="true" data-src="/assets/img/views/v01.jpg" data-label="건대 1호점 · 창가" alt="건대 1호점 낮의 창가와 긴 테이블">
+      <img aria-hidden="true" data-src="/assets/img/events/20261127-table-lighting/photo-08-retouched.webp" data-label="건대 2호점 · 행사 현장" alt="건대 2호점 스크린과 기본 사각 테이블">
+    </div>
+    <div class="ms-wrap hero-wrap">
+      <div class="hero-copy">
+        <a href="/parking/" class="location"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0z"/><circle cx="12" cy="10" r="2.5"/></svg>서울&nbsp; 건대입구역<span class="vline"></span>2·7호선</a>
+        <h1 id="home-title">큰 모임의 시작,<br>메가스팟<span class="period"></span></h1>
+        <p>워크숍부터 대규모 연회까지, <br class="mobile">최대 500명이 한자리에.</p>
+      </div>
+      <div class="slide-base">
+        <div class="slide-ctrl">
+          <button class="circle" data-act="prev" aria-label="이전 공간 사진"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button class="circle" data-act="next" aria-label="다음 공간 사진"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+          <span class="pager"><span id="current">01</span><span class="prog"><b id="prog"></b></span><span class="count">04</span></span>
+        </div>
+        <button id="heroLabel" data-act="heroAlbum" class="picture-label" aria-live="polite"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span>건대 1호점 · 메인 홀</span></button>
+      </div>
+    </div>
+  </section>
+  <section class="date-first-sec" id="date-first" aria-labelledby="df-h" tabindex="-1">
+    <div class="container">
+      <div class="df-card" id="price">
+        <div class="df-head">
+          <h2 class="home-section-title" id="df-h">예약 현황·예상 금액</h2>
+          <p id="df-description">이용일과 시간을 고르고 인원을 입력하면 같은 조건으로 두 호점의 예약 현황과 예상 금액을 비교할 수 있습니다.</p>
+        </div>
+        <form class="df-form" id="df-form" aria-describedby="df-description">
+          <div class="f"><label for="df-date">이용일</label><input class="input" id="df-date" type="date" required></div>
+          <div class="f"><label for="df-start">시작 시간</label><select class="select" id="df-start" required><option value="">선택</option></select></div>
+          <div class="f"><label for="df-hours">이용 시간</label><select class="select" id="df-hours" required><option value="">선택</option></select></div>
+          <div class="f"><label for="df-people">참석 인원</label><input class="input" id="df-people" type="number" inputmode="numeric" min="1" placeholder="예시 100" required></div>
+          <button class="btn btn-primary" type="submit"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>견적 확인하기</button>
+        </form>
+        <div class="df-result" id="df-result" aria-live="polite"></div>
+        <noscript><p class="home-noscript"><a href="/inquiry/#reserve">예약·견적 문의 페이지에서 확인하기 →</a></p></noscript>
+      </div>
+      <a class="df-cal-link" href="/reservation-calendar/">예약 달력 보기</a>
+    </div>
+  </section>
+
+  <aside class="ms-promo" aria-label="대학생·대학원생 단체 할인 이벤트"><p class="univ-link"><a href="/univ/?ref=ms-home"><b>대학(원)생 단체</b> 학기 중 월~목 최대 40% · 금~일 최대 20% 할인 <span class="arrow">→</span></a></p></aside>
+  <section class="home-spaces" id="spaces-compare" aria-labelledby="ms-spaces">
     <div class="container">
       <div class="home-intro">
-        <p class="home-location">서울 광진구 · 건대입구역 2·7호선</p>
-        <h1 id="home-title">메가스팟 건대 <span>1·2호점</span></h1>
-        <p class="home-intro-text">건대입구 한아름건물 2층에서 세미나·워크숍·연회를 위한 전용 홀 두 곳을 직접 운영합니다.</p>
+        <div><p class="home-location">OUR SPACES</p>
+        <h2 id="ms-spaces">공간 둘러보기</h2>
+        <p class="home-intro-text">건대입구 한아름건물 2층에서 세미나·워크숍·연회를 위한 전용 홀 두 곳을 직접 운영합니다.</p></div>
         <div class="home-intro-cta"><a class="btn btn-primary home-cta-main" href="/#date-first">날짜·견적 확인</a><a class="btn btn-light home-cta-kakao" href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao><svg class="ico-talk" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2C6.6 3.2 2.3 6.6 2.3 10.9c0 2.7 1.8 5.1 4.5 6.5l-.9 3.4c-.1.3.3.6.6.4l4-2.6c.5.1 1 .1 1.5.1 5.4 0 9.7-3.4 9.7-7.8S17.4 3.2 12 3.2z"/></svg>카카오톡 문의</a><a class="btn btn-light" href="/visit/">사전답사 신청</a></div>
       </div>
-      <p class="univ-link"><a href="/univ/?ref=ms-home"><b>대학(원)생 단체</b> 학기 중 평일 최대 40% · 주말 최대 20% 할인 <span class="arrow">→</span></a></p>
+
       <div class="home-venue-grid">
       <article class="home-venue-card" id="gundae">
         <a class="home-venue-link" href="/spaces/megaspot-gundae/" aria-labelledby="gundae-name gundae-details">
@@ -193,7 +242,7 @@
       <article class="home-venue-card" id="gundae2">
         <a class="home-venue-link" href="/spaces/megaspot-gundae-2/" aria-labelledby="gundae2-name gundae2-details">
           <div class="home-venue-photo">
-            <img src="/assets/img/gundae2/m/r34-navy-banquet-daylight.webp" alt="메가스팟 건대 2호점 홀 측면의 네이비 연회 세팅 시안" width="1200" height="900" decoding="async">
+            <img src="/assets/redesign/d14.jpg" alt="메가스팟 건대 2호점 원형 테이블과 스크린을 갖춘 연회 세팅 예시" width="1200" height="900" decoding="async">
             <span>테이블 세팅 시안 · 별도 대여</span>
           </div>
           <div class="home-venue-content">
@@ -214,50 +263,29 @@
     </div>
   </section>
 
-  <section class="date-first-sec" id="date-first" aria-labelledby="df-h" tabindex="-1">
-    <div class="container">
-      <div class="df-card" id="price">
-        <div class="df-head">
-          <h2 class="home-section-title" id="df-h">예약 현황·예상 금액</h2>
-          <p id="df-description">이용일과 시간을 고르고 인원을 입력하면 같은 조건으로 두 호점의 예약 현황과 예상 금액을 비교할 수 있습니다.</p>
+  <section class="ms-archive" aria-labelledby="ms-stories-title">
+    <div class="ms-wrap">
+      <div class="ms-archive-head">
+        <div><p class="ms-kicker">EVENT ARCHIVE</p><h2 id="ms-stories-title">메가스팟에서 열린 행사</h2></div>
+        <div role="group" aria-label="행사장별로 보기">
+          <button type="button" data-hall="0" aria-pressed="true">전체</button>
+          <button type="button" data-hall="1" aria-pressed="false">건대 1호점</button>
+          <button type="button" data-hall="2" aria-pressed="false">건대 2호점</button>
         </div>
-        <form class="df-form" id="df-form" aria-describedby="df-description">
-          <div class="f"><label for="df-date">이용일</label><input class="input" id="df-date" type="date" required></div>
-          <div class="f"><label for="df-start">시작 시간</label><select class="select" id="df-start" required><option value="">선택</option></select></div>
-          <div class="f"><label for="df-hours">이용 시간</label><select class="select" id="df-hours" required><option value="">선택</option></select></div>
-          <div class="f"><label for="df-people">참석 인원</label><input class="input" id="df-people" type="number" inputmode="numeric" min="1" placeholder="예시 100" required></div>
-          <button class="btn btn-primary" type="submit">두 호점 조회</button>
-        </form>
-        <a class="df-cal-link" href="/reservation-calendar/">예약 달력 보기</a>
-        <div class="df-result" id="df-result" aria-live="polite"></div>
-        <noscript><p class="home-noscript"><a href="/inquiry/#reserve">예약·견적 문의 페이지에서 확인하기 →</a></p></noscript>
       </div>
+      <div class="ms-stories" aria-live="polite">
+        <a href="/events/hanatour-global-mingling-time-2026/" data-hall="1"><figure><img src="/assets/img/events/2026-12-24-hanatour-mingling-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>하나투어 글로벌 밍글링 타임</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12.24</span></a>
+        <a href="/events/air-year-end-party-2026/" data-hall="2"><figure><img src="/assets/img/events/2026-12-18-air-yearend/photo-06.webp" alt="" loading="lazy"></figure><strong>2026 AIR 기업 송년회</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.12.18</span></a>
+        <a href="/events/gsis-winter-gala-2026/" data-hall="1"><figure><img src="/assets/img/events/2026-12-18-gsis-gala-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>연세대 국제학대학원 윈터 갈라</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12.18</span></a>
+        <a href="/events/rocky-fanmeeting-2026/" data-hall="2"><figure><img src="/assets/img/events/2026-11-fanmeeting/photo-17.webp" alt="" loading="lazy"></figure><strong>라키 솔로 데뷔 3주년 팬미팅</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.11</span></a>
+      </div>
+      <a href="/events/" class="ms-open-all">행사 기록 전체 보기 &nbsp; ↗</a>
     </div>
   </section>
-
   <section class="home-help" id="help" aria-labelledby="help-title" tabindex="-1">
-    <div class="container home-help-grid">
-      <div id="how">
-        <h2 class="home-section-title" id="help-title">예약 절차</h2>
-        <ol class="home-booking-steps">
-          <li><b>일정 조회 후 견적 요청</b><p>예상 금액을 확인하고 원하는 호점에 견적을 요청합니다.</p></li>
-          <li><b>담당자가 일정과 금액 안내</b><p>최종 이용 가능 여부와 비용, 결제 방법을 안내합니다.</p></li>
-          <li><b>결제 후 예약 확정</b><p>결제가 완료되면 예약번호와 공간 이용 안내를 받습니다.</p></li>
-        </ol>
-      </div>
-      <div class="home-contact-card">
-        <h3>방문·이용 안내</h3>
-        <ul class="home-help-links">
-          <li><a href="/visit/">사전답사 신청</a></li>
-          <li><a href="/parking/">오시는 길·주차 안내</a></li>
-          <li><a href="/guide/#faq">자주 묻는 질문</a></li>
-        </ul>
-        <p>상담 가능 시간 평일 10:00–19:00</p>
-        <div class="home-contact-links"><a href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 상담 ↗</a><a href="tel:01023849580" data-phone>010-2384-9580</a></div>
-      </div>
-    </div>
     <div class="container">
-      <details class="home-options" id="food-services">
+      <p class="ms-kicker">EVENT SERVICES</p>
+      <details class="home-options" id="food-services" open>
         <summary>식음료·행사 진행 옵션</summary>
         <div class="home-options-content">
           <p>대관 견적에 출장뷔페, 케이터링, 칵테일 바를 함께 요청할 수 있습니다. <a href="/mc/">사회자 섭외 안내</a></p>
@@ -275,6 +303,27 @@
           </div>
         </div>
       </details>
+    </div>
+    <div class="container home-help-grid">
+      <div id="how">
+        <p class="ms-kicker">BOOKING GUIDE</p>
+        <h2 class="home-section-title" id="help-title">예약 절차</h2>
+        <ol class="home-booking-steps">
+          <li><b>일정 조회 후 견적 요청</b><p>예상 금액을 확인하고 원하는 호점에 견적을 요청합니다.</p></li>
+          <li><b>담당자가 일정과 금액 안내</b><p>최종 이용 가능 여부와 비용, 결제 방법을 안내합니다.</p></li>
+          <li><b>결제 후 예약 확정</b><p>결제가 완료되면 예약번호와 공간 이용 안내를 받습니다.</p></li>
+        </ol>
+      </div>
+      <div class="home-contact-card">
+        <h3>방문·이용 안내</h3>
+        <ul class="home-help-links">
+          <li><a href="/visit/">사전답사 신청</a></li>
+          <li><a href="/parking/">오시는 길·주차 안내</a></li>
+          <li><a href="/guide/#faq">자주 묻는 질문</a></li>
+        </ul>
+        <p>상담 가능 시간 평일 10:00–19:00</p>
+        <div class="home-contact-links"><a href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 상담 ↗</a><a href="tel:01023849580" data-phone>010-2384-9580</a></div>
+      </div>
     </div>
   </section>
 

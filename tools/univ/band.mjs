@@ -41,7 +41,7 @@ export const UNIV_HOME = { page: 'index.html', link: 'ms-home', sheet: 'ms-home-
 
 export function univLink(ref) {
   if (!/^ms-[a-z0-9-]{1,30}$/.test(ref)) throw new Error('배너 꼬리표 형식: ' + ref);
-  return `<p class="univ-link"><a href="${UNIV_PATH}?ref=${ref}"><b>대학(원)생 단체</b> 학기 중 평일 최대 40% · 주말 최대 20% 할인 <span class="arrow">→</span></a></p>`;
+  return `<p class="univ-link"><a href="${UNIV_PATH}?ref=${ref}"><b>대학(원)생 단체</b> 학기 중 월~목 최대 40% · 금~일 최대 20% 할인 <span class="arrow">→</span></a></p>`;
 }
 
 export function univSheet(ref) {
