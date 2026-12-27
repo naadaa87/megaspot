@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
+import { univBand, UNIV_BANDS } from '../univ/band.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -354,6 +355,7 @@ export function groupPage(c, h) {
     </div>
   </div>
   <div class="container">
+    ${univBand(UNIV_BANDS['group/index.html'])}
     <ul class="gp-facts" aria-label="메가스팟 한눈에 보기">
       <li><b>${g1.area.pyeong}평 · ${g2.area.pyeong}평</b>한 층에 직영 홀 두 곳</li>
       <li><b>최대 ${g2.capacity.max}명</b>1호점 ${g1.capacity.max}명 · 2호점 ${g2.capacity.max}명</li>

@@ -362,7 +362,9 @@
       + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + '</em></h4>'
       + '<div class="est-row"><div class="f" style="flex:0 1 140px"><label for="' + pid + '-people" class="sr-only">인원</label><input class="input" type="number" inputmode="numeric" id="' + pid + '-people" name="people" min="1" step="1" required aria-describedby="' + pid + '-capacity" value="' + esc(initialPeople) + '"></div>'
       + '<div class="pick" data-out="people-pick">' + (D.people.picks || [20, 30, 50, 100, 150, 200]).map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div>'
-      + '<p class="plan-attention hint" id="' + pid + '-capacity" data-out="capacity" role="status" hidden></p></section>'
+      + '<p class="plan-attention hint" id="' + pid + '-capacity" data-out="capacity" role="status" hidden></p>'
+      // 30명 이상이면 대학(원)생 단체 할인 안내 (tools/univ/band.mjs 와 같은 숫자)
+      + '<p class="univ-hint" data-out="univ" hidden>대학(원)생 단체라면 학기 중 평일(월~목) 최대 40% · 주말(금~일) 최대 20% 할인을 상담해 드립니다. <a href="/univ/?ref=ms-calc">대학생 단체 혜택 보기</a></p></section>'
       // 옵션 (접힘)
       + '<details class="rv-more"><summary>옵션 · 모임 유형 · 정기 이용 <span class="muted">(선택)</span></summary><div class="rv-more-body">'
       + '<div class="est-row"><div class="f" style="flex:1 1 220px"><label for="' + pid + '-purpose">모임 유형</label><select class="select" id="' + pid + '-purpose" name="purpose"><option value="">선택 안 함</option>' + PUR.map(function(p){ return '<option value="' + p.id + '"' + (st.purpose === p.id ? ' selected' : '') + '>' + esc(p.label) + '</option>'; }).join('') + '<option value="other">기타</option></select></div>'
@@ -435,6 +437,7 @@
       var capacity = out('capacity');
       capacity.hidden = !r || !r.capacityNote;
       capacity.textContent = r ? r.capacityNote : '';
+      var univHint = out('univ'); if (univHint) univHint.hidden = !(st.people >= 30);
       if(!r){
         if(phase === 'form'){ saveForm(); phase = 'calc'; }
         out('result').innerHTML = '<p class="est-card rv-card" role="status">' + esc(invalidMessage) + '</p>';

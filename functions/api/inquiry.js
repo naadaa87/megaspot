@@ -23,6 +23,8 @@ export const SRC_RULES = [
   [/instagram|^ig$/, 'instagram', '인스타그램'], [/facebook|^fb$|fb\.com/, 'facebook', '페이스북'], [/youtube|youtu\.be/, 'youtube', '유튜브'], [/spacecloud/, 'spacecloud', '스페이스클라우드'],
   [/blog\.naver/, 'naver_blog', '네이버 블로그'], [/map\.naver|place\.naver|m\.place/, 'naver_place', '네이버 지도·플레이스'], [/naver/, 'naver', '네이버'], [/google/, 'google', '구글'], [/daum/, 'daum', '다음'],
   [/kakao/, 'kakao', '카카오'], [/bing/, 'bing', '빙'], [/threads|twitter|x\.com|t\.co/, 'sns', 'SNS']];
+// 배너 출처 꼬리표 형식 (assets/js/site.js 의 REF_TAG 와 같은 규칙)
+export const REF_TAG = /^(ms|sf)-[a-z0-9-]{1,30}$/;
 export function cameFrom(c) {
   if (!c || typeof c !== 'object') return null;
   const ref = str(c.ref, 300), us = str(c.utm_source, 60).toLowerCase();
@@ -30,7 +32,10 @@ export function cameFrom(c) {
   const key = us || host;
   let src = key ? 'site' : 'direct', label = key ? '다른 사이트' : '직접 방문';
   for (const [re, id, lb] of SRC_RULES) if (re.test(key)) { src = id; label = lb; break; }
-  return { src, label, host, utm_source: us, utm_medium: str(c.utm_medium, 60), utm_campaign: str(c.utm_campaign, 80), landing: str(c.landing, 200) };
+  // 배너 링크의 출처 꼬리표(?ref=) — 메가스팟 배너는 ms-…, 소셜팩토리 배너는 sf-… 만 받습니다.
+  const t = str(c.tag, 40).toLowerCase(), tag = REF_TAG.test(t) ? t : '';
+  if (tag.startsWith('sf-') && (src === 'direct' || src === 'site')) { src = 'family'; label = '패밀리 · 소셜팩토리'; }
+  return { src, label, host, utm_source: us, utm_medium: str(c.utm_medium, 60), utm_campaign: str(c.utm_campaign, 80), landing: str(c.landing, 200), ...(tag ? { tag } : {}) };
 }
 export async function onRequestPost({ request, env }) {
   if (!hasDb(env)) return err('데이터베이스가 연결되어 있지 않습니다.', 503, 'NO_DB');

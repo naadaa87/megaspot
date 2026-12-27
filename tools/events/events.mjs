@@ -53,6 +53,7 @@ export const HUB = {
 // 같은 날 두 홀에서 따로 열린(열리는) 행사 — [날짜, [slug, slug]]
 export const SAME_DAY = [
   ['2026-11-28', ['rocky-fanmeeting-2026', 'the-table-2026']],
+  ['2026-12-18', ['air-year-end-party-2026', 'gsis-winter-gala-2026']],
 ];
 
 const X = 'https://x.com', IG = 'https://www.instagram.com';
@@ -388,6 +389,8 @@ export const EVENTS = [
     title: '2026 약대협 결산총회: 팜즈나잇', host: '대한약학대학학생협회',
     summary: '전국 약대생이 모여 약대협의 한 해 활동을 돌아보고 교류한 결산총회입니다. 우수 협력동아리 시상과 결산발표에 이어 크리스마스 퀴즈와 사연 읽기 레크리에이션을 진행했습니다.',
     facts: [['구성', '우수 협력동아리 시상 · 결산발표 · 크리스마스 퀴즈 · 사연 읽기'], ['참가', '약대생 대상 사전 모집']],
+    newsThumbnail: { src: '/assets/img/events/news/pharms-night-2026.webp', credit: '대한약학대학학생협회 제공 · 약사공론' },
+    cover: { src: '/assets/img/events/news/pharms-night-2026.webp', width: 556, height: 417, credit: '대한약학대학학생협회 제공 · 약사공론', alt: 'Pharm\'s Night 화면이 띄워진 메가스팟 건대 1호점 홀과 객석 · 참석자 얼굴 흐림 처리' },
     sources: [
       { kind: '주최 측 안내', label: '팜즈나잇 일정과 모집 안내', where: 'Instagram · 대한약학대학학생협회', date: '2026-11-15', url: PHARMS_NIGHT_POST },
       { kind: '보도', label: '약대협 결산총회 팜즈나잇 성료', where: '약사공론', date: '2026-12-24', url: 'https://www.kpanews.co.kr/news/articleView.html?idxno=552123' },

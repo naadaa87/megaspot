@@ -1,0 +1,247 @@
+/* Live inquiry, venue rates and booking calendar. The existing print quote stays separate. */
+@media screen {
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main {
+    --q-line:#e1e5ec;
+    --q-edge:#d8dde5;
+    --q-note:#5a6270;
+    --q-accent:#1f53d5;
+    --q-tint:#f1f5ff;
+    --q-gap:clamp(36px,6.1vw,96px);
+    --q-cols:minmax(0,1.54fr) minmax(350px,1fr);
+    background:#fff;
+    font-variant-numeric:tabular-nums;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .page-hero {
+    padding:clamp(30px,4vw,65px) 0 0;
+    background:#fff;
+    border:0;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .page-hero .container {
+    padding-bottom:clamp(25px,2.7vw,40px);
+    border-bottom:1px solid #1e2225;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .crumbs {
+    font-size:13px;
+    line-height:1.5;
+    margin:0 0 20px;
+    color:var(--q-note);
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .page-hero :is(.eyebrow,.price-hero-meta) {
+    margin:0;
+    color:var(--q-accent);
+    font-size:13px;
+    font-weight:730;
+    letter-spacing:.09em;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .page-hero h1 {
+    margin:10px 0 14px;
+    font-size:clamp(2.3rem,3.9vw,3.7rem);
+    font-weight:760;
+    letter-spacing:-.055em;
+    line-height:1.15;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing,.page-reservation-calendar) #main .page-hero .lead {
+    margin:0;
+    font-size:clamp(1rem,1.28vw,1.1rem);
+    color:var(--q-note);
+    line-height:1.65;
+    letter-spacing:-.022em;
+    word-break:keep-all;
+    overflow-wrap:anywhere;
+  }
+
+  /* Branch tabs still belong to inquiry.js. */
+  body.ms-live.page-inquiry #main .inq-flow:not([hidden]) {
+    margin-top:16px;
+    color:var(--q-note);
+    font-size:13px;
+    font-weight:550;
+    gap:4px 18px;
+  }
+  body.ms-live.page-inquiry #main .ms-res-link {
+    min-height:44px;
+    padding:0 18px;
+    gap:8px;
+    margin-top:15px;
+    background:#fff;
+    border:1px solid var(--q-edge);
+    font-size:15px;
+    white-space:nowrap;
+  }
+  body.ms-live.page-inquiry #main .ms-res-link:hover {color:var(--q-accent);border-color:currentColor}
+  body.ms-live.page-inquiry #reserve {padding-top:clamp(26px,2.9vw,42px);scroll-margin-top:calc(var(--ms-bar,78px) + 14px)}
+  body.ms-live.page-inquiry .ms-choice-title {font-size:clamp(1.32rem,1.75vw,1.6rem);line-height:1.3;font-weight:735;letter-spacing:-.043em;margin:0 0 18px}
+  body.ms-live.page-inquiry #space-switch {gap:12px}
+  body.ms-live.page-inquiry #space-switch button {
+    --branch-image:url('/assets/img/views/v01.jpg');
+    display:grid;
+    grid-template-columns:clamp(76px,7.5vw,110px) minmax(0,1fr) 19px;
+    grid-template-rows:auto auto;
+    column-gap:clamp(10px,1vw,18px);
+    row-gap:4px;
+    padding:12px;
+    align-items:center;
+    background:#fff;
+    border-radius:16px;
+    border:1px solid var(--q-edge);
+    box-shadow:none;
+  }
+  body.ms-live.page-inquiry #space-switch [data-space="megaspot-gundae-2"] {--branch-image:url('/assets/img/events/20261127-table-lighting/photo-08-retouched.webp')}
+  body.ms-live.page-inquiry #space-switch button::before {content:"";grid-area:1/1/3/2;width:100%;height:100%;min-height:72px;background:var(--branch-image) center/cover;border-radius:9px}
+  body.ms-live.page-inquiry #space-switch button::after {content:"";grid-area:1/3/3/4;width:19px;height:19px;border-radius:50%;border:1px solid #c5cad1;background:#fff;box-sizing:border-box}
+  body.ms-live.page-inquiry #space-switch .sp-name {grid-area:1/2;font-size:clamp(17px,1.28vw,20px);font-weight:710;letter-spacing:-.035em;align-self:end;line-height:1.3}
+  body.ms-live.page-inquiry #space-switch .sp-sub {grid-area:2/2;color:var(--q-note);font-size:clamp(12px,1vw,14px);font-weight:470;align-self:start;word-break:keep-all}
+  body.ms-live.page-inquiry #space-switch button:hover {border-color:var(--q-accent)}
+  body.ms-live.page-inquiry #space-switch [aria-selected="true"] {background:var(--q-tint);border-color:var(--q-accent);box-shadow:inset 0 0 0 .6px var(--q-accent)}
+  body.ms-live.page-inquiry #space-switch [aria-selected="true"] .sp-name {color:var(--q-accent)}
+  body.ms-live.page-inquiry #space-switch [aria-selected="true"]::after {border:5px solid var(--q-accent)}
+  body.ms-live.page-inquiry #reserve .space-help {margin:14px 0 0;font-size:14px;color:var(--q-note)}
+  body.ms-live.page-inquiry #reserve .space-help summary {width:fit-content}
+  body.ms-live.page-inquiry #reserve .space-help summary:hover {color:var(--q-accent)}
+  body.ms-live.page-inquiry #estimator {margin-top:26px;scroll-margin-top:calc(var(--ms-bar,78px) + 20px)}
+  body.ms-live.page-inquiry #main :is(#next,#other) .card {border:1px solid var(--q-line);border-radius:18px;background:#fff}
+  body.ms-live.page-inquiry #main :is(#next,#other) .iq-type {border-radius:12px}
+
+  /* Shared, production-rendered price engine. */
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv {grid-template-columns:minmax(0,1fr);gap:30px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-form {border:0;border-radius:0;background:#fff;padding:0;min-width:0}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-head {gap:6px;padding:0 0 18px;border-bottom:1px solid var(--q-line)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-head h3 {font-size:21px;letter-spacing:-.04em}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-head .eyebrow {color:var(--q-accent);font-size:12px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-step {padding-block:clamp(24px,2.3vw,34px);border-color:var(--q-line)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-step h4,
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-quote-heading h3 {
+    font-size:clamp(20px,1.6vw,24px);
+    letter-spacing:-.04em;
+    line-height:1.35;
+    font-weight:735;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-step h4>span {width:26px;height:26px;background:var(--q-accent);font-size:14px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-schedule-note {border-radius:12px;background:var(--q-tint);color:#1947b6;padding:12px 15px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main :is(.rv,#inquiry-form) :is(.input,.select,.textarea) {
+    min-width:0;
+    border-radius:12px;
+    font-size:16px;
+    padding-block:11px;
+  }
+  body.ms-live:is(.page-inquiry,.page-pricing) #main :is(.rv,#inquiry-form) :is(.input,.select) {min-height:50px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main :is(.rv,#inquiry-form) :is(.input,.select,.textarea):not(.invalid):not([aria-invalid=true]):not(:focus) {border-color:var(--q-edge)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .rc-open-button {min-height:50px;font-size:13px;padding-inline:10px;border-radius:12px;color:var(--q-accent);border-color:#bccffb}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv :is(.rv-hours-total,.rv-pkg-head b,.plan-total b) {color:var(--q-accent)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .slot-pick {grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:10px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .slot-btn {border:1px solid var(--q-edge);border-radius:12px;min-width:0;padding:14px 12px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .slot-btn:hover {border-color:var(--q-accent)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .slot-btn.on {border-color:var(--q-accent);background:var(--q-tint);box-shadow:inset 0 0 0 .6px var(--q-accent)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv .slot-btn.on :is(b,em) {color:var(--q-accent)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv :is(.rv-more,.cat-ask,.plan-reception,.cocktail-ask,.visit-ask) {border:1px solid var(--q-line);border-radius:14px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-side {min-width:0}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-card {border:1px solid var(--q-line);padding:clamp(18px,2vw,30px);border-radius:20px;background:#fff;box-shadow:0 10px 35px #1d31550a}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-total {padding-block:10px 20px;border-bottom:1px solid #242932}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-total b {color:var(--q-accent);font-size:clamp(30px,3vw,42px);font-weight:760;letter-spacing:-.045em}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-lines summary {font-size:15px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-apply {gap:18px;margin-top:24px;padding-top:24px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv-apply h4 {font-size:20px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv :is(.rv-go,.plan-next,.rv-apply-btns .btn-primary) {min-height:54px;font-size:16px;border-radius:13px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .est-mini:not([hidden]) {background:#fff;color:#1c2530;box-shadow:0 -6px 26px #24345610;border-top:1px solid var(--q-line)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .est-mini-summary b {color:var(--q-accent)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .est-mini-summary small {color:var(--q-note)}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .est-mini .btn {background:var(--q-accent);border-color:var(--q-accent);color:white}
+
+  /* Both venues use the same rate typography, linked illustration and photo. */
+  body.ms-live.page-pricing #main .page-hero .price-hero-meta {font-size:14px;line-height:1.55;letter-spacing:-.01em}
+  body.ms-live.page-pricing #main .hero-split {margin-top:0}
+  body.ms-live.page-pricing #main .hero-split .lead b {color:var(--q-accent);font-weight:690}
+  body.ms-live.page-pricing #main .hero-split .aerial-frame {display:block;aspect-ratio:1.92;border-radius:20px;background:#f8f9fb;border:1px solid var(--q-line)}
+  body.ms-live.page-pricing2 #main .hero-split .aerial-frame img {object-fit:cover}
+  body.ms-live.page-pricing #main .aerial-frame .cap {left:auto;right:14px;bottom:14px;max-width:calc(100% - 28px);color:#fff;background:#15161bbc;backdrop-filter:blur(12px);border-radius:30px;font-weight:590;font-size:14px;padding:8px 14px}
+  body.ms-live.page-pricing #main .subnav {top:calc(var(--ms-bar,78px) + env(safe-area-inset-top));background:#fffffff2;border-bottom:1px solid var(--q-line)}
+  body.ms-live.page-pricing #main .subnav a:not(.btn) {padding:17px 12px;font-size:15px;font-weight:620}
+  body.ms-live.page-pricing #main .subnav a:not(.btn):is(.on,:hover) {color:var(--q-accent);border-color:currentColor}
+  body.ms-live.page-pricing #main .subnav-cta {background:linear-gradient(90deg,transparent,#fff 16px)}
+  body.ms-live.page-pricing #main .subnav-cta::after {background:#fff}
+  body.ms-live.page-pricing #main .price-sec {scroll-margin-top:calc(var(--ms-bar,78px) + 72px);padding-block:clamp(46px,5.5vw,86px);border-color:var(--q-line)}
+  body.ms-live.page-pricing #main .price-sec .section-head h2 {font-size:clamp(1.85rem,2.7vw,2.65rem);font-weight:750;letter-spacing:-.048em;line-height:1.23}
+  body.ms-live.page-pricing #main .price-sec .section-head .lead {font-size:clamp(16px,1.25vw,18px);line-height:1.65;color:var(--q-note)}
+  body.ms-live.page-pricing #main :is(.rate-wrap,.ex-card,.partner-band,.pkg-card) {border-color:var(--q-line);border-radius:16px}
+  body.ms-live.page-pricing #main .rate-table td.rc {border-radius:10px}
+  body.ms-live.page-pricing #main .rate-table td.rc b {letter-spacing:-.037em}
+  body.ms-live.page-pricing #main .rate-table td.rc.hl {box-shadow:inset 0 0 0 2px var(--q-accent)}
+  body.ms-live.page-pricing #main .rate-table td.rc.hl b {color:var(--q-accent)}
+
+  /* Preserve green confirmed slots and the calendar's unavailable / unknown states. */
+  body.ms-live.page-reservation-calendar #main .rc-page-shell {
+    max-width:none;
+    width:min(var(--ms-w,1360px),calc(100% - 2 * var(--ms-pad,6.65vw)));
+    margin-inline:auto;
+    padding:clamp(25px,3vw,44px) 0 clamp(60px,7vw,96px);
+  }
+  body.ms-live.page-reservation-calendar #main .reservation-calendar {--rc-one:var(--q-accent);padding:0;border:0;box-shadow:none;background:#fff}
+  body.ms-live.page-reservation-calendar #main .rc-intro {font-size:15px;color:var(--q-note);line-height:1.65}
+  body.ms-live.page-reservation-calendar #main .rc-filters button {border-color:var(--q-edge);border-radius:24px;font-weight:620}
+  body.ms-live.page-reservation-calendar #main .rc-filters button[aria-pressed=true] {background:var(--q-accent);border-color:var(--q-accent);color:#fff}
+  body.ms-live.page-reservation-calendar #main .rc-layout {gap:clamp(24px,3.6vw,56px);align-items:start}
+  body.ms-live.page-reservation-calendar #main :is(.rc-month,.rc-details) {background:#fff;border-color:var(--q-line);border-radius:20px;scroll-margin-top:calc(var(--ms-bar,78px) + 20px)}
+  body.ms-live.page-reservation-calendar #main :is(.rc-month-title,.rc-day-title,.rc-choice h3) {font-size:clamp(20px,1.65vw,25px);font-weight:735;letter-spacing:-.04em}
+  body.ms-live.page-reservation-calendar #main .rc-month-head button {border-color:var(--q-line);border-radius:50%}
+  body.ms-live.page-reservation-calendar #main .rc-day:not(.is-selected):not(:disabled) {background:#f6f8fb}
+  body.ms-live.page-reservation-calendar #main .rc-day:not(:disabled):hover {border-color:var(--q-accent)}
+  body.ms-live.page-reservation-calendar #main .rc-day.is-selected {background:var(--q-tint);border-color:var(--q-accent);box-shadow:inset 0 0 0 1px var(--q-accent)}
+  body.ms-live.page-reservation-calendar #main .rc-room-card {border-block-color:var(--q-line);border-right-color:var(--q-line);border-radius:14px}
+  body.ms-live.page-reservation-calendar #main .rc-slot-pick {border-radius:22px;padding-inline:16px;font-size:14px;font-weight:620}
+  body.ms-live.page-reservation-calendar #main .rc-choice {border-color:var(--q-line);padding-top:32px;margin-top:38px}
+  body.ms-live.page-reservation-calendar #main .rc-choice-fields select {border-radius:12px;min-height:50px;font-size:16px}
+}
+@media screen and (min-width:760px) {
+  body.ms-live.page-inquiry #main .page-hero .container:has(.ms-res-link) {display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:24px;align-items:center}
+  body.ms-live.page-inquiry #main .page-hero .container:has(.ms-res-link)>* {grid-column:1/-1}
+  body.ms-live.page-inquiry #main .page-hero .container:has(.ms-res-link)>#inq-lead {grid-column:1}
+  body.ms-live.page-inquiry #main .page-hero .container:has(.ms-res-link)>.ms-res-link {grid-column:2;margin:0}
+}
+@media screen and (min-width:1000px) {
+  body.ms-live.page-pricing #main .hero-split {grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px}
+  body.ms-live:is(.page-inquiry,.page-pricing) #main .rv {grid-template-columns:var(--q-cols);gap:var(--q-gap)}
+  body.ms-live.page-reservation-calendar #main :is(.rc-month,.rc-details) {padding:clamp(22px,2.2vw,32px)}
+
+  /* Align the live summary with the venue selector. Retain #estimator's box for scrolling. */
+  @supports (grid-template-rows:subgrid) {
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title):has(.rv-form) {
+      display:grid;
+      grid-template-columns:var(--q-cols);
+      grid-template-rows:auto auto auto 1fr;
+      column-gap:var(--q-gap);
+      align-items:start;
+    }
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title):has(.rv-form)>:is(.ms-choice-title,.sp-switch,.space-help) {grid-column:1;z-index:1}
+    body.ms-live.page-inquiry #reserve .ms-choice-title {grid-row:1}
+    body.ms-live.page-inquiry #reserve .sp-switch {grid-row:2}
+    body.ms-live.page-inquiry #reserve .space-help {grid-row:3}
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title):has(.rv-form) #estimator,
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title):has(.rv-form) #estimator>.rv {
+      display:grid;
+      grid-area:1/1/-1/-1;
+      grid-template-columns:subgrid;
+      grid-template-rows:subgrid;
+      margin:0;
+      row-gap:0;
+      align-self:stretch;
+    }
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title) .rv-form {grid-area:4/1/5/2;margin-top:25px;padding-top:22px;border-top:1px solid var(--q-line)}
+    body.ms-live.page-inquiry #reserve>.container:has(.ms-choice-title) .rv-side {grid-area:1/2/-1/3}
+  }
+}
+@media screen and (max-width:719px) {
+  body.ms-live.page-inquiry #space-switch {gap:9px}
+  body.ms-live.page-inquiry #space-switch button {grid-template-columns:minmax(0,1fr) 18px;grid-template-rows:auto auto auto;gap:6px;padding:10px;border-radius:14px}
+  body.ms-live.page-inquiry #space-switch button::before {grid-area:1/1/2/3;aspect-ratio:1.86;min-height:0;margin-bottom:3px}
+  body.ms-live.page-inquiry #space-switch .sp-name {grid-area:2/1;font-size:16px}
+  body.ms-live.page-inquiry #space-switch .sp-sub {grid-area:3/1/4/3;font-size:12px}
+  body.ms-live.page-inquiry #space-switch button::after {grid-area:2/2;width:17px;height:17px}
+  body.ms-live.page-pricing #main .aerial-frame .cap {right:9px;bottom:9px;max-width:calc(100% - 18px);font-size:12px;padding:6px 11px}
+  body.ms-live.page-pricing #main .hero-split .row .btn {width:100%;justify-content:center}
+  body.ms-live.page-pricing #main .subnav a:not(.btn) {padding:14px 10px;font-size:14px}
+  body.ms-live.page-reservation-calendar #main .rc-month {padding:16px 8px}
+  body.ms-live.page-reservation-calendar #main .rc-filters button {padding-inline:12px}
+}
+@media print {
+  body.ms-live.page-inquiry :is(.ms-choice-title,.ms-res-link) {display:none!important}
+}

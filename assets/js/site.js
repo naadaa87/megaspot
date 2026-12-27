@@ -312,7 +312,7 @@
   /* ---------- 유입 경로 (검색·SNS·광고 링크) ----------
      바깥 사이트에서 들어오거나 utm 값이 붙은 주소로 들어오면 그 정보를 이 브라우저에만 30일 보관하고,
      예약 신청·문의를 보낼 때 함께 보냅니다. 관리자 화면의 '유입' 표시에 쓰입니다. 이름·연락처와는 상관없는 정보입니다. */
-  var SRC_KEY='ms_src';
+  var SRC_KEY='ms_src', REF_TAG=/^(ms|sf)-[a-z0-9-]{1,30}$/;
   (function(){
     try{
       var q=new URLSearchParams(location.search), ref=document.referrer||'', host='';
@@ -320,11 +320,16 @@
       var internal=!!host && host===location.hostname.replace(/^www\./,'');
       var utm=q.get('utm_source'), cur=null; try{ cur=JSON.parse(localStorage.getItem(SRC_KEY)||'null'); }catch(e){}
       var stale=!cur || (Date.now()-(cur.t||0))>30*864e5;
+      var tag=(q.get('ref')||'').toLowerCase(); if(!REF_TAG.test(tag)) tag='';
       if(utm || (ref && !internal) || stale){
-        localStorage.setItem(SRC_KEY, JSON.stringify({ ref:(ref && !internal)?ref.slice(0,300):'', utm_source:(utm||'').slice(0,60), utm_medium:(q.get('utm_medium')||'').slice(0,60), utm_campaign:(q.get('utm_campaign')||'').slice(0,80), landing:location.pathname.slice(0,200), t:Date.now() }));
-      }
+        var v={ ref:(ref && !internal)?ref.slice(0,300):'', utm_source:(utm||'').slice(0,60), utm_medium:(q.get('utm_medium')||'').slice(0,60), utm_campaign:(q.get('utm_campaign')||'').slice(0,80), landing:location.pathname.slice(0,200), t:Date.now() };
+        if(tag) v.tag=tag;
+        localStorage.setItem(SRC_KEY, JSON.stringify(v));
+      } else if(tag){ cur.tag=tag; localStorage.setItem(SRC_KEY, JSON.stringify(cur)); } // 사이트 안 배너를 누른 경우: 처음 들어온 경로는 두고 꼬리표만 바꿉니다
     }catch(e){}
   })();
+  // 배너 링크의 출처 꼬리표(?ref=ms-home 등). 메가스팟은 ms-…, 소셜팩토리는 sf-… (functions/api/inquiry.js 의 REF_TAG 와 같은 규칙)
+  function refTag(){ try{ var t=(new URLSearchParams(location.search).get('ref')||'').toLowerCase(); if(REF_TAG.test(t)) return t; var v=source(); return v&&v.tag||''; }catch(e){ return ''; } }
   function source(){ try{ var v=JSON.parse(localStorage.getItem(SRC_KEY)||'null'); return v && (Date.now()-(v.t||0))<=30*864e5 ? v : null; }catch(e){ return null; } }
 
   /* ---------- 방문 통계 (관리자 'KPI 지표' 화면용 · assets/js/stats.js) ---------- */
@@ -467,7 +472,7 @@
     CONFIG:CONFIG, $:$, $$:$$, esc:esc, pad2:pad2, fmtDate:fmtDate, fmtKDate:fmtKDate, fmtNum:fmtNum,
     toast:toast, api:api, checkApi:checkApi, demo:demo, openLightbox:openLB, photoSrc:photoSrc, localRef:localRef,
     imgSrc:imgSrc, isStaged:isStaged, isCG:isCG, imgTag:imgTag, tagClass:tagClass, tagHtml:tagHtml, visual:visual, sceneItems:sceneItems,
-    validate:validate, formData:formData, account:account, source:source, familyAsk:familyAsk, familyLabel:familyLabel, visitAsk:visitAsk, visitBind:visitBind, visitRead:visitRead, visitLabel:visitLabel,
+    validate:validate, formData:formData, account:account, source:source, refTag:refTag, familyAsk:familyAsk, familyLabel:familyLabel, visitAsk:visitAsk, visitBind:visitBind, visitRead:visitRead, visitLabel:visitLabel,
     fav:fav, share:share, copy:copyText, coverSrc:coverSrc, ads:{ render:adRender, init:initAds, house:HOUSE_ADS, html:adHtml }
   };
 

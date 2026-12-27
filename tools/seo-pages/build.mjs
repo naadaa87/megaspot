@@ -7,6 +7,7 @@
 //  · 직영 공간의 면적·최대 인원은 assets/js/data/spaces.js, 입점 기준은 functions/api/_hostplat.js 의 값을 씁니다(입점은 무료).
 //  · 가이드 글 속 금액 예시(시간당 요금·패키지·보증금·환불 기준)는 assets/js/data/pricing-gundae.js 에서 계산합니다. 요금표를 고치면 다시 실행하세요.
 //  · 소개 화면(about/)의 '한눈에 보는 메가스팟'과 각 서비스의 관련 글 구역도 갱신합니다.
+import { publicDesign } from '../public-design.mjs';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -16,6 +17,7 @@ import { HUBS, INDEX as HUB_INDEX, NAV, DIRECT_COPY, UPDATED as HUB_UPDATED } fr
 import { GUIDES, INDEX as GUIDE_INDEX, UPDATED as GUIDE_UPDATED, RELATED } from './guides.mjs';
 import { CONTENTS, INDEX as CONTENT_INDEX, UPDATED as CONTENT_UPDATED } from './contents.mjs';
 import { GROUP, groupPage } from './group.mjs';
+import { univBand, UNIV_BANDS } from '../univ/band.mjs';
 import * as cap from './capacity.mjs';
 import { PLATFORM } from '../../functions/api/_hostplat.js';
 import { PLACE, TOUR_3D } from '../../functions/api/_site_info.js';
@@ -204,7 +206,7 @@ function renderHub(S, SP, h) {
     <div class="row">
       <a class="btn btn-primary btn-lg" href="${h.search[0]}">${esc(h.search[1])} <span class="arrow">→</span></a>
       <a class="btn btn-light btn-lg" href="#list">공간 목록 보기</a>
-    </div>
+    </div>${h.slug === 'campus' ? '\n    ' + univBand(UNIV_BANDS['venues/campus/index.html']) : ''}
     ${hubNav(h.slug)}
   </div>
 </section>
@@ -671,7 +673,7 @@ export function buildBlocks() {
   };
 }
 export function buildAll() {
-  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, p.html]));
+  const pages = buildPages(), files = Object.fromEntries(pages.map(p => [p.file, publicDesign(p.file, p.html)]));
   return { pages, files: { ...files, ...buildFeeds(pages), ...buildBlocks() } };
 }
 
