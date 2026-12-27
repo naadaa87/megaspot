@@ -18,9 +18,12 @@
     function render(k){
       cur=k; var list=sets[k].list, show=list; // 캐러셀: 전부 한 줄로 넘겨 봅니다
       g.classList.toggle('is-aerial', k==='aerial');
-      g.innerHTML=show.map(function(p,i){
+      // 첫 사진 구역은 HTML 에 미리 들어 있습니다 (tools/space-gallery/build.mjs). 같은 사진이면 다시 그리지 않습니다.
+      var first=g.querySelector('img'), pre=!g.dataset.ready && g.children.length===show.length && first && first.getAttribute('src')===M.imgSrc(show[0].id,'m');
+      g.dataset.ready='1';
+      if(!pre) g.innerHTML=show.map(function(p,i){
         var more = '';
-        return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, 'm')+'" alt="메가스팟 건대 1호 — '+esc(p.title)+'" '+(i===0?'':'loading="lazy"')+'>'+(i===0?M.tagHtml(p.id):'')+more+'</button>';
+        return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, 'm')+'" alt="메가스팟 건대 1호 — '+esc(p.title)+'" '+(i===0?'fetchpriority="high"':'loading="lazy"')+'>'+(i===0?M.tagHtml(p.id):'')+more+'</button>';
       }).join('');
       if(tabs) $$('button',tabs).forEach(function(b){ var on=b.dataset.set===k; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); });
       if(note) note.innerHTML=sets[k].note;

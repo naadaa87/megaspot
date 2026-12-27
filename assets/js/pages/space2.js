@@ -15,9 +15,11 @@
     var items=list.map(function(p){ return { src:M.imgSrc(p.id,'m'), title:p.title, cap:photoCaption(p), tag:photoTag(p) }; });
     // 캐러셀: 사진 전부를 한 줄로 넘겨 봅니다
     var show=list;
-    g.innerHTML=show.map(function(p,i){
+    // 첫 사진 구역은 HTML 에 미리 들어 있습니다 (tools/space-gallery/build.mjs). 같은 사진이면 다시 그리지 않습니다.
+    var first=g.querySelector('img'), pre=g.children.length===show.length && first && first.getAttribute('src')===M.imgSrc(show[0].id,'m');
+    if(!pre) g.innerHTML=show.map(function(p,i){
       var more = '';
-      return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, 'm')+'" alt="메가스팟 건대 2호 — '+esc(p.title)+' ('+esc(photoTag(p))+')" '+(i===0?'':'loading="lazy"')+'>'+'<span class="ph-note">'+esc(photoTag(p))+'</span>'+more+'</button>';
+      return '<button type="button" class="'+(i===0?'big':'')+'" data-i="'+i+'" aria-label="'+esc(p.title)+' 크게 보기"><img src="'+M.imgSrc(p.id, 'm')+'" alt="메가스팟 건대 2호 — '+esc(p.title)+' ('+esc(photoTag(p))+')" '+(i===0?'fetchpriority="high"':'loading="lazy"')+'>'+'<span class="ph-note">'+esc(photoTag(p))+'</span>'+more+'</button>';
     }).join('');
     g.addEventListener('click', function(e){ var b=e.target.closest('button'); if(b) M.openLightbox(items, +b.dataset.i); });
     var all=$('#open-all-photos'); if(all) all.addEventListener('click', function(){ M.openLightbox(items,0); });
