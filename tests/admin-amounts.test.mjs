@@ -442,6 +442,30 @@ test('관리자 상세 상태 저장은 열린 문의의 대기 표시만 서버
   assert.equal(waitBox.hidden,false); assert.match(waitBox.innerHTML,/대기 <b>1<\/b>번/); assert.equal(refreshes,2);
 });
 
+test('관리자 상세 상태에서 대기 취소를 고르면 확인 후 대기 취소 API를 부른다', async () => {
+  const status = Object.assign(new EventTarget(), {value:'대기 취소',disabled:false});
+  const item = {ref:'MS-TEST',status:'견적 발송'};
+  const cur = {item,wait:{no:1,total:1}};
+  const calls = [], opened = []; let answer = false, refreshes = 0;
+  const nodes = {'#dr-status':status,'#dr-wait':{innerHTML:'',hidden:true},'#adm-drawer':{hidden:false}};
+  const context = vm.createContext({it:item,cur,$:s=>nodes[s],esc:String,kd:String,spaceShort:String,confirm:()=>answer,
+    A:async(path,options)=>{ calls.push([path,options.method,options.body]); return {ok:true}; },
+    openInquiry(ref){opened.push(ref);},M:{toast(){}},refreshLists(){refreshes++;},guard(){return false;}});
+  vm.runInContext(source.slice(source.indexOf('  function detailWaitMarkup('),source.indexOf('  function renderDetail('))
+    + source.slice(source.indexOf("    var drSt=$('#dr-status')"),source.indexOf("    $('#dr-amt-save').addEventListener")),context);
+  status.dispatchEvent(new Event('change')); await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls.length,0); assert.equal(status.value,'견적 발송'); assert.equal(status.disabled,false);
+  answer = true; status.value='대기 취소';
+  status.dispatchEvent(new Event('change')); await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(calls,[['/inquiries/MS-TEST/wait-cancel','POST',undefined]]);
+  assert.equal(item.status,'대기 취소'); assert.deepEqual(opened,['MS-TEST']); assert.equal(refreshes,1);
+});
+
+test('문의 상세 상태 목록의 대기 취소는 진행 중 문의에서만 고를 수 있다', () => {
+  assert.match(source,/\(s==='대기 취소'&&!waitCancelable\?' disabled':''\)/);
+  assert.match(source,/var waitCancelable=\['문의 접수','조건 확인','견적 발송','결제 대기'\]\.includes\(it\.status\)&&it\.space_id!=='food-only'&&!\(cur\.bookings/);
+});
+
 test('관리자 확정창은 선택 날짜의 최신 순번으로 경고하고 늦게 도착한 이전 날짜를 무시', async () => {
   const pending = new Map(), space='megaspot-gundae', first='2026-11-18', next='2026-11-19';
   const warning = {classList:{add(){},toggle(){}},innerHTML:'',hidden:true};

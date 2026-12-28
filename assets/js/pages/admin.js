@@ -787,11 +787,12 @@
     var activeBookings=(cur.bookings||[]).filter(function(b){return b.status!=='cancelled';});
     var depositRecord=activeBookings.length===1?activeBookings[0].settlement:pending;
     var depositFee=depositRecord?.venue_reservation_fee??depositRecord?.reservation_fee;
+    var waitCancelable=['문의 접수','조건 확인','견적 발송','결제 대기'].includes(it.status)&&it.space_id!=='food-only'&&!(cur.bookings||[]).some(function(b){ return b.status!=='cancelled'; });
     var depositStatus=depositFee>0?(depositRecord.net>=depositFee?'완료':depositRecord.net>0?'일부 입금':'입금 전'):'';
 
     $('#dr-body').innerHTML=
       (it.status===DELETED?'<div class="dr-deleted"><div><b>삭제된 문의입니다.</b> 목록과 집계에서 제외된 기록입니다.<small>삭제 '+esc(String(d.deleted_at||it.updated_at||'').slice(0,16))+(d.deleted_from?' · 삭제 전 상태 '+esc(d.deleted_from):'')+'</small></div><div class="row" style="gap:6px"><button class="btn btn-primary btn-sm" type="button" id="dr-restore">복원</button></div></div>':'')
-      +'<div class="dr-top">'+(it.status===DELETED?stBadge(it.status):'<select class="select" id="dr-status"'+(it.status==='대기 취소'?' disabled title="일자별 예약에서 대기를 복원할 수 있습니다."':'')+'>'+STATUSES.map(function(s){ return '<option'+(s===it.status?' selected':'')+(s==='대기 취소'?' disabled':'')+'>'+s+'</option>'; }).join('')+'</select>')
+      +'<div class="dr-top">'+(it.status===DELETED?stBadge(it.status):'<select class="select" id="dr-status"'+(it.status==='대기 취소'?' disabled title="일자별 예약에서 대기를 복원할 수 있습니다."':'')+'>'+STATUSES.map(function(s){ return '<option'+(s===it.status?' selected':'')+(s==='대기 취소'&&!waitCancelable?' disabled':'')+'>'+s+'</option>'; }).join('')+'</select>')
       +'<span class="small muted"><b class="dr-space">'+esc(spaceName(it.space_id||d.space_id||DEFAULT_SPACE))+'</b> · 접수 '+esc(String(it.created_at||'').slice(0,16))+(d.member_id?' · 회원 '+esc(d.member_email||''):'')+'</span></div>'
       +(plan?overview.render(plan):'')
       +(venuePaymentRows.length?'<div class="dr-sec"><h3>이용료 수납·환불</h3>'+venuePaymentRows.map(function(row){return kv(row[0],esc(foodSettlementValue(row[1])));}).join('')+'</div>':'')
@@ -828,6 +829,14 @@
     var drSt=$('#dr-status'); if(drSt) drSt.addEventListener('change', function(){ var v=this.value;
       if(v==='예약 확정' && !(cur.bookings||[]).some(function(b){ return b.status!=='cancelled'; })){ this.value=it.status; openConfirm(confirmFromInquiry()); return; }
       var select=this; select.disabled=true;
+      if(v==='대기 취소'){
+        if(!confirm('이 문의의 예약 대기를 취소할까요? 문의·견적·메모는 회색 기록으로 남습니다.')){select.value=it.status;select.disabled=false;return;}
+        A('/inquiries/'+encodeURIComponent(it.ref)+'/wait-cancel',{method:'POST'}).then(function(){
+          it.status=v; M.toast('대기를 취소했습니다. 기록은 그대로 남아 있습니다.'); refreshLists();
+          if(cur&&cur.item===it&&!$('#adm-drawer').hidden)openInquiry(it.ref);
+        }).catch(function(e){ select.value=it.status; select.disabled=false; if(!guard(e)) M.toast(e.message); });
+        return;
+      }
       if(v==='취소·환불'&&(cur.bookings||[]).some(function(b){return b.status!=='cancelled';})){select.value=it.status;select.disabled=false;window.dispatchEvent(new CustomEvent('admin-cancellation-open',{detail:{codes:cur.bookings.filter(function(b){return b.status!=='cancelled';}).map(function(b){return b.booking_code;})}}));return;}
       A('/inquiries/'+it.ref,{method:'PATCH', body:{status:v}}).then(function(r){
         it.status=v;
