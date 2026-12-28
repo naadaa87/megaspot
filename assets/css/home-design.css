@@ -142,6 +142,8 @@
   .ms-live.page-home .df-card{padding-inline:11px}
   .ms-live.page-home .df-form .f{padding-inline:6px}
   .ms-live.page-home .df-form input[type=date]{letter-spacing:-.065em}
+  /* '다음 날 06:00'이 잘리지 않게, 자리를 많이 차지하는 기본 화살표 대신 작은 화살표를 씁니다 (글자는 16px 유지: 더 작으면 iOS가 화면을 확대) */
+  .ms-live.page-home .df-form select.select{appearance:none;-webkit-appearance:none;padding-right:12px;letter-spacing:-.065em;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='7'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%231E2225' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right center}
 }
 @media(prefers-reduced-motion:reduce){.ms-hero .hero-pics img,.ms-stories img,.ms-live.page-home .home-venue-photo img{transition:none}}
 body.ms-live.page-home main .ms-promo p.univ-link > a:not(.btn){color:#fff;margin:0;padding-block:22px;text-decoration:none}
