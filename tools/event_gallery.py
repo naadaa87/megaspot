@@ -326,8 +326,9 @@ def event_gallery_section():
         cards.append(f'''<figure class="event-photo"><a href="{directory}/photo-{i:02}{version}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{directory}/thumb-{i:02}{version}.jpg" alt="{alt} · 참석자 얼굴 가림 처리" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>''')
     hana_cards, _ = event_photo_grid(HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, [i for i, _t, _a in HANATOUR_PHOTOS], f'메가스팟 건대 1호점 · {HANATOUR_TITLE}')
     preview=''.join(cards[:len(featured)])
-    rest=hana_cards+''.join(cards[len(featured):])
-    more_count=len(cards)-len(featured)+len(HANATOUR_PHOTOS)
+    sv_cards, _ = event_photo_grid(SHADOWVERSE_ASSET_DIR, SHADOWVERSE_PHOTOS, [i for i, _t, _a in SHADOWVERSE_PHOTOS], f'메가스팟 건대 1호점 · {SHADOWVERSE_TITLE}')
+    rest=hana_cards+sv_cards+''.join(cards[len(featured):])
+    more_count=len(cards)-len(featured)+len(HANATOUR_PHOTOS)+len(SHADOWVERSE_PHOTOS)
     more=f'<details class="home-gallery-more"><summary>현장 사진 {more_count}장 더 보기</summary><div class="event-photo-grid">{rest}</div></details>' if rest else ''
     return f'''<!-- EVENT_GALLERY_START -->
 <section class="section" id="event-gallery" aria-labelledby="home-gallery-title">
@@ -343,7 +344,7 @@ def event_gallery_section():
     <section class="home-gallery-venue" id="gallery-gundae-1" aria-labelledby="gallery-gundae-1-title" tabindex="-1">
       <header class="home-gallery-venue-head">
         <h3 class="h-l" id="gallery-gundae-1-title">건대 1호점</h3>
-        <p>하나투어 밍글링 타임, 만찬과 뷔페 리셉션 등 실제 행사 사진 {len(PHOTOS)+len(HANATOUR_PHOTOS)}장</p>
+        <p>하나투어 밍글링 타임, 섀도우버스 뷰잉파티, 만찬과 뷔페 리셉션 등 실제 행사 사진 {len(PHOTOS)+len(HANATOUR_PHOTOS)+len(SHADOWVERSE_PHOTOS)}장</p>
       </header>
       <div data-event-gallery data-event-caption="메가스팟 건대 1호점 · 실제 행사 현장">
         <div class="home-event-preview">{preview}</div>{more}
