@@ -62,3 +62,10 @@ test('견적 조건은 같은 배너를 통해 바로 이동한 경우에만 이
   assert.equal(visit({selection:{...selection,time:Date.now()-130000}}).date.value,'');
   assert.equal(visit({selection:{...selection,people:'501'}}).people.value,'');
 });
+
+test('푸터 로고는 흰 판 위에서 진한 글자색을 유지한다', () => {
+  const css = read('assets/css/public-design.css');
+  const link = css.indexOf('.ms-live .site-footer a:not(.btn){color:inherit}');
+  const logo = css.indexOf('.ms-live .site-footer a.logo,.ms-live .site-footer a.logo:hover{color:var(--graphite)}');
+  assert.ok(link >= 0 && logo > link, '로고 색 규칙이 푸터 링크 색 규칙 뒤에 있어야 합니다');
+});
