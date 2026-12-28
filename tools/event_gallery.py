@@ -67,10 +67,13 @@ USE_CASE_PHOTOS = [
 ]
 USE_CASE_NOTE = '행사 모습을 미리 그려 보는 예시 이미지입니다. 실제 행사 사진이 아닙니다.'
 JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end-mosaic'
-JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 송년의밤'
+JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 이·취임식 및 전역식 겸 송년의 밤'
 JCI_YEAR_END_PHOTOS = [
     (1, '송년 만찬 현장', '레드카펫 옆 원형 테이블에서 식사하는 송년 행사 참석자들'),
     (2, '송년의밤 홀 전경', '송년 행사 스크린 앞 네이비 원형 테이블과 흰 리본을 묶은 의자'),
+    # 2026-12-28 추가: 같은 행사(12/10) 사진 2장, 얼굴·현수막 인물 사진 모자이크
+    (3, '원형 테이블 만찬', '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
+    (4, '레드카펫과 무대', '2027년 회장단 이·취임식 현수막 아래 무대와 강연대, 무대까지 이어진 레드카펫'),
 ]
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
 DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
@@ -250,8 +253,8 @@ def use_case_gallery():
 
 def jci_year_end_gallery():
     return venue_album(
-        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장',
-        f'메가스팟 건대 2호 · {JCI_YEAR_END_TITLE}', JCI_YEAR_END_ASSET_DIR, JCI_YEAR_END_PHOTOS, (2, 1),
+        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장 · 2026년 12월 10일',
+        f'메가스팟 건대 2호 · {JCI_YEAR_END_TITLE}', JCI_YEAR_END_ASSET_DIR, JCI_YEAR_END_PHOTOS, (4, 2, 1, 3),
     )
 
 
