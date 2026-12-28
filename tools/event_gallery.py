@@ -92,7 +92,7 @@ OB_YEAR_END_PHOTOS = [
     (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
     (4, '케이터링 이용 현장', '음식과 꽃으로 꾸민 케이터링 테이블을 이용하는 참석자들'),
 ]
-SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-12-12-shadowverse-viewing'
+SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-12-12-shadowverse-viewing-v2'
 SHADOWVERSE_TITLE = '섀도우버스 월드 그랑프리 2026 한국 뷰잉파티'
 SHADOWVERSE_PHOTOS = [
     (3, '결승 중계를 보는 홀', '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
