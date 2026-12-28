@@ -279,8 +279,7 @@ def home_second_gallery():
          f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>'),
         ('air-year-end-gallery', AIR_YEAR_END_TITLE,
          AIR_YEAR_END_ASSET_DIR, AIR_YEAR_END_PHOTOS, 6,
-         f'메가스팟 건대 2호 · {AIR_YEAR_END_TITLE}',
-         '<p class="tiny muted mt-3">참석자 얼굴은 모자이크 처리했습니다.</p>'),
+         f'메가스팟 건대 2호 · {AIR_YEAR_END_TITLE}', ''),
     ]
     previews, sections = [], []
     remaining = 0
@@ -335,7 +334,6 @@ def event_gallery_section():
       </header>
       <div data-event-gallery data-event-caption="메가스팟 건대 1호점 · 실제 행사 현장">
         <div class="home-event-preview">{preview}</div>{more}
-        <p class="tiny muted mt-3">참석자 얼굴은 모자이크·흐림 처리했습니다.</p>
       </div>
     </section>
 
