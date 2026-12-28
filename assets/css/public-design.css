@@ -42,6 +42,9 @@
 .ms-live .site-footer{background:#21262b;color:#fff}
 .ms-live .site-footer :is(.footer-info,.footer-copy,small,p,.ft-copy,.footer-links){color:#c5cbd1}
 .ms-live .site-footer a:not(.btn){color:inherit}
+/* 푸터 로고는 흰 판 위에 있으므로 링크 색(흰색)을 물려받지 않고, 로고 글꼴도 그대로 둡니다 */
+.ms-live .site-footer a.logo,.ms-live .site-footer a.logo:hover{color:var(--graphite)}
+.ms-live .site-footer .logo .en{font-family:"Anton","Pretendard Variable",Pretendard,sans-serif;letter-spacing:.01em}
 .ms-live main [id]:target{scroll-margin-top:calc(var(--ms-bar) + 22px)}
 .ms-live:has(.subnav) main [id]:target{scroll-margin-top:calc(var(--ms-bar) + 76px)}
 @media(max-width:1410px){

@@ -83,7 +83,9 @@ test('소개 화면의 요약 표와 두 직영 호점 중심의 첫 화면', ()
   const home = read('index.html');
   const cardPaths = [...home.matchAll(/class="home-venue-link" href="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(cardPaths, ['/spaces/megaspot-gundae/', '/spaces/megaspot-gundae-2/']);
-  assert.ok(home.indexOf('id="spaces-compare"') < home.indexOf('id="date-first"'));
+  // 첫 화면은 날짜·견적 조회 → 두 호점 소개 순서입니다(2026-12-27 공개 홈페이지 리뉴얼)
+  assert.ok(home.includes('id="date-first"') && home.includes('id="spaces-compare"'));
+  assert.ok(home.indexOf('id="date-first"') < home.indexOf('id="spaces-compare"'));
   // 공통 머리말(상단 메뉴)·모바일 메뉴는 사이트 전체 길잡이이므로 빼고, 첫 화면 본문만 봅니다
   const landing = home.replace(/<header class="site-header[^"]*">[\s\S]*?<\/header>/, '').replace(/<nav class="mobile-nav gnb-mobile-nav"[\s\S]*?<\/nav>/, '');
   assert.doesNotMatch(landing, /href="\/(?:host|community|meetups|venues|kit|planning)\//);
