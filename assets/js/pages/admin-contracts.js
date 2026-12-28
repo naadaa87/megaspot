@@ -134,6 +134,15 @@
   }
 
   /* ---------- 계약서 쓰기·고치기 ---------- */
+  // 연속 대관 날짜 한 줄 (2026-12-28)
+  function periodRow(x) {
+    x = x || {};
+    return '<div class="act-period-row" data-period-row><label class="act-field"><span class="act-field-caption">날짜</span><input class="input" type="date" data-pd="date" value="' + esc(x.date || '') + '"></label>' +
+      '<label class="act-field"><span class="act-field-caption">시작</span><input class="input" type="time" step="1800" data-pd="start" value="' + esc(x.start || '') + '"></label>' +
+      '<label class="act-field"><span class="act-field-caption">끝</span><input class="input" type="time" step="1800" data-pd="end" value="' + esc(x.end || '') + '"></label>' +
+      '<button class="btn btn-light btn-sm" type="button" data-period-del aria-label="이 날짜 빼기">빼기</button></div>';
+  }
+  function nextDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return ''; var t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return t.toISOString().slice(0, 10); }
   function form(id, d, inquiryRef) {
     var body = drawer(id ? '계약서 고치기 · ' + id : '새 계약서'); S.cur = id || '';
     var r = d.renter || {}, fe = d.fee || {}, bank = fe.bank || C.BANK, opKey = d.operator ? C.operatorKey(d.operator) : 'jiyu';   // 예전에 직접 적은 운영자면 아무것도 고르지 않은 채로 두어 그대로 유지
@@ -149,6 +158,7 @@
     var num = function (name, label, val, unit) {
       return field(label, '<span class="act-unit' + (unit && unit.length > 1 ? ' act-unit-wide' : '') + '"><input class="input" name="' + name + '" inputmode="numeric" value="' + esc(val ? Number(val).toLocaleString('ko-KR') : '') + '" data-money><em aria-hidden="true">' + (unit || '원') + '</em></span>');
     };
+    var periodDays = C.period(d);
     var checks = function (name, list, on) { return '<div class="act-checks">' + list.map(function (x) { return '<label><input type="checkbox" name="' + name + '" value="' + x[0] + '"' + ((on || []).indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>'; };
     body.innerHTML = '<form class="act-form" id="act-contract-form" data-cf novalidate>' +
       '<div class="adm-card"><h3>계약자 (운영자) <small class="muted">계약서의 운영자 칸·첫 문장·서명란에 들어갑니다</small></h3><div class="act-checks">' + C.COMPANIES.map(function (x) { return '<label><input type="radio" name="operator_key" value="' + x[0] + '"' + (opKey === x[0] ? ' checked' : '') + '> ' + esc(x[1].company) + ' <small class="muted">' + esc(x[1].bizno) + '</small></label>'; }).join('') + '</div></div>' +
@@ -156,7 +166,10 @@
       inp('r_name', '상호·성명 ' + required, r.name, 'maxlength="60" required') + inp('r_rep', '대표자·담당자', r.rep, 'maxlength="40"') + inp('r_bizno', '사업자등록번호', r.bizno, 'maxlength="20"') + inp('r_phone', '연락처', r.phone, 'maxlength="20" type="tel"') +
       inp('r_email', '이메일', r.email, 'maxlength="80" type="email"') + inp('r_address', '주소', r.address, 'maxlength="120"') + '</div></div>' +
       '<div class="adm-card"><h3>2. 대관 내용</h3><fieldset class="act-required-group" data-required-venue><legend>대관 공간 <span class="act-required-badge">필수</span></legend><div class="act-checks">' + Object.keys(C.SPACES).map(function (k) { return '<label><input type="radio" name="space" value="' + k + '" required' + (d.space === k ? ' checked' : '') + '> ' + esc(C.SPACES[k]) + '</label>'; }).join('') + '</div></fieldset>' +
-      '<div class="act-3 act-schedule">' + inp('date', '이용일 ' + required, d.date, 'type="date" required', 'act-date') + inp('start', '시작 ' + required, d.start, 'type="time" step="1800" required') + inp('end', '끝 ' + required, d.end, 'type="time" step="1800" required') + '</div>' +
+      '<div class="act-3 act-schedule"' + (periodDays ? ' hidden' : '') + '>' + inp('date', '이용일 ' + required, d.date, 'type="date" required', 'act-date') + inp('start', '시작 ' + required, d.start, 'type="time" step="1800" required') + inp('end', '끝 ' + required, d.end, 'type="time" step="1800" required') + '</div>' +
+      '<div class="act-period" data-period' + (periodDays ? '' : ' hidden') + '><p class="small"><b>연속 대관 기간</b> <span class="muted">날짜마다 시작·끝 시각을 적습니다. 계약서에는 기간과 날짜별 시간이 함께 들어갑니다.</span></p><div data-period-rows>' + (periodDays || []).map(periodRow).join('') + '</div>' +
+        '<div class="act-period-actions"><button class="btn btn-light btn-sm" type="button" data-period-add>날짜 추가</button><button class="btn btn-light btn-sm" type="button" data-period-off>하루 대관으로 바꾸기</button></div></div>' +
+      '<p data-period-on-wrap' + (periodDays ? ' hidden' : '') + '><button class="btn btn-light btn-sm" type="button" data-period-on>여러 날 연속 대관으로 바꾸기</button></p>' +
       '<div class="act-3">' + inp('event', '행사명·목적', d.event, 'maxlength="80"', 'span2') + inp('headcount', '계약 인원', d.headcount || '', 'inputmode="numeric" maxlength="5"') + '</div>' +
       inp('booking_code', '예약번호', d.booking_code, 'maxlength="20" autocapitalize="characters"') + '<p class="small muted" data-hours></p></div>' +
       '<div class="adm-card"><h3>3. 대관료와 결제</h3>' +
@@ -208,7 +221,16 @@
     };
     var venueConditions = function () {
       var fields = fm.elements, venue = $('input[name=space]:checked', fm);
-      return [venue && venue.value, fields.date.value, fields.start.value, fields.end.value, fields.f_type.value].join('|');
+      return [venue && venue.value, fields.date.value, fields.start.value, fields.end.value, fields.f_type.value, JSON.stringify(periodValue())].join('|');
+    };
+    var periodBox = $('[data-period]', fm), periodRows = $('[data-period-rows]', fm);
+    var periodOn = function () { return !periodBox.hidden; };
+    var periodValue = function () {
+      if (!periodOn()) return null;
+      return $$('[data-period-row]', periodRows).map(function (row) { return { date: $('[data-pd=date]', row).value, start: $('[data-pd=start]', row).value, end: $('[data-pd=end]', row).value }; });
+    };
+    var setPeriod = function (on) {
+      periodBox.hidden = !on; $('.act-schedule', fm).hidden = on; $('[data-period-on-wrap]', fm).hidden = on;
     };
     var appliedVenue = venueConditions(), followVenueTotal = true;
     var val = function () {
@@ -221,8 +243,9 @@
         $('[data-space-note]', fm).textContent = venueChanged ? '이용일·시간 또는 요금 방식이 바뀌었습니다. 확인한 내역을 계약서에 적용해 주세요.' :
           '산출 합계 ' + won(itemsTotal(spaceItems)) + '와 공간 이용료 ' + won(roomTotal) + '이 다릅니다. 이용료와 일치할 때 산출 내역이 표시됩니다.';
       }
+      var pd = periodValue(), first = pd && pd[0] || null;
       return { renter: { name: v.r_name.value.trim(), rep: v.r_rep.value.trim(), bizno: v.r_bizno.value.trim(), phone: v.r_phone.value.trim(), email: v.r_email.value.trim(), address: v.r_address.value.trim() },
-        space: (fm.querySelector('input[name=space]:checked') || {}).value || '', date: v.date.value, start: v.start.value, end: v.end.value, event: v.event.value.trim(), headcount: m('headcount'), booking_code: v.booking_code.value.trim().toUpperCase(),
+        space: (fm.querySelector('input[name=space]:checked') || {}).value || '', date: first ? first.date : v.date.value, start: first ? first.start : v.start.value, end: first ? first.end : v.end.value, period: pd ? { days: pd } : undefined, event: v.event.value.trim(), headcount: m('headcount'), booking_code: v.booking_code.value.trim().toUpperCase(),
         fee: { space: roomTotal, space_items: venueMismatch || venueChanged ? [] : spaceItems, type: v.f_type.value, pkg: v.f_pkg.value.trim(), base_people: m('f_base'), extra_people: m('f_extra'), option_items: items, options_amount: itemsTotal(items), discount: m('f_discount'), security: m('f_security'),
           options: all('f_options'), options_etc: v.f_options_etc.value.trim(), deposit: m('f_deposit'), deposit_date: v.f_deposit_date.value, balance_days: m('f_balance_days'), balance_date: v.f_balance_date.value, balance_when: v.f_balance_when.value, balance_note: v.f_balance_note.value.trim(), methods: all('f_methods'),
           bank: { bank: v.b_bank.value.trim(), number: v.b_number.value.trim(), holder: v.b_holder.value.trim() } }, special: v.special.value };
@@ -234,6 +257,18 @@
       var fields = fm.elements;
       if (!v.renter.name) return { field: fields.r_name, message: '대관자 상호·성명을 적어 주세요.' };
       if (!v.space) return { field: $('[name=space]', fm), message: '대관 공간을 골라 주세요.' };
+      if (v.period) {
+        var rows = $$('[data-period-row]', periodRows), seen = {};
+        if (rows.length < 2) return { field: $('[data-period-add]', fm), message: '연속 대관은 날짜를 2일 이상 적어 주세요. 하루만 쓰면 하루 대관으로 바꿔 주세요.' };
+        for (var i = 0; i < v.period.days.length; i++) {
+          var x = v.period.days[i], prow = rows[i];
+          if (!x.date) return { field: $('[data-pd=date]', prow), message: (i + 1) + '번째 날짜를 적어 주세요.' };
+          if (seen[x.date]) return { field: $('[data-pd=date]', prow), message: '같은 날짜가 두 번 있습니다: ' + x.date };
+          seen[x.date] = true;
+          if (!x.start) return { field: $('[data-pd=start]', prow), message: (i + 1) + '번째 날의 시작 시각을 적어 주세요.' };
+          if (!x.end) return { field: $('[data-pd=end]', prow), message: (i + 1) + '번째 날의 끝 시각을 적어 주세요.' };
+        }
+      }
       if (!v.date) return { field: fields.date, message: '이용일을 적어 주세요.' };
       if (!v.start) return { field: fields.start, message: '시작 시각을 적어 주세요.' };
       if (!v.end) return { field: fields.end, message: '종료 시각을 적어 주세요.' };
@@ -262,7 +297,7 @@
       }
     };
     var calc = function () {
-      var v = val(), t = C.totals(v.fee), h = C.hours(v.start, v.end);
+      var v = val(), t = C.totals(v.fee), h = C.periodHours(v);
       var dueLabel = v.fee.balance_date || v.fee.balance_when ? C.balanceText(v.fee, v.date, t).replace(/^[^(]*\(|\)$/g, '') : '이용일 ' + v.fee.balance_days + '일 전까지';
       $('[data-extra]', fm).textContent = won(t.extra_amount); $('[data-optsum]', fm).textContent = won(v.fee.options_amount);
       $('[data-total]', fm).innerHTML = '<span>대관료 합계 <b>' + won(t.total) + '</b> <small>(부가세 포함)</small></span><span>잔금 <b>' + (t.paid_full ? '해당 없음' : won(t.balance)) + '</b>' + (t.balance > 0 && hasDueTerm(v.fee) ? ' <small>' + esc(dueLabel) + '</small>' : '') + '</span><span>보증금 <b>' + won(v.fee.security) + '</b> <small>별도</small></span>';
@@ -271,7 +306,7 @@
         var problem = invalid(v, t);
         if (!problem || problem.field !== activeProblem.field || problem.message !== activeProblem.message) showProblem(null);
       }
-      $('[data-hours]', fm).textContent = h != null ? '총 ' + h + '시간' + (v.end && v.start && v.end <= v.start ? ' (끝 시각은 다음 날)' : '') : '';
+      $('[data-hours]', fm).textContent = h != null ? (C.period(v) ? C.periodText(v) + ' · ' : '') + '총 ' + h + '시간' + (!C.period(v) && v.end && v.start && v.end <= v.start ? ' (끝 시각은 다음 날)' : '') : '';
       fm.elements.f_pkg.disabled = v.fee.type !== 'package';
     };
     var syncOptionRows = function () {
@@ -293,6 +328,24 @@
     };
     body.onchange = calc; calc(); syncOptionRows();
     body.onclick = function (e) {
+      if (e.target.closest('[data-period-on]')) {
+        var f0 = fm.elements, d0 = { date: f0.date.value, start: f0.start.value, end: f0.end.value };
+        periodRows.innerHTML = periodRow(d0) + periodRow({ date: nextDate(d0.date), start: d0.start, end: d0.end });
+        setPeriod(true); calc(); $('[data-pd=date]', periodRows).focus(); return;
+      }
+      if (e.target.closest('[data-period-off]')) {
+        var firstRow = $('[data-period-row]', periodRows);
+        if (firstRow) { fm.elements.date.value = $('[data-pd=date]', firstRow).value; fm.elements.start.value = $('[data-pd=start]', firstRow).value; fm.elements.end.value = $('[data-pd=end]', firstRow).value; }
+        periodRows.innerHTML = ''; setPeriod(false); calc(); fm.elements.date.focus(); return;
+      }
+      if (e.target.closest('[data-period-add]')) {
+        var rowsNow = $$('[data-period-row]', periodRows), last = rowsNow[rowsNow.length - 1];
+        if (rowsNow.length >= 14) { M.toast('연속 대관은 14일까지 적을 수 있습니다.'); return; }
+        periodRows.insertAdjacentHTML('beforeend', periodRow(last ? { date: nextDate($('[data-pd=date]', last).value), start: $('[data-pd=start]', last).value, end: $('[data-pd=end]', last).value } : {}));
+        calc(); periodRows.lastElementChild.querySelector('input').focus(); return;
+      }
+      var pdel = e.target.closest('[data-period-del]');
+      if (pdel) { var drow = pdel.closest('[data-period-row]'), near = drow.nextElementSibling || drow.previousElementSibling; drow.parentNode.removeChild(drow); calc(); (near ? near.querySelector('input') : $('[data-period-add]', fm)).focus(); return; }
       if (e.target.closest('[data-space-apply]')) {
         fm.elements.f_space.value = itemsTotal(priceItems(spaceList, 'data-si')).toLocaleString('ko-KR');
         followVenueTotal = true; appliedVenue = venueConditions(); calc(); fm.elements.f_space.focus();
@@ -332,9 +385,9 @@
   }
   function draw(body, d) {
     var c = d.contract, data = c.data, r = data.renter || {}, t = c.totals, link = abs(d.link), k = d.kakao;
-    var msg = (r.rep || r.name || '') + '님, 메가스팟 공간대관 계약서를 보내드립니다.\n' + (C.SPACES[data.space] || '') + ' · ' + (C.dateText(data.date) || '') + '\n아래 링크에서 내용과 대관자 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료 후 같은 화면에서 계약서 PDF·이미지를 내려받을 수 있습니다.\n' + link;
+    var msg = (r.rep || r.name || '') + '님, 메가스팟 공간대관 계약서를 보내드립니다.\n' + (C.SPACES[data.space] || '') + ' · ' + (C.periodText(data) || '') + '\n아래 링크에서 내용과 대관자 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료 후 같은 화면에서 계약서 PDF·이미지를 내려받을 수 있습니다.\n' + link;
     var head = '<div class="adm-card act-sum"><div><span class="st ' + (ST[c.status] || '') + '">' + esc(c.status_label) + '</span><h3>' + esc(r.name || '-') + (r.rep && r.rep !== r.name ? ' · ' + esc(r.rep) : '') + '</h3>' +
-      '<p class="small muted">' + esc(C.SPACES[data.space] || '') + ' · ' + esc(C.dateText(data.date)) + ' ' + esc(data.start + '~' + data.end) + (data.booking_code ? ' · 예약 ' + esc(data.booking_code) : '') + (c.inquiry_ref ? ' · 문의 ' + esc(c.inquiry_ref) : '') + (data.operator && data.operator.company ? ' · 계약자 ' + esc(data.operator.company) : '') + '</p></div>' +
+      '<p class="small muted">' + esc(C.SPACES[data.space] || '') + ' · ' + esc(C.periodText(data)) + (C.period(data) ? '' : ' ' + esc(data.start + '~' + data.end)) + (data.booking_code ? ' · 예약 ' + esc(data.booking_code) : '') + (c.inquiry_ref ? ' · 문의 ' + esc(c.inquiry_ref) : '') + (data.operator && data.operator.company ? ' · 계약자 ' + esc(data.operator.company) : '') + '</p></div>' +
       '<div class="act-sum-amt"><b>' + esc(won(t.total)) + '</b><span>예약금 ' + esc(won(data.fee.deposit)) + ' · 잔금 ' + esc(t.paid_full ? '없음' : won(t.balance)) + (!t.paid_full && data.fee.balance_date ? ' (' + data.fee.balance_date.slice(5).replace('-', '/') + (C.balanceWhen(data.fee, data.date) === '이용 후' ? ' · 이용 후' : '') + ')' : '') + '</span></div></div>';
     var stateLine = c.status === 'signed' ? '<div class="adm-card act-signed"><h3>계약 완료</h3><dl><div><dt>확인한 분</dt><dd>' + esc(c.signed.signer) + '</dd></div><div><dt>확인 시각</dt><dd>' + esc(c.signed.at) + '</dd></div><div><dt>접속 IP</dt><dd>' + esc(c.signed_ip || '-') + '</dd></div><div><dt>문서 확인값</dt><dd><code>' + esc(String(c.signed.hash).slice(0, 32)) + '</code></dd></div></dl>' +
         '<div class="act-acts"><a class="btn btn-dark btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener">계약서 보기·PDF 내려받기 ↗</a><button type="button" class="btn btn-light btn-sm" data-copy="' + esc(link) + '">링크 복사</button><button type="button" class="btn btn-light btn-sm act-danger" data-void>계약 취소 처리</button></div></div>'

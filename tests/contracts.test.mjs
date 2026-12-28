@@ -561,3 +561,32 @@ test('같은 저장 견적의 식음료 단독 예약만 현재 수납과 잔금
   f.db.prepare("UPDATE inquiries SET data=json_set(data,'$.food_event.quote_no',?) WHERE ref=?").run('Q-2612-NEWR', ref);
   assert.equal((await serviceDetail(f, issued.json.id)).json.settlement, null);
 });
+
+test('연속 대관 문의를 불러오면 계약서에 기간과 날짜별 시간이 들어가고 저장·조회까지 유지된다', async t => {
+  const f = fixture(t);
+  const days = [day(30), day(31), day(32)].map((date, i) => ({ date, start: i === 0 ? 14 : 10, end: i === 2 ? 18 : 22 }));
+  f.db.prepare('INSERT INTO inquiries (ref,space_id,status,name,phone,event_date,headcount,data,created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run('MS-2612-MDAY', 'megaspot-gundae', '견적 발송', '박람회팀', '010-5555-6666', day(30), 300, JSON.stringify({ multiday: { from: day(30), to: day(32), days, people: 300 }, total: 6000000 }), new Date().toISOString().slice(0, 19).replace('T', ' '));
+  const r = await f.call('admin/prefill?inquiry_ref=MS-2612-MDAY', { admin: true });
+  const d = r.json.data;
+  assert.deepEqual([d.date, d.start, d.end], [day(30), '14:00', '22:00']);
+  assert.deepEqual(d.period.days, [{ date: day(30), start: '14:00', end: '22:00' }, { date: day(31), start: '10:00', end: '22:00' }, { date: day(32), start: '10:00', end: '18:00' }]);
+  const html = CD.html(d, { draft: true });
+  assert.match(html, /이용 기간/); assert.match(html, /· 3일 \(연속 대관\)/); assert.match(html, /날짜별 이용 시간/);
+  assert.match(html, /총 28시간, 준비·정리 시간 포함/); assert.doesNotMatch(html, /<th scope="row">이용일<\/th>/);
+  const saved = await f.call('admin/save', { method: 'POST', admin: true, body: { data: d, inquiry_ref: 'MS-2612-MDAY' } });
+  assert.equal(saved.status, 200);
+  const det = (await f.call('admin/detail?id=' + saved.json.id, { admin: true })).json.contract.data;
+  assert.equal(det.period.days.length, 3); assert.equal(det.date, day(30));
+});
+
+test('계약서 저장은 연속 대관 날짜를 정렬·중복 제거하고 2일 미만이면 하루 대관으로 저장한다', () => {
+  const base = { renter: { name: '가' }, space: 'megaspot-gundae', date: '2027-01-01', start: '09:00', end: '12:00', fee: {} };
+  const c = cleanContract({ ...base, period: { days: [{ date: '2027-01-22', start: '10:00', end: '18:00' }, { date: '2027-01-20', start: '12:00', end: '22:00' }, { date: '2027-01-20', start: '01:00', end: '02:00' }, { date: 'x' }] } });
+  assert.deepEqual(c.period.days.map(x => x.date), ['2027-01-20', '2027-01-22']);
+  assert.deepEqual([c.date, c.start, c.end], ['2027-01-20', '12:00', '22:00']);
+  const one = cleanContract({ ...base, period: { days: [{ date: '2027-01-20', start: '10:00', end: '18:00' }] } });
+  assert.equal(one.period, undefined); assert.deepEqual([one.date, one.start, one.end], ['2027-01-01', '09:00', '12:00']);
+  assert.equal(CD.periodText(c), '2027년 1월 20일 (수) ~ 1월 22일 (금) · 2일');
+  assert.equal(CD.periodText(one), CD.dateText('2027-01-01'));
+});

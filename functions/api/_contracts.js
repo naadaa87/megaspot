@@ -109,6 +109,18 @@ function cleanSpaceItems(values, space) {
   const items = cleanFeeItems(values,'공간 이용료').filter(item=>item.amount>0);
   return items.reduce((sum,item)=>sum+item.amount,0)===space ? items : [];
 }
+// 연속 대관 기간 (2026-12-28): 날짜가 서로 다르고 2일 이상일 때만 저장합니다. 날짜 순으로 정렬하고 최대 14일.
+const MAX_PERIOD_DAYS = 14;
+export function cleanPeriod(p) {
+  const raw = p && Array.isArray(p.days) ? p.days : [], seen = new Set(), days = [];
+  for (const x of raw) {
+    const date = x && isDate(str(x.date, 10)) ? str(x.date, 10) : '';
+    if (!date || seen.has(date)) continue;
+    seen.add(date); days.push({ date, start: hhmm(x.start), end: hhmm(x.end) });
+  }
+  days.sort((a, b) => a.date < b.date ? -1 : 1);
+  return days.length >= 2 ? { days: days.slice(0, MAX_PERIOD_DAYS) } : null;
+}
 export function cleanContract(d) {
   d = d && typeof d === 'object' ? d : {}; const f = d.fee && typeof d.fee === 'object' ? d.fee : {};
   const items = cleanOptionItems(f.option_items);
@@ -117,10 +129,12 @@ export function cleanContract(d) {
   const bDate = isDate(str(f.balance_date, 10)) ? str(f.balance_date, 10) : '';
   const bWhen = CD.BALANCE_WHEN.some(x => x[0] === f.balance_when) ? f.balance_when : '';
   const bNote = line(f.balance_note, 60);
+  const period = cleanPeriod(d.period), first = period && period.days[0];
   return {
     renter: cleanRenter(d.renter),
     space: Object.prototype.hasOwnProperty.call(CD.SPACES, d.space) ? d.space : '',
-    date: isDate(str(d.date, 10)) ? str(d.date, 10) : '', start: hhmm(d.start), end: hhmm(d.end),
+    date: first ? first.date : isDate(str(d.date, 10)) ? str(d.date, 10) : '', start: first ? first.start : hhmm(d.start), end: first ? first.end : hhmm(d.end),
+    ...(period ? { period } : {}),
     event: line(d.event, 80), headcount: clampInt(d.headcount, 0, 5000, 0), booking_code: line(d.booking_code, 20).toUpperCase(),
     fee: {
       space, ...(spaceItems.length?{space_items:spaceItems}:{}), type: f.type === 'package' ? 'package' : 'hourly', pkg: line(f.pkg, 40),
@@ -138,6 +152,7 @@ export function contractError(c) {
   if (!c.space) return '대관 공간을 골라 주세요.';
   if (!c.date) return '이용일을 적어 주세요.';
   if (!c.start || !c.end) return '이용 시간을 적어 주세요.';
+  if (c.period && c.period.days.some(x => !x.start || !x.end)) return '연속 대관의 날짜별 시작·종료 시각을 모두 적어 주세요.';
   return '';
 }
 
@@ -340,10 +355,13 @@ export function prefillFrom({ booking: b, inquiry: q, settings, quote, buffet, s
   const gross = money(fresh ? (override && current === null ? 0 : current ?? b?.amount ?? quote?.total ?? priceInquiry.total ?? legacy) : (b ? legacy : current ?? legacy));
   const fees = knownQuoteFees(quote,priceInquiry,gross)||fallbackFees(priceInquiry,doc,buffet,gross);
   const pkg = fees.pkg;
+  // 연속 대관 문의면 기간 날짜별 운영 시간을 그대로 옮깁니다 (첫날이 이용일)
+  const md = inq.multiday && Array.isArray(inq.multiday.days) ? cleanPeriod({ days: inq.multiday.days.map(x => ({ date: x && x.date, start: x && x.start != null ? hh(x.start) : '', end: x && x.end != null ? hh(x.end) : '' })) }) : null;
   return {
     renter: { name: org || name, rep: name, bizno: '', address: '', phone: fmtPhone((b && b.phone) || (q && q.phone) || inq.phone || ''), email: line((q && q.email) || inq.email || '', 80) },
     space: Object.prototype.hasOwnProperty.call(CD.SPACES, b ? b.space_id : (q && q.space_id)) ? (b ? b.space_id : q.space_id) : '',
-    date: isDate(date) ? date : '', start, end,
+    date: md ? md.days[0].date : isDate(date) ? date : '', start: md ? md.days[0].start : start, end: md ? md.days[0].end : end,
+    ...(md ? { period: md } : {}),
     event: line((doc && doc.event) || inq.theme || '', 80), purpose: line(inq.purpose, 20),
     headcount: (b && b.headcount) || inq.headcount || (q && q.headcount) || 0,
     booking_code: (b && b.booking_code) || '',
@@ -400,7 +418,7 @@ export const CONTRACT_SUBJECT = '메가스팟 공간대관 계약서';
 export const contractKakao = makeKakao({ key: 'contract_alimtalk', tag: 'contract-alimtalk-v1', template: CONTRACT_TEMPLATE, subject: CONTRACT_SUBJECT, table: 'contract_messages', idCol: 'contract_id', noun: '계약서', hashTag: 'contract-receiver:' });
 export function contractVars(row, data, key) {
   const c = data || parse(row.data), r = c.renter || {};
-  return { 고객명: line(r.rep || r.name, 20) || '대관자', 공간명: CD.SPACES[c.space] || '메가스팟', 이용일: CD.dateText(c.date) || '협의', 계약번호: row.id, 확인키: key };
+  return { 고객명: line(r.rep || r.name, 20) || '대관자', 공간명: CD.SPACES[c.space] || '메가스팟', 이용일: CD.periodText(c) || '협의', 계약번호: row.id, 확인키: key };
 }
 export function sampleContractVars() { return { 고객명: '운영자 시험', 공간명: '메가스팟 건대 1호점', 이용일: CD.dateText(kstToday(14)), 계약번호: 'RC-0000-SAMP', 확인키: 'sample' }; }
 

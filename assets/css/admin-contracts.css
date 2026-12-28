@@ -242,3 +242,8 @@
   .act-svc-price-row label:nth-child(-n+2){grid-column:1/-1}
   .act-svc-price-row label:last-child{grid-column:1/-1}
 }
+/* 연속 대관 기간 (2026-12-28) */
+.act-period{margin:4px 0 12px;padding:12px;border:1px solid var(--line,#e3e5e8);border-radius:var(--radius,8px)}
+.act-period-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:0 10px;align-items:end}
+.act-period-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+@media (max-width:600px){.act-period-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.act-period-row .act-field:first-child{grid-column:1/-1}.act-period-row [data-period-del]{grid-column:1/-1;justify-self:start;margin-bottom:10px}}
