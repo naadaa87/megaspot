@@ -89,7 +89,17 @@ OB_YEAR_END_PHOTOS = [
     (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
     (4, '케이터링 이용 현장', '음식과 꽃으로 꾸민 케이터링 테이블을 이용하는 참석자들'),
 ]
-HANATOUR_ASSET_DIR = '/assets/img/events/2026-12-24-hanatour-mingling'
+SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-12-12-shadowverse-viewing'
+SHADOWVERSE_TITLE = '섀도우버스 월드 그랑프리 2026 한국 뷰잉파티'
+SHADOWVERSE_PHOTOS = [
+    (3, '결승 중계를 보는 홀', '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
+    (4, '무대 이벤트와 경품', 'Korea Viewing Party 화면 앞에서 경품을 들어 보이는 진행자들'),
+    (2, '뷰잉파티 사인보드', '벽등 아래 걸린 Korea Viewing Party 사인보드'),
+    (1, '대회 키 비주얼 포토월', '섀도우버스 월드 그랑프리 2026 키 비주얼 포토월'),
+    (5, '카드 일러스트 전시', '복도 이젤에 세운 섀도우버스 카드 일러스트 보드'),
+    (6, '행사 라벨 생수', 'Korea Viewing Party 라벨을 붙인 생수'),
+]
+HANATOUR_ASSET_DIR = '/assets/img/events/2026-12-24-hanatour-mingling-v2'
 HANATOUR_TITLE = '하나투어 글로벌 밍글링 타임 서울편'
 HANATOUR_PHOTOS = [
     (7, '스크린과 도시별 테이블', 'MERRY MINGLING 화면 앞에 도시 이름 팻말을 올린 긴 테이블'),
@@ -385,6 +395,10 @@ def build_venue():
         'HANATOUR', 'hanatour-mingling-gallery', HANATOUR_TITLE, '행사 현장 · 2026년 12월 24일',
         f'메가스팟 건대 1호 · {HANATOUR_TITLE}', HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, (7, 9, 2),
     )
+    shadowverse = venue_album(
+        'SHADOWVERSE', 'shadowverse-viewing-gallery', SHADOWVERSE_TITLE, '행사 현장 · 2026년 12월 12일 · 사진 Cygames Korea',
+        f'메가스팟 건대 1호 · {SHADOWVERSE_TITLE}', SHADOWVERSE_ASSET_DIR, SHADOWVERSE_PHOTOS, (3, 4, 2),
+    )
     year_end = venue_album(
         'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '송년 만찬과 케이터링 세팅',
         f'메가스팟 건대 1호 · {OB_YEAR_END_TITLE}', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
@@ -394,6 +408,7 @@ def build_venue():
   <div class="container">
     <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
 {hanatour}
+{shadowverse}
 {misope_year_end}
 {year_end}
     <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
