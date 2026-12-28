@@ -589,16 +589,16 @@ ${st.stories ? `
 }
 
 // ---------- 다른 화면에 넣는 구간 ----------
-function row(e, showVenue) {
+function row(e, showVenue, showDate) {
   const p = parts(e.date), v = VENUES[e.venue], past = isPast(e);
-  const dt = past ? `<span class="dt is-month"><b>${p.m}월</b><span>${p.y}</span></span>` : `<span class="dt"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b></span>`;
-  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${past || !e.start ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
+  const dt = !showDate ? '' : past ? `<span class="dt is-month"><b>${p.m}월</b><span>${p.y}</span></span>` : `<span class="dt"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b></span>`;
+  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${!showDate || past || !e.start ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
 }
-function lists(events, showVenue, maxUp, maxPast) {
+function lists(events, showVenue, maxUp, maxPast, showDate = true) {
   const up = events.filter(isUpcoming).sort((a, b) => startIso(a).localeCompare(startIso(b))), past = events.filter(e => !isUpcoming(e)).sort((a, b) => startIso(b).localeCompare(startIso(a)));
   const one = (k, label, list, max) => `<div data-ev-wrap="${k}"${list.length ? '' : ' hidden'}>
         <h3 class="h-s" style="margin:0 0 10px">${label}</h3>
-        <ul class="ev-rows two" data-ev-list="${k}" data-ev-max="${max}">${list.map((e, i) => row(e, showVenue).replace('<li ', i >= max ? '<li hidden ' : '<li ')).join('')}</ul>
+        <ul class="ev-rows two${showDate ? '' : ' no-date'}" data-ev-list="${k}" data-ev-max="${max}">${list.map((e, i) => row(e, showVenue, showDate).replace('<li ', i >= max ? '<li hidden ' : '<li ')).join('')}</ul>
       </div>`;
   return `${one('upcoming', '다가오는 행사', up, maxUp)}
       ${one('past', '지난 행사', past, maxPast).replace('<div data-ev-wrap="past"', '<div style="margin-top:22px" data-ev-wrap="past"')}`;
@@ -614,7 +614,7 @@ function homeBlock() {
       </div>
       <a class="btn btn-light" href="/events/">메가스팟 이벤트 모두 보기 <span class="arrow">→</span></a>
     </div>
-      ${lists(EVENTS, true, 4, 4)}${newsStrip(newsAll(), '온라인에 올라온 후기·보도')}
+      ${lists(EVENTS, true, 4, 4, false)}${newsStrip(newsAll(), '온라인에 올라온 후기·보도')}
   </div>
 </section>`;
 }

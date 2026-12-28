@@ -8,7 +8,7 @@
 
   const dateField = document.getElementById('df-date');
   const startField = document.getElementById('df-start');
-  const hoursField = document.getElementById('df-hours');
+  const endField = document.getElementById('df-end');
   const peopleField = document.getElementById('df-people');
   const venues = [
     { id: 'megaspot-gundae', name: '건대 1호', size: '190평' },
@@ -29,14 +29,15 @@
     return (hour >= 24 ? '다음 날 ' : '') + String(hour % 24).padStart(2, '0') + ':00';
   }
 
-  function fillHours() {
-    const previous = hoursField.value;
-    const maxHours = closingHour - Number(startField.value || firstHour);
-    hoursField.replaceChildren(new Option('이용 시간 선택', ''));
-    for (let hours = 1; hours <= maxHours; hours++) {
-      hoursField.add(new Option(hours + '시간', hours));
+  function fillEnds() {
+    const previous = endField.value;
+    const earliest = Number(startField.value || firstHour) + 1;
+    endField.replaceChildren(new Option('종료 시간 선택', ''));
+    for (let hour = earliest; hour <= closingHour; hour++) {
+      endField.add(new Option(timeLabel(hour), hour));
     }
-    hoursField.value = Number(previous) <= maxHours ? previous : '';
+    // Keep the chosen end time unless the new start time has passed it.
+    endField.value = Number(previous) >= earliest ? previous : '';
   }
 
   startField.replaceChildren(new Option('시작 시간 선택', ''));
@@ -44,8 +45,8 @@
     startField.add(new Option(timeLabel(hour), hour));
   }
   setDateBounds();
-  fillHours();
-  startField.addEventListener('change', fillHours);
+  fillEnds();
+  startField.addEventListener('change', fillEnds);
 
   function clearResult() {
     requestId++;
@@ -66,7 +67,7 @@
       const data = engine.data();
       max = data.people.max;
       if (choice.start < data.openFrom || choice.end > data.openTo || choice.end - choice.start < data.minHours) {
-        return { venue, max, kind: 'no', label: '이용 시간 확인', detail: '운영 시간에 맞춰 시작 시간과 이용 시간을 다시 선택해 주세요.' };
+        return { venue, max, kind: 'no', label: '이용 시간 확인', detail: '운영 시간에 맞춰 시작 시간과 종료 시간을 다시 선택해 주세요.' };
       }
       quote = engine.quote({ ...choice, people });
       if (!quote || !Number.isSafeInteger(quote.total)) throw new Error('Quote unavailable');
@@ -108,6 +109,13 @@
       + '</small><em>' + esc(row.label) + '</em></div>' + amount + '<p class="small muted">' + esc(row.detail) + deposit + '</p>' + action + '</article>';
   }
 
+  // Same card as renderVenue, with bars where the pending values will appear.
+  function renderLoading(venue) {
+    return '<div class="df-row df-loading"><div class="df-row-h"><b>' + M.esc(venue.name) + '</b><small>' + M.esc(venue.size)
+      + '</small><span class="df-sk df-sk-state"></span></div><span class="df-sk df-sk-price"></span><span class="df-sk df-sk-text"></span>'
+      + '<div class="df-acts"><span class="df-sk df-sk-btn"></span></div></div>';
+  }
+
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     setDateBounds();
@@ -115,7 +123,7 @@
 
     const date = dateField.value;
     const start = Number(startField.value);
-    const end = start + Number(hoursField.value);
+    const end = Number(endField.value);
     const people = peopleField.valueAsNumber;
     if (!Number.isSafeInteger(people) || people < 1) {
       result.innerHTML = '<p class="small" role="alert">참석 인원을 1명 이상의 정수로 입력해 주세요.</p>';
@@ -123,12 +131,14 @@
       return;
     }
     const id = ++requestId;
-    result.innerHTML = '<p class="small muted">예약 현황과 예상 금액을 확인하는 중입니다…</p>';
+    const timing = (price ? price.kdateY(date) : date) + ' · ' + timeLabel(start) + '–' + timeLabel(end) + ' (' + (end - start) + '시간) · ' + people + '명';
+    const summary = '<p class="small df-summary"><strong>' + M.esc(timing) + '</strong></p>';
+    result.innerHTML = summary + '<p class="sr-only">예약 현황과 예상 금액을 확인하는 중입니다…</p>'
+      + '<div class="df-rows" aria-hidden="true">' + venues.map(renderLoading).join('') + '</div>';
 
     const rows = await Promise.all(venues.map(venue => checkVenue(venue, { date, start, end }, people)));
     if (id !== requestId) return;
-    const timing = (price ? price.kdateY(date) : date) + ' · ' + timeLabel(start) + '–' + timeLabel(end) + ' · ' + people + '명';
-    result.innerHTML = '<p class="small df-summary"><strong>' + M.esc(timing) + '</strong></p>'
+    result.innerHTML = summary
       + '<div class="df-rows">' + rows.map(renderVenue).join('') + '</div>'
       + (rows.some(row => row.quote) ? '<p class="small muted mt-1">예상 금액에는 공간료와 추가 인원 요금이 포함됩니다. 식음료와 옵션은 견적 화면에서 더할 수 있습니다.</p>' : '');
   });
