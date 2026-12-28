@@ -10,7 +10,6 @@
       return;
     }
     if (!services || (!legacy && location.hash !== '#food-services')) return;
-    services.open = true;
     requestAnimationFrame(() => services.scrollIntoView({ block: 'start', behavior: 'instant' }));
   }
 

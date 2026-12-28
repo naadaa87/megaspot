@@ -124,13 +124,15 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .home-contact-card { padding: clamp(20px, 3.25vw, 36px); border: 1px solid var(--concrete-2); border-radius: var(--radius-lg); background: var(--concrete-3); }
 .home-contact-card h3 { margin-bottom: 12px; font-size: 23px; }
 .home-help-links a, .home-contact-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; }
+/* 호버 배경이 글자 양옆으로 12px 넓게 깔리되 글자 자리는 그대로 두도록, 여백만큼 바깥으로 뺍니다 */
+.home-help-links a { display: flex; margin-inline: -12px; padding-inline: 12px; border-radius: 10px; transition: background-color .15s; }
+@media (hover: hover) { .home-help-links a:hover { background: var(--white); } }
 .home-help-links a::after { content: '→'; margin-left: 7px; color: var(--cobalt-2); }
 .home-contact-card > p { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--concrete-2); color: var(--ink-2); font-size: 14px; }
 .home-contact-links { display: flex; flex-wrap: wrap; gap: 2px 16px; color: var(--cobalt-2); }
-.home-help a:hover, .home-noscript a { text-decoration: underline; text-underline-offset: 4px; }
-.home-options { margin-top: clamp(28px, 4vw, 52px); border-block: 1px solid var(--concrete-2); }
-.home-options > summary { padding: 16px 4px; cursor: pointer; font-size: 16px; font-weight: 800; }
-.home-options-content { padding-bottom: 24px; }
+.home-options-content > p a:hover, .home-contact-links a:hover, .home-noscript a { text-decoration: underline; text-underline-offset: 4px; }
+.home-options { margin-top: clamp(28px, 4vw, 52px); }
+.home-options-title { padding-block: 16px; }
 .home-options-content > p { margin: 2px 0 20px; color: var(--ink-2); }
 .home-options-content > p a { color: var(--cobalt-2); font-weight: 700; }
 
@@ -239,6 +241,17 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .page-home .df-row > p.small { margin-top: 6px; }
 .page-home .df-acts { margin-top: auto; padding-top: 18px; }
 .page-home .df-acts a { width: 100%; min-height: 48px; }
-/* 식음료 서비스를 펼쳤을 때 카드 아래 구분선이 한 번 더 생기지 않게 */
-.home-options[open] { border-bottom: 0; }
-.home-options[open] .home-options-content { padding-bottom: 0; }
+/* 견적 조회 중 자리 표시: 결과 카드와 높이를 맞춰 값이 들어올 때 화면이 크게 밀리지 않게 합니다 */
+.page-home .df-sk { display: block; border-radius: 6px; background: var(--concrete-2); animation: df-pulse 1.4s ease-in-out infinite; }
+.page-home .df-sk-state { width: 112px; height: 14px; margin-left: auto; }
+.page-home .df-sk-price { width: 150px; max-width: 60%; height: 52px; margin: 18px 0 6px; }
+.page-home .df-sk-text { width: 82%; height: 14px; margin: 10px 0 5px; }
+.page-home .df-sk-btn { width: 100%; height: 48px; border-radius: 999px; }
+/* 좁은 화면에서는 결과처럼 상태가 아랫줄로 내려가고 안내 문구가 세 줄이 됩니다 */
+@media (max-width: 480px) {
+  .page-home .df-loading small { flex: 1 0 60%; }
+  .page-home .df-sk-state { margin-block: 6px 4px; }
+  .page-home .df-sk-text { height: 60px; margin-bottom: 0; border-radius: 0; background: linear-gradient(var(--concrete-2) 14px, transparent 14px) 0 0 / 100% 23px; }
+}
+@keyframes df-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .page-home .df-sk { animation: none; } }

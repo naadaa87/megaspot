@@ -109,6 +109,13 @@
       + '</small><em>' + esc(row.label) + '</em></div>' + amount + '<p class="small muted">' + esc(row.detail) + deposit + '</p>' + action + '</article>';
   }
 
+  // Same card as renderVenue, with bars where the pending values will appear.
+  function renderLoading(venue) {
+    return '<div class="df-row df-loading"><div class="df-row-h"><b>' + M.esc(venue.name) + '</b><small>' + M.esc(venue.size)
+      + '</small><span class="df-sk df-sk-state"></span></div><span class="df-sk df-sk-price"></span><span class="df-sk df-sk-text"></span>'
+      + '<div class="df-acts"><span class="df-sk df-sk-btn"></span></div></div>';
+  }
+
   form.addEventListener('submit', async function (event) {
     event.preventDefault();
     setDateBounds();
@@ -124,12 +131,14 @@
       return;
     }
     const id = ++requestId;
-    result.innerHTML = '<p class="small muted">예약 현황과 예상 금액을 확인하는 중입니다…</p>';
+    const timing = (price ? price.kdateY(date) : date) + ' · ' + timeLabel(start) + '–' + timeLabel(end) + ' (' + (end - start) + '시간) · ' + people + '명';
+    const summary = '<p class="small df-summary"><strong>' + M.esc(timing) + '</strong></p>';
+    result.innerHTML = summary + '<p class="sr-only">예약 현황과 예상 금액을 확인하는 중입니다…</p>'
+      + '<div class="df-rows" aria-hidden="true">' + venues.map(renderLoading).join('') + '</div>';
 
     const rows = await Promise.all(venues.map(venue => checkVenue(venue, { date, start, end }, people)));
     if (id !== requestId) return;
-    const timing = (price ? price.kdateY(date) : date) + ' · ' + timeLabel(start) + '–' + timeLabel(end) + ' (' + (end - start) + '시간) · ' + people + '명';
-    result.innerHTML = '<p class="small df-summary"><strong>' + M.esc(timing) + '</strong></p>'
+    result.innerHTML = summary
       + '<div class="df-rows">' + rows.map(renderVenue).join('') + '</div>'
       + (rows.some(row => row.quote) ? '<p class="small muted mt-1">예상 금액에는 공간료와 추가 인원 요금이 포함됩니다. 식음료와 옵션은 견적 화면에서 더할 수 있습니다.</p>' : '');
   });
