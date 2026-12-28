@@ -3775,7 +3775,7 @@ body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
 .univ-link a{display:inline-block;padding:8px 14px;border-radius:16px;line-height:1.5;background:var(--cobalt-soft);color:var(--cobalt-2);font-weight:600}
 .univ-link a:hover{background:#D9E3FA}
 .univ-link b{font-weight:800}
-.univ-sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;color:var(--ink)}
+.univ-sheet{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;overflow:hidden;overflow:clip;color:var(--ink)}
 .univ-sheet::backdrop{background:transparent}
 .univ-sheet[open]{display:flex;align-items:flex-end;justify-content:center}
 .univ-sheet-dim{position:absolute;inset:0;background:rgba(59,68,83,.4);opacity:0;transition:opacity .5s ease}

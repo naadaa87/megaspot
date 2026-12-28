@@ -93,3 +93,11 @@ test('접수: 안내 화면 양식 내용이 꼬리표와 함께 문의함에 �
   assert.equal(d.org, '가상대학교 총학생회'); assert.equal(d.source, '/univ/');
   assert.equal(d.came_from.tag, 'sf-for'); assert.equal(d.came_from.label, '패밀리 · 소셜팩토리');
 });
+
+test('홈 안내 창은 첫 화면을 보여 준 뒤 뜨고, 여는 순간 안쪽이 스크롤되지 않는다', () => {
+  const js = readFileSync(new URL('../assets/js/univ-sheet.js', import.meta.url), 'utf8');
+  const delay = Number(js.match(/setTimeout\(open, (\d+)\)/)?.[1]);
+  assert.ok(delay >= 300 && delay <= 1000, '진입 뒤 1초 안에 뜬다');
+  const place = js.indexOf("st.transform='none'"), show = js.indexOf('d.showModal();');
+  assert.ok(place >= 0 && place < show, '판을 제자리에 둔 채로 창을 연다');
+});
