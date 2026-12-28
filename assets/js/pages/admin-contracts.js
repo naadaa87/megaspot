@@ -134,12 +134,21 @@
   }
 
   /* ---------- 계약서 쓰기·고치기 ---------- */
+  // 시각 고르기: 브라우저 시간 칸은 기기 설정에 따라 오전·오후로 보여서 24시간제 목록(30분 단위)으로 받습니다 (2026-12-28).
+  // 목록에 없는 예전 값(예: 18:15)은 그대로 한 줄 더해 지키고, 값은 언제나 'HH:MM'입니다.
+  function timeOptions(val) {
+    var list = [], out = '<option value="">--:--</option>';
+    for (var m = 0; m < 1440; m += 30) list.push(String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'));
+    if (val && /^\d{2}:\d{2}$/.test(val) && list.indexOf(val) < 0) { list.push(val); list.sort(); }
+    return out + list.map(function (t) { return '<option value="' + t + '"' + (t === val ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+  }
+  function timeSelect(attrs, val) { return '<select class="select act-time" ' + attrs + '>' + timeOptions(val || '') + '</select>'; }
   // 연속 대관 날짜 한 줄 (2026-12-28)
   function periodRow(x) {
     x = x || {};
     return '<div class="act-period-row" data-period-row><label class="act-field"><span class="act-field-caption">날짜</span><input class="input" type="date" data-pd="date" value="' + esc(x.date || '') + '"></label>' +
-      '<label class="act-field"><span class="act-field-caption">시작</span><input class="input" type="time" step="1800" data-pd="start" value="' + esc(x.start || '') + '"></label>' +
-      '<label class="act-field"><span class="act-field-caption">끝</span><input class="input" type="time" step="1800" data-pd="end" value="' + esc(x.end || '') + '"></label>' +
+      '<label class="act-field"><span class="act-field-caption">시작</span>' + timeSelect('data-pd="start" aria-label="시작 시각"', x.start) + '</label>' +
+      '<label class="act-field"><span class="act-field-caption">끝</span>' + timeSelect('data-pd="end" aria-label="끝 시각"', x.end) + '</label>' +
       '<button class="btn btn-light btn-sm" type="button" data-period-del aria-label="이 날짜 빼기">빼기</button></div>';
   }
   function nextDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); if (!m) return ''; var t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 1)); return t.toISOString().slice(0, 10); }
@@ -166,7 +175,7 @@
       inp('r_name', '상호·성명 ' + required, r.name, 'maxlength="60" required') + inp('r_rep', '대표자·담당자', r.rep, 'maxlength="40"') + inp('r_bizno', '사업자등록번호', r.bizno, 'maxlength="20"') + inp('r_phone', '연락처', r.phone, 'maxlength="20" type="tel"') +
       inp('r_email', '이메일', r.email, 'maxlength="80" type="email"') + inp('r_address', '주소', r.address, 'maxlength="120"') + '</div></div>' +
       '<div class="adm-card"><h3>2. 대관 내용</h3><fieldset class="act-required-group" data-required-venue><legend>대관 공간 <span class="act-required-badge">필수</span></legend><div class="act-checks">' + Object.keys(C.SPACES).map(function (k) { return '<label><input type="radio" name="space" value="' + k + '" required' + (d.space === k ? ' checked' : '') + '> ' + esc(C.SPACES[k]) + '</label>'; }).join('') + '</div></fieldset>' +
-      '<div class="act-3 act-schedule"' + (periodDays ? ' hidden' : '') + '>' + inp('date', '이용일 ' + required, d.date, 'type="date" required', 'act-date') + inp('start', '시작 ' + required, d.start, 'type="time" step="1800" required') + inp('end', '끝 ' + required, d.end, 'type="time" step="1800" required') + '</div>' +
+      '<div class="act-3 act-schedule"' + (periodDays ? ' hidden' : '') + '>' + inp('date', '이용일 ' + required, d.date, 'type="date" required', 'act-date') + field('시작 ' + required, timeSelect('name="start" required', d.start)) + field('끝 ' + required, timeSelect('name="end" required', d.end)) + '</div>' +
       '<div class="act-period" data-period' + (periodDays ? '' : ' hidden') + '><p class="small"><b>연속 대관 기간</b> <span class="muted">날짜마다 시작·끝 시각을 적습니다. 계약서에는 기간과 날짜별 시간이 함께 들어갑니다.</span></p><div data-period-rows>' + (periodDays || []).map(periodRow).join('') + '</div>' +
         '<div class="act-period-actions"><button class="btn btn-light btn-sm" type="button" data-period-add>날짜 추가</button><button class="btn btn-light btn-sm" type="button" data-period-off>하루 대관으로 바꾸기</button></div></div>' +
       '<p data-period-on-wrap' + (periodDays ? ' hidden' : '') + '><button class="btn btn-light btn-sm" type="button" data-period-on>여러 날 연속 대관으로 바꾸기</button></p>' +
@@ -565,7 +574,7 @@
     function check(name, label, on) { return '<label><input type="checkbox" name="' + name + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; }
     function card(label, html) { return '<section class="adm-card"><h3>' + label + '</h3>' + html + '</section>'; }
     function times(prefix, start, end, overnight) {
-      return '<div class="act-2">' + input(prefix + 'start', '시작 시각', start, 'time') + input(prefix + 'end', '종료 시각', end, 'time') +
+      return '<div class="act-2"><label class="act-field">시작 시각' + timeSelect('name="' + prefix + 'start"', start) + '</label><label class="act-field">종료 시각' + timeSelect('name="' + prefix + 'end"', end) + '</label>' +
         '</div><div class="act-checks">' + check(prefix + 'overnight', '다음 날 종료', overnight) + '</div>';
     }
     function priceRow(row) {
