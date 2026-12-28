@@ -83,6 +83,11 @@
 .ms-live.page-home .home-contact-card{background:#eef3ff;border:0;padding:30px}
 .ms-live.page-home .home-food-card{border-radius:18px}
 .ms-live.page-home .ev-band{background:#f7f8fa}
+/* 행사 카드: 구역 배경(#f7f8fa)과 구분되게 한 단계 진하게 */
+.ms-live.page-home .ev-rows.no-date .ev-row>a{background:#e9edf4;transition:background-color .15s}
+.ms-live.page-home .ev-rows.no-date :is(.me,.ar){color:var(--ink-2)}
+.ms-live.page-home .ev-rows.no-date .ev-tag.v-g1{background:#fff}
+@media(hover:hover){.ms-live.page-home .ev-rows.no-date .ev-row>a:hover{background:#dde3ed}}
 .ms-live.page-home :is(.event-photo,.event-photo img){border-radius:15px}
 @media(max-width:1060px){
   .ms-live.page-home .df-form{grid-template-columns:1.28fr 1fr 1fr .9fr 158px}
