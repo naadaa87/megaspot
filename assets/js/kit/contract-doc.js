@@ -56,6 +56,25 @@
     var h = (e - s) / 60; return Math.round(h * 10) / 10;
   }
   function dateText(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? +m[1] + '년 ' + +m[2] + '월 ' + +m[3] + '일 (' + WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + '요일)' : ''; }
+  // 연속 대관 기간 (2026-12-28): c.period.days = [{ date, start, end }] 2일 이상일 때만. 이용일·시간(c.date·start·end)은 첫날과 같습니다.
+  function period(c) {
+    var days = c && c.period && c.period.days;
+    if (!days || days.length < 2) return null;
+    for (var i = 0; i < days.length; i++) if (!days[i] || !/^\d{4}-\d{2}-\d{2}$/.test(days[i].date || '')) return null;
+    return days;
+  }
+  function shortDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? +m[2] + '월 ' + +m[3] + '일 (' + WD[new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + ')' : ''; }
+  // '2027년 1월 20일 (수) ~ 1월 22일 (금) · 3일' — 연속 대관이 아니면 이용일 한 줄
+  function periodText(c) {
+    var days = period(c); if (!days) return dateText(c && c.date);
+    var a = days[0].date, b = days[days.length - 1].date;
+    return +a.slice(0, 4) + '년 ' + shortDate(a) + ' ~ ' + (a.slice(0, 4) !== b.slice(0, 4) ? +b.slice(0, 4) + '년 ' : '') + shortDate(b) + ' · ' + days.length + '일';
+  }
+  function periodHours(c) {
+    var days = period(c); if (!days) return hours(c && c.start, c && c.end);
+    var sum = 0; for (var i = 0; i < days.length; i++) { var h = hours(days[i].start, days[i].end); if (h == null) return null; sum += h; }
+    return Math.round(sum * 10) / 10;
+  }
   function dotDate(s) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? m[1] + '. ' + m[2] + '. ' + m[3] + '.' : ''; }
   // 잔금 줄: 결제일·시점을 따로 정했으면 그대로, 아니면 예전처럼 '이용일 n일 전까지'
   function balanceWhen(f, useDate) {
@@ -165,7 +184,7 @@
     c = c || {}; o = o || {};
     if (isService(c)) return serviceHtml(c, o);
     var r = c.renter || {}, f = c.fee || {}, t = totals(f), op = Object.assign({}, OPERATOR, c.operator || {}), bank = Object.assign({}, BANK, f.bank || {});
-    var hrs = hours(c.start, c.end), opts = f.options || [], methods = f.methods || [], security = f.security == null ? SECURITY : n(f.security);
+    var days = period(c), hrs = periodHours(c), opts = f.options || [], methods = f.methods || [], security = f.security == null ? SECURITY : n(f.security);
     var estimate = estimateHtml(f, t);
     var row = function (k, v) { return '<tr><th scope="row">' + k + '</th><td>' + v + '</td></tr>'; };
     var h = '<article class="cdoc" lang="ko">';
@@ -179,8 +198,11 @@
     h += '<section class="cdoc-sec"><h2>2. 대관 내용</h2><table class="cdoc-tbl cdoc-kv"><tbody>' +
       row('대관 공간', checkGroup(Object.keys(SPACES).map(function (k) { return cb(c.space === k, SPACES[k]); }))) +
       row('공간 주소', esc(SPACE_ADDRESS)) +
-      row('이용일', c.date ? esc(dateText(c.date)) : '20　　년　　월　　일 (　　요일)') +
-      row('이용 시간', (c.start && c.end ? esc(c.start + ' ~ ' + (hours(c.start, c.end) && c.end <= c.start ? '다음 날 ' : '') + c.end) : '　　:　　 ~ 　　:　　') + ' (총 ' + (hrs != null ? hrs : '　　') + '시간, 준비·정리 시간 포함)') +
+      (days ? row('이용 기간', esc(periodText(c)) + ' (연속 대관)') +
+        row('날짜별 이용 시간', '<ul class="cdoc-items cdoc-days">' + days.map(function (x) { var dh = hours(x.start, x.end); return '<li><span>' + esc(shortDate(x.date)) + '</span><span>' + esc(timeRange(x.start, x.end, dh != null && x.end <= x.start)) + (dh != null ? ' (' + dh + '시간)' : '') + '</span></li>'; }).join('') + '</ul>' +
+          '총 ' + (hrs != null ? hrs : '　　') + '시간, 준비·정리 시간 포함')
+      : row('이용일', c.date ? esc(dateText(c.date)) : '20　　년　　월　　일 (　　요일)') +
+      row('이용 시간', (c.start && c.end ? esc(c.start + ' ~ ' + (hours(c.start, c.end) && c.end <= c.start ? '다음 날 ' : '') + c.end) : '　　:　　 ~ 　　:　　') + ' (총 ' + (hrs != null ? hrs : '　　') + '시간, 준비·정리 시간 포함)')) +
       row('행사명·목적', blank(c.event, 12)) +
       row('계약 인원', c.headcount ? esc(n(c.headcount).toLocaleString('ko-KR')) + '명' : blank('', 4) + '명') +
       row('예약번호', blank(c.booking_code, 8)) + '</tbody></table></section>';
@@ -219,5 +241,5 @@
   }
   return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, OLD_OPERATOR: OLD_OPERATOR, COMPANIES: COMPANIES, operatorKey: operatorKey, companyOf: companyOf, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
     SERVICE_TERMS_VERSION: SERVICE_TERMS_VERSION, isService: isService, title: title, serviceTotals: serviceTotals, timeRange: timeRange, FOOD_LABELS: FOOD_LABELS,
-    INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, won: won, html: html };
+    INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, period: period, periodText: periodText, periodHours: periodHours, shortDate: shortDate, won: won, html: html };
 });
