@@ -69,12 +69,12 @@ body.ms-native .un-hero h1 em{font-weight:800;color:var(--cobalt)}
 body.ms-native .un-form-card{background:white}
 body.ms-native .un-form .input,body.ms-native .un-form .select{border-radius:var(--radius-btn,10px);min-height:50px;font-size:16px}
 body.ms-native.page-univ #apply{background:#f4f6fa}
-body.ms-native .parking-hero{position:relative;background:linear-gradient(90deg,#101624ef,#1016248c 67%,#171925a6),url(/assets/img/parking-route-20261104/01-entry.webp) 50% 55%/cover;color:white;padding:clamp(44px,6vw,88px) 0}
-body.ms-native .parking-hero :is(h1,h1 em,.eyebrow,.parking-lead){color:#fff}
+body.ms-native.page-parking main .parking-hero{background:#f4f6fa;border:0;padding:clamp(44px,6vw,88px) 0}
 body.ms-native .parking-hero h1{font-size:clamp(40px,4vw,66px);line-height:1.16;letter-spacing:-.06em}
 body.ms-native .parking-hero .parking-pass{border-radius:14px;background:white;color:var(--ink)}
 body.ms-native .parking-hero .parking-pass :is(b,span,p,p strong){color:var(--ink)}
 body.ms-native .parking-hero .parking-pass .venue :is(b,span){color:white}
+body.ms-native .parking-hero .parking-pass .parking-floors>div:not(.venue){background:#f4f6fa;border-color:transparent}
 body.ms-native main .ev-h1{letter-spacing:-.053em;font-family:var(--font-body);font-weight:760}
 body.ms-native main .ev-h1 em{font-family:inherit;font-weight:inherit;font-style:normal;color:var(--cobalt)}
 body.ms-native main :is(.ev-hero-photos img,.gq-card){border-radius:14px}
@@ -91,7 +91,6 @@ body.ms-native main :is(.ev-hero-photos img,.gq-card){border-radius:14px}
   body.ms-native .site-header.gnb-header>.container{width:92%}
   body.ms-native .section{padding-block:43px}
 }
-body.ms-live.ms-native.page-parking main .parking-hero :is(.parking-address span,.parking-purchase-cta p){color:#fff}
 body.ms-live.ms-native.page-parking main .parking-actions .btn-light{background:white;color:#1e2225}
 body.ms-live.ms-native.page-parking main .parking-hero .parking-pass .venue :is(b,span,i){color:#fff}
 @media(max-width:800px){body.ms-native #flow .steps.seven{grid-template-columns:1fr 1fr}}
