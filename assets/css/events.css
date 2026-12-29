@@ -36,7 +36,7 @@
 .ev-card.is-upcoming .ev-date b,.ev-card.is-upcoming .ev-date span{color:#fff}
 .ev-card.is-upcoming .ev-date small{color:#C9D7FA}
 .ev-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.ev-tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.ev-tag{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:var(--radius-tag,6px);font-size:12.5px;font-weight:700;white-space:nowrap}
 .ev-tag.v-g1{background:var(--cobalt-soft);color:var(--cobalt-2)}
 .ev-tag.v-g2{background:var(--rust-soft);color:#8A3F22}
 .ev-tag.t{background:var(--concrete-3);color:var(--ink-2);border:1px solid var(--concrete-2)}
@@ -64,7 +64,7 @@
 .ev-cover{grid-column:1 / -1;grid-row:2;display:block;margin:16px 0 0;border-radius:var(--radius);overflow:hidden;background:var(--concrete-2)}
 .ev-cover img{width:100%;height:auto;object-fit:contain;display:block}
 .ev-cover{position:relative}
-.ev-cover-credit{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#fff;font-size:10.5px;line-height:1.5}
+.ev-cover-credit{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:var(--radius-tag,6px);background:rgba(0,0,0,.55);color:#fff;font-size:10.5px;line-height:1.5}
 .ev-card.has-cover .ev-cover.is-poster{width:min(100%,240px);justify-self:center}
 @media (min-width:860px){
   .ev-card.has-cover{grid-template-columns:auto minmax(0,1fr) minmax(220px,300px);gap:0 22px}
@@ -206,7 +206,7 @@
 .ev-flow b{display:block;font-size:17px;color:var(--graphite);line-height:1.4}
 .ev-flow p{margin:4px 0 0;color:var(--ink-2);line-height:1.7;font-size:15px}
 .ev-programs{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
-.ev-programs li{padding:9px 14px;border-radius:999px;background:var(--white);border:1px solid var(--concrete-2);font-size:14.5px;font-weight:600;color:var(--ink)}
+.ev-programs li{padding:9px 14px;border-radius:var(--radius-tag,6px);background:var(--white);border:1px solid var(--concrete-2);font-size:14.5px;font-weight:600;color:var(--ink)}
 .ev-zones{display:grid;gap:14px}
 @media (min-width:760px){.ev-zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1100px){.ev-zones.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.ev-zones.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -222,7 +222,7 @@
 .ev-src{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-width:880px}
 .ev-src li a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;border:1px solid var(--concrete-2);border-radius:var(--radius);background:var(--white)}
 .ev-src li a:hover{border-color:var(--cobalt)}
-.ev-src .k{font-size:12px;font-weight:700;color:var(--cobalt-2);background:var(--cobalt-soft);padding:4px 9px;border-radius:999px;white-space:nowrap}
+.ev-src .k{font-size:12px;font-weight:700;color:var(--cobalt-2);background:var(--cobalt-soft);padding:4px 9px;border-radius:var(--radius-tag,6px);white-space:nowrap}
 .ev-src .l{font-weight:700;color:var(--graphite);line-height:1.5;font-size:15px}
 .ev-src .w{grid-column:2;font-size:13px;color:var(--ink-3)}
 .ev-src .x{grid-row:1 / span 2;grid-column:3;color:var(--ink-3);font-size:15px}
@@ -253,7 +253,7 @@
 .ev-src.with-thumbnails .x{grid-column:3;grid-row:1;align-self:start}
 @media (max-width:480px){.ev-src.with-thumbnails li a{gap:9px;padding:9px}}
 .ev-news-group h3{display:flex;align-items:baseline;gap:10px;margin:0;font-size:20px;line-height:1.3;letter-spacing:-.02em;color:var(--graphite)}
-.ev-news-group h3 small{font-size:13px;font-weight:700;color:var(--cobalt-2);background:var(--cobalt-soft);padding:3px 9px;border-radius:999px}
+.ev-news-group h3 small{font-size:13px;font-weight:700;color:var(--cobalt-2);background:var(--cobalt-soft);padding:3px 9px;border-radius:var(--radius-tag,6px)}
 .ev-news-group > p{margin:6px 0 14px;font-size:14.5px;line-height:1.7;color:var(--ink-2)}
 .ev-news-more{margin-top:8px}
 .ev-news-more summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border:1px dashed var(--concrete);border-radius:var(--radius);background:transparent;color:var(--graphite);font-size:14.5px;font-weight:700;cursor:pointer;list-style:none}
@@ -364,7 +364,7 @@
 .page-events main :is(.ev-news-copy>span:not(.k),.ev-card h3,.ev-card h2,.ev-instagram-caption,.ev-instagram-caption *,.ev-facts dd,.ev-facts dt,.ev-host){line-height:1.38}
 .page-events main .ev-news-copy{gap:4px}
 /* 더 보기: 점선 대신 버튼처럼, 누르면 살짝 눌리는 느낌 */
-.page-events main .ev-news-more summary{border:0;border-radius:999px;background:#F6F6F6;color:var(--ink);font-weight:600;transition:background-color .15s,transform .1s}
+.page-events main .ev-news-more summary{border:0;border-radius:var(--radius-btn,10px);background:#F6F6F6;color:var(--ink);font-weight:600;transition:background-color .15s,transform .1s}
 .page-events main .ev-news-more summary:hover{background:#ECECEC;border:0}
 .page-events main .ev-news-more summary:active{transform:scale(.98);background:#E4E4E4}
 .page-events main details.ev-news-more{background:none}
@@ -391,7 +391,7 @@
    - 공통 심플 테마의 '.go 글자는 검정' 규칙이 검정 버튼 글자를 덮어써서 글자가 안 보이던 문제 수정
    - 높이를 하나로 맞추고, 모바일에서는 기록 보기(검정) 아래에 외부 링크를 같은 너비의 목록으로 둡니다 */
 .page-events main .ev-links{gap:8px;align-items:stretch}
-.page-events main .ev-links a,.page-events main .ev-links a:not(.go){min-height:42px;padding:0 16px;border:0;border-radius:999px;gap:8px;font-size:14px;font-weight:600;line-height:1.2;transition:background-color .15s,transform .1s}
+.page-events main .ev-links a,.page-events main .ev-links a:not(.go){min-height:42px;padding:0 16px;border:0;border-radius:var(--radius-btn,10px);gap:8px;font-size:14px;font-weight:600;line-height:1.2;transition:background-color .15s,transform .1s}
 /* 본문 링크 터치 영역 규칙(site.css, p a 위아래 -6px)이 버튼끼리 겹치게 하므로 끕니다 */
 .page-events main .ev-links a{margin-block:0!important;padding-block:0!important}
 .page-events main .ev-links a.go,.page-events main .ev-links a.go *{color:#fff!important}

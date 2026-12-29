@@ -7,13 +7,13 @@
 .hp-search .btn{height:54px;padding:0 24px;font-size:16px}
 .hp-keys{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:14px}
 .hp-keys .tiny{margin-right:4px}
-.hp-keys button{border:1px solid var(--concrete);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
+.hp-keys button{border:1px solid var(--concrete);background:#fff;border-radius:var(--radius-btn,10px);padding:6px 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ink);cursor:pointer}
 .hp-keys button:hover,.hp-keys button.on{border-color:var(--cobalt);color:var(--cobalt);background:var(--cobalt-soft)}
 .hp-sec{background:var(--concrete-3);padding-top:28px}
 .hp-count{margin:0 0 12px;font-size:14px;color:var(--ink-2)}
 .hp-count b{color:var(--ink)}
 .hp-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px;scrollbar-width:thin}
-.hp-cat{flex:none;border:1px solid var(--concrete);background:#fff;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap}
+.hp-cat{flex:none;border:1px solid var(--concrete);background:#fff;border-radius:var(--radius-btn,10px);padding:8px 14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer;white-space:nowrap}
 .hp-cat small{font-weight:600;color:var(--ink-3);margin-left:2px}
 .hp-cat.on{background:var(--graphite);border-color:var(--graphite);color:#fff}
 .hp-cat.on small{color:#cfd3d6}
@@ -61,5 +61,5 @@ body:not(.page-admin) .hp-keys button:hover,body:not(.page-admin) .hp-keys butto
   body:not(.page-admin) .hp-keys::-webkit-scrollbar{display:none}
   body:not(.page-admin) .hp-keys > *{flex:none;white-space:nowrap}
 }
-body:not(.page-admin) .hp-src{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:0 16px;border:1px solid #D6D6D6;border-radius:999px;font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
+body:not(.page-admin) .hp-src{display:inline-flex;align-items:center;min-height:40px;margin-top:8px;padding:0 16px;border:1px solid #D6D6D6;border-radius:var(--radius-btn,10px);font-size:14px;font-weight:600;color:var(--ink);text-decoration:none}
 body:not(.page-admin) .hp-src:hover{border-color:#000}

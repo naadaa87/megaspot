@@ -108,7 +108,7 @@
 .eg-list{display:grid;gap:14px}
 /* 가이드 목록 — 갈래별 묶음 */
 .eg-cats{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
-.eg-cats a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 15px;border:1px solid var(--concrete);border-radius:999px;background:var(--white);font-size:14px;font-weight:700;color:var(--ink)}
+.eg-cats a{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 15px;border:1px solid var(--concrete);border-radius:var(--radius-btn,10px);background:var(--white);font-size:14px;font-weight:700;color:var(--ink)}
 .eg-cats a:hover{border-color:var(--graphite)}
 .eg-cats a b{font-size:12.5px;font-weight:800;color:var(--cobalt)}
 .eg-cat{margin-top:44px;scroll-margin-top:90px}

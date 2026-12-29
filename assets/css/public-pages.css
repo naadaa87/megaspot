@@ -13,10 +13,10 @@ body.ms-native .lead{letter-spacing:-.022em;font-size:clamp(1rem,1.28vw,1.17rem)
 body.ms-native .eyebrow,.ms-native .ms-block .kicker{font-family:var(--font-body);font-size:.8rem;color:var(--accent);font-weight:740;letter-spacing:.105em;text-transform:uppercase;line-height:1.6;margin:0 0 12px}
 body.ms-native .eyebrow:before,body.ms-native .eyebrow .idx,body.ms-native .eyebrow:after{display:none}
 body.ms-native .section-head .lead{max-width:640px}
-body.ms-native .btn{border-radius:100px;font-weight:650;letter-spacing:-.025em;min-height:46px;text-decoration:none;line-height:1.42;padding:12px 23px}
+body.ms-native .btn{border-radius:var(--radius-btn,10px);font-weight:650;letter-spacing:-.025em;min-height:46px;text-decoration:none;line-height:1.42;padding:12px 23px}
 body.ms-native :is(.btn-primary,.btn.accent){background:#1f53d5;color:white;border:0}
 body.ms-native .btn-primary:hover,body.ms-native .btn.accent:hover{background:#1744b3}
-body.ms-native :is(.card,.ev-card,.hub-card,.hp-item,.notice,.ev-story-grid img,.ev-slide,.i-photo,.gallery img,.gp-panel,.eg-card,.pr-photo,.pr-photo img,.gp-photos img,.img-wrap){border-radius:var(--radius)}
+body.ms-native :is(.card,.ev-card,.hub-card,.hp-item,.notice,.ev-story-grid img,.ev-slide,.i-photo,.gallery img,.gp-panel,.eg-card,.pr-photo,.pr-photo img,.gp-photos img,.img-wrap){border-radius:var(--radius-lg)}
 body.ms-native .card{box-shadow:none;border:1px solid var(--concrete-2);padding:clamp(20px,2.4vw,32px)}
 body.ms-native .subnav,body.ms-native .gp-bar{background:white;top:var(--ms-bar);border-bottom:1px solid var(--concrete-2);z-index:14}
 body.ms-native .subnav a{padding-block:18px;white-space:nowrap;font-size:1rem;font-weight:620}
@@ -42,7 +42,7 @@ body.ms-native .acc .body{padding:0 32px 26px 0;color:#48525d;font-size:1rem;lin
 body.ms-native .acc details[open] summary{color:var(--accent)}
 body.ms-native .sec-dark :is(.eyebrow,h2,.lead){color:#fff}
 body.ms-native #flow .steps.seven{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;list-style:none;counter-reset:none;padding:0}
-body.ms-native #flow .steps.seven .step{height:auto;display:block;padding:24px 25px;background:#f6f7f9;border-radius:18px;border-width:0;text-align:left}
+body.ms-native #flow .steps.seven .step{height:auto;display:block;padding:24px 25px;background:#f6f7f9;border-radius:14px;border-width:0;text-align:left}
 body.ms-native #flow .steps.seven .step:after,body.ms-native #flow .step:before{display:none}
 body.ms-native #flow .steps.seven .step:first-child{background:#edf3ff}
 body.ms-native #flow .step .n{color:var(--accent);font-size:1.3rem;line-height:1;font-weight:740;letter-spacing:-.04em;width:auto;height:auto;padding:0;justify-content:flex-start;background:none;display:block;margin:0 0 16px}
@@ -52,16 +52,16 @@ body.ms-native .pr-step{overflow:hidden;border-radius:var(--radius-lg);box-shado
 body.ms-native .pr-step h3{font-size:1.25rem}body.ms-native .pr-step p{font-size:.97rem;line-height:1.67}
 body.ms-native .tl-hero .container{display:block}
 body.ms-native .hp-hero.n-cover .hp-keys :is(button,a){background:white;color:#24272b}
-body.ms-native .hp-hero.n-cover input{color:var(--ink);background:white;border-radius:45px}
+body.ms-native .hp-hero.n-cover input{color:var(--ink);background:white;border-radius:10px}
 body.ms-native .hp-hero.n-cover .hp-keys{display:flex;flex-wrap:wrap}
 body.ms-native .hp-hero.n-cover .hp-keys,body.ms-native .hp-hero.n-cover .hp-keys span,body.ms-native .hp-hero.n-cover .hp-keys b{color:white}
 body.ms-native .n-cover .hero-mega,body.ms-native .n-cover .hero-mega *{color:#233044}
-body.ms-native .n-cover .hero-mega{background:#fff;border-radius:18px;padding:18px}
+body.ms-native .n-cover .hero-mega{background:#fff;border-radius:14px;padding:18px}
 body.ms-native .n-cover .hl-facts>*,body.ms-native .n-cover .hl-facts b,body.ms-native .n-cover .hl-facts span{color:#fff}
 body.ms-native .eg-narrow{width:min(880px,100% - 2 * var(--ms-pad));padding-inline:0}
 body.ms-native .n-cover .eyebrow{letter-spacing:.07em}
 body.ms-native .cm-hero.n-cover .meet-tabs,body.ms-native .n-cover .meet-tabs a{color:var(--ink);background:white}
-body.ms-native .n-cover .hl-facts div{background:#ffffffef;border:1px solid #ffffffdb;color:#1e2225;padding:22px;border-radius:16px}
+body.ms-native .n-cover .hl-facts div{background:#ffffffef;border:1px solid #ffffffdb;color:#1e2225;padding:22px;border-radius:14px}
 body.ms-native .n-cover .hl-facts b{color:#1f53d5}
 body.ms-native .n-cover .hl-facts span,body.ms-native .n-cover .hl-facts p{color:#394550}
 body.ms-native .n-cover h1 em,body.ms-native .n-cover h1 span,body.ms-native .n-cover .lead strong,body.ms-native .n-cover .lead b,body.ms-native .n-cover .lead a:not(.btn),body.ms-native .n-cover .hub-nav b{color:#fff!important}
@@ -84,22 +84,22 @@ body.ms-native main :is(.page-hero:not(.n-cover),.ev-hero){background:#f4f6fa;pa
 body.ms-native .un-space.card{padding:0;overflow:hidden}
 body.ms-native main .un-hero{position:relative;isolation:isolate;overflow:hidden}
 body.ms-native .un-hero .lead{max-width:min(57%,650px)}
-body.ms-native .un-hero::after{content:"";display:block;position:absolute;width:min(35%,550px);height:78%;inset:11% max(var(--ms-pad),calc((100% - var(--ms-w))/2)) auto auto;z-index:-1;background:url(/assets/img/events/2026-12-18-gsis-gala-v2/photo-07.webp) center/cover;border-radius:22px;opacity:1;transform:none}
-body.ms-native .un-hero .un-rates li{border:none;border-radius:18px;box-shadow:0 6px 18px #2035640a}
+body.ms-native .un-hero::after{content:"";display:block;position:absolute;width:min(35%,550px);height:78%;inset:11% max(var(--ms-pad),calc((100% - var(--ms-w))/2)) auto auto;z-index:-1;background:url(/assets/img/events/2026-12-18-gsis-gala-v2/photo-07.webp) center/cover;border-radius:14px;opacity:1;transform:none}
+body.ms-native .un-hero .un-rates li{border:none;border-radius:14px;box-shadow:none}
 body.ms-native .un-hero h1,body.ms-native .un-hero h1 em{letter-spacing:-.055em}
 body.ms-native .un-hero h1 em{font-weight:800;color:var(--cobalt)}
 body.ms-native .un-form-card{background:white}
-body.ms-native .un-form .input,body.ms-native .un-form .select{border-radius:11px;min-height:50px;font-size:16px}
+body.ms-native .un-form .input,body.ms-native .un-form .select{border-radius:var(--radius-btn,10px);min-height:50px;font-size:16px}
 body.ms-native.page-univ #apply{background:#f4f6fa}
 body.ms-native .parking-hero{position:relative;background:linear-gradient(90deg,#101624ef,#1016248c 67%,#171925a6),url(/assets/img/parking-route-20261104/01-entry.webp) 50% 55%/cover;color:white;padding:clamp(44px,6vw,88px) 0}
 body.ms-native .parking-hero :is(h1,h1 em,.eyebrow,.parking-lead){color:#fff}
 body.ms-native .parking-hero h1{font-size:clamp(40px,4vw,66px);line-height:1.16;letter-spacing:-.06em}
-body.ms-native .parking-hero .parking-pass{border-radius:20px;background:white;color:var(--ink)}
+body.ms-native .parking-hero .parking-pass{border-radius:14px;background:white;color:var(--ink)}
 body.ms-native .parking-hero .parking-pass :is(b,span,p){color:var(--ink)}
 body.ms-native .parking-hero .parking-pass .venue :is(b,span){color:white}
 body.ms-native main .ev-h1{letter-spacing:-.053em;font-family:var(--font-body);font-weight:760}
 body.ms-native main .ev-h1 em{font-family:inherit;font-weight:inherit;font-style:normal;color:var(--cobalt)}
-body.ms-native main :is(.ev-hero-photos img,.gq-card){border-radius:17px}
+body.ms-native main :is(.ev-hero-photos img,.gq-card){border-radius:14px}
 body.ms-native .n-cover .btn.btn-primary{color:#fff}
 body.ms-native .n-cover .btn.btn-primary:hover{background:#1644af}
 @media(max-width:950px){

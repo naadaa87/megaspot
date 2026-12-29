@@ -2,7 +2,7 @@
 .mb-hero{background:#fff;border-bottom:1px solid var(--concrete-2)}
 .mb-hero .lead{max-width:62ch}
 .mb-doors{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
-.mb-doors span{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt-2);font-size:13px;font-weight:700}
+.mb-doors span{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:var(--radius-tag,6px);background:var(--cobalt-soft);color:var(--cobalt-2);font-size:13px;font-weight:700}
 .page-my-booking .section{background:var(--concrete-3)}
 #mb-root{display:grid;gap:20px}
 
@@ -27,7 +27,7 @@
 .mb-other-card:hover b{color:var(--cobalt)}
 
 /* 칩 */
-.mb-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:var(--concrete-2);color:var(--ink-2);font-size:12px;font-style:normal;font-weight:700;white-space:nowrap}
+.mb-chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:var(--radius-tag,6px);background:var(--concrete-2);color:var(--ink-2);font-size:12px;font-style:normal;font-weight:700;white-space:nowrap}
 .mb-chip.ok,.mb-chip.st-confirmed{background:var(--ok-soft);color:var(--ok)}
 .mb-chip.todo,.mb-chip.st-payment_review{background:var(--warn-soft);color:var(--warn)}
 .mb-chip.st-completed{background:var(--cobalt-soft);color:var(--cobalt-2)}

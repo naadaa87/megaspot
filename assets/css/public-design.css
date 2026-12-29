@@ -4,15 +4,17 @@
   --ink:#1e2225; --cobalt:#1f53d5; --accent:var(--cobalt); --cobalt-soft:#eef3ff;
   --font-display:var(--font-body); --font-ko-display:var(--font-body);
   --concrete:#d7dce2; --concrete-2:#e4e6e9; --concrete-3:#f6f7f9; --chalk:#fff;
-  --radius:16px; --radius-lg:20px; --radius-sm:10px; --shadow:0 7px 26px #18233509;
+  /* 모서리·그림자 기준은 주차권 구매 화면: 버튼·입력칸 10px, 안쪽 칸 12px, 카드 14px, 태그 6px, 카드 그림자 없음 */
+  --radius:12px; --radius-lg:14px; --radius-sm:8px; --shadow:0 0 #0000;
   --bar:var(--ms-bar); --pad:var(--ms-pad); --w:var(--ms-w);
   background:#fff; color:var(--ink); letter-spacing:-.023em;
 }
 .ms-live :is(h1,h2,h3,h4){font-family:var(--font-body);letter-spacing:-.045em;font-weight:760;word-break:keep-all}
-.ms-live :is(.btn,.gnb-actions .gnb-date-link){border-radius:100px;letter-spacing:-.025em;font-weight:660}
+.ms-live :is(.btn,.gnb-actions .gnb-date-link){border-radius:var(--radius-btn,10px);letter-spacing:-.025em;font-weight:660}
 .ms-live :is(.btn-primary,.btn-cobalt){background:#1f53d5;color:#fff;border-color:#1f53d5}
 .ms-live :is(.btn-primary,.btn-cobalt):hover{background:#1744b3;border-color:#1744b3}
 .ms-live :is(button,input,select,textarea){font-family:var(--font-body)}
+body.ms-live :is(.input,.select,.textarea){border-radius:var(--radius-btn,10px)}
 .ms-live :is(a,button,input,select,summary,textarea):focus-visible{outline:3px solid #739cff;outline-offset:3px}
 .ms-live .site-header{background:#fffffff7;border-bottom:1px solid #ebedf0;backdrop-filter:blur(16px);color:var(--ink)}
 .ms-live .site-header>.container,.ms-live .site-footer>.container{
@@ -29,13 +31,13 @@
 }
 .ms-live .site-header .gnb-nav{gap:clamp(12px,1.4vw,29px)}
 .ms-live .site-header .gnb-nav :is(.nav-primary,.nav-top){padding-inline:0}
-.ms-live .site-header .nav-menu{border-radius:16px;padding:10px;box-shadow:0 12px 36px #151e331c;border:1px solid #e9edf5}
+.ms-live .site-header .nav-menu{border-radius:14px;padding:10px;box-shadow:0 12px 36px #151e331c;border:1px solid #e9edf5}
 .ms-live .site-header .nav-menu a{border-radius:10px}
 .ms-live .site-header .gnb-actions{gap:7px;margin-left:0}
-.ms-live .site-header.gnb-header .gnb-date-link{border-radius:100px;font-size:15px;padding-inline:19px;white-space:nowrap}
+.ms-live .site-header.gnb-header .gnb-date-link{border-radius:var(--radius-btn,10px);font-size:15px;padding-inline:19px;white-space:nowrap}
 .ms-live .site-header .gnb-menu-label{display:none}
 .ms-live .site-header.gnb-header .menu-btn{width:44px;height:44px;justify-content:center}
-.ms-live .site-header .lang-btn{border-radius:100px;background:none;border:0}
+.ms-live .site-header .lang-btn{border-radius:var(--radius-btn,10px);background:none;border:0}
 .ms-live .gnb-mobile-nav{top:calc(var(--ms-bar) + env(safe-area-inset-top))}
 .ms-live .gnb-menu-group{border-color:var(--concrete-2)}
 .ms-live .gnb-menu-title{color:var(--cobalt)}
@@ -82,7 +84,7 @@
   .ms-live .site-header.gnb-header .gnb-date-link{padding-inline:9px;font-size:12px}
 }
 .ms-live .univ-band,.ms-live .univ-hint:not([hidden]){
-  padding:clamp(18px,2vw,28px);border-radius:18px;border:1px solid #d3dffb;
+  padding:clamp(18px,2vw,28px);border-radius:14px;border:1px solid #d3dffb;
   background:linear-gradient(108deg,#f1f5ff,#e2ecff);color:var(--ink);
 }
 .ms-live .univ-band-tag{color:#1744b3;font-size:14px;letter-spacing:-.02em}
@@ -91,11 +93,11 @@
 .ms-live .univ-hint a{color:#1744b3;text-decoration:underline;text-underline-offset:3px;font-weight:700}
 .ms-live .univ-sheet-dim{background:#14192369;backdrop-filter:blur(3px)}
 .ms-live .univ-sheet-panel{background:radial-gradient(ellipse at 100% 0%,#e1ebff,transparent 47%),#fff;box-shadow:0 22px 80px #0b153638}
-.ms-live .univ-sheet-tag{padding:5px 12px;border-radius:30px;background:#e9f0ff;color:#1641ad}
+.ms-live .univ-sheet-tag{padding:5px 12px;border-radius:var(--radius-tag,6px);background:#e9f0ff;color:#1641ad}
 .ms-live .univ-sheet-title{font-size:clamp(21px,5.6vw,26px);line-height:1.27;margin-top:15px;letter-spacing:-.05em}
-.ms-live .univ-sheet-rates li{padding-block:15px;background:#f1f5ff;border-radius:16px}
+.ms-live .univ-sheet-rates li{padding-block:15px;background:#f1f5ff;border-radius:14px}
 .ms-live .univ-sheet-rates b{font-size:clamp(24px,6.7vw,32px);font-weight:780;letter-spacing:-.05em}
-.ms-live .univ-sheet-btn{border-radius:100px;font-weight:700}
+.ms-live .univ-sheet-btn{border-radius:var(--radius-btn,10px);font-weight:700}
 .ms-live .univ-sheet-later{color:#555e6b}
 .ms-live .univ-sheet-cta{margin-top:17px}
 .ms-live .univ-sheet-x{background:white}

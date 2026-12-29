@@ -23,10 +23,10 @@
 .ms-hero .count{opacity:.74}
 .ms-hero .prog{display:block;width:87px;height:2px;background:#ffffff5e;overflow:hidden}
 .ms-hero .prog b{display:block;height:100%;width:25%;background:white;transform-origin:left;transition:transform .35s ease}
-.ms-hero .picture-label{font-size:.94rem;font-weight:560;border-radius:100px;padding:11px 17px;border:1px solid #ffffff59;backdrop-filter:blur(10px);letter-spacing:-.02em;line-height:1.3}
+.ms-hero .picture-label{font-size:.94rem;font-weight:560;border-radius:var(--radius-btn,10px);padding:11px 17px;border:1px solid #ffffff59;backdrop-filter:blur(10px);letter-spacing:-.02em;line-height:1.3}
 .ms-hero button:hover{background:#ffffff38}
 .ms-live.page-home .date-first-sec{position:relative;margin-top:-55px;padding:0;border:0;background:none}
-.ms-live.page-home .df-card{padding:22px 23px 22px 5px;border:1px solid #e6e6ea;border-radius:22px;box-shadow:0 12px 36px #161c3014;background:white}
+.ms-live.page-home .df-card{padding:22px 23px 22px 5px;border:1px solid #e6e6ea;border-radius:14px;box-shadow:none;background:white}
 .ms-live .df-head{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 .ms-live.page-home .df-form{display:grid;grid-template-columns:1.2fr 1fr 1fr .95fr minmax(175px,1fr);align-items:center;gap:0;margin:0}
 .ms-live.page-home .df-form .f{position:relative;padding-inline:clamp(12px,2vw,34px);gap:2px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;border-right:1px solid #e5e7ec}
@@ -38,14 +38,14 @@
 }
 .ms-live.page-home .df-form select.select{background-position:right 6px center;padding-right:24px}
 .ms-live.page-home .df-form .input::placeholder{color:#454d58;opacity:1}
-.ms-live.page-home .df-form .btn-primary{border-radius:15px;gap:9px;min-height:66px;justify-content:center;font-size:clamp(17px,1.3vw,20px);color:white;background:var(--cobalt);font-weight:700;padding-inline:10px}
+.ms-live.page-home .df-form .btn-primary{border-radius:var(--radius-btn,10px);gap:9px;min-height:66px;justify-content:center;font-size:clamp(17px,1.3vw,20px);color:white;background:var(--cobalt);font-weight:700;padding-inline:10px}
 .ms-live.page-home .df-form .btn-primary:hover{background:#1744b3}
 .ms-live.page-home .df-result{margin-left:22px}
 .ms-live.page-home .df-cal-link{margin:12px 0 0 auto;display:flex;justify-content:flex-end;width:fit-content;align-items:center;gap:6px;min-height:34px;text-decoration:none;color:#475266}
 .ms-live .ms-promo .univ-link{margin:15px 0 0;font-size:clamp(16px,1.42vw,22px);letter-spacing:-.035em}
-.ms-live .ms-promo .univ-link a{display:flex;align-items:center;position:relative;gap:18px;padding:24px 34px;border-radius:18px;font-weight:660;color:#fff;line-height:1.45;overflow:hidden;background:radial-gradient(ellipse at 82% 132%,#4e80f7,transparent 65%),linear-gradient(108deg,#123ea7,#1e53d5 70%,#1641aa)}
-.ms-live .ms-promo .univ-link b{font-weight:550;font-size:.86em;border:1px solid #ffffff7d;border-radius:50px;padding:5px 16px;white-space:nowrap}
-.ms-live .ms-promo .univ-link .arrow{margin-left:auto;display:flex;align-items:center;background:#fff;color:#1b47b5;font-weight:660;letter-spacing:-.02em;font-size:17px;gap:8px;padding:9px 20px;border-radius:90px;white-space:nowrap}
+.ms-live .ms-promo .univ-link a{display:flex;align-items:center;position:relative;gap:18px;padding:24px 34px;border-radius:14px;font-weight:660;color:#fff;line-height:1.45;overflow:hidden;background:radial-gradient(ellipse at 82% 132%,#4e80f7,transparent 65%),linear-gradient(108deg,#123ea7,#1e53d5 70%,#1641aa)}
+.ms-live .ms-promo .univ-link b{font-weight:550;font-size:.86em;border:1px solid #ffffff7d;border-radius:var(--radius-tag,6px);padding:5px 16px;white-space:nowrap}
+.ms-live .ms-promo .univ-link .arrow{margin-left:auto;display:flex;align-items:center;background:#fff;color:#1b47b5;font-weight:660;letter-spacing:-.02em;font-size:17px;gap:8px;padding:9px 20px;border-radius:var(--radius-btn,10px);white-space:nowrap}
 .ms-live .ms-promo .univ-link .arrow:before{content:"혜택 신청하기";font-size:15px}
 .ms-live .ms-promo .univ-link a:hover .arrow{background:#eff5ff}
 .ms-live .home-spaces{padding-block:clamp(58px,6.35vw,100px)}
@@ -54,41 +54,41 @@
 .ms-live.page-home :is(.home-intro,.ms-archive-head) h2,.ms-live.page-home .home-section-title,.ms-live.page-home .home-options-title{font-size:clamp(30px,3vw,48px);line-height:1.22;font-weight:760;letter-spacing:-.052em;color:var(--ink)}
 .ms-live.page-home .home-intro-text{font-size:16px;margin-top:13px}
 .ms-live.page-home .home-intro-cta{margin:0;display:flex;gap:8px;flex-wrap:wrap}
-.ms-live.page-home .home-intro-cta .btn{font-size:15px;min-height:43px;padding:10px 17px;border-radius:45px}
+.ms-live.page-home .home-intro-cta .btn{font-size:15px;min-height:43px;padding:10px 17px;border-radius:var(--radius-btn,10px)}
 .ms-live.page-home .home-venue-card{border:0;box-shadow:none;background:transparent}
-.ms-live.page-home .home-venue-photo{border-radius:20px;aspect-ratio:1.62}
+.ms-live.page-home .home-venue-photo{border-radius:14px;aspect-ratio:1.62}
 .ms-live.page-home .home-venue-photo img,.ms-stories img{transition:transform .4s;object-fit:cover;width:100%;height:100%;display:block}
 .ms-live.page-home .home-venue-link:hover img,.ms-stories a:hover img{transform:scale(1.035)}
 .ms-live.page-home .home-venue-content{padding:22px 0 0;gap:10px}
 .ms-live.page-home .home-venue-content p{font-size:clamp(16px,1.23vw,18px)}
 .ms-live.page-home .home-venue-spec{color:var(--cobalt);font-weight:720}
-.ms-live.page-home .home-venue-3d{border-radius:99px;top:17px;right:17px;padding:8px 14px;color:var(--ink)}
+.ms-live.page-home .home-venue-3d{border-radius:var(--radius-btn,10px);top:17px;right:17px;padding:8px 14px;color:var(--ink)}
 .ms-live.page-home .home-venue-3d:hover{color:white}
 .ms-live.page-home .home-venue-bottom{padding-top:15px}
 .ms-live.page-home .home-venue-details{color:var(--cobalt)}
 .ms-live.page-home .ms-archive{background:#f7f5f1;padding:clamp(53px,6vw,96px) 0}
 .ms-archive [role=group]{display:flex;gap:7px}
-.ms-archive button{cursor:pointer;border:1px solid #d8d6cf;background:transparent;color:#34383c;font-weight:620;font-size:15px;border-radius:40px;padding:10px 18px;letter-spacing:-.02em}
+.ms-archive button{cursor:pointer;border:1px solid #d8d6cf;background:transparent;color:#34383c;font-weight:620;font-size:15px;border-radius:var(--radius-btn,10px);padding:10px 18px;letter-spacing:-.02em}
 .ms-archive button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
 .ms-stories{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
-.ms-stories figure{overflow:hidden;border-radius:16px;aspect-ratio:1.22;margin:0;background:#e5e1da}
+.ms-stories figure{overflow:hidden;border-radius:14px;aspect-ratio:1.22;margin:0;background:#e5e1da}
 .ms-stories strong{display:block;font-size:clamp(18px,1.43vw,22px);letter-spacing:-.04em;line-height:1.4;margin:16px 0 6px;word-break:keep-all}
 .ms-stories span{font-size:14px;color:#565d67;font-variant-numeric:tabular-nums}
 .ms-stories a[hidden]{display:none}
-.ms-archive .ms-open-all{display:flex;justify-content:center;margin:36px auto 0;border:1px solid #c8c8c5;border-radius:99px;min-height:48px;padding:12px 23px;width:fit-content;font-size:16px;font-weight:650}
+.ms-archive .ms-open-all{display:flex;justify-content:center;margin:36px auto 0;border:1px solid #c8c8c5;border-radius:var(--radius-btn,10px);min-height:48px;padding:12px 23px;width:fit-content;font-size:16px;font-weight:650}
 .ms-archive .ms-open-all:hover{background:#fff}
 .ms-live.page-home .home-help{padding-block:clamp(55px,6vw,96px);background:#fff;border:0}
 .ms-live.page-home .home-options{padding:0;border:0;background:white;margin:0 auto clamp(60px,7vw,100px)}
 .ms-live.page-home .home-options-content{padding-inline:0}
 .ms-live.page-home .home-contact-card{background:#eef3ff;border:0;padding:30px}
-.ms-live.page-home .home-food-card{border-radius:18px}
+.ms-live.page-home .home-food-card{border-radius:14px}
 .ms-live.page-home .ev-band{background:#f7f8fa}
 /* 행사 카드: 구역 배경(#f7f8fa)과 구분되게 한 단계 진하게 */
 .ms-live.page-home .ev-rows.no-date .ev-row>a{background:#e9edf4;transition:background-color .15s}
 .ms-live.page-home .ev-rows.no-date :is(.me,.ar){color:var(--ink-2)}
 .ms-live.page-home .ev-rows.no-date .ev-tag.v-g1{background:#fff}
 @media(hover:hover){.ms-live.page-home .ev-rows.no-date .ev-row>a:hover{background:#dde3ed}}
-.ms-live.page-home :is(.event-photo,.event-photo img){border-radius:15px}
+.ms-live.page-home :is(.event-photo,.event-photo img){border-radius:14px}
 @media(max-width:1060px){
   .ms-live.page-home .df-form{grid-template-columns:1.28fr 1fr 1fr .9fr 158px}
   .ms-live.page-home .df-form .f{padding-inline:13px}
@@ -107,11 +107,11 @@
   .ms-live.page-home .df-form .f:nth-child(odd){padding-left:3px}
   .ms-live.page-home .df-form .f:nth-child(even){border:0;padding-right:0}
   .ms-live.page-home .df-form .f:nth-child(-n+2){border-bottom:1px solid #e5e7ec}
-  .ms-live.page-home .df-form .btn-primary{grid-column:1/-1;min-height:53px;margin-top:7px;border-radius:13px}
+  .ms-live.page-home .df-form .btn-primary{grid-column:1/-1;min-height:53px;margin-top:7px;border-radius:var(--radius-btn,10px)}
   .ms-live.page-home .df-result{margin-left:0}
   .ms-live .ms-promo .univ-link a{display:grid;grid-template-columns:1fr auto;gap:8px 12px;line-height:1.5}
   .ms-live .ms-promo .univ-link b{grid-row:1;grid-column:1;font-size:13px;width:max-content;padding:3px 10px}
-  .ms-live .ms-promo .univ-link .arrow{grid-row:1/3;grid-column:2;width:40px;height:40px;justify-content:center;padding:0;font-size:23px}
+  .ms-live .ms-promo .univ-link .arrow{grid-row:1/3;grid-column:2;width:40px;height:40px;border-radius:50%;justify-content:center;padding:0;font-size:23px}
   .ms-live .ms-promo .univ-link .arrow:before{display:none}
 }
 @media(max-width:620px){
@@ -133,7 +133,7 @@
   .ms-live.page-home .df-form :is(.select,.input){font-size:16px}
   .ms-live.page-home .df-form select.select{background-position:right 2px center;padding-right:18px}
   .ms-live.page-home .home-intro-cta .btn{font-size:13px;padding:9px 12px}
-  .ms-live.page-home .home-venue-photo,.ms-stories figure{border-radius:15px}
+  .ms-live.page-home .home-venue-photo,.ms-stories figure{border-radius:14px}
   .ms-live.page-home .home-venue-grid{grid-template-columns:1fr;gap:32px}
   .ms-live.page-home .home-venue-content{padding-top:16px}
   .ms-live .ms-promo .univ-link a{padding:19px 18px;font-size:16px;letter-spacing:-.035em}
