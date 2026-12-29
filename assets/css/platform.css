@@ -42,7 +42,7 @@ body.pf-noquick.has-quick-bar{padding-bottom:0}
 /* ---------- 검색 상자 (홈 · 공간 찾기) ---------- */
 .pf-search{display:grid;gap:10px;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:14px;box-shadow:var(--shadow)}
 .pf-search .f label{font-size:12.5px;color:var(--ink-3)}
-.pf-search .input,.pf-search .select{border-color:var(--concrete-2);background:var(--concrete-3);font-weight:600}
+.pf-search .input,.pf-search .select{border-color:var(--concrete-2);background-color:var(--concrete-3);font-weight:600}
 .pf-search .btn{min-height:46px;align-self:end}
 @media (min-width:720px){.pf-search{grid-template-columns:1fr 1fr 1fr auto;align-items:end;padding:16px}}
 .pf-search-note{font-size:13px;color:var(--ink-3);margin-top:8px}

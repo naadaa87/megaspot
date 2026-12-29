@@ -36,7 +36,7 @@
   padding:0 3px 0 0;min-width:0;width:100%;display:block;height:32px;min-height:32px;margin:0;border:0;box-shadow:none;border-radius:5px;line-height:1.35;
   font-size:clamp(16px,1.21vw,19px);font-weight:680;letter-spacing:-.024em;color:var(--ink);background-color:white
 }
-.ms-live.page-home .df-form select.select{appearance:auto;background-image:none}
+.ms-live.page-home .df-form select.select{background-position:right 6px center;padding-right:24px}
 .ms-live.page-home .df-form .input::placeholder{color:#454d58;opacity:1}
 .ms-live.page-home .df-form .btn-primary{border-radius:15px;gap:9px;min-height:66px;justify-content:center;font-size:clamp(17px,1.3vw,20px);color:white;background:var(--cobalt);font-weight:700;padding-inline:10px}
 .ms-live.page-home .df-form .btn-primary:hover{background:#1744b3}
@@ -131,6 +131,7 @@
   .ms-live.page-home .df-form label{font-size:13px}
   .ms-live.page-home .df-form .f{min-height:69px}
   .ms-live.page-home .df-form :is(.select,.input){font-size:16px}
+  .ms-live.page-home .df-form select.select{background-position:right 2px center;padding-right:18px}
   .ms-live.page-home .home-intro-cta .btn{font-size:13px;padding:9px 12px}
   .ms-live.page-home .home-venue-photo,.ms-stories figure{border-radius:15px}
   .ms-live.page-home .home-venue-grid{grid-template-columns:1fr;gap:32px}

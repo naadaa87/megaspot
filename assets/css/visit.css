@@ -88,7 +88,7 @@
 .page-visit :is(.vs-space,.vs-day,.vs-time):hover:not([disabled]){border-color:#D6D6D6}
 .page-visit .vs-space.on{background:#F3F6FF;border-color:#1F53D5;box-shadow:none}
 .page-visit :is(.vs-day,.vs-time).on{background:#1F53D5;border-color:#1F53D5;color:#fff}
-.page-visit main :is(.input,.select,.textarea){background:#fff;border:1px solid #E2E2E2;border-radius:10px}
+.page-visit main :is(.input,.select,.textarea){background-color:#fff;border:1px solid #E2E2E2;border-radius:10px}
 .page-visit main :is(.input,.select,.textarea):focus{border-color:#111;box-shadow:0 0 0 3px #1111110f;outline:0}
 .page-visit main input[type=checkbox]{accent-color:#111}
 .page-visit main .read-next a{background:#F6F6F6;border:0;border-radius:14px}

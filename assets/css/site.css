@@ -244,7 +244,10 @@ table{border-collapse:collapse;width:100%}
 .input,.select,.textarea{width:100%;min-width:0;max-width:100%;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius);padding:11px 13px;font-size:15px;min-height:46px;transition:border-color .15s,box-shadow .15s}
 .input:focus,.select:focus,.textarea:focus{outline:0;border-color:var(--cobalt);box-shadow:0 0 0 3px var(--cobalt-soft)}
 .textarea{min-height:120px;resize:vertical;line-height:1.55}
-.select{appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235B6168' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:34px}
+/* 드롭다운 화살표: 오른쪽 끝에서 14px 띄웁니다. .select 가 아닌 선택 칸도 같은 화살표를 씁니다 */
+.select,body :is(select.input,.gp-calc-fields select,[data-deposit-account] select){appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235B6168' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px}
+:is(.select-sm,.od-addon .select,.mg-row .r1 .select){background-position:right 10px center}
+body .gp-calc-fields select{background-position:right 10px center;padding-right:28px}
 /* Native date and time inputs must fit their field on mobile WebKit. */
 @media (max-width:999px){
   body:not(.page-admin) input.input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){
@@ -2715,7 +2718,7 @@ body.rs-dragging,body.rs-dragging *{user-select:none;-webkit-user-select:none;cu
 .nw-visit .chk{font-weight:700}
 .nw-visit .chk small{font-weight:500}
 .nw-visit-body{display:grid;gap:10px}
-.nw-visit-body .input,.nw-visit-body .select{background:#fff}
+.nw-visit-body .input,.nw-visit-body .select{background-color:#fff}
 /* 문의 상세 — 현장답사 칸 */
 .dr-visits h3 .btn{font-size:12px}
 .dr-visit{display:grid;gap:3px;width:100%;text-align:left;border:1px solid var(--concrete-2);border-radius:var(--radius);padding:9px 11px;background:#fff;font-size:13.5px}
@@ -2742,7 +2745,7 @@ body.rs-dragging,body.rs-dragging *{user-select:none;-webkit-user-select:none;cu
 }
 /* 예약 신청·문의 — 현장답사 희망 */
 .visit-ask{border:1px dashed var(--concrete);border-radius:var(--radius-lg);padding:12px 14px;background:var(--concrete-3);display:grid;gap:10px}
-.visit-ask .input,.visit-ask .select{background:#fff}
+.visit-ask .input,.visit-ask .select{background-color:#fff}
 .visit-ask-on{font-size:14.5px}
 .visit-ask-on b{color:var(--ink)}
 .visit-ask-body{display:grid;gap:10px;padding-top:8px;border-top:1px dashed var(--concrete-2)}
@@ -3812,3 +3815,7 @@ body:not(.page-admin) main .kit-tool svg{color:var(--ink)}
   .univ-sheet.is-out .univ-sheet-dim{transition-duration:.25s}
   .univ-sheet.is-out .univ-sheet-panel{opacity:0;transform:translateY(8px) scale(.98);transition:opacity .25s ease,transform .25s ease}
 }
+/* 원 안의 숫자: 제목에서 물려받은 줄 높이·자간 때문에 위나 옆으로 밀리지 않게 합니다 */
+body :is(.cc-step-h>span:first-child,.rv-step>h4>span,.vs-h>span,.chapter>.n,.fs>legend>.n,.tl-step,.br-num,.pr-stepno>span,.pf-box legend>span:first-child),
+body :is(.steps-mini,.mt-steps,.ev-tips,.kit-steps,.pl-flow,.venue-reservation-steps,.fam-scn,.home-booking-steps,.i-steps,.cl-contact ol)>li::before{line-height:1;letter-spacing:0}
+body .br-num,body .home-booking-steps>li::before{box-sizing:border-box;padding-top:1px}

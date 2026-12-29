@@ -29,11 +29,15 @@ body.ms-live.ms-food main .ms-fd-actions .btn-light:hover {color:var(--fd-blue);
 body.ms-live.ms-food main .ms-fd-cover {grid-area:auto;position:relative;isolation:isolate;min-height:clamp(355px,33.4vw,515px);border-radius:20px;overflow:hidden;background:var(--fd-soft);margin:0}
 body.ms-live.ms-food main .ms-fd-cover img {display:block;position:absolute;inset:0;margin:0;height:100%;width:100%;object-fit:cover;box-shadow:none;border-radius:0}
 body.ms-live.ms-food main .ms-fd-cover figcaption {position:absolute;bottom:19px;left:20px;margin:0;border-radius:50px;padding:8px 15px;color:white;background:#13121185;backdrop-filter:blur(12px);font-size:.84rem;font-weight:500;letter-spacing:-.018em;line-height:1.45}
-.ms-fd-jump {position:sticky;top:var(--ms-bar,82px);background:#fffffff5;backdrop-filter:blur(12px);z-index:8;border-block:1px solid var(--fd-rule)}
+.ms-fd-jump {position:sticky;top:var(--ms-bar,82px);background:#fffffff5;backdrop-filter:blur(12px);z-index:8;padding-block:6px}
 .ms-fd-jump .container,.ms-fd-scroll {display:flex;align-items:center;min-width:0}
-.ms-fd-jump .container {gap:18px;justify-content:space-between;min-height:var(--fd-bar);font-size:1.04rem;font-weight:650;letter-spacing:-.024em;white-space:nowrap}
+/* 구분선 대신 옅은 둥근 바 하나로 목차를 묶습니다 */
+.ms-fd-jump .container {position:relative;isolation:isolate;gap:18px;justify-content:space-between;min-height:var(--fd-bar);font-size:1.04rem;font-weight:650;letter-spacing:-.024em;white-space:nowrap}
 .ms-fd-scroll {overflow-x:auto;scrollbar-width:none;gap:clamp(22px,3vw,56px);overscroll-behavior-inline:contain}
 .ms-fd-scroll::-webkit-scrollbar {display:none}
+.ms-fd-jump .container::before {content:"";position:absolute;z-index:-1;inset:0 var(--gutter);border-radius:16px;background:#f3f4f6}
+body.ms-live.ms-food .ms-fd-jump .container {padding-inline:calc(var(--gutter) + 22px)}
+.ms-food main .ms-fd-notes + .section {border-top:0}
 .ms-live .ms-fd-jump a {color:var(--fd-ink);padding:13px 0;flex:none;text-decoration:none}
 .ms-live .ms-fd-jump .container > a,.ms-live .ms-fd-jump a:hover {color:var(--fd-blue);font-weight:720}
 body.ms-live.ms-food main :is(section,article,details,div):is([id],#calc) {scroll-margin-top:calc(var(--ms-bar,82px) + var(--fd-bar) + 12px)}
@@ -96,6 +100,7 @@ body.ms-live.ms-food #calc .cc-total b {font-size:clamp(1.6rem,2.7vw,2.3rem);mar
   .ms-fd-actions {grid-row:4;display:grid;grid-template-columns:1.1fr 1fr;gap:8px}
   body.ms-live.ms-food main .ms-fd-actions .btn {min-width:0;padding:10px 5px;min-height:48px;font-size:clamp(.85rem,3.7vw,.98rem)}
   .ms-fd-jump .container {gap:12px;font-size:.93rem}
+  body.ms-live.ms-food .ms-fd-jump .container {padding-inline:calc(var(--gutter) + 14px)}
   .ms-fd-scroll {gap:20px}
   .ms-food main .ms-fd-notes > div {gap:10px 14px;padding-top:18px}
   .ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) {gap:6px 14px}
