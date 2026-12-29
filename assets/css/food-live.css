@@ -45,16 +45,15 @@ body.ms-live.ms-food main :is(section,article,details,div):is([id],#calc) {scrol
 /* Original offer details, VAT disclosures and live service links. */
 .ms-food main .ms-fd-notes > div {display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;padding:24px 0 0;margin:0!important}
 .ms-food main .ms-fd-notes > div > div {display:contents}
-.ms-food main .ms-fd-notes :is(.cat-hero-cta,.cat-hero-links,.cocktail-actions,.row,.muted) {margin:0!important}
+.ms-food main .ms-fd-notes :is(.cat-hero-cta,.cocktail-actions,.row,.muted) {margin:0!important}
 .ms-food main .ms-fd-notes .row:empty {display:none}
 .ms-food main .ms-fd-notes .muted {font-size:.88rem;line-height:1.65;letter-spacing:-.02em;word-break:keep-all}
 .ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) {display:flex;flex-flow:row wrap;gap:8px 22px;padding:0;margin:0;max-width:none;overflow:visible}
 body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span {display:inline-flex;align-items:baseline;flex-direction:row;background:transparent;min-height:auto;padding:0;font-size:1rem;font-weight:570;gap:4px;line-height:1.55;color:var(--fd-ink)}
 body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span b {font:inherit;font-size:1.15rem;font-weight:750;letter-spacing:-.025em;color:var(--fd-blue)}
 .ms-food .ms-fd-notes .cf-facts small {font-size:inherit;color:inherit}
-.ms-food main .ms-fd-notes .cat-hero-cta {display:flex}
+.ms-food main .ms-fd-notes .cat-hero-cta:not(:has(a)) {display:none}
 body.ms-live.ms-food main .ms-fd-notes .btn {min-height:38px;padding:9px 15px;font-size:.9rem}
-.ms-food main .ms-fd-notes .cat-hero-links a {font-size:.9rem;text-decoration:none;color:var(--fd-blue)}
 
 /* Keep production menus, selection states, pricing scripts and quote form controls. */
 body.ms-live.ms-food main .section-head {margin-bottom:clamp(24px,2.65vw,42px)}
@@ -106,7 +105,6 @@ body.ms-live.ms-food #calc .cc-total b {font-size:clamp(1.6rem,2.7vw,2.3rem);mar
   .ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) {gap:6px 14px}
   body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span {font-size:.88rem}
   body.ms-live.ms-food main .ms-fd-notes :is(.cf-facts,.hero-mega) > span b {font-size:1.02rem}
-  .ms-food main .ms-fd-notes .cat-hero-links {gap:5px 12px}
   .ms-food main .ms-fd-notes .muted {font-size:.81rem}
   .ms-food #calc .cc-result {padding:19px 16px}
   .ms-food #calc .cc-grid {gap:18px}
