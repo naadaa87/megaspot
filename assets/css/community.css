@@ -5,10 +5,10 @@
 .cm-hero{background:var(--white);border-bottom:1px solid var(--concrete);padding:48px 0 0}
 .cm-hero .h-xl{margin:14px 0 16px}
 .cm-hero .h-xl em{font-style:normal;color:var(--cobalt)}
-.cm-doors{display:grid;gap:0;grid-template-columns:1fr;margin-top:36px;border-top:1px solid var(--concrete)}
+.cm-doors{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);margin-top:36px}
 @media (min-width:860px){.cm-doors{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.cm-door{display:flex;flex-direction:column;gap:6px;padding:22px 4px 24px;border-bottom:1px solid var(--concrete-2);color:var(--graphite);transition:background .15s}
-@media (min-width:860px){.cm-door{padding:24px 24px 28px;border-bottom:0;border-right:1px solid var(--concrete-2)}.cm-door:first-child{padding-left:0}.cm-door:last-child{border-right:0}}
+.cm-door{display:flex;flex-direction:column;gap:6px;padding:24px;border:1px solid var(--concrete-2);border-radius:var(--radius-lg);background:var(--white);color:var(--graphite);transition:border-color .15s}
+@media (hover:hover){.cm-door:hover{border-color:var(--cobalt)}}
 .cm-door:hover h2{color:var(--cobalt-2)}
 .cm-door .k{font-family:var(--font-display);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cobalt)}
 .cm-door h2{font-size:21px;letter-spacing:-.02em;transition:color .15s}

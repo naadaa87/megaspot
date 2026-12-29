@@ -60,14 +60,13 @@ body.ms-native .n-cover .hero-mega{background:#fff;border-radius:14px;padding:18
 body.ms-native .n-cover .hl-facts>*,body.ms-native .n-cover .hl-facts b,body.ms-native .n-cover .hl-facts span{color:#fff}
 body.ms-native .eg-narrow{width:min(880px,100% - 2 * var(--ms-pad));padding-inline:0}
 body.ms-native .n-cover .eyebrow{letter-spacing:.07em}
-body.ms-native .cm-hero.n-cover .meet-tabs,body.ms-native .n-cover .meet-tabs a{color:var(--ink);background:white}
+body.ms-native .n-cover .meet-tabs a{color:var(--ink);background:white}
 body.ms-native .n-cover .hl-facts div{background:#ffffffef;border:1px solid #ffffffdb;color:#1e2225;padding:22px;border-radius:14px}
 body.ms-native .n-cover .hl-facts b{color:#1f53d5}
 body.ms-native .n-cover .hl-facts span,body.ms-native .n-cover .hl-facts p{color:#394550}
 body.ms-native .n-cover h1 em,body.ms-native .n-cover h1 span,body.ms-native .n-cover .lead strong,body.ms-native .n-cover .lead b,body.ms-native .n-cover .lead a:not(.btn),body.ms-native .n-cover .hub-nav b{color:#fff!important}
 body.ms-native .n-cover .lead a:not(.btn){text-decoration:underline;text-underline-offset:3px}
-body.ms-native .n-cover .cm-doors a,body.ms-native .n-cover .cm-doors p,body.ms-native .n-cover .univ-band{color:#202b3b}
-body.ms-native .n-cover .cm-doors a{background:white}
+body.ms-native .n-cover .univ-band{color:#202b3b}
 body.ms-native .n-cover .btn i svg,body.ms-native a.btn[data-live] i svg{width:1.12em;height:1.12em}
 body.ms-native a.btn[data-live] i{display:inline-flex}
 body.ms-native .hp-keys>span{opacity:1}
@@ -80,7 +79,7 @@ body.ms-native main .n-cover :is(.gq-card,.card,.notice,.tag,.btn-light,.btn-gho
 body.ms-native main .n-cover .gq-card b{color:var(--ink)}
 body.ms-native main .n-cover .gq-card small{color:#515e70}
 body.ms-native main .n-cover h1{font-weight:760}
-body.ms-native main :is(.page-hero:not(.n-cover),.ev-hero){background:#f4f6fa;padding-block:clamp(42px,5.4vw,84px);border:0}
+body.ms-native main :is(.page-hero:not(.n-cover),.ev-hero,.cm-hero){background:#f4f6fa;padding-block:clamp(42px,5.4vw,84px);border:0}
 body.ms-native .un-space.card{padding:0;overflow:hidden}
 body.ms-native main .un-hero{position:relative;isolation:isolate;overflow:hidden}
 body.ms-native .un-hero .lead{max-width:min(57%,650px)}
