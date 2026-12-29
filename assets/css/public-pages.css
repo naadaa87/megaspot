@@ -62,7 +62,7 @@ body.ms-native main .meet-tabs+.eyebrow{margin-top:32px}
 body.ms-native .un-space.card{padding:0;overflow:hidden}
 body.ms-native main .un-hero{position:relative;isolation:isolate;overflow:hidden}
 body.ms-native .un-hero .lead{max-width:min(57%,650px)}
-body.ms-native .un-hero::after{content:"";display:block;position:absolute;width:min(35%,550px);height:78%;inset:11% max(var(--ms-pad),calc((100% - var(--ms-w))/2)) auto auto;z-index:-1;background:url(/assets/img/events/2026-12-18-gsis-gala-v2/photo-07.webp) center/cover;border-radius:14px;opacity:1;transform:none}
+body.ms-native .un-hero::after{content:"";display:block;position:absolute;width:min(35%,550px);height:78%;inset:11% max(var(--ms-pad),calc((100% - var(--ms-w))/2)) auto auto;z-index:-1;background:url(/assets/img/univ/hall-group.webp) center/cover;border-radius:14px;opacity:1;transform:none}
 body.ms-native .un-hero .un-rates li{border:none;border-radius:14px;box-shadow:none}
 body.ms-native .un-hero h1,body.ms-native .un-hero h1 em{letter-spacing:-.055em}
 body.ms-native .un-hero h1 em{font-weight:800;color:var(--cobalt)}
