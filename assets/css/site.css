@@ -3865,3 +3865,6 @@ body:not(.page-admin):not(.page-hostcenter) main :is(.chip,.cc-quick>button,.pl-
 body:not(.page-admin):not(.page-hostcenter) main :is(.i-specs>li,.fam-facts>li,.gp-docs>a){border-radius:var(--radius-tag)}
 /* 글 안에서 한 줄로 쓰는 링크에는 칸 바탕을 깔지 않습니다 */
 .page-events main .ev-types>li>a.read-more{align-self:flex-start;background:none!important}
+/* 대학(원)생 단체 할인: 메뉴에서 바로 눈에 띄게 */
+.site-header .gnb-nav .gnb-univ,.gnb-menu-links a[href^="/univ/"]{color:#1f53d5}
+@media (min-width:1100px) and (max-width:1179px){body:not(.ms-live) .site-header.gnb-header .gnb-nav{gap:3px}}
