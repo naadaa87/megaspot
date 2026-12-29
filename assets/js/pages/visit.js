@@ -65,7 +65,7 @@
     $('#vs-form').addEventListener('submit',submit);
   }
   function loadDays(){
-    var box=$('#vs-days'); box.innerHTML='<p class="small muted">빈 시간을 확인하는 중…</p>'; $('#vs-times').innerHTML='';
+    var box=$('#vs-days'); box.innerHTML=M.skeleton('list','빈 시간을 확인하는 중…'); $('#vs-times').innerHTML='';
     M.api('/visit/slots?space='+encodeURIComponent(st.space)+'&from='+st.from+'&days=14').then(function(j){
       if(!j.enabled){ box.innerHTML='<p class="small">지금은 홈페이지에서 사전답사 신청을 받지 않습니다. 카카오톡이나 전화로 문의해 주세요.</p>'; return; }
       st.days=j.days; st.duration=j.duration||30; $('#vs-days-nav').hidden=false;
@@ -101,7 +101,7 @@
 
   // ---------- 신청 뒤 화면 ----------
   function showMine(ref,k,isNew){
-    root.innerHTML='<div class="card">불러오는 중…</div>';
+    root.innerHTML=M.skeleton('detail');
     M.api('/visit/view?ref='+encodeURIComponent(ref)+'&k='+encodeURIComponent(k)).then(function(j){ drawMine(j.item,ref,k,isNew); })
       .catch(function(x){ root.innerHTML='<div class="card"><p>'+esc(x.message||'불러오지 못했습니다.')+'</p><a class="btn btn-light btn-sm mt-2" href="/visit/">새로 신청하기</a></div>'; });
   }

@@ -88,6 +88,12 @@ body.kit-noquick.has-quick-bar{padding-bottom:0}
 
 /* ---------- 행사 연결 띠 ---------- */
 .kit-evbar{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--concrete);border-radius:var(--radius-lg);background:#fff;margin-bottom:16px}
+/* 행사 연결 상태가 그려지기 전까지 같은 높이의 스켈레톤을 둡니다 */
+#kit-ev:empty::before{content:"";display:block;height:72px;margin-bottom:16px;border-radius:var(--radius-lg);background:#e9ebef;animation:kit-sk 1.4s ease-in-out infinite}
+@keyframes kit-sk{50%{opacity:.5}}
+@media (max-width:560px){#kit-ev:empty::before{height:157px}}
+@media (prefers-reduced-motion:reduce){#kit-ev:empty::before{animation:none}}
+@media print{#kit-ev:empty::before{display:none}}
 .kit-evbar .dot{width:10px;height:10px;border-radius:50%;background:var(--concrete);flex:none}
 .kit-evbar.on{border-color:var(--cobalt);background:var(--cobalt-soft)}
 .kit-evbar.on .dot{background:var(--cobalt);box-shadow:0 0 0 4px rgba(31,83,213,.18)}

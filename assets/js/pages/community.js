@@ -329,7 +329,7 @@ var C={
     function syncUrl(){ var p=new URLSearchParams(); if(S.cat) p.set('cat',S.cat); if(S.q) p.set('q',S.q); if(S.sort!=='new') p.set('sort',S.sort); if(S.recruiting) p.set('recruiting','1'); if(S.venue) p.set('venue','megaspot'); var s=p.toString(); history.replaceState(null,'',location.pathname+(s?'?'+s:'')); }
     function load(more){
       var box=$('#cm-g-list'), btn=$('#cm-g-more');
-      if(!more){ S.page=1; S.items=[]; box.innerHTML='<div class="empty small">모임을 불러오는 중…</div>'; syncUrl(); } else S.page++;
+      if(!more){ S.page=1; S.items=[]; box.innerHTML=M.skeleton('cards','모임을 불러오는 중…'); syncUrl(); } else S.page++;
       btn.disabled=true;
       api('list?'+qs(S.page)).then(function(r){
         S.total=r.total||0; S.items=S.items.concat(r.items||[]);
@@ -423,7 +423,7 @@ var C={
     $('#cm-f-q').value=S.q; $('#cm-f-sort').value=S.sort;
     function syncUrl(){ var p=new URLSearchParams(); if(S.cat) p.set('cat',S.cat); if(S.q) p.set('q',S.q); if(S.sort!=='new') p.set('sort',S.sort); if(S.page>1) p.set('page',S.page); var s=p.toString(); history.replaceState(null,'',location.pathname+(s?'?'+s:'')); }
     function load(){
-      var box=$('#cm-f-list'); box.innerHTML='<div class="empty small">글을 불러오는 중…</div>'; syncUrl();
+      var box=$('#cm-f-list'); box.innerHTML=M.skeleton('list','글을 불러오는 중…'); syncUrl();
       var p=new URLSearchParams({ board:'free', page:S.page, size:20, sort:S.sort }); if(S.cat) p.set('cat',S.cat); if(S.q) p.set('q',S.q);
       api('list?'+p.toString()).then(function(r){
         if(r.notice){ var n=$('#cm-f-notice'); n.hidden=false; n.querySelector('div').textContent=r.notice; }

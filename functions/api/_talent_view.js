@@ -101,7 +101,7 @@ export function talentHead(html, t, all) {
     { '@type': 'ProfilePage', '@id': url + '#webpage', url, name: title, description: desc, inLanguage: 'ko', isPartOf: { '@id': SITE + '/#website' }, mainEntity: { '@id': url + '#person' }, primaryImageOfPage: image },
     { '@type': 'BreadcrumbList', itemListElement: [['홈', SITE + '/'], ['MC·강사 섭외', SITE + '/mc/'], [t.name]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, ...(item ? { item } : {}) })) },
     person] };
-  const h = { title, desc, url, image, ogType: 'profile', ogTitle: `${t.name} · ${t.title}`, body: body(t, all), slot: /(<div id="tv-view">)<div class="empty small">[^<]*<\/div>/, ld };
+  const h = { title, desc, url, image, ogType: 'profile', ogTitle: `${t.name} · ${t.title}`, body: body(t, all), slot: /(<div id="tv-view">)<div class="sk-slot [^>]*>[\s\S]*?<\/div>/, ld };
   return applyHead(html, h).replace(/(<span id="tv-crumb">)[^<]*(<\/span>)/, `$1${esc(t.name)}$2`);
 }
 export async function serveTalentView(context) {

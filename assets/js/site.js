@@ -467,9 +467,17 @@
   }
   function initAds(){ $$('[data-ad-slot]').forEach(function(el){ if(!el.classList.contains('ad-on')) adRender(el); }); }
 
+  /* 목록·상세를 불러오는 동안 보일 스켈레톤. 모양은 skeleton.css, 처음 HTML 은 tools/loading-skeleton.mjs 와 같습니다 */
+  function skeleton(kind, text){
+    var n={cards:3,list:4,detail:1,calendar:2}[kind]||1, bones='';
+    while(n--) bones+='<i></i>';
+    return '<div class="sk-slot sk-'+kind+'" role="status"><span class="sr-only">'+esc(text||'불러오는 중…')+'</span>'+bones+'</div>';
+  }
+
   /* ---------- 공유 내보내기 ---------- */
+
   window.MEGASPOT = {
-    CONFIG:CONFIG, $:$, $$:$$, esc:esc, pad2:pad2, fmtDate:fmtDate, fmtKDate:fmtKDate, fmtNum:fmtNum,
+    CONFIG:CONFIG, $:$, $$:$$, esc:esc, skeleton:skeleton, pad2:pad2, fmtDate:fmtDate, fmtKDate:fmtKDate, fmtNum:fmtNum,
     toast:toast, api:api, checkApi:checkApi, demo:demo, openLightbox:openLB, photoSrc:photoSrc, localRef:localRef,
     imgSrc:imgSrc, isStaged:isStaged, isCG:isCG, imgTag:imgTag, tagClass:tagClass, tagHtml:tagHtml, visual:visual, sceneItems:sceneItems,
     validate:validate, formData:formData, account:account, source:source, refTag:refTag, familyAsk:familyAsk, familyLabel:familyLabel, visitAsk:visitAsk, visitBind:visitBind, visitRead:visitRead, visitLabel:visitLabel,
@@ -557,4 +565,11 @@
   }
   function scan(){ document.querySelectorAll('.venue-hero-gallery .gallery, .event-photo-grid').forEach(wire); }
   document.addEventListener('DOMContentLoaded', function(){ scan(); setTimeout(scan,1200); });
+})();
+
+/* 첫 화면 덮개 스켈레톤: 다른 스크립트가 화면을 다 짠 뒤에 걷습니다 */
+(function(){
+  var cover=document.querySelector('.boot-sk'); if(!cover) return;
+  function out(){ setTimeout(function(){ requestAnimationFrame(function(){ cover.classList.add('is-out'); setTimeout(function(){ cover.remove(); },200); }); },0); }
+  if(document.readyState==='complete') out(); else document.addEventListener('DOMContentLoaded', out);
 })();

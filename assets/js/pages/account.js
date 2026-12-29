@@ -131,7 +131,7 @@
     }
     function loadOrders(){
       var inquiries=$('#my-inquiries'), section=document.createElement('section'); section.className='mt-4'; section.setAttribute('aria-labelledby','my-orders-title');
-      section.innerHTML='<div class="row between mb-2"><h2 class="h-s" id="my-orders-title">내 주문·결제</h2><span class="small muted" id="my-order-count"></span></div><div id="my-orders" class="grid" style="gap:12px" aria-live="polite"><div class="empty">주문 내역을 불러오는 중…</div></div><p class="tiny muted mt-2">로그인한 상태에서 주문한 최근 100건을 표시합니다. 로그인 전 구매한 주문은 결제 완료 화면이나 주문번호로 문의해 주세요.</p>';
+      section.innerHTML='<div class="row between mb-2"><h2 class="h-s" id="my-orders-title">내 주문·결제</h2><span class="small muted" id="my-order-count"></span></div><div id="my-orders" class="grid" style="gap:12px" aria-live="polite">'+M.skeleton('list','주문 내역을 불러오는 중…')+'</div><p class="tiny muted mt-2">로그인한 상태에서 주문한 최근 100건을 표시합니다. 로그인 전 구매한 주문은 결제 완료 화면이나 주문번호로 문의해 주세요.</p>';
       inquiries.parentNode.appendChild(section);
       var labels={created:'결제 진행 중',pending:'입금 대기',paid:'결제 완료',failed:'결제 실패',cancelled:'취소',refunded:'환불 완료'}, money=function(v){return Number(v||0).toLocaleString('ko-KR')+'원';};
       M.api('/auth/orders').then(function(j){

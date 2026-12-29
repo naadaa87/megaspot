@@ -46,6 +46,7 @@
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
 <link rel="stylesheet" href="/assets/css/public-design.css?v=7dcd3cf64a35">
 <link rel="stylesheet" href="/assets/css/public-pages.css?v=25ff6e2b1c35">
+<link rel="stylesheet" href="/assets/css/skeleton.css?v=522311bc2763">
 </head>
 <body class="page-meetups ms-live ms-native">
 <a class="skip-link" href="#main">본문으로 바로가기</a>
@@ -185,7 +186,7 @@
 <section class="section" style="padding-top:24px">
   <div class="container">
     <div class="row between mb-2"><div class="small muted" id="mt-count" aria-live="polite"></div><a class="small" href="/meetups/new/" style="color:var(--cobalt);font-weight:700">+ 내 모임 올리기</a></div>
-    <div class="mt-grid" id="mt-list"><div class="empty small">모임을 불러오는 중…</div></div>
+    <div class="mt-grid" id="mt-list"><div class="sk-slot sk-cards" role="status"><span class="sr-only">모임을 불러오는 중…</span><i></i><i></i><i></i></div></div>
     <div id="mt-empty" hidden>
       <div class="empty">
         <b id="mt-empty-title">조건에 맞는 모임이 아직 없습니다</b>
@@ -323,7 +324,7 @@
     </div>
   </div>
 </footer>
-<script src="/assets/js/site.js?v=c36b3d815503"></script>
+<script src="/assets/js/site.js?v=c71a20cfcefd"></script>
 <script src="/assets/js/data/spaces.js?v=f718efed7ebf"></script>
 <script src="/assets/js/cards.js?v=afcd1fa11817"></script>
 <script src="/assets/js/pages/meetups.js?v=202610270438"></script>

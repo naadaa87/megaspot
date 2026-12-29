@@ -61,7 +61,7 @@
     $$('#hc-nav a, #hc-tabbar a').forEach(function(a){ var on=a.getAttribute('data-tab')===tab; a.classList.toggle('on', on); if(on){ a.setAttribute('aria-current','page'); if(a.closest('#hc-nav') && wide()) a.scrollIntoView({block:'nearest', inline:'center'}); } else a.removeAttribute('aria-current'); });
     var more=$('#hc-more'); if(more) more.classList.toggle('on', ['space','stats','settlement','billing','account'].indexOf(tab)>=0);
     var fab=$('#hc-fab'); if(fab) fab.hidden=['home','bookings','calendar','customers'].indexOf(tab)<0;
-    main.innerHTML='<div class="hc-empty">불러오는 중…</div>'; window.scrollTo(0,0); VIEWS[tab]();
+    main.innerHTML=M.skeleton('list'); window.scrollTo(0,0); VIEWS[tab]();
   }
   function route(){
     var h=location.hash.replace(/^#/,''), m;
@@ -174,8 +174,8 @@
       +list.map(banner).join('')
       +'<div class="hc-kpis">'+[['new','새 문의','답변을 기다리는 요청'],['quoted','견적 안내','고객 수락 대기'],['pending','예약 대기','결제 확인 대기'],['confirmed','예약 확정','다가오는 행사']].map(function(k){
           return '<button type="button" class="hc-kpi'+(k[0]==='new'&&c.new?' hot':'')+'" data-goto="bookings:'+k[0]+'"><small>'+k[1]+'</small><b>'+(c[k[0]]||0)+'</b><span>'+k[2]+'</span></button>'; }).join('')+'</div>'
-      +'<div class="hc-grid c21" style="margin-top:14px"><div><div class="hc-card"><h2>오늘부터 일주일 일정 <a class="pf-link" href="#calendar" style="font-size:13.5px">일정 전체</a></h2><div id="hm-ag">'+empty('불러오는 중…')+'</div></div>'
-      +'<div class="hc-card"><h2>먼저 볼 문의·예약 <a class="pf-link" href="#bookings" style="font-size:13.5px">전체 보기</a></h2><div id="hm-list" class="hc-list">'+empty('불러오는 중…')+'</div></div></div>'
+      +'<div class="hc-grid c21" style="margin-top:14px"><div><div class="hc-card"><h2>오늘부터 일주일 일정 <a class="pf-link" href="#calendar" style="font-size:13.5px">일정 전체</a></h2><div id="hm-ag">'+M.skeleton('list')+'</div></div>'
+      +'<div class="hc-card"><h2>먼저 볼 문의·예약 <a class="pf-link" href="#bookings" style="font-size:13.5px">전체 보기</a></h2><div id="hm-list" class="hc-list">'+M.skeleton('list')+'</div></div></div>'
       +'<div><div class="hc-card"><h2>최근 30일 <a class="pf-link" href="#stats" style="font-size:13.5px">통계</a></h2><div id="hm-stats"></div></div><div class="hc-card" id="hm-save"></div>'
       +'<div class="hc-card"><h2>도움이 필요하면</h2><p class="small">공간 등록이나 예약 처리가 헷갈리면 메가스팟 카카오톡 채널로 물어보세요. 확인하는 대로 답해 드립니다.</p><div class="hc-acts mt-1">'+kakao('카카오톡 문의')+(INST.standalone()?'':'<button class="btn btn-light btn-sm" type="button" data-install>홈 화면에 추가</button>')+'</div></div></div></div>';
     var ok=fresh(); api('/schedule?'+q('from='+ST.today+'&to='+addD(ST.today, 6))).then(function(r){ if(!ok()) return; var it=r.items.filter(function(b){ return b.status!=='new'&&b.status!=='quoted'; });
@@ -377,7 +377,7 @@
     var s=ST.cur?cur():null, name=s?s.name:'전체 공간 ('+ST.spaces.length+'곳)';
     main.innerHTML=head('일정', esc(name)+' · 메가스팟 예약과 직접 넣은 예약(전화·카카오톡·다른 플랫폼)을 함께 봅니다. 같은 시간에 겹치는 예약은 빨간색으로 표시합니다.',
         '<span class="hc-acts"><span class="hc-seg2" role="group" aria-label="보기 방식"><button type="button" data-cm="list" aria-pressed="'+(CAL.mode==='list')+'">목록</button><button type="button" data-cm="month" aria-pressed="'+(CAL.mode==='month')+'">달력</button></span><button class="btn btn-primary btn-sm" type="button" id="cal-new">+ 예약 등록</button></span>')
-      +'<div id="cal-body">'+empty('불러오는 중…')+'</div>'
+      +'<div id="cal-body">'+M.skeleton('list')+'</div>'
       +'<div class="hc-card" id="cal-sync" style="margin-top:14px"><h2>휴대폰 캘린더에서 보기</h2><p class="small">아이폰 캘린더나 구글 캘린더에 구독해 두면 예약이 휴대폰 기본 캘린더에도 표시됩니다. 고객 연락처는 넣지 않습니다.</p><div class="hc-acts mt-1"><button class="btn btn-light btn-sm" type="button" id="ical-show">구독 주소 받기</button></div><div id="ical-box"></div></div>';
     $('#cal-new').addEventListener('click', function(){ manualBooking({ date:CAL.pick||'' }); });
     $$('[data-cm]', main).forEach(function(b){ b.addEventListener('click', function(){ CAL.mode=b.getAttribute('data-cm'); store('hc_cal_mode', CAL.mode); show('calendar'); }); });
@@ -394,7 +394,7 @@
   }
   function calMonth(){
     var y=+CAL.ym.slice(0,4), m=+CAL.ym.slice(5,7), first=new Date(y, m-1, 1), days=new Date(y, m, 0).getDate(), from=CAL.ym+'-01', to=CAL.ym+'-'+M.pad2(days), box=$('#cal-body'), all=!ST.cur;
-    box.innerHTML='<div class="hc-card"><div class="hc-calnav"><button class="btn btn-light btn-sm" type="button" data-cal="-1" aria-label="이전 달">←</button><b>'+y+'년 '+m+'월</b><button class="btn btn-light btn-sm" type="button" data-cal="1" aria-label="다음 달">→</button></div><p class="hc-legend2">확정 <span class="pf-st confirmed">■</span> 대기 <span class="pf-st pending">■</span> 문의 <span class="pf-st quoted">■</span> · 빗금 = 닫은 날 · 빨간 줄 = 시간 겹침</p><div class="hc-cal" id="cal-grid">'+empty('불러오는 중…')+'</div><p class="pf-help mt-1">날짜를 누르면 그날 예약을 보고, 예약을 넣거나 예약 받지 않는 날로 닫을 수 있습니다. 닫은 날짜는 고객 검색에서 빠집니다.</p></div>';
+    box.innerHTML='<div class="hc-card"><div class="hc-calnav"><button class="btn btn-light btn-sm" type="button" data-cal="-1" aria-label="이전 달">←</button><b>'+y+'년 '+m+'월</b><button class="btn btn-light btn-sm" type="button" data-cal="1" aria-label="다음 달">→</button></div><p class="hc-legend2">확정 <span class="pf-st confirmed">■</span> 대기 <span class="pf-st pending">■</span> 문의 <span class="pf-st quoted">■</span> · 빗금 = 닫은 날 · 빨간 줄 = 시간 겹침</p><div class="hc-cal" id="cal-grid">'+M.skeleton('list')+'</div><p class="pf-help mt-1">날짜를 누르면 그날 예약을 보고, 예약을 넣거나 예약 받지 않는 날로 닫을 수 있습니다. 닫은 날짜는 고객 검색에서 빠집니다.</p></div>';
     $$('[data-cal]', box).forEach(function(b){ b.addEventListener('click', function(){ var d=new Date(y, m-1+(+b.getAttribute('data-cal')), 1); CAL.ym=d.getFullYear()+'-'+M.pad2(d.getMonth()+1); calMonth(); }); });
     var ok=fresh(); api('/schedule?'+q('from='+from+'&to='+to)).then(function(r){
       if(!ok()||!$('#cal-grid')) return; var blk={}, bk={}; (r.blocks||[]).forEach(function(x){ (blk[x.day]=blk[x.day]||[]).push(x); }); (r.items||[]).forEach(function(x){ (bk[x.date]=bk[x.date]||[]).push(x); });
@@ -436,7 +436,7 @@
     main.innerHTML=head('고객', '메가스팟으로 들어온 요청과 직접 넣은 예약(전화·카카오톡·다른 플랫폼)을 연락처로 묶었습니다. 단골 표시와 메모를 남겨 두면 다음 예약 때 바로 확인할 수 있습니다.', '<span class="hc-acts"><button class="btn btn-primary btn-sm" type="button" id="cu-new">+ 예약 등록</button><button class="btn btn-light btn-sm" type="button" id="cu-csv">엑셀(CSV)</button></span>')
       +'<div class="hc-kpis" id="cu-kpis"></div>'
       +'<div class="row mt-2"><input class="input" id="cu-q" type="search" placeholder="이름·연락처·단체·메모로 찾기" style="max-width:320px" value="'+esc(CU.q)+'"><select class="select" id="cu-sort" style="width:auto;min-height:40px">'+S.opts([['recent','최근 예약 순'],['next','다가오는 예약 순'],['count','예약 많은 순'],['total','매출 높은 순'],['name','이름 순']], CU.sort)+'</select></div>'
-      +'<div class="hc-chips mt-1" id="cu-tags"></div><div class="hc-list" id="cu-list">'+empty('불러오는 중…')+'</div>'
+      +'<div class="hc-chips mt-1" id="cu-tags"></div><div class="hc-list" id="cu-list">'+M.skeleton('list')+'</div>'
       +'<p class="pf-help mt-2">연락처 없이 넣은 예약(다른 플랫폼 예약 등)은 고객 목록에 묶이지 않습니다. 같은 사람이 다른 번호로 예약하면 따로 보입니다.</p>';
     $('#cu-new').addEventListener('click', function(){ manualBooking(); });
     var t; $('#cu-q').addEventListener('input', function(){ clearTimeout(t); var x=this.value.trim(); t=setTimeout(function(){ CU.q=x; loadCustomers(); }, 250); });
@@ -679,7 +679,7 @@
     f.addEventListener('submit', function(e){ e.preventDefault(); if(!M.validate(f)) return;
       api('/spaces', { method:'POST', body:{ name:v(f,'name'), region:v(f,'region'), address:v(f,'address'), capacity:v(f,'capacity'), area:v(f,'area'), types:S.readTypes(f) } }).then(function(r){ return reload().then(function(){ closeDrawer(); location.hash='#space='+r.ref; }); })
         .catch(function(x){ var m=$('#as-msg'); m.textContent=x.message; m.hidden=false; }); });
-    if(location.hash==='#add') history.replaceState(null,'','#'+(ST.tab||'home')); if(main.innerHTML.indexOf('불러오는 중')>=0||!main.innerHTML) show(ST.tab||'home');
+    if(location.hash==='#add') history.replaceState(null,'','#'+(ST.tab||'home')); if(main.querySelector('.sk-slot')||!main.innerHTML) show(ST.tab||'home');
   }
 
   /* ---------- 공간 등록 대행 요청 (2026-11-14) ----------

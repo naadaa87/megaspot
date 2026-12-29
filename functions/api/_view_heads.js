@@ -81,7 +81,7 @@ export function postHead(html, row) {
       + `<div class="mv-head"><div class="row" style="gap:6px"><span class="badge badge-cobalt">${esc(x.cat_label)}</span></div><h1 class="h-l mt-1">${esc(x.title)}</h1>${x.summary ? `<p class="lead mt-1">${esc(x.summary)}</p>` : ''}${meta}</div>`
       + `<section class="mv-sec"><h2>모임 소개</h2><div class="mv-text">${para(x.body)}</div></section></div></div>`
     : `<article class="cm-article"><header class="cm-ahead">${x.cat_label ? `<a class="cm-acat" href="/community/free/?cat=${esc(x.category)}">${esc(x.cat_label)}</a>` : ''}<h1>${esc(x.title)}</h1>${meta}</header><div class="cm-abody">${para(x.body)}</div></article>`;
-  const h = { title, desc, url, image, ogTitle: x.title, crumb: x.title, body, slot: group ? /(<div id="cm-gview">)<div class="empty small">[^<]*<\/div>/ : /(<div class="cm-wrap" id="cm-fview">)<div class="empty small">[^<]*<\/div>/ };
+  const h = { title, desc, url, image, ogTitle: x.title, crumb: x.title, body, slot: group ? /(<div id="cm-gview">)<div class="sk-slot [^>]*>[\s\S]*?<\/div>/ : /(<div class="cm-wrap" id="cm-fview">)<div class="sk-slot [^>]*>[\s\S]*?<\/div>/ };
   h.ld = graph(h, crumbs, main);
   return applyHead(html, h);
 }
@@ -115,7 +115,7 @@ export function meetupHead(html, row, counts) {
     + `<div class="mv-head"><div class="row" style="gap:6px"><span class="badge badge-cobalt">${esc(x.cat_label)}</span>${state ? `<span class="badge badge-soft">${esc(state)}</span>` : ''}</div><h1 class="h-l mt-2">${esc(x.title)}</h1>${x.summary ? `<p class="lead mt-1">${esc(x.summary)}</p>` : ''}</div>`
     + `<dl class="def mv-facts"><div><dt>날짜·시간</dt><dd>${esc(when || '날짜 협의 중')}</dd></div><div><dt>장소</dt><dd>${esc(where || '협의 중')}</dd></div>${x.capacity ? `<div><dt>모집 인원</dt><dd>정원 ${esc(x.capacity)}명</dd></div>` : ''}</dl>`
     + `<section class="mv-sec"><h2>모임 소개</h2><div class="mv-text">${para(x.description)}</div></section></article></div>`;
-  const h = { title, desc, url, image, ogTitle: x.title, crumb: x.title, body, slot: /(<div id="mv-root">)<div class="empty small">[^<]*<\/div>/ };
+  const h = { title, desc, url, image, ogTitle: x.title, crumb: x.title, body, slot: /(<div id="mv-root">)<div class="sk-slot [^>]*>[\s\S]*?<\/div>/ };
   h.ld = graph(h, [['홈', SITE + '/'], ['모임 모집', SITE + '/meetups/'], [x.title]], meetupLd(x, url, image));
   return applyHead(html, h);
 }
