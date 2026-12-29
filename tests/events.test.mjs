@@ -155,7 +155,7 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
   const home = read('index.html');
   assert.match(home, /<!-- events:home:start[\s\S]*id="events"[\s\S]*href="\/events\/"[\s\S]*<!-- events:home:end -->/);
   assert.ok(home.indexOf('<!-- events:home:end -->') < home.indexOf('<!-- EVENT_GALLERY_START -->'));
-  // 첫 화면 목록에는 날짜·요일·시각을 넣지 않고 행사명·호점·유형만 둡니다 (공간 상세는 날짜 유지)
+  // 첫 화면과 공간 상세 목록에는 날짜·요일·시각을 넣지 않습니다
   const homeRows = home.split('<!-- events:home:start')[1].split('<div class="ev-band-news">')[0];
   assert.doesNotMatch(homeRows, /class="dt|data-ev-exact|data-ev-month/);
   assert.doesNotMatch(homeRows.replace(/<[^>]+>/g, '|'), /\|\s*(\d{1,2}:\d{2}|\d{1,2}월[^|]{0,5}|\d{1,2})\s*\|/);
@@ -163,7 +163,7 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
   for (const [k, v] of Object.entries(VENUES)) {
     const s = read(v.path.slice(1) + 'index.html'), block = s.split('<!-- events:venue:start')[1].split('<!-- events:venue:end -->')[0];
     assert.ok(block.includes('href="/events/"'), v.label);
-    assert.match(block, /class="dt/);
+    assert.doesNotMatch(block.split('<div class="ev-band-news">')[0], /class="dt|data-ev-exact|data-ev-month/, v.label);
     for (const e of EVENTS) assert.equal(block.includes(`>${e.title.replace(/&/g, '&amp;')}<`), e.venue === k, v.label + ' · ' + e.slug);
     assert.match(s, /\/assets\/css\/events\.css\?v=[0-9a-f]{12}">/);
   }

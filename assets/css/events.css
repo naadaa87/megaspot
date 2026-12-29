@@ -230,7 +230,11 @@
 /* ---------- 소식·후기 (이벤트 화면 #news · 첫 화면 띠 · 공간 상세 구역) ---------- */
 .ev-src.news{max-width:none}
 .ev-src.news li a{height:100%;align-items:start}
-.ev-src.news .k{margin-top:1px;min-width:76px;text-align:center}
+/* 종류 표시를 맨 위에 두고 제목·출처·행사를 그 아래로 차례로 쌓습니다 */
+.ev-src:not(.with-thumbnails) li a{grid-template-columns:minmax(0,1fr) auto}
+.ev-src:not(.with-thumbnails) :is(.k,.l,.w,.e){grid-column:1}
+.ev-src:not(.with-thumbnails) .k{justify-self:start;margin-bottom:4px}
+.ev-src:not(.with-thumbnails) .x{grid-column:2;grid-row:1}
 .ev-src .e{grid-column:2;font-size:13px;line-height:1.5;color:var(--ink-2);font-weight:600}
 .ev-src.news .x{grid-row:1 / span 3}
 @media (max-width:560px){.ev-src .e{grid-column:1}.ev-src.news .x{grid-row:1 / span 4}}
@@ -284,22 +288,12 @@
 .ev-band-head p{margin:10px 0 0;color:var(--ink-2);line-height:1.7;max-width:58ch}
 .ev-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 @media (min-width:900px){.ev-rows.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}}
-.ev-row a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px;background:var(--white);border:1px solid var(--concrete-2);border-radius:var(--radius-lg);height:100%}
+.ev-row a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px;background:var(--white);border:1px solid var(--concrete-2);border-radius:var(--radius-lg);height:100%}
 .ev-band.white .ev-row a{background:var(--concrete-3)}
 .ev-row a:hover{border-color:var(--cobalt)}
-.ev-row .dt{grid-row:1 / span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:54px;padding:8px 6px;border-radius:var(--radius);background:var(--concrete-3);border:1px solid var(--concrete-2)}
-.ev-band.white .ev-row .dt{background:var(--white)}
-.ev-row .dt b{font-family:var(--font-body);font-weight:700;font-size:24px;line-height:1;color:var(--graphite);font-variant-numeric:tabular-nums}
-.ev-row .dt span{margin-top:4px;font-size:11.5px;font-weight:700;color:var(--ink-2);white-space:nowrap}
-.ev-row.is-upcoming .dt,.ev-band.white .ev-row.is-upcoming .dt{background:var(--cobalt);border-color:var(--cobalt)}
-.ev-row.is-upcoming .dt b,.ev-row.is-upcoming .dt span{color:#fff}
 .ev-row .ti{font-weight:700;font-size:15.5px;line-height:1.45;color:var(--graphite);min-width:0}
-.ev-row .me{grid-column:2;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:var(--ink-3)}
-.ev-row .ar{grid-row:1 / span 2;grid-column:3;color:var(--ink-3)}
-/* 첫 화면 목록은 날짜 칸 없이 행사명·호점·유형만 보여 줍니다 */
-.ev-rows.no-date .ev-row a{grid-template-columns:minmax(0,1fr) auto}
-.ev-rows.no-date .ev-row .me{grid-column:1}
-.ev-rows.no-date .ev-row .ar{grid-column:2}
+.ev-row .me{grid-column:1;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:var(--ink-3)}
+.ev-row .ar{grid-row:1 / span 2;grid-column:2;color:var(--ink-3)}
 .ev-band-foot{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
 .ev-band-news{margin-top:28px;padding-top:24px;border-top:1px solid var(--concrete-2)}
 .ev-band-news-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:12px}
@@ -333,7 +327,6 @@
 [data-ev-state="upcoming"] [data-ev-month]{display:none}
 [data-ev-state="past"] [data-ev-exact]{display:none!important}
 .ev-date.is-month b,.ev-date b[data-ev-month]{font-size:24px;padding:4px 0}
-.ev-row .dt.is-month b,.ev-row .dt b[data-ev-month]{font-size:18px}
 /* 주최 측 인스타그램 스토리: 세로 9:16 */
 .ev-stories{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}
 .ev-stories .event-photo img{width:100%;height:auto;aspect-ratio:1175/2090;object-fit:cover;border-radius:12px}
