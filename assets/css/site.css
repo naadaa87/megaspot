@@ -1173,22 +1173,14 @@ body:has(.subnav) section[id]{scroll-margin-top:calc(var(--header-h) + 22px)}
 }
 
 /* 문의 유도 띠: 네 가지만 알려 주세요 */
-.ask-band{position:relative;overflow:hidden;background:var(--graphite);color:#fff;border-radius:var(--radius-lg);padding:28px 24px;display:grid;gap:22px;grid-template-columns:1fr}
-.ask-band::after{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:var(--cobalt);opacity:.35;pointer-events:none}
-@media (min-width:960px){.ask-band{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:center;padding:36px 40px}}
-.ask-band .eyebrow{color:#9FB7F0}
-.ask-band h3{font-size:clamp(22px,3vw,30px);letter-spacing:-.03em;margin-top:6px;line-height:1.25}
-.ask-band p{color:#C9CDD2;font-size:15px;line-height:1.7;margin-top:10px}
-.ask-four{display:grid;gap:8px;grid-template-columns:repeat(4,1fr);margin-top:16px;position:relative}
-.ask-four span{display:flex;flex-direction:column;gap:2px;padding:10px 8px;border-radius:var(--radius);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:13px;font-weight:700;text-align:center}
-.ask-four span small{font-family:var(--font-body);font-weight:700;font-size:16px;color:#9FB7F0;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-.ask-cta{display:grid;gap:8px;position:relative}
-.ask-cta .btn{justify-content:flex-start;min-height:52px;padding:0 18px;text-align:left;gap:12px}
-.ask-cta .btn small{margin-left:auto;font-size:12px;font-weight:600;opacity:.75}
-.ask-cta .btn-light{background:#fff}
-.ask-cta .btn-ghost{color:#fff;border-color:rgba(255,255,255,.5)}
-.ask-cta .btn-ghost:hover{background:#fff;color:var(--graphite)}
-@media (max-width:560px){.ask-four{grid-template-columns:repeat(2,1fr)}.ask-band{padding:22px 18px}}
+.ask-band{display:grid;gap:22px;padding:28px 24px;border-radius:var(--radius-lg);background:var(--graphite);color:#fff}
+.ask-band h3{font-size:clamp(21px,2.4vw,28px);letter-spacing:-.03em;line-height:1.35}
+.ask-band p{margin-top:8px;color:#C9CDD2;font-size:15px;line-height:1.7}
+.ask-cta{display:flex;flex-wrap:wrap;gap:10px}
+.ask-cta .btn{min-height:48px;padding:0 20px;white-space:nowrap}
+.ask-mail{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;color:#fff;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:4px;text-decoration-color:rgba(255,255,255,.45)}
+@media (min-width:960px){.ask-band{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:32px;padding:36px 40px}}
+@media (max-width:560px){.ask-cta>*{flex:1 1 100%;justify-content:center}}
 
 /* 호스트 배너: 초대형 공간을 운영하고 계신가요 */
 .host-banner{display:grid;gap:16px;grid-template-columns:1fr;align-items:center;background:#fff;border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:22px 22px}
@@ -1910,7 +1902,6 @@ body:has(.subnav) section[id]{scroll-margin-top:calc(var(--header-h) + 22px)}
 .fam-mark.y8 i{display:block;border-radius:var(--radius-sm,6px)}
 
 .fam-band{display:grid;gap:24px;grid-template-columns:1fr;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:26px 22px;position:relative;overflow:hidden}
-.fam-band::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--cobalt)}
 @media (min-width:960px){.fam-band{grid-template-columns:minmax(0,.78fr) minmax(0,1.7fr);padding:32px 34px;gap:36px}}
 .fam-band .fb-head{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .fam-band .fb-head p{font-size:14.5px;color:var(--ink-2);line-height:1.75}
@@ -2226,7 +2217,7 @@ body.rs-dragging,body.rs-dragging *{user-select:none;-webkit-user-select:none;cu
 .cdoc-btn.on{border-color:#9CC79A;color:#2E6B2C;background:#F1F8F0}
 .dr-bk{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:4px 0}
 /* 고객용 예약확정서 (/confirm/) */
-.cfd-wrap{display:grid;gap:20px;justify-items:center}
+.cfd-wrap{display:grid;gap:20px}
 .cfd-find{width:min(460px,100%);display:grid;gap:14px}
 .cfd-view{width:min(860px,100%)}
 .cfd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -3029,7 +3020,6 @@ body.page-inquiry #estimator{margin-top:18px}
 .rc-month-head button{display:grid;place-items:center;line-height:1;padding:0;flex:none}
 @media(max-width:560px){
   body:not(.page-admin) .ask-band > *{min-width:0}
-  body:not(.page-admin) .ask-four{grid-template-columns:repeat(2,minmax(0,1fr))}
   main a[href^="tel:"]{white-space:nowrap}
   .prod-price{flex-wrap:wrap;gap:4px 10px}
   .prod-price b{font-size:clamp(24px,7vw,30px);white-space:nowrap}
@@ -3057,7 +3047,6 @@ body.page-inquiry #estimator{margin-top:18px}
   body:not(.page-admin) .ask-cta .btn{
     min-width:0;height:auto;padding:12px 14px;flex-wrap:wrap;gap:6px 10px;white-space:normal;
   }
-  body:not(.page-admin) .ask-cta .btn small{flex-basis:100%;margin-left:0;overflow-wrap:anywhere}
   .pcal .pc-cell{padding:5px 1px}
   .pcal .pc-cell b{font-size:clamp(9px,2.7vw,10px)}
 }
@@ -3687,7 +3676,6 @@ body:not(.page-admin) .btn-kakao:not(:has(svg,img,.ico-talk))::before{content:""
 .page-guide main .tbl{border-color:#EAEAEA;border-radius:12px}
 .page-guide .subnav{background:#ffffffeb}
 .page-guide main .numbered li::before,.page-guide main details>summary::after,.page-guide main .pb-card .go{color:var(--ink)}
-.page-guide main .ask-band::after{display:none}
 .page-guide main :is(.small,.read-more) a,.page-guide main a.read-more{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .page-guide main .gq-ico{display:none}.page-guide main .gq-card{grid-template-columns:minmax(0,1fr) auto;padding:18px 18px 18px 20px}.page-guide main .gq-card:hover{box-shadow:none;transform:none}
 .page-guide main .row.between>b[style*="font-size:26px"]{font-size:22px!important;font-weight:800}
@@ -3710,13 +3698,13 @@ body:not(.page-admin) main :is(.partner-band,.host-banner)::before{display:none}
 /* 2. 카드 안의 작은 칸은 흰색 */
 body:not(.page-admin):not(.page-hostcenter) main :is(.gp-who-plan,.gp-who-qa,.gp-tpl>pre,.kit-panel .kit-panel,.tl-match-list>button:not(.on),.tl-picked,.rc-month,.qz-board>span,.ms-choice .ms-tag,.pf-box .pf-box,.kit-panel .empty,.pf-box .empty,.fs .notice,.kit-panel .tm,.cat-props>div){background-color:#fff;border-color:transparent;box-shadow:none}
 /* 3. 칩·태그: 테두리 없이. 흰 바탕에서는 회색, 카드 안에서는 흰색. 선택된 칩은 검정 */
-body:not(.page-admin):not(.page-hostcenter) main :is(.tag,.chip,.hub-nav-row>a,.eg-cats>a,.ct-jump>a,.cf-filters>button,.reception-jump>a,.cocktail-category-nav>a,.meet-tabs>a,.ask-four>span,.gp-price-tabs>button,.cs-filter>button,.vf-tag):not(.on,.is-on,.is-active,.active,[aria-current],[aria-selected="true"],[aria-pressed="true"],.sec-dark *){background-color:#F6F6F6;border-color:transparent;box-shadow:none;color:var(--ink)}
+body:not(.page-admin):not(.page-hostcenter) main :is(.tag,.chip,.hub-nav-row>a,.eg-cats>a,.ct-jump>a,.cf-filters>button,.reception-jump>a,.cocktail-category-nav>a,.meet-tabs>a,.gp-price-tabs>button,.cs-filter>button,.vf-tag):not(.on,.is-on,.is-active,.active,[aria-current],[aria-selected="true"],[aria-pressed="true"],.sec-dark *){background-color:#F6F6F6;border-color:transparent;box-shadow:none;color:var(--ink)}
 body:not(.page-admin):not(.page-hostcenter) main :is(.space-card,.pcard,.venue-advanced,.kit-panel,.pf-box,.cat-course,.cat-band,.eg-card,.gp-who-panel,.gp-hall,.gp-calc,.cl-calc,.cl-venue,.cl-letter,.vf,.slot-card,.fam-card,.tl-match,.pkg-card,.plan-wrap) :is(.tag,.chip,.vf-tag):not(.on,.is-on,[aria-pressed="true"]){background-color:#fff}
 body:not(.page-admin):not(.page-hostcenter) main :is(.hub-nav-row>a,.eg-cats>a,.ct-jump>a,.cf-filters>button,.reception-jump>a,.cocktail-category-nav>a,.meet-tabs>a,.cs-filter>button):is(.on,.is-on,.is-active,.active,[aria-current],[aria-selected="true"],[aria-pressed="true"]){background-color:#111;border-color:#111;color:#fff;box-shadow:none}
 /* 4. 라벨·번호·바로가기 글자는 검정 */
 body:not(.page-admin):not(.page-hostcenter) main :is(
   .step .n,.hub-tile>em,.hub-links small,.hub-checks .n,.eg-card>small,.eg-card>em,.eg-cta>em,.eg-answer>b,.pf-link,.pb-tag,.pb-card .go,.kit-tool .go,.kit-tag,.fam-card .go,.fam-rel,.fam-when>b,.fam-facts .use,.fam-facts .fl,.fb-bldg>b,.tp-txt>small,.pf-k,
-  .hl-facts b,.ct-stats b,.ask-four small,.chapter,.pp-both-more>a,.read-more,.linkish,.m-tags>li,.m-more>summary,.br-k,.br-word,.br-person-role,.br-person-facts>li,.br-answer-box>h2,.br-next>time,
+  .hl-facts b,.ct-stats b,.chapter,.pp-both-more>a,.read-more,.linkish,.m-tags>li,.m-more>summary,.br-k,.br-word,.br-person-role,.br-person-facts>li,.br-answer-box>h2,.br-next>time,
   .cocktail-menu small,.cocktail-price small,.cocktail-price>a,.page-cocktail .photo-car small,.cl-why .n,.cl-fit .use,.cl-ch .ch,.cl-facts .k,.cl-inc .k,.cl-menu .p,.cl-steps .no,.cl-ex .pp,.cl-ways .ic,.cl-venue .size,
   .gp-glance dt,.gp-access dt,.gp-svc em,.gp-food-card>em,.gp-food-card .p,.gp-hall .size,.gp-faq-group>h3,.gp-who-en,.gp-who-plan>h4,.gp-who-qa>h4,.gp-kinds li>span,.gp-cta-links>a,.pl-flow small,.ms-tag,.vf b,.zn,.space-help>summary,.home-gallery-more>summary,.home-food-keyword,.home-location,.df-cal-link,.i-tag,.i-ko-link,.i-specs dt,.mb-doors>span,.foot>span:not(.price),.cm-sec-head>a,.go
 ):not(.btn,.sec-dark *,.br-cta-box *,.on *){color:var(--ink)}
@@ -3869,3 +3857,11 @@ body:not(.page-admin) :is(.cat-bbq-addons,.pl-form fieldset)>legend~*{clear:both
 }
 .reception-cta{border-radius:var(--radius-lg)}
 body:not(.page-admin) main .reception-cta .eyebrow{color:#B9BEC4!important}
+/* 로그인·주문·조회처럼 따로 꾸미지 않은 화면도 머리말 버튼과 꼬리말 색은 다른 화면과 같게 합니다 */
+body:not(.page-admin):not(.page-hostcenter):not(.ms-live) .site-header.gnb-header .gnb-date-link{background:#1f53d5;border-color:#1f53d5;color:#fff}
+body:not(.page-admin):not(.page-hostcenter):not(.ms-live) .site-footer{background:#21262b}
+/* 알약 모양으로 남아 있던 고르기 버튼과 작은 칸도 다른 버튼·태그와 같은 둥글기로 */
+body:not(.page-admin):not(.page-hostcenter) main :is(.chip,.cc-quick>button,.pl-quick>button){border-radius:var(--radius-btn)}
+body:not(.page-admin):not(.page-hostcenter) main :is(.i-specs>li,.fam-facts>li,.gp-docs>a){border-radius:var(--radius-tag)}
+/* 글 안에서 한 줄로 쓰는 링크에는 칸 바탕을 깔지 않습니다 */
+.page-events main .ev-types>li>a.read-more{align-self:flex-start;background:none!important}
