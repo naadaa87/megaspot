@@ -193,7 +193,7 @@ test('세종대학교에서 열리는 포워드톤은 메가스팟 행사로 표
   assert.match(read('events/index.html').split('id="upcoming"')[1].split('</section>')[0], /id="e-shadowverse-wgp-viewing-2026"/);
 });
 
-test('지난 행사는 몇 월에 열렸는지만 보인다 — 날짜·요일·시각 없음 (2026-12-08)', async () => {
+test('행사 카드에 날짜·요일·시각이 없고, 지난 행사의 날짜는 어느 화면에도 나가지 않는다', async () => {
   const { buildAll: build } = await import('../tools/events/build.mjs');
   const { files } = build();
   const past = EVENTS.filter(e => Date.parse(`${e.end && e.endNextDay ? e.date : e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00'));
@@ -203,12 +203,12 @@ test('지난 행사는 몇 월에 열렸는지만 보인다 — 날짜·요일·
   const hub = files['events/index.html'];
   for (const e of past) {
     const card = hub.split(`id="e-${e.slug}"`)[1].split('</article>')[0];
-    assert.match(card, new RegExp(`<div class="ev-date is-month"><b>${Number(e.date.slice(5, 7))}월</b>`), e.slug + ' 월 표시');
     assert.doesNotMatch(card, /<dt>시간<\/dt>/, e.slug + ' 시간 줄 없음');
   }
-  // 다가오는 행사는 날짜·시간을 그대로 두고, 방문한 날 지나면 숨길 수 있게 표시가 붙어 있다
-  const up = EVENTS.find(e => !past.includes(e));
-  if (up) { const card = hub.split(`id="e-${up.slug}"`)[1].split('</article>')[0]; assert.match(card, /<b data-ev-exact>\d+<\/b>/); assert.match(card, /<div data-ev-exact><dt>시간<\/dt>/); }
-  const css = readFileSync(new URL('../assets/css/events.css', import.meta.url), 'utf8');
-  assert.match(css, /\[data-ev-state="past"\] \[data-ev-exact\]\{display:none!important\}/);
+  // 다가오는 행사와 지난 행사 카드 모두 날짜 칸·시간·D-day 를 두지 않는다 (2026-12-29)
+  for (const e of EVENTS) {
+    const card = hub.split(`id="e-${e.slug}"`)[1].split('</article>')[0];
+    assert.doesNotMatch(card, /class="ev-date|data-ev-exact|data-ev-month|data-ev-dday|<dt>시간<\/dt>/, e.slug);
+    assert.doesNotMatch(card.replace(/<[^>]+>/g, '|'), /\d{1,2}월 ?\d{1,2}일|\d{1,2}:\d{2}|[월화수목금토일]요일/, e.slug);
+  }
 });

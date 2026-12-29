@@ -111,7 +111,7 @@
   }
 
   function open(c,k,keep,p4){
-    root.innerHTML='<div class="card mb-loading">예약 정보를 불러오는 중…</div>';
+    root.innerHTML=M.skeleton('detail','예약 정보를 불러오는 중…');
     api('/my-booking/view?c='+encodeURIComponent(c)+'&k='+encodeURIComponent(k)).then(function(j){
       last4=p4||((cur&&cur.key.c===c)?last4:'');
       writeJSON('tab',TAB,{c:c,k:k,at:Date.now()}); if(keep) remember(j,true); show(j);

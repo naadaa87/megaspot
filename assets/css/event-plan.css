@@ -94,11 +94,6 @@
     border-radius: var(--radius-sm);
     background: var(--concrete-3);
   }
-  [data-price="estimator"] .rv-hours-range {
-    grid-area: 1 / 1;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
   [data-price="estimator"] .rv-hours-total {
     grid-area: 1 / 2;
     padding: 6px 10px;
@@ -350,3 +345,5 @@ body.page-inquiry #next .grid > * + * {
     grid-template-columns: 1fr;
   }
 }
+/* 답사 안내는 답사를 고르거나 행사 일정을 미뤘을 때만 보입니다 */
+.plan-visit:not(:has(input[type=checkbox]:checked)) .plan-visit-hint { display: none; }

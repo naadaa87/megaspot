@@ -175,7 +175,7 @@ test('회원 문의는 순번을 표시하지 않고 현재 탭·복귀·수동 
  Object.defineProperty(element('#my-inquiries'),'innerHTML',{get:()=>html,set:value=>{html=value;draws++;details={dataset:{inquiryDetail:'MS-OWN-estimate'},open:false};}});
  const inquiry={ref:'MS-OWN',space_id:SPACE,status:'문의 접수',date:DAY,headcount:30,estimate:'고객이 보낸 견적',wait:{no:2,total:3,date:DAY,space_id:SPACE}};
  next=()=>({items:[inquiry]});
- const M={$:s=>['#signup-form','#login-form'].includes(s)?null:element(s),$$:s=>s.includes('[open]')?(details.open?[details]:[]):[details],esc:v=>String(v??''),fmtKDate:s=>s,checkApi:async()=>true,api:async p=>{
+ const M={skeleton:(kind,text)=>text||'',$:s=>['#signup-form','#login-form'].includes(s)?null:element(s),$$:s=>s.includes('[open]')?(details.open?[details]:[]):[details],esc:v=>String(v??''),fmtKDate:s=>s,checkApi:async()=>true,api:async p=>{
   if(p==='/auth/me')return {member:{name:'검증 고객'}};
   if(p==='/auth/inquiries'){requests++;return next();}
   return {items:[]};

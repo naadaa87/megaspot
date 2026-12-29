@@ -16,13 +16,12 @@
   function fields(){
     return '<div class="plan-fields">'
       + '<section class="rv-step plan-services" id="event-food"><h4><span>3</span>식음료 선택</h4>'
-      + '<p class="hint">행사에 필요한 식사와 음료를 선택해 주세요.</p>'
       + (CC ? CC.formBlock('rv_cat') : '') + receptionFields() + (CK ? CK.formBlock('rv') : '')
       + '</section>'
-      + '<section class="rv-step plan-visit" id="event-visit"><h4><span>4</span>답사 신청 <em>공간을 보고 결정해도 됩니다</em></h4>'
+      + '<section class="rv-step plan-visit" id="event-visit"><h4><span>4</span>답사 신청</h4>'
       + (M.visitAsk ? M.visitAsk('rv_visit') : '')
       + '<label class="chk plan-unknown-date"><input type="checkbox" name="event_date_unknown" value="1"><span>행사 일정은 상담 후 정할게요</span></label>'
-      + '<p class="hint">답사일과 행사일은 별개입니다. 답사 일정은 담당자가 확인 후 확정합니다.</p>'
+      + '<p class="hint plan-visit-hint">답사일과 행사일은 별개입니다. 답사 일정은 담당자가 확인 후 확정합니다.</p>'
       + '<button type="button" class="btn btn-primary plan-next" data-act="review">전체 견적 확인 <span aria-hidden="true">→</span></button>'
       + '</section></div>';
   }

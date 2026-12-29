@@ -57,7 +57,7 @@ export function caseHead(html, c) {
   const main = { '@type': 'Article', '@id': url + '#article', headline: clip(c.title, 110), description: c.summary, url, image: (c.photos || []).map(p => abs(p.src)).slice(0, 5).concat((c.photos || []).length ? [] : [OG_DEFAULT]),
     ...(c.published_at ? { datePublished: String(c.published_at).slice(0, 10) } : {}), author: { '@type': 'Organization', '@id': SITE + '/#org', name: '메가스팟 MEGASPOT' }, publisher: { '@id': SITE + '/#org' },
     about: { '@type': 'EventVenue', name: c.space_label, address: POSTAL_ADDRESS } };
-  const h = { title, desc, url, image, ogTitle: c.title, crumb: c.title, body: caseBody(c), slot: /(<div id="cs-view">)<div class="empty small">[^<]*<\/div>/ };
+  const h = { title, desc, url, image, ogTitle: c.title, crumb: c.title, body: caseBody(c), slot: /(<div id="cs-view">)<div class="sk-slot [^>]*>[\s\S]*?<\/div>/ };
   h.ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'WebPage', '@id': url + '#webpage', url, name: title, description: desc, inLanguage: 'ko', isPartOf: { '@id': SITE + '/#website' } },
     { '@type': 'BreadcrumbList', itemListElement: [['홈', SITE + '/'], ['행사 사례', SITE + '/cases/'], [c.title]].map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, ...(item ? { item } : {}) })) }, main] };

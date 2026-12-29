@@ -20,15 +20,6 @@ const profiles = [
   [/^(inquiry|reservation-calendar)\/$/, 'reserve-live'], [rates,'reserve-live'],
   [/^(catering|reception|cocktail)\/$/, 'food-live']
 ];
-const covers = [
-  [/^guide\/$/, 'views/v06.jpg'], [/^cases\/$/, 'events/2026-12-18-air-yearend/photo-06.webp'],
-  [/^(planning|mc|event-guide)\/$/, 'events/2026-12-24-hanatour-mingling-v2/photo-07.webp'],
-  [/^(community|meetups)\/$/, 'events/2026-12-18-gsis-gala-v2/photo-06.webp'],
-  [/^(about|help)\/$/, 'views/v08.jpg'], [/^(visit|privacy|terms)\/$/, 'views/v09.jpg'],
-  [/^family\/$/, 'views/v10.jpg'], [/^advertise\/$/, 'events/20261127-table-lighting/photo-08-retouched.webp'],
-  [/^(purpose|venues|contents|host|products)\/$/, 'views/v01.jpg'],
-  [/^(venues|purpose)\/[^/]+\/$/, 'views/v10.jpg']
-];
 export function publicDesign(file, html) {
   if (html.includes('/assets/css/public-design.css?') || !html.includes('/assets/css/site.css?') ||
       !/^(?:index|404|.+\/index)\.html$/.test(file) || /^(admin|arrival|tools|functions)\//.test(file) || /\/3d\//.test(file)) return html;
@@ -44,7 +35,5 @@ export function publicDesign(file, html) {
   const classes = editorial ? 'ms-live ms-native' : 'ms-live';
   html = html.replace(/<body\b[^>]*>/, body => body.includes('class="') ?
     body.replace(/class="([^"]*)"/, 'class="$1 ' + classes + '"') : body.replace('<body','<body class="' + classes + '"'));
-  const cover = covers.find(([pattern]) => pattern.test(path))?.[1];
-  if (cover) html = html.replace(/(<section class="(?:page-hero|hl-hero|cm-hero)[^"]*)"(?![^>]*style=)/, '$1 n-cover" style="--n-img:url(/assets/img/' + cover + ')"');
   return html.replace('</head>', names.map(tag).join('\n') + '\n</head>');
 }
