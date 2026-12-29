@@ -230,7 +230,7 @@
 /* ---------- 소식·후기 (이벤트 화면 #news · 첫 화면 띠 · 공간 상세 구역) ---------- */
 .ev-src.news{max-width:none}
 .ev-src.news li a{height:100%;align-items:start}
-/* 종류 표시를 맨 위에 두고 제목·출처·행사를 그 아래로 차례로 쌓습니다 */
+/* 후기·보도 칸: 종류 표시를 맨 위에 두고 제목·출처·행사를 그 아래로 차례로 쌓습니다 */
 .ev-src:not(.with-thumbnails) li a{grid-template-columns:minmax(0,1fr) auto}
 .ev-src:not(.with-thumbnails) :is(.k,.l,.w,.e){grid-column:1}
 .ev-src:not(.with-thumbnails) .k{justify-self:start;margin-bottom:4px}
