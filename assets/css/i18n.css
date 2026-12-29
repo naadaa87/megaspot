@@ -58,7 +58,7 @@ html:lang(ja) .i-h1,html:lang(zh-Hans) .i-h1{letter-spacing:0;line-height:1.3}
 .i-tag{font-size:13px;font-weight:800;color:var(--cobalt);letter-spacing:.01em}
 .i-hall .i-h3{font-size:24px;margin:0}
 .i-specs{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:6px}
-.i-specs li{font-size:13px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--concrete-3);border:1px solid var(--concrete-2)}
+.i-specs li{font-size:13px;font-weight:700;padding:5px 10px;border-radius:var(--radius-tag,6px);background:var(--concrete-3);border:1px solid var(--concrete-2)}
 
 /* 목록 */
 .i-list{margin:0;padding:0;list-style:none;display:grid;gap:8px;line-height:1.65}

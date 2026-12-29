@@ -42,13 +42,13 @@ test('행사 목록: 호점·유형·날짜·출처가 모두 있고 두 호점�
   assert.equal(EVENTS.find(e => e.slug === 'the-table-2026').venue, 'g1');
 });
 
-test('이벤트 화면: 제목·주소·호점 고르기·카드·구조화 데이터·질문', () => {
+test('이벤트 화면: 제목·주소·카드·구조화 데이터·질문', () => {
   const s = read('events/index.html');
   assert.ok(s.includes(`<title>${HUB.title.replace(/&/g, '&amp;')}</title>`));
   assert.match(s, /<link rel="canonical" href="https:\/\/megaspot\.kr\/events\/">/);
   assert.match(s, /<meta name="robots" content="index,follow/);
   assert.match(s, /<h1 class="ev-h1">/);
-  for (const [k, v] of Object.entries(VENUES)) assert.ok(s.includes(`href="#${v.anchor}" data-ev-filter="${k}"`), v.label + ' 탭');
+  assert.doesNotMatch(s, /data-ev-tabs|data-ev-filter|class="ev-hero-cta"|#gundae-[12]"/);   // 호점 고르기 칩과 첫 화면 버튼은 두지 않음
   for (const e of EVENTS) {
     assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
     const past = Date.parse(`${e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00');
@@ -155,15 +155,15 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
   const home = read('index.html');
   assert.match(home, /<!-- events:home:start[\s\S]*id="events"[\s\S]*href="\/events\/"[\s\S]*<!-- events:home:end -->/);
   assert.ok(home.indexOf('<!-- events:home:end -->') < home.indexOf('<!-- EVENT_GALLERY_START -->'));
-  // 첫 화면 목록에는 날짜·요일·시각을 넣지 않고 행사명·호점·유형만 둡니다 (공간 상세는 날짜 유지)
+  // 첫 화면과 공간 상세 목록에는 날짜·요일·시각을 넣지 않습니다
   const homeRows = home.split('<!-- events:home:start')[1].split('<div class="ev-band-news">')[0];
   assert.doesNotMatch(homeRows, /class="dt|data-ev-exact|data-ev-month/);
   assert.doesNotMatch(homeRows.replace(/<[^>]+>/g, '|'), /\|\s*(\d{1,2}:\d{2}|\d{1,2}월[^|]{0,5}|\d{1,2})\s*\|/);
   for (const e of EVENTS) assert.ok(homeRows.includes(`<span class="ev-tag v-${e.venue}">`) && homeRows.includes(`>${e.title.replace(/&/g, '&amp;')}<`), e.slug);
   for (const [k, v] of Object.entries(VENUES)) {
     const s = read(v.path.slice(1) + 'index.html'), block = s.split('<!-- events:venue:start')[1].split('<!-- events:venue:end -->')[0];
-    assert.ok(block.includes(`href="/events/#${v.anchor}"`), v.label);
-    assert.match(block, /class="dt/);
+    assert.ok(block.includes('href="/events/"'), v.label);
+    assert.doesNotMatch(block.split('<div class="ev-band-news">')[0], /class="dt|data-ev-exact|data-ev-month/, v.label);
     for (const e of EVENTS) assert.equal(block.includes(`>${e.title.replace(/&/g, '&amp;')}<`), e.venue === k, v.label + ' · ' + e.slug);
     assert.match(s, /\/assets\/css\/events\.css\?v=[0-9a-f]{12}">/);
   }

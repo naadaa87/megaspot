@@ -11,7 +11,7 @@
 .br-hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
 .br-hero-photo{margin:0;position:relative;border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-lg);aspect-ratio:4/3;background:var(--concrete-2)}
 .br-hero-photo img{width:100%;height:100%;object-fit:cover;display:block}
-.br-hero-photo figcaption{position:absolute;left:12px;bottom:12px;background:rgba(38,43,46,.72);color:#fff;font-size:12px;padding:5px 10px;border-radius:999px}
+.br-hero-photo figcaption{position:absolute;left:12px;bottom:12px;background:rgba(38,43,46,.72);color:#fff;font-size:12px;padding:5px 10px;border-radius:var(--radius-tag,6px)}
 
 /* ---------- 한 문단 답 ---------- */
 .br-answer{background:var(--chalk);padding:0 0 8px}
@@ -135,7 +135,7 @@
 .br-person-bd>p.br-person-head{margin:0 0 10px;font-weight:700;color:var(--ink);line-height:1.55}
 .br-person-bd>p{margin:0 0 12px;font-size:14.5px;line-height:1.8;color:var(--ink-2)}
 .br-person-facts{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-.br-person-facts li{padding:5px 10px;border-radius:999px;background:var(--cobalt-soft);color:var(--cobalt-2);font-size:12.5px;font-weight:600}
+.br-person-facts li{padding:5px 10px;border-radius:var(--radius-tag,6px);background:var(--cobalt-soft);color:var(--cobalt-2);font-size:12.5px;font-weight:600}
 .br-person-facts b{font-weight:800}
 @media (max-width:560px){.br-person{grid-template-columns:1fr}.br-person-ph{max-width:180px}}
 

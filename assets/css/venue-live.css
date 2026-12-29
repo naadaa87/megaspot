@@ -4,7 +4,7 @@ body.ms-live.page-space{--hall-blue:#1f53d5;--hall-ink:#1e2225;--hall-gray:#5b61
 body.ms-live.page-space #main>:is(.venue-page-hero,.venue-section-nav,.section,.ev-band)>.container,
 body.ms-live.page-space #main>.ms-hall-overview{width:min(var(--ms-w,1360px),100% - 2 * var(--ms-pad,5.35vw));max-width:none;padding-inline:0;margin-inline:auto}
 body.ms-live.page-space .quick-bar .qb-main{background:var(--hall-blue);border-color:var(--hall-blue);color:#fff}
-body.ms-live.page-space .quick-bar :is(.qb-main,.qb-kakao){border-radius:100px}
+body.ms-live.page-space .quick-bar :is(.qb-main,.qb-kakao){border-radius:var(--radius-btn,10px)}
 body.ms-live.page-space #main .venue-page-hero.ms-hall-ready{background:#fff;padding:0;border:0}
 body.ms-live.page-space .ms-hall-ready :is(.crumbs:not(:focus-within),.lead,.ms-hall-sr){position:absolute;width:1px;height:1px;clip-path:inset(50%);white-space:nowrap;margin:-1px;padding:0;overflow:hidden}
 body.ms-live.page-space #main .ms-hall-ready .venue-hero-main{display:flex;align-items:end;justify-content:space-between;gap:18px;margin:0;padding:clamp(33px,3.4vw,59px) 0 26px}
@@ -17,7 +17,7 @@ body.ms-live.page-space .ms-hall-place span{height:11px;width:1px;background:#c4
 body.ms-live.page-space .ms-hall-place svg{width:1.11em;stroke-width:2}
 body.ms-live.page-space .ms-hall-place:hover{color:var(--hall-blue)}
 body.ms-live.page-space .ms-hall-actions{display:flex;align-items:center;margin-bottom:3px;gap:10px}
-body.ms-live.page-space .ms-hall-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 23px;border-radius:100px;font-weight:680;font-size:1rem;line-height:1.2;letter-spacing:-.025em;white-space:nowrap}
+body.ms-live.page-space .ms-hall-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 23px;border-radius:var(--radius-btn,10px);font-weight:680;font-size:1rem;line-height:1.2;letter-spacing:-.025em;white-space:nowrap}
 body.ms-live.page-space .ms-hall-actions .btn-light{background:white;color:var(--hall-ink);border:1px solid #c9cbd1}
 body.ms-live.page-space .ms-hall-actions .btn-primary{background:var(--hall-blue);color:white;border:1px solid transparent}
 body.ms-live.page-space .ms-hall-actions .btn-light:hover{border-color:var(--hall-ink)}
@@ -28,7 +28,7 @@ body.ms-live.page-space .ms-hall-frame:first-child{grid-row:1/3}
 body.ms-live.page-space .ms-hall-frame img{display:block;width:100%;height:100%;object-fit:cover;user-select:none;-webkit-user-drag:none}
 body.ms-live.page-space .ms-hall-frame:focus-visible{outline-offset:-4px}
 body.ms-live.page-space .ms-hall-frame span{position:absolute;bottom:16px;left:16px;border-radius:7px;padding:7px 11px;color:white;background:#121520b5;backdrop-filter:blur(10px);font-weight:545;font-size:.88rem;line-height:1.36}
-body.ms-live.page-space .ms-hall-all{position:absolute;right:15px;bottom:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;color:var(--hall-ink);box-shadow:0 2px 7px #0002;font-weight:650;min-height:40px;font-size:.92rem;line-height:1.28;border-radius:36px;padding:0 16px;z-index:1}
+body.ms-live.page-space .ms-hall-all{position:absolute;right:15px;bottom:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;color:var(--hall-ink);box-shadow:0 2px 7px #0002;font-weight:650;min-height:40px;font-size:.92rem;line-height:1.28;border-radius:var(--radius-btn,10px);padding:0 16px;z-index:1}
 body.ms-live.page-space .ms-hall-all:hover{color:var(--hall-blue)}
 body.ms-live.page-space .ms-hall-facts{display:flex;align-items:center;justify-content:space-between;gap:0;padding:32px 0 26px}
 body.ms-live.page-space .ms-hall-facts>div{display:flex;align-items:center;justify-content:center;gap:18px;padding:0 14px;flex:auto;border-left:1px solid var(--hall-line)}
@@ -59,7 +59,7 @@ body.ms-live.page-space #main :is(.ms-hall-title,.section-head .h-l){font-size:c
 body.ms-live.page-space .ms-hall-title{margin:0 0 24px}
 body.ms-live.page-space .ms-hall-overview .gallery>button,
 body.ms-live.page-space .ms-hall-overview .gallery>button.big{flex-basis:90%;aspect-ratio:1.87;max-height:none;border-radius:var(--hall-r)}
-body.ms-live.page-space :is(.media-tabs,.zone-list) button{border-radius:60px;padding-inline:15px;font-size:.93rem;font-weight:580}
+body.ms-live.page-space :is(.media-tabs,.zone-list) button{border-radius:var(--radius-btn,10px);padding-inline:15px;font-size:.93rem;font-weight:580}
 body.ms-live.page-space :is(.media-tabs,.zone-list) button.on{background:var(--hall-ink);color:#fff;border-color:var(--hall-ink)}
 body.ms-live.page-space .zone-list button.on .zn{color:#bdceff}
 body.ms-live.page-space .section-head .lead{font-size:clamp(1.02rem,1.26vw,1.16rem);line-height:1.74;color:#353c43}
@@ -78,7 +78,7 @@ body.ms-live.page-space :is(.univ-band-title,.univ-band-sub){text-wrap:balance}
 body.ms-live.page-space .univ-band-tag{font-weight:710;font-size:.94rem;color:#1545bd}
 body.ms-live.page-space .univ-band-title{font-size:clamp(1.12rem,1.62vw,1.55rem);letter-spacing:-.04em;line-height:1.34;color:var(--hall-ink)}
 body.ms-live.page-space .univ-band-sub{font-size:.93rem;color:#4f5b70;line-height:1.48}
-body.ms-live.page-space .univ-band-cta .btn{font-weight:650;border-radius:40px;min-height:43px;justify-content:center}
+body.ms-live.page-space .univ-band-cta .btn{font-weight:650;border-radius:var(--radius-btn,10px);min-height:43px;justify-content:center}
 body.ms-live.page-space .univ-band-cta .btn-primary{background:var(--hall-blue);color:#fff}
 body.ms-live.page-space .univ-band-cta .btn-primary:hover{background:#1744b3}
 body.ms-live.page-space .univ-band-cta .btn-kakao{background:#fee500;color:#191919}

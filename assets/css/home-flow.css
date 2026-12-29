@@ -246,7 +246,7 @@ body.page-home.has-quick-bar { padding-bottom: 0; }
 .page-home .df-sk-state { width: 112px; height: 14px; margin-left: auto; }
 .page-home .df-sk-price { width: 150px; max-width: 60%; height: 52px; margin: 18px 0 6px; }
 .page-home .df-sk-text { width: 82%; height: 14px; margin: 10px 0 5px; }
-.page-home .df-sk-btn { width: 100%; height: 48px; border-radius: 999px; }
+.page-home .df-sk-btn { width: 100%; height: 48px; border-radius: var(--radius-btn,10px); }
 /* 좁은 화면에서는 결과처럼 상태가 아랫줄로 내려가고 안내 문구가 세 줄이 됩니다 */
 @media (max-width: 480px) {
   .page-home .df-loading small { flex: 1 0 60%; }

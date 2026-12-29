@@ -1,6 +1,6 @@
 /* 행사 사례 (2026-11-25) */
 .cs-filter{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px}
-.cs-filter button{border:1px solid var(--concrete);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer}
+.cs-filter button{border:1px solid var(--concrete);background:#fff;border-radius:var(--radius-btn,10px);padding:7px 14px;font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer}
 .cs-filter button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .cs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .cs-grid>.cs-empty,.cs-grid>.empty{grid-column:1/-1}

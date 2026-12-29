@@ -216,7 +216,7 @@
 .pk-shell .pk-ticket input{accent-color:#111}
 .pk-shell .pk-card :is(input[type=text],input[type=tel],input[type=email],input:not([type]),select,textarea){background:#fff;border:1px solid #E2E2E2;border-radius:10px}
 .pk-shell .pk-card :is(input,select,textarea):focus{border-color:#111;outline:0;box-shadow:0 0 0 3px #1111110f}
-.pk-shell .pk-add-row :is(button,.btn){background:#fff;border:1px solid #D6D6D6;border-radius:999px;color:var(--ink);font-weight:600}
+.pk-shell .pk-add-row :is(button,.btn){background:#fff;border:1px solid #D6D6D6;border-radius:var(--radius-btn,10px);color:var(--ink);font-weight:600}
 .pk-shell .pk-vehicle+.pk-vehicle{border-top-color:#E6E6E6}
 .pk-shell :is(.pk-agree,.pk-check) input{accent-color:#111}
 .pk-shell .pk-consents a{color:var(--ink)}
@@ -236,7 +236,7 @@
 .pk-shell .pk-vehicle>legend{float:left;width:100%;box-sizing:border-box;display:flex;align-items:center;min-height:36px;padding:0;margin:0;font-size:15px;font-weight:700;color:var(--ink)}
 .pk-shell .pk-vehicle+.pk-vehicle>legend{border-top:1px solid #E6E6E6;padding-top:20px;min-height:56px}
 .pk-shell .pk-vehicle>legend+*{clear:both}
-.pk-shell .pk-remove{position:absolute;right:0;top:0;min-height:36px;height:36px;padding:0 14px;font-size:13px;border-radius:999px;background:#fff;border:1px solid #E2E2E2;color:var(--ink-2)}
+.pk-shell .pk-remove{position:absolute;right:0;top:0;min-height:36px;height:36px;padding:0 14px;font-size:13px;border-radius:var(--radius-btn,10px);background:#fff;border:1px solid #E2E2E2;color:var(--ink-2)}
 .pk-shell .pk-vehicle+.pk-vehicle .pk-remove{top:20px}
 /* 이용시간·취소 안내: 흰 접이식 카드 + 오른쪽 화살표 */
 .pk-shell .pk-details{background:#fff;border:0;border-radius:12px;padding:0;font-size:14px}

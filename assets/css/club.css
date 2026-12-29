@@ -29,9 +29,6 @@
 .cl-letter p+p{margin-top:12px}
 .cl-letter .sign{margin-top:16px;font-size:14px;color:var(--ink-2)}
 .cl-letter .sign b{color:var(--graphite)}
-.cl-toc{margin-top:22px}
-.cl-toc .tag{height:32px;background:var(--white)}
-.cl-toc .tag:hover{border-color:var(--cobalt);color:var(--cobalt)}
 
 /* 이유 8가지 */
 .cl-why{display:grid;gap:14px}
@@ -233,3 +230,5 @@
 .cl-opt .tbl td:last-child{white-space:normal;min-width:96px}
 .cl-promo{align-items:start}
 .cl-hero .h-xl{font-size:clamp(30px,4.2vw,50px)}
+/* 첫 화면은 단색 배경이라 요약 칸을 흰색으로 띄웁니다 */
+body.page-club:not(.page-admin):not(.page-hostcenter) main .page-hero .cl-facts>li{background:var(--white)}

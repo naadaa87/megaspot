@@ -290,7 +290,6 @@ function card(e) {
 // ---------- 이벤트 화면 ----------
 function renderHub(S) {
   const p = '/events/', url = SITE + p, { up, past } = sorted(), SP = spaces();
-  const n = k => EVENTS.filter(e => e.venue === k).length;
   const usedTypes = Object.keys(TYPES).filter(k => EVENTS.some(e => e.type === k));
   const heroPics = EVENTS.filter(e => e.story && e.cover).slice(0, 2);
   const asof = parts(ASOF);
@@ -308,7 +307,7 @@ function renderHub(S) {
         <div>
           <h3>메가스팟 ${v.label}</h3>
           <p>${s.area.pyeong}평 · 최대 ${s.capacity.max}명. ${esc(line)}${s.coverNote ? `<br><small>${esc(s.coverNote)}</small>` : ''}</p>
-          <div class="row"><a class="btn btn-primary btn-sm" href="${v.path}">${v.label} 보기</a><a class="btn btn-light btn-sm" href="${v.path}#estimate">날짜·견적 확인</a><a class="btn btn-light btn-sm" href="#${v.anchor}" data-ev-jump="${k}">${v.label} 행사 ${n(k)}건</a></div>
+          <div class="row"><a class="btn btn-primary btn-sm" href="${v.path}">${v.label} 보기</a><a class="btn btn-light btn-sm" href="${v.path}#estimate">날짜·견적 확인</a></div>
         </div>
       </article>`; };
   const news = newsAll();
@@ -354,12 +353,6 @@ function renderHub(S) {
           <li><b>${usedTypes.length}</b>행사 유형</li>
           <li><a href="#news"><b>${news.length}</b>소식·후기</a></li>
         </ul>
-        <div class="ev-hero-cta">
-          <a class="btn btn-light ms-promo-link" href="/univ/?ref=ms-events">대학(원)생 단체 할인</a>
-          <a class="btn btn-primary" href="/#date-first">날짜·견적 확인</a>
-          <a class="btn btn-light" href="/visit/">사전답사 신청</a>
-          <a class="btn btn-light" href="#instagram">인스타그램 사진 보기</a>
-        </div>
       </div>
       <div class="ev-hero-photos">
         ${heroPics.map((e, i) => { const c = pic(e.cover); return `<figure><a href="/events/${e.slug}/"><img src="${c.thumb}" alt="${esc(e.cover.alt)}" width="720" height="540"${e.cover.pos ? ` style="object-position:${e.cover.pos}"` : ''}${i === 0 ? ' fetchpriority="high"' : ''}></a><figcaption><b>${VENUES[e.venue].label} · ${isPast(e) ? dotMonth(e.date) : dotDate(e.date)}</b><span>${esc(e.title)}</span></figcaption></figure>`; }).join('\n        ')}
@@ -367,15 +360,6 @@ function renderHub(S) {
     </div>
   </div>
 </section>
-
-<div class="ev-tabs-bar" data-ev-top>
-  <div class="container">
-    <nav class="ev-tabs" data-ev-tabs aria-label="호점별로 보기">
-      <a href="#all" data-ev-filter="all" aria-current="true">전체 <b data-ev-count="all">${EVENTS.length}</b></a>
-      ${Object.entries(VENUES).map(([k, v]) => `<a href="#${v.anchor}" data-ev-filter="${k}">${v.label} <b data-ev-count="${k}">${n(k)}</b></a>`).join('\n      ')}
-    </nav>
-  </div>
-</div>
 
 <section class="section" id="upcoming" aria-labelledby="ev-upcoming-title">
   <div class="container">
@@ -394,7 +378,7 @@ function renderHub(S) {
     <div class="ev-list" data-ev-list="past">
     ${past.map(card).join('\n    ')}
     </div>
-    <p class="ev-empty" data-ev-empty="past"${past.length ? ' hidden' : ''}>이 호점의 지난 행사는 아직 올라오지 않았습니다.</p>
+    <p class="ev-empty" data-ev-empty="past"${past.length ? ' hidden' : ''}>지난 행사는 아직 올라오지 않았습니다.</p>
   </div>
 </section>
 </div>
@@ -589,16 +573,15 @@ ${st.stories ? `
 }
 
 // ---------- 다른 화면에 넣는 구간 ----------
-function row(e, showVenue, showDate) {
-  const p = parts(e.date), v = VENUES[e.venue], past = isPast(e);
-  const dt = !showDate ? '' : past ? `<span class="dt is-month"><b>${p.m}월</b><span>${p.y}</span></span>` : `<span class="dt"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b></span>`;
-  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}">${dt}<span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${v.label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span>${!showDate || past || !e.start ? '' : `<span data-ev-exact>${esc(e.start)}</span>`}</span><span class="ar" aria-hidden="true">→</span></a></li>`;
+// 날짜·요일·시각은 넣지 않습니다. 행사명·호점·유형만 보여 줍니다
+function row(e, showVenue) {
+  return `<li ${attrs(e, 'ev-row')}><a href="${eventUrl(e)}"><span class="ti">${esc(e.title)}</span><span class="me">${showVenue ? `<span class="ev-tag v-${e.venue}">${VENUES[e.venue].label}</span>` : ''}<span>${esc(TYPES[e.type].label)}</span></span><span class="ar" aria-hidden="true">→</span></a></li>`;
 }
-function lists(events, showVenue, maxUp, maxPast, showDate = true) {
+function lists(events, showVenue, maxUp, maxPast) {
   const up = events.filter(isUpcoming).sort((a, b) => startIso(a).localeCompare(startIso(b))), past = events.filter(e => !isUpcoming(e)).sort((a, b) => startIso(b).localeCompare(startIso(a)));
   const one = (k, label, list, max) => `<div data-ev-wrap="${k}"${list.length ? '' : ' hidden'}>
         <h3 class="h-s" style="margin:0 0 10px">${label}</h3>
-        <ul class="ev-rows two${showDate ? '' : ' no-date'}" data-ev-list="${k}" data-ev-max="${max}">${list.map((e, i) => row(e, showVenue, showDate).replace('<li ', i >= max ? '<li hidden ' : '<li ')).join('')}</ul>
+        <ul class="ev-rows two" data-ev-list="${k}" data-ev-max="${max}">${list.map((e, i) => row(e, showVenue).replace('<li ', i >= max ? '<li hidden ' : '<li ')).join('')}</ul>
       </div>`;
   return `${one('upcoming', '다가오는 행사', up, maxUp)}
       ${one('past', '지난 행사', past, maxPast).replace('<div data-ev-wrap="past"', '<div style="margin-top:22px" data-ev-wrap="past"')}`;
@@ -614,7 +597,7 @@ function homeBlock() {
       </div>
       <a class="btn btn-light" href="/events/">메가스팟 이벤트 모두 보기 <span class="arrow">→</span></a>
     </div>
-      ${lists(EVENTS, true, 4, 4, false)}${newsStrip(newsAll(), '온라인에 올라온 후기·보도')}
+      ${lists(EVENTS, true, 4, 4)}${newsStrip(newsAll(), '온라인에 올라온 후기·보도')}
   </div>
 </section>`;
 }
@@ -628,7 +611,7 @@ function venueBlock(k) {
         <h2 id="venue-events-title">${v.label}에서 열리는 행사</h2>
         <p>이 공간에서 열렸거나 곧 열릴 행사입니다. 어떤 행사가 어떤 구성으로 열리는지 참고해 보세요.</p>
       </div>
-      <a class="btn btn-light" href="/events/#${v.anchor}">${v.label} 행사 모두 보기 <span class="arrow">→</span></a>
+      <a class="btn btn-light" href="/events/">메가스팟 이벤트 모두 보기 <span class="arrow">→</span></a>
     </div>
       ${lists(list, false, 4, 4)}${newsStrip(newsAll().filter(n => n.event && n.event.venue === k), `${v.label} 행사의 후기·보도`)}
   </div>
@@ -668,7 +651,7 @@ function feeds() {
   const { up, past } = sorted(), news = newsAll(), line = e => `- ${isPast(e) ? monthOf(e.date) : e.date} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host})`;
   const llmsBody = `## 메가스팟 이벤트 (행사 소식)
 
-- [메가스팟 이벤트](${SITE}/events/): 메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사 소식과 레퍼런스. 호점별로 골라 볼 수 있고, 참가 신청은 각 행사의 주최 측에서 받습니다
+- [메가스팟 이벤트](${SITE}/events/): 메가스팟 건대 1호점·2호점에서 열렸거나 열릴 행사 소식과 레퍼런스. 참가 신청은 각 행사의 주최 측에서 받습니다
 ${stories.map(e => `- [${e.title} 행사 기록](${SITE}/events/${e.slug}/): ${isPast(e) ? monthKo(e.date) : dateLong(e)} 메가스팟 ${VENUES[e.venue].label}. 당일 흐름, 공간 구성, 현장 사진, 주최 측 안내`).join('\n')}
 - [소식·후기](${SITE}/events/#news): ${Object.entries(NEWS_GROUPS).map(([g, G]) => `${G.label} ${news.filter(n => n.group === g).length}건`).join(' · ')}을 원문 링크로 정리
 - 다가오는 행사 (${ASOF} 기준)
