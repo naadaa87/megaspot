@@ -7,6 +7,10 @@
   .qp-public .qp-grid>div{min-width:0}
   .qp-public .qp-grid p{overflow-wrap:anywhere}
   #quote-print .qp{font-size:12px;line-height:1.45}
+  /* 관리자 화면 공통 규칙(admin-simple.css: th 배경 투명)이 견적서 표 제목 칸 배경을 지우지 않게 다시 칠합니다 (2026-12-29) */
+  #quote-print .qp{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #quote-print .qp-lines thead th{background-color:#262B2E;color:#fff}
+  #quote-print .qp-cond th,#quote-print .qp-lines tfoot th,#quote-print .qp-lines .qp-food-head > th,#quote-print .qp-lines .qp-food-total > th{background-color:#F3F2EF}
   #quote-print .qp-cond th{width:18%}
   #quote-print .qp-cond th,#quote-print .qp-cond td{padding:5px 7px}
   #quote-print .qp-grid{margin-top:12px;padding-top:10px}
