@@ -3358,14 +3358,22 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   .gnb-menu-label { display: inline; white-space: nowrap; }
   .gnb-mobile-nav {
     padding: 0;
+    overflow-x: hidden;
     background: rgba(38, 43, 46, .20);
   }
   .gnb-menu-grid {
+    position: relative;
+    isolation: isolate;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 24px clamp(14px, 2vw, 32px);
-    padding-block: 28px 12px;
-    border-bottom: 1px solid var(--concrete-2);
-    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    padding-block: 32px 16px;
+  }
+  /* 흰 판은 화면 전체 폭으로 깔고, 메뉴 글자는 머리말 로고와 같은 선에서 시작합니다 */
+  .gnb-menu-grid::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 calc(50% - 50vw);
     background: var(--white);
     box-shadow: var(--shadow);
   }
@@ -3376,7 +3384,7 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
     background: transparent;
   }
   .gnb-menu-title {
-    margin: 0 6px 8px;
+    margin: 0 0 8px;
     color: var(--ink);
     font-size: 15px;
     font-weight: 800;
@@ -3384,10 +3392,11 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   .gnb-menu-links {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+    margin-inline: -10px;
   }
   .gnb-menu-links a {
     min-height: 34px;
-    padding: 6px;
+    padding: 6px 10px;
     font-size: 14px;
     font-weight: 600;
   }
@@ -3411,6 +3420,7 @@ body.menu-open:has(> .gnb-header) .to-top { visibility: hidden; }
   }
   .gnb-menu-account .gnb-menu-links {
     display: flex;
+    margin-inline: 0;
     flex-wrap: wrap;
     gap: 4px 12px;
   }
@@ -3653,15 +3663,15 @@ body:not(.page-admin) .lang-hint button{display:inline-flex;align-items:center;j
 body:not(.page-admin) main h1 em{color:inherit}
 /* 모바일 칩 줄: 줄바꿈 없이 한 줄, 옆으로 밀어 보기 */
 @media (max-width:599px){
-  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega),
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.ev-related,.hero-mega),
   body:not(.page-admin) :is(.space-card,.pcard) .tags,
   body:not(.page-admin) :is(.peak-tabs,.cc-quick){flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch}
-  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega){margin-inline:calc(var(--gutter) * -1);padding-inline:var(--gutter);scroll-padding-inline:var(--gutter)}
-  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega,.peak-tabs,.cc-quick)::-webkit-scrollbar,
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.ev-related,.hero-mega){margin-inline:calc(var(--gutter) * -1);padding-inline:var(--gutter);scroll-padding-inline:var(--gutter)}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.ev-related,.hero-mega,.peak-tabs,.cc-quick)::-webkit-scrollbar,
   body:not(.page-admin) :is(.space-card,.pcard) .tags::-webkit-scrollbar{display:none}
-  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.ev-related,.hero-mega,.peak-tabs,.cc-quick) > *,
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.ev-related,.hero-mega,.peak-tabs,.cc-quick) > *,
   body:not(.page-admin) :is(.space-card,.pcard) .tags > *{flex:none;white-space:nowrap}
-  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.guide-links,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.cl-toc,.peak-tabs,.cc-quick) > :is(a,button,label){min-height:40px;display:inline-flex;align-items:center;font-size:14px}
+  body:not(.page-admin) :is(.hub-nav-row,.kw-chips,.chips-line,.ct-jump,.ct-chips,.eg-cats,.eg-idx,.gp-quick,.tl-chips,.pl-quick,.reception-jump,.cf-filters,.cocktail-category-nav,.peak-tabs,.cc-quick) > :is(a,button,label){min-height:40px;display:inline-flex;align-items:center;font-size:14px}
 }
 /* 출장뷔페 첫 화면 버튼 2칸: 버튼이 칸 밖으로 밀리지 않게 (2026-12-21) */
 @media (max-width:899px){body:not(.page-admin) .cat-hero-grid{grid-template-columns:minmax(0,1fr)}body:not(.page-admin) .cat-hero-cta{grid-template-columns:repeat(2,minmax(0,1fr))}body:not(.page-admin) .cat-hero-cta .btn{min-width:0;padding-inline:8px;font-size:15px}}

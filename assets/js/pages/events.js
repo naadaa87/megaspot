@@ -1,4 +1,4 @@
-/* 메가스팟 이벤트 — 행사 목록을 방문한 날 기준으로 다시 나누고, 호점별로 골라 봅니다 (2026-12-02)
+/* 메가스팟 이벤트 — 행사 목록을 방문한 날 기준으로 다시 나눕니다 (2026-12-02)
    화면은 tools/events/build.mjs 가 저장한 날(ASOF) 기준으로 만들어져 있습니다.
    이 스크립트가 없어도 목록은 모두 보이고, 있으면 지난 행사를 '지난 행사'로 옮기고 D-day 를 붙입니다. */
 (function () {
@@ -39,13 +39,11 @@
       kids.forEach(function (el) { l.appendChild(el); });
     });
 
-    var filter = 'all';
     function apply() {
       Object.keys(lists).forEach(function (k) {
         var l = lists[k], max = parseInt(l.getAttribute('data-ev-max') || '0', 10), shown = 0;
         [].slice.call(l.querySelectorAll('[data-ev-item]')).forEach(function (el) {
-          var ok = filter === 'all' || el.getAttribute('data-ev-venue') === filter;
-          if (ok && max && shown >= max) ok = false;
+          var ok = !(max && shown >= max);
           el.hidden = !ok; if (ok) shown++;
         });
         var empty = root.querySelector('[data-ev-empty="' + k + '"]'); if (empty) empty.hidden = shown > 0;
@@ -61,24 +59,7 @@
       });
     }
 
-    var tabs = root.querySelector('[data-ev-tabs]');
-    if (tabs) {
-      var links = [].slice.call(tabs.querySelectorAll('a[data-ev-filter]'));
-      var byHash = function () { var h = location.hash, hit = links.filter(function (a) { return a.getAttribute('href') === h; })[0]; return hit ? hit.getAttribute('data-ev-filter') : null; };
-      var set = function (f, push) {
-        filter = f;
-        links.forEach(function (a) { if (a.getAttribute('data-ev-filter') === f) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
-        apply();
-        if (push && history.replaceState) history.replaceState(null, '', f === 'all' ? location.pathname + location.search : tabs.querySelector('a[data-ev-filter="' + f + '"]').getAttribute('href'));
-      };
-      tabs.addEventListener('click', function (e) {
-        var a = e.target.closest('a[data-ev-filter]'); if (!a) return;
-        e.preventDefault(); set(a.getAttribute('data-ev-filter'), true);
-        var top = root.querySelector('[data-ev-top]'); if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView({ block: 'start' });
-      });
-      window.addEventListener('hashchange', function () { var f = byHash(); if (!f) return; set(f, false); var top = root.querySelector('[data-ev-top]'); if (top) top.scrollIntoView({ block: 'start' }); });
-      set(byHash() || 'all', false);
-    } else apply();
+    apply();
   });
 
   // 주소에 행사 위치(#e-…)가 있으면 목록을 옮긴 뒤 그 자리로 다시 맞춥니다

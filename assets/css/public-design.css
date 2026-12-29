@@ -39,6 +39,8 @@
 .ms-live .gnb-mobile-nav{top:calc(var(--ms-bar) + env(safe-area-inset-top))}
 .ms-live .gnb-menu-group{border-color:var(--concrete-2)}
 .ms-live .gnb-menu-title{color:var(--cobalt)}
+/* 전체 메뉴의 폭을 머리말과 맞춥니다 */
+@media(min-width:1100px){body.ms-live .gnb-mobile-nav>.gnb-menu-grid.container{width:min(var(--ms-w),94%);max-width:none;padding-inline:0;margin-inline:auto}}
 .ms-live .site-footer{background:#21262b;color:#fff}
 .ms-live .site-footer :is(.footer-info,.footer-copy,small,p,.ft-copy,.footer-links){color:#c5cbd1}
 .ms-live .site-footer a:not(.btn){color:inherit}

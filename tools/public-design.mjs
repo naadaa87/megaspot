@@ -23,7 +23,7 @@ const profiles = [
 const covers = [
   [/^guide\/$/, 'views/v06.jpg'], [/^cases\/$/, 'events/2026-12-18-air-yearend/photo-06.webp'],
   [/^(planning|mc|event-guide)\/$/, 'events/2026-12-24-hanatour-mingling-v2/photo-07.webp'],
-  [/^(club|community|meetups)\/$/, 'events/2026-12-18-gsis-gala-v2/photo-06.webp'],
+  [/^(community|meetups)\/$/, 'events/2026-12-18-gsis-gala-v2/photo-06.webp'],
   [/^(about|help)\/$/, 'views/v08.jpg'], [/^(visit|privacy|terms)\/$/, 'views/v09.jpg'],
   [/^family\/$/, 'views/v10.jpg'], [/^advertise\/$/, 'events/20261127-table-lighting/photo-08-retouched.webp'],
   [/^(purpose|venues|contents|host|products)\/$/, 'views/v01.jpg'],
