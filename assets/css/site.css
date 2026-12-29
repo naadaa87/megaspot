@@ -1903,6 +1903,9 @@ body:has(.subnav) section[id]{scroll-margin-top:calc(var(--header-h) + 22px)}
 .footer-family li a:hover{border-color:#8E959C;background:rgba(255,255,255,.04);color:#fff}
 
 .fam-mark{flex:none;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:var(--radius,8px);background:var(--c,var(--cobalt));color:#fff;font-family:var(--font-ko-display);font-size:21px;line-height:1;letter-spacing:0}
+.fam-mark.logo{display:inline-flex;box-sizing:border-box;padding:5px;background:#fff;border:1px solid var(--concrete-2);overflow:hidden}
+.fam-mark.logo.fill{padding:0;border:0}
+.fam-mark.logo img{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
 .fam-mark.y8{background:#fff;border:1px solid var(--concrete);grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);place-items:stretch;gap:2px;padding:7px 5px}
 .fam-mark.y8 i{display:block;border-radius:var(--radius-sm,6px)}
 
@@ -1929,18 +1932,17 @@ body:has(.subnav) section[id]{scroll-margin-top:calc(var(--header-h) + 22px)}
 @media (min-width:720px){.fam-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (min-width:1080px){.fam-grid.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .fam-card{display:flex;flex-direction:column;gap:10px;background:var(--white);border:1px solid var(--concrete);border-radius:var(--radius-lg);padding:24px 22px 20px;position:relative;overflow:hidden;min-width:0;color:inherit;transition:border-color .15s,box-shadow .15s}
-.fam-card::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--c,var(--cobalt))}
 .fam-card:hover{border-color:var(--c,var(--cobalt));box-shadow:var(--shadow)}
 .fam-top{display:flex;align-items:center;gap:12px;min-width:0}
 .fam-name{display:flex;flex-direction:column;min-width:0}
 .fam-name b{font-size:18px;letter-spacing:-.02em;color:var(--graphite);line-height:1.3}
 .fam-name small{font-size:12.5px;color:var(--ink-3)}
-.fam-rel{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:var(--c,var(--cobalt));background:var(--concrete-3);background:color-mix(in srgb,var(--c,#1F53D5) 9%,#fff);padding:4px 9px;border-radius:var(--radius-dialog,16px);white-space:nowrap}
+.fam-rel{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:var(--c,var(--cobalt));background:#fff;padding:4px 9px;border-radius:var(--radius-dialog,16px);white-space:nowrap}
 .fam-cat{font-weight:700;font-size:15px;color:var(--ink);letter-spacing:-.01em}
 .fam-card p{margin:0;font-size:14px;color:var(--ink-2);line-height:1.7}
 .fam-facts{display:flex;flex-wrap:wrap;gap:6px}
 .fam-facts li{font-size:12.5px;padding:3px 8px;border:1px solid var(--concrete);border-radius:var(--radius-sm,6px);color:var(--ink-2);background:var(--concrete-3)}
-.fam-when{font-size:13.5px;color:var(--ink-2);line-height:1.6;border-top:1px dashed var(--concrete);padding-top:10px}
+.fam-when{font-size:13.5px;color:var(--ink-2);line-height:1.6}
 .fam-when b{color:var(--c,var(--cobalt));margin-right:8px}
 .fam-card .go{margin-top:auto;padding-top:2px;font-weight:700;font-size:14px;color:var(--cobalt)}
 .fam-card.sm{padding:20px 18px 16px;gap:8px}
