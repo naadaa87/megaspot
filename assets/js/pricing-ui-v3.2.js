@@ -354,9 +354,9 @@
       + '<div class="f"><label for="' + pid + '-start">시작 시간</label><select class="select" id="' + pid + '-start" name="start" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
       + '<div class="f"><label for="' + pid + '-end">종료 시간</label><select class="select" id="' + pid + '-end" name="end" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom + 1, D.openTo, st.end) + '</select></div>'
       + '</div><div class="rv-hours" data-out="hours"></div></div></div>'
-      + '<div class="rv-pkg-head"><b>패키지도 가능합니다.</b> <span class="muted">시간을 묶으면 최대 ' + maxPkgPct() + '% 할인됩니다(평소 시간제 요금 기준). 패키지를 누르면 시간이 자동으로 들어갑니다.</span></div>'
+      + '<div class="rv-pkg-head"><b>패키지로 묶으면 최대 ' + maxPkgPct() + '% 할인</b></div>'
       + '<div class="slot-pick" data-out="pkgs">' + D.packages.map(function(p){ return '<button type="button" class="slot-btn" data-pkg="' + p.id + '" aria-pressed="false"><b>' + esc(p.label) + '</b><span>' + esc(p.time) + ' · ' + p.hours + '시간</span><em data-out="pkg-' + p.id + '"></em></button>'; }).join('') + '</div>'
-      + '<p class="hint mt-1">새벽 ' + esc(E.hourLabel(D.openFrom)) + '부터 다음 날 ' + esc(E.hourLabel(D.openTo).replace('다음 날 ', '')) + '까지 1시간 단위입니다.' + (D.dawn ? ' ' + esc(D.dawn.note).replace(/\d{2}–\d{2}시/g, '<span class="nw">$&</span>') : '') + ' 조찬 모임은 따로 연락 주시면 추가 협찬·할인을 안내해 드립니다.</p>'
+      + (D.dawn ? '<p class="hint mt-1">새벽 <span class="nw">' + String(D.dawn.from).padStart(2, '0') + '–' + String(D.dawn.to).padStart(2, '0') + '시</span>는 심야 요금 적용</p>' : '')
       + '<section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
       // ② 인원
       + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + '</em></h4>'
@@ -437,7 +437,7 @@
       var capacity = out('capacity');
       capacity.hidden = !r || !r.capacityNote;
       capacity.textContent = r ? r.capacityNote : '';
-      var univHint = out('univ'); if (univHint) univHint.hidden = !(st.people >= 30);
+      var univHint = out('univ'); if (univHint) univHint.hidden = !(st.people >= 30) || !!document.querySelector('.univ-band');   // 위에 할인 배너가 있는 화면에서는 겹치지 않게
       if(!r){
         if(phase === 'form'){ saveForm(); phase = 'calc'; }
         out('result').innerHTML = '<p class="est-card rv-card" role="status">' + esc(invalidMessage) + '</p>';
@@ -514,7 +514,7 @@
     }
     function paint(r){
       var d = r.day;
-      out('daytag').innerHTML = '<span class="badge badge-cobalt">' + esc(E.kdate(r.date)) + '</span>' + (d.peak ? '<span class="badge badge-season">' + esc(d.peak.seasonLabel) + ' · ' + esc(d.peak.label) + ' 기준</span>' + (d.peak.people > D.people.base ? '<span class="badge badge-soft">' + d.peak.people + '명 포함</span>' : '') : '<span class="badge badge-soft">' + esc(r.colLabel) + ' 요금</span>') + (d.holiday ? '<span class="badge badge-rust">' + esc(d.holiday) + '</span>' : '') + (d.why ? '<span class="tiny muted" style="flex-basis:100%">' + esc(d.why) + '</span>' : '');
+      out('daytag').innerHTML = '<span class="badge badge-cobalt">' + esc(E.kdate(r.date)) + '</span>' + (d.peak ? '<span class="badge badge-season">' + esc(d.peak.seasonLabel) + ' · ' + esc(d.peak.label) + ' 기준</span>' + (d.peak.people > D.people.base ? '<span class="badge badge-soft">' + d.peak.people + '명 포함</span>' : '') : '<span class="badge badge-soft">' + esc(r.colLabel) + ' 요금</span>') + (d.holiday ? '<span class="badge badge-rust">' + esc(d.holiday) + '</span>' : '') + (d.why && !d.peak ? '<span class="tiny muted" style="flex-basis:100%">' + esc(d.why) + '</span>' : '');
       $$('.slot-btn', out('pkgs')).forEach(function(button){
         var pkg = E.findPkg(button.dataset.pkg), selected = r.pkg && r.pkg.id === pkg.id;
         button.classList.toggle('on', !!selected);
@@ -522,15 +522,9 @@
         var amount = out('pkg-' + pkg.id), value = E.pkgPrice(r.day, pkg);
         if (!amount) return;
         amount.textContent = value == null ? '' : man(value);
-        if (value != null && r.peak) {
-          var season = document.createElement('small');
-          season.className = 'slot-price-season';
-          season.textContent = '성수기';
-          amount.append(' ', season);
-        }
       });
       var pb = out('people-base'); if (pb) pb.textContent = (r.peak && r.peopleBase > D.people.base ? r.peak.seasonLabel + ' 기준 ' + r.peopleBase + '명 포함' : '기준 ' + r.peopleBase + '명 포함') + ' · ' + (r.peopleBase + 1) + '명째부터 1명당 ' + man(D.people.extra);
-      out('hours').innerHTML = '<b class="rv-hours-total"><span>총 </span>' + r.hours + '시간</b><span class="rv-hours-range">' + esc(E.hourLabel(r.start) + ' – ' + E.hourLabel(r.end)) + '</span>' + (r.pkg ? '<span class="badge badge-ok">' + esc(r.pkg.label) + ' 할인 적용</span>' : '');
+      out('hours').innerHTML = '<b class="rv-hours-total"><span>총 </span>' + r.hours + '시간</b>' + (r.pkg ? '<span class="badge badge-ok">' + esc(r.pkg.label) + ' 할인 적용</span>' : '');
       $$('button', out('people-pick')).forEach(function(b){ var on = +b.dataset.n === r.people; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
       if (!(r.plan && r.plan.unknownDate) && r.date < E.todayIso()) out('daytag').insertAdjacentHTML('beforeend', '<span class="badge badge-rust">지난 날짜</span><span class="tiny" style="flex-basis:100%;color:var(--rust)">지난 날짜입니다. 이용일을 다시 골라 주세요.</span>');
       else if (D.opening && r.date < D.opening) out('daytag').insertAdjacentHTML('beforeend', '<span class="badge badge-rust">오픈 전</span><span class="tiny" style="flex-basis:100%;color:var(--rust)">' + esc(NAME) + '은 ' + esc(E.kdateY(D.opening)) + ' 문을 엽니다. 오픈일 이후 날짜를 골라 주세요. 그 전 날짜는 <a href="/inquiry/?space=' + DEFAULT_SPACE + '&date=' + esc(r.date) + '" style="text-decoration:underline">건대 1호</a>로 신청할 수 있습니다.</span>');
@@ -550,10 +544,10 @@
     }
     function headBlock(r){
       var pl = purLabel(r.purpose), notes = r.warnings.map(function(w){ return '<li>' + esc(w) + '</li>'; }).join(''), tips = r.notes.map(function(n){ return '<li>' + esc(n) + '</li>'; }).join('');
-      return '<div class="rv-quote-heading"><h3>견적 내역</h3><span class="tiny muted">' + esc(D.version) + '</span></div>'
+      return '<div class="rv-quote-heading"><h3>견적 내역</h3></div>'
         + '<div class="rv-total"><span>공간 대관료<small>' + esc(D.vatNote) + '</small></span><b>' + esc(man(r.total)) + '</b></div>'
         + '<p class="small muted">' + esc(r.plan&&r.plan.unknownDate?'행사 일정 상담 후 결정':E.kdateY(r.date)) + ' · ' + esc(r.colLabel + ' 요금') + ' · ' + esc(r.range) + ' · ' + r.people + '명' + (pl ? ' · ' + esc(pl) : '') + '</p>'
-        + '<details class="rv-lines"><summary>금액 구성 보기 <span class="muted">총액 ' + esc(won(r.total)) + ' · ' + esc(D.deposit.label) + ' ' + esc(won(r.deposit)) + ' 별도</span></summary><table class="est-lines"><tbody>' + lineRows(r) + '</tbody></table>' + (notes ? '<ul class="est-warn">' + notes + '</ul>' : '') + (tips ? '<ul class="est-notes">' + tips + '</ul>' : '') + '</details>';
+        + '<details class="rv-lines"><summary>금액 구성 보기' + (PLAN ? '' : ' <span class="muted">총액 ' + esc(won(r.total)) + ' · ' + esc(D.deposit.label) + ' ' + esc(won(r.deposit)) + ' 별도</span>') + '</summary><table class="est-lines"><tbody>' + lineRows(r) + '</tbody></table>' + (notes ? '<ul class="est-warn">' + notes + '</ul>' : '') + (tips ? '<ul class="est-notes">' + tips + '</ul>' : '') + '</details>';
     }
     function ensureCard(){
       var box = out('result');
@@ -571,8 +565,7 @@
         + (SPACE_ID === 'megaspot-gundae' ? '<li><a href="/assets/docs/megaspot-gundae-floorplan-v01.pdf" target="_blank" rel="noopener">실측 평면도 PDF <span aria-hidden="true">↗</span></a></li>' : '')
         + '<li><a href="/assets/docs/megaspot-catering-guide.pdf" target="_blank" rel="noopener">출장뷔페 안내 PDF <span aria-hidden="true">↗</span></a></li>'
         + '<li><a href="/assets/docs/megaspot-drinks-guide.pdf?v=20261211-buffet-drinks" target="_blank" rel="noopener">음료 안내 PDF <span aria-hidden="true">↗</span></a></li></ul></div>'
-        + '<p class="tiny muted mt-2">' + (ON_INQUIRY ? '' : '예약/견적 문의 화면에서 지금 고른 조건 그대로 이어서 신청합니다. ') + '예약 신청은 결제가 아닙니다. 담당자가 일정을 확인한 뒤 확정 금액과 결제 방법을 안내드리고, 결제가 끝나면 예약이 확정됩니다.</p>'
-        + (D.specialNote ? '<p class="rv-special"><span class="badge badge-rust">추가 협찬 · 할인</span>' + esc(D.specialNote) + '</p>' : '');
+        + '<p class="tiny muted mt-2">예약 신청은 결제가 아닙니다. 일정 확인 후 결제를 안내합니다.</p>';
       paintAvailability();
     }
     function paintForm(r){

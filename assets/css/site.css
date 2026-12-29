@@ -762,12 +762,8 @@ iframe{max-width:100%}
 .slot-btn b{font-size:15px}
 .slot-btn span{font-size:12px;color:var(--ink-3)}
 .slot-btn em{font-style:normal;font-family:var(--font-body);font-weight:700;font-size:17px;color:var(--graphite);margin-top:4px;font-variant-numeric:tabular-nums}
-.slot-price-season{font-size:.88em;font-weight:650;color:var(--ink-2)}
-.slot-price-season::before{content:"· "}
 @media (max-width:560px){
   .slot-btn em{font-size:clamp(13px,3.9vw,16px)}
-  .slot-price-season{display:block;margin-top:2px;font-size:12px}
-  .slot-price-season::before{content:none}
 }
 .slot-btn:hover{border-color:var(--graphite)}
 .slot-btn.on{border-color:var(--cobalt);background:var(--cobalt-soft);box-shadow:inset 0 0 0 1px var(--cobalt)}
@@ -1753,7 +1749,6 @@ body:has(.subnav) section[id]{scroll-margin-top:calc(var(--header-h) + 22px)}
 .special-card.sub{background:var(--concrete-3)}
 .special-note{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 16px;background:#FFF8F3;border:1px dashed #F3CDB5;border-radius:var(--radius);font-size:14.5px}
 .special-note b{color:var(--graphite)}
-.rv-special{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:10px;padding:10px 12px;background:#FFF8F3;border-radius:var(--radius);font-size:13px;color:var(--ink-2);line-height:1.5}
 .ex-card.is-peak{border-color:#F3CDB5;background:#FFFCFA}
 .ex-card.is-peak .eyebrow{color:#A2441E}
 
@@ -3048,8 +3043,7 @@ body.page-inquiry #estimator{margin-top:18px}
   .page-catering .cc-total b,.page-cocktail .cc-total b{font-size:clamp(24px,7.2vw,30px);margin-inline-start:auto}
   .plan-total b{white-space:nowrap}
   .food-mobile-summary a{flex:none;white-space:nowrap}
-  .rv-hours-range,.rv-hours-total{white-space:nowrap}
-  .rv-hours-range{font-size:clamp(12px,3.6vw,14px)}
+  .rv-hours-total{white-space:nowrap}
   .ex-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 8px}
   .ex-total small{margin-left:0}
   .pcal{padding-inline:9px}
@@ -3588,7 +3582,6 @@ body:not(.page-admin) .rv .slot-pick .slot-btn{display:grid;grid-template-column
 body:not(.page-admin) .rv .slot-btn b{grid-area:name;font-size:14.5px}
 body:not(.page-admin) .rv .slot-btn span{grid-area:time;font-size:12px}
 body:not(.page-admin) .rv .slot-btn em{grid-area:price;margin:0;text-align:right;font-size:15px;line-height:1.25}
-body:not(.page-admin) .rv .slot-btn em .slot-price-season{display:block;margin-top:0;font-size:11px;line-height:1.2;color:var(--ink-3)}
 body:not(.page-admin) .rv .slot-btn.on{border-color:#000;background:var(--concrete-3);box-shadow:inset 0 0 0 1px #000}
 body:not(.page-admin) .rv .slot-btn.on :is(b,em){color:#000}
 /* 홈 호점 카드: '사진·시설 보기'를 버튼으로, 3D 투어 배지 통일 */
