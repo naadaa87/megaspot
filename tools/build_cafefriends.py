@@ -17,7 +17,7 @@ def recent_event_gallery(event_dir):
         ('wide', '연말 케이터링 테이블 전경', '꽃 장식과 조명을 곁들인 연말 행사 케이터링 테이블', 900, 1800, 1014),
         ('detail', '핑거푸드와 테이블 장식', '과일과 한입 요리, 촛불이 놓인 테이블', 480, 1014, 1800),
     ]
-    gallery = '<div class="cf-gallery cf-gallery-recent" role="group" aria-label="연말 케이터링 현장">'
+    gallery = '<div class="photo-car-box"><div class="photo-car one" role="group" aria-label="연말 케이터링 현장">'
     for filename, title, description, thumb, width, height in photos:
         path = f'{event_dir}20261212-table-{filename}'
         gallery += f"""
@@ -28,8 +28,9 @@ def recent_event_gallery(event_dir):
   </a>
   <figcaption>{e(title)}</figcaption>
 </figure>"""
-    return gallery + f"""
-<figure class="cf-gallery-video">
+    # 영상을 먼저, 넓게 보여 주고 사진은 옆에서 넘깁니다
+    return f"""<div class="photo-duo rev">
+<figure class="photo-video">
   <video controls playsinline muted preload="none" width="1280" height="720"
     poster="{event_dir}20261212-table-setup-poster.webp" aria-labelledby="cf-recent-video-caption">
     <source src="{video_path}" type="video/mp4">
@@ -37,6 +38,8 @@ def recent_event_gallery(event_dir):
   </video>
   <figcaption id="cf-recent-video-caption">연말 테이블 세팅 영상</figcaption>
 </figure>
+""" + gallery + """
+</div></div>
 </div>
 """
 
@@ -51,7 +54,7 @@ def event_gallery():
  gallery='<section class="section sec-white sec-line" id="gallery"><div class="container">'
  gallery+=head('Catering in real spaces','케이터링 현장 사례','실제 행사에서 준비한 메뉴와 테이블 세팅을 사진과 영상으로 확인해 보세요.')
  gallery+=recent_event_gallery(event_dir)
- gallery+='<div class="cf-gallery-media"><div class="cf-gallery cf-gallery-events" role="group" aria-label="실제 행사 사진">'
+ gallery+='<div class="photo-duo"><div class="photo-car-box"><div class="photo-car one" role="group" aria-label="실제 행사 사진">'
  for i,(filename,title,detail,alt) in enumerate(event_photos,1):
   path=event_dir+filename
   caption_id=f'cf-event-photo-detail-{i}'
@@ -67,9 +70,9 @@ def event_gallery():
   gallery+=(f'<figure><a href="{path}.webp" data-field-photo data-title="{e(title)}" data-caption="{e(detail)}" '
             f'aria-label="{e(title)} 사진 크게 보기" aria-describedby="{caption_id}">{image}</a>'
             f'<figcaption><strong>{e(title)}</strong><span id="{caption_id}">{e(detail)}</span></figcaption></figure>')
- gallery+='</div>'
+ gallery+='</div></div>'
  gallery+=f'''
-<figure class="cf-gallery-video">
+<figure class="photo-video tall">
   <video controls playsinline muted preload="none" width="720" height="1280" poster="{event_dir}20261207-event-video-poster.webp" aria-labelledby="cf-gallery-video-caption">
     <source src="{video_path}" type="video/mp4">
     <a href="{video_path}">케이터링 현장 영상 열기</a>
@@ -79,7 +82,7 @@ def event_gallery():
 </div>
 '''
  gallery+='<div class="cf-gallery-partner"><h3 id="cf-gallery-partner-title" class="h-s">협력사 현장 사례</h3><p class="small muted">메뉴와 세팅 범위는 행사 공간과 예산에 맞춰 상담합니다.</p>'
- gallery+='<div class="cf-gallery" role="group" aria-labelledby="cf-gallery-partner-title">'
+ gallery+='<div class="photo-car" role="group" aria-labelledby="cf-gallery-partner-title">'
  for filename,label in [('field-80.jpg','꽃과 기물을 활용한 테이블 연출'),('field-65.jpg','긴 테이블에 준비한 핑거푸드'),('field-76.jpg','공간 분위기에 맞춘 케이터링'),('field-75.jpg','박스형 메뉴와 다과 진열'),('field-78.jpg','개별 다과와 샌드위치 구성')]:
   gallery+=f'<figure><a href="{IMG+filename}" data-field-photo data-title="{e(label)}">{photo(filename.replace(".jpg",".webp"),label+" 협력사 현장 사례")}</a><figcaption>{e(label)}</figcaption></figure>'
  return gallery+'</div></div></div></section>'

@@ -26,7 +26,7 @@ def gallery_section():
         with Image.open(ROOT/f'{ASSET_DIR.lstrip("/")}/thumb-{i:02}.jpg') as im:w,h=im.size
         cards.append(f'<figure><a href="{ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{ASSET_DIR}/thumb-{i:02}.jpg" alt="{alt}" width="{w}" height="{h}" loading="lazy" decoding="async"><span aria-hidden="true">크게 보기 ↗</span></a><figcaption><small>{index:02}</small>{title}</figcaption></figure>')
     return f'''<!-- COCKTAIL_FIELD_START -->
-<section class="section sec-line" id="field-gallery"><div class="container"><div class="section-head"><div class="eyebrow">On-site cocktail service</div><h2 class="h-l">실제 현장 사진</h2><p class="lead">바텐더의 현장 제조부터 웰컴 드링크와 바 테이블, 퍼포먼스까지.<br>사진을 누르면 실제 행사 현장 {len(PHOTOS)}장을 크게 볼 수 있습니다.</p></div><div class="cocktail-field-grid" data-event-gallery>'''+''.join(cards)+'''</div><p class="tiny muted mt-3">사진 속 메뉴·잔·장식·퍼포먼스의 제공 가능 여부와 포함 범위는 상담에서 확인합니다.</p></div></section>
+<section class="section sec-line" id="field-gallery"><div class="container"><div class="section-head"><div class="eyebrow">On-site cocktail service</div><h2 class="h-l">실제 현장 사진</h2><p class="lead">바텐더의 현장 제조부터 웰컴 드링크와 바 테이블, 퍼포먼스까지.<br>사진을 누르면 실제 행사 현장 {len(PHOTOS)}장을 크게 볼 수 있습니다.</p></div><div class="photo-car" role="group" aria-label="칵테일 현장 사진" data-event-gallery>'''+''.join(cards)+'''</div><p class="tiny muted mt-3">사진 속 메뉴·잔·장식·퍼포먼스의 제공 가능 여부와 포함 범위는 상담에서 확인합니다.</p></div></section>
 <!-- COCKTAIL_FIELD_END -->'''
 
 def add_css(page):

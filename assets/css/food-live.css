@@ -60,7 +60,7 @@ body.ms-live.ms-food main .section-head {margin-bottom:clamp(24px,2.65vw,42px)}
 body.ms-live.ms-food main .section :is(.section-head h2,.container > .h-l) {font-weight:750;font-size:clamp(1.85rem,3.1vw,2.85rem);letter-spacing:-.052em;line-height:1.23;word-break:keep-all}
 body.ms-live.ms-food main .section :is(.section-head,.container) > .eyebrow {color:var(--fd-blue);font-weight:750;font-size:.83rem;letter-spacing:.075em}
 body.ms-live.ms-food main .section :is(.cf-format,.cf-package,.cf-value-package,.cocktail-price,.cat-course,.reception-item) {border-radius:14px;box-shadow:none}
-body.ms-live.ms-food main :is(.cat-gallery-media,.cf-gallery,.cocktail-field-grid,.cocktail-menu,.cf-format,.reception-item) img {border-radius:14px}
+body.ms-live.ms-food main :is(.cf-gallery,.cocktail-menu,.cf-format,.reception-item) img {border-radius:14px}
 body.ms-live.ms-food main .cf-filters button {border-radius:var(--radius-btn,10px);font-weight:650}
 body.ms-live.ms-food main #catalog .cf-filters button[aria-pressed="true"] {background:var(--fd-blue);border-color:var(--fd-blue);color:white}
 body.ms-live.ms-food main #calc {background:var(--fd-soft);border:0}

@@ -2,7 +2,7 @@
 (function(){
  'use strict';
  var M=window.MEGASPOT,C=window.MEGASPOT_RECEPTION_CALC,box=document.getElementById('reception-calc');
- if(M)document.querySelectorAll('.cf-gallery').forEach(function(gallery){
+ if(M)document.querySelectorAll('.cf-gallery,.photo-car').forEach(function(gallery){
   var links=Array.from(gallery.querySelectorAll('[data-field-photo]'));
   var slides=links.map(function(link){
    return {src:link.href,title:link.dataset.title,cap:link.dataset.caption||'협력사 진행 사례 · 실제 메뉴·제공량·세팅 범위는 상담 후 확정합니다.'};

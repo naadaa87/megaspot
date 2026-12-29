@@ -549,13 +549,14 @@
 
 /* 사진 캐러셀 이전/다음 버튼 (2026-12-21): 공간 사진·행사 사진 줄을 옆으로 넘깁니다 */
 (function(){
+  function arrow(d){ return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>'; }
   function wire(track){
     if(track.dataset.carousel) return; track.dataset.carousel='1';
     var nav=document.createElement('div'); nav.className='ph-car-nav';
-    nav.innerHTML='<button type="button" data-d="-1" aria-label="이전 사진">‹</button><button type="button" data-d="1" aria-label="다음 사진">›</button>';
+    nav.innerHTML='<button type="button" data-d="-1" aria-label="이전 사진">'+arrow('m15 5-7 7 7 7')+'</button><button type="button" data-d="1" aria-label="다음 사진">'+arrow('m9 5 7 7-7 7')+'</button>';
     track.insertAdjacentElement('afterend', nav);
     nav.addEventListener('click', function(e){ var b=e.target.closest('button'); if(!b) return;
-      track.scrollBy({left:(+b.dataset.d)*track.clientWidth*0.85, behavior:'smooth'}); });
+      track.scrollBy({left:(+b.dataset.d)*track.clientWidth*(track.classList.contains('one')?1:0.85), behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'}); });
     function sync(){ var max=track.scrollWidth-track.clientWidth-2;
       nav.hidden=max<=0; nav.children[0].disabled=track.scrollLeft<=2; nav.children[1].disabled=track.scrollLeft>=max; }
     track.addEventListener('scroll', sync, {passive:true}); addEventListener('resize', sync);
@@ -563,7 +564,7 @@
     // 접힌 '더 보기' 안의 사진 줄은 펼친 뒤에야 폭이 생기므로, 폭이 바뀔 때마다 다시 계산합니다
     if(window.ResizeObserver) new ResizeObserver(sync).observe(track);
   }
-  function scan(){ document.querySelectorAll('.venue-hero-gallery .gallery, .event-photo-grid').forEach(wire); }
+  function scan(){ document.querySelectorAll('.venue-hero-gallery .gallery, .event-photo-grid, .photo-car').forEach(wire); }
   document.addEventListener('DOMContentLoaded', function(){ scan(); setTimeout(scan,1200); });
 })();
 
