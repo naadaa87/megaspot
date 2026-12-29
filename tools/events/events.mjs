@@ -399,7 +399,7 @@ export const EVENTS = [
     slug: 'gsis-winter-gala-2026', venue: 'g1', type: 'campus',
     date: '2026-12-18', start: '18:00', end: '23:00', timeText: '18:00–23:00',
     title: '연세대학교 국제학대학원 「GSIS Winter Gala」', host: '연세대학교 국제학대학원(GSIS) 학생회',
-    summary: '연세대학교 국제학대학원 학생회가 연 겨울 갈라입니다. ‘A Night in Hollywood’를 주제로 레드카펫 입장, 디너, 영화 게임, DJ 공연을 금요일 저녁 다섯 시간 동안 진행했습니다.',
+    summary: '연세대학교 국제학대학원 학생회가 연 겨울 갈라입니다. ‘A Night in Hollywood’를 주제로 레드카펫 입장, 디너, 영화 게임, DJ 공연을 저녁 다섯 시간 동안 진행했습니다.',
     facts: [['주제', 'A Night in Hollywood'], ['구성', '레드카펫 입구 · 메인 홀 디너 · 바 · 영화 게임 존 · DJ 부스']],
     cover: { dir: '2026-12-18-gsis-gala-v2', n: 7, alt: 'GSIS Winter Gala 메인 홀에서 식사하는 참석자들' },
     venueNote: '주최 측 안내의 장소 표기는 ‘Konkuk Univ Megaspot’입니다.',

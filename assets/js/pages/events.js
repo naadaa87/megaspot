@@ -1,15 +1,14 @@
 /* 메가스팟 이벤트 — 행사 목록을 방문한 날 기준으로 다시 나눕니다 (2026-12-02)
    화면은 tools/events/build.mjs 가 저장한 날(ASOF) 기준으로 만들어져 있습니다.
-   이 스크립트가 없어도 목록은 모두 보이고, 있으면 지난 행사를 '지난 행사'로 옮기고 D-day 를 붙입니다. */
+   이 스크립트가 없어도 목록은 모두 보이고, 있으면 지난 행사를 '지난 행사'로 옮깁니다. */
 (function () {
   'use strict';
   var items = [].slice.call(document.querySelectorAll('[data-ev-item]'));
   if (!items.length) return;
-  var now = Date.now(), DAY = 864e5;
+  var now = Date.now();
   var dateOnly = function (el) { return el.getAttribute('data-ev-start').length === 10; };
   var startOf = function (el) { return Date.parse(el.getAttribute('data-ev-start') + (dateOnly(el) ? 'T00:00:00+09:00' : '')); };
   var endOf = function (el) { return Date.parse(el.getAttribute('data-ev-end')); };
-  var kday = function (ms) { var d = new Date(ms + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };   // 한국 날짜
 
   items.forEach(function (el) {
     var s = startOf(el), e = endOf(el);
@@ -17,11 +16,6 @@
     var up = now <= e;
     el.classList.toggle('is-upcoming', up);
     el.setAttribute('data-ev-state', up ? 'upcoming' : 'past');
-    var dd = el.querySelector('[data-ev-dday]');
-    if (dd) {
-      var n = Math.round((kday(s) - kday(now)) / DAY);
-      dd.textContent = !up ? '' : (!dateOnly(el) && now >= s ? '진행 중' : (n === 0 ? '오늘' : 'D-' + n));
-    }
   });
 
   // 묶음(첫 화면 띠 · 공간 상세 구역 · 이벤트 화면)마다 '다가오는 / 지난' 목록을 다시 맞춥니다

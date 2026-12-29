@@ -47,7 +47,7 @@ const monthOf = d => d.slice(0, 7);                                        // 20
 const monthKo = d => { const p = parts(d); return `${p.y}년 ${p.m}월`; };   // 2026년 11월
 const dotMonth = d => { const p = parts(d); return `${p.y}.${String(p.m).padStart(2, '0')}`; };
 const EXACT = /\d{1,2}월 ?\d{1,2}일|\d{4}[.\-/] ?\d{1,2}[.\-/] ?\d{1,2}|\b\d{1,2}:\d{2}\b|\d{1,2}시(?!간)( ?\d{1,2}분)?|[월화수목금토일]요일/;
-const pastFacts = e => e.facts.filter(([, v]) => !EXACT.test(text(v)));   // 마감일처럼 날짜가 든 항목은 지난 행사에서 뺍니다
+const undatedFacts = e => e.facts.filter(([, v]) => !EXACT.test(text(v)));   // 마감일처럼 날짜가 든 항목은 뺍니다
 
 // ---------- 자료 확인 ----------
 const bySlug = Object.fromEntries(EVENTS.map(e => [e.slug, e]));
@@ -261,7 +261,7 @@ function sourceLinks(e, max) {   // 카드에는 종류·매체가 다른 출처
   return pick.slice(0, max).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener"><b>${esc(s.kind)}</b><small>${esc(s.where)}</small><span aria-hidden="true">↗</span></a>`).join('');
 }
 function card(e) {
-  const p = parts(e.date), v = VENUES[e.venue], t = TYPES[e.type];
+  const v = VENUES[e.venue], t = TYPES[e.type];
   const image = e.cardPoster || e.cover;
   const c = image ? pic(image) : null;
   const poster = Boolean(e.cardPoster || image?.poster);
@@ -269,19 +269,16 @@ function card(e) {
   const opensImage = poster || !e.story;
   const coverLink = opensImage ? c?.src : eventUrl(e);
   const coverLabel = poster ? '포스터 크게 보기 (새 창)' : opensImage ? '사진 크게 보기 (새 창)' : '행사 기록 보기';
-  const past = isPast(e);
-  // 다가오는 행사도 방문한 날 지나면(events.js) 날짜·시간을 숨기고 '몇 월'만 보이게 data-ev-exact / data-ev-month 를 붙입니다
-  const facts = past ? pastFacts(e).map(f => [f, '']) : [...(e.timeText ? [[['시간', e.timeText], ' data-ev-exact']] : []), ...e.facts.map(f => [f, EXACT.test(f[1]) ? ' data-ev-exact' : ''])];
-  const date = past ? `<div class="ev-date is-month"><b>${p.m}월</b><small>${p.y}</small></div>`
-    : `<div class="ev-date"><b data-ev-exact>${p.day}</b><span data-ev-exact>${p.m}월 · ${p.dow}</span><b class="ev-month" data-ev-month>${p.m}월</b><small>${p.y}</small></div>`;
+  // 날짜·요일·시각은 카드에 넣지 않습니다 (구조화 데이터와 정렬용 속성에는 남깁니다)
+  const facts = undatedFacts(e);
   return `<article ${attrs(e, 'ev-card' + (c ? ' has-cover' : ''))} id="e-${e.slug}">
-      ${date}${c ? `\n      <a class="ev-cover${poster ? ' is-poster' : ''}" href="${esc(coverLink)}"${opensImage ? ' target="_blank" rel="noopener"' : ''} aria-label="${esc(e.title)} ${coverLabel}"><img src="${esc(c.thumb)}" alt="${esc(image.alt)}" width="${image.width || 720}" height="${image.height || 540}" loading="lazy" decoding="async">${image.credit ? `<small class="ev-cover-credit">사진 · ${esc(image.credit)}</small>` : ''}</a>` : ''}
+      ${c ? `<a class="ev-cover${poster ? ' is-poster' : ''}" href="${esc(coverLink)}"${opensImage ? ' target="_blank" rel="noopener"' : ''} aria-label="${esc(e.title)} ${coverLabel}"><img src="${esc(c.thumb)}" alt="${esc(image.alt)}" width="${image.width || 720}" height="${image.height || 540}" loading="lazy" decoding="async">${image.credit ? `<small class="ev-cover-credit">사진 · ${esc(image.credit)}</small>` : ''}</a>` : ''}
       <div class="ev-body">
-        <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span><span class="ev-tag d" data-ev-dday></span></div>
+        <div class="ev-tags"><a class="ev-tag v-${e.venue}" href="${v.path}">${v.label}</a><span class="ev-tag t">${esc(t.label)}</span></div>
         <h3>${title}</h3>
         <p class="ev-host">주최 ${esc(e.host)}</p>
         <p class="ev-sum">${esc(e.summary)}</p>
-        <dl class="ev-facts">${facts.map(([[k, val], a]) => `<div${a}><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>${e.venueNote ? `\n        <p class="ev-note">${esc(e.venueNote)}</p>` : ''}
+        <dl class="ev-facts">${facts.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('')}</dl>${e.venueNote ? `\n        <p class="ev-note">${esc(e.venueNote)}</p>` : ''}
         <p class="ev-links">${e.story ? `<a class="go" href="/events/${e.slug}/">행사 기록 보기 <span aria-hidden="true">→</span></a>` : ''}${sourceLinks(e, e.story ? 2 : 3)}</p>
       </div>
     </article>`;
@@ -368,7 +365,7 @@ function renderHub(S) {
     ${up.map(card).join('\n    ')}
     </div>
     <p class="ev-empty" data-ev-empty="upcoming"${up.length ? ' hidden' : ''}>지금 공개된 예정 행사가 없습니다. 새 일정이 잡히면 이곳에 올립니다.</p>
-    <p class="ev-asof">${asof.y}년 ${asof.m}월 ${asof.day}일 기준으로 정리했습니다. 일정과 참가 방법은 주최 측 사정으로 바뀔 수 있습니다.</p>
+    <p class="ev-asof">일정과 참가 방법은 주최 측 사정으로 바뀔 수 있습니다.</p>
   </div>
 </section>
 
