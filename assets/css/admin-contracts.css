@@ -254,3 +254,5 @@
 .act-svc-fill{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
 .ct-ctr{display:block;margin-top:4px;font-weight:600;color:#8A5A12}
 .ct-ctr-signed{color:#1B6B3A}
+/* 채워진 문구가 잘리지 않게 줄 수만큼 칸을 키웁니다 */
+.page-admin .act-service-form textarea.input{height:auto!important;min-height:74px;line-height:1.55}

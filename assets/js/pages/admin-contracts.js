@@ -607,7 +607,7 @@
     var scope = food ? '<fieldset class="act-required-group"><legend>서비스 종류</legend><div class="act-checks">' + Object.keys(C.FOOD_LABELS).map(function (key) {
       var on = (svc.kinds || []).includes(key);
       return '<label><input type="checkbox" name="kind" value="' + key + '"' + (on ? ' checked' : '') + (source.ref ? ' disabled' : '') + '> ' + C.FOOD_LABELS[key] + '</label>';
-    }).join('') + '</div></fieldset>' + area('scope', '메뉴·수량 및 제공 범위', svc.scope, '메뉴, 인당 또는 잔 수량, 포함된 서비스', 1800) +
+    }).join('') + '</div></fieldset>' + area('scope', '메뉴', svc.scope, '예: 베이직 코스 80명 · 음식 30종', 1800) +
       area('schedule', '세팅·제공·철수 일정', svc.schedule, '반입·세팅 시각, 식사 또는 음료 제공 시간, 철수 시간') +
       area('dietary', '알레르기·식이 및 현장 요청 (선택)', svc.dietary, '필요한 대응·안내 내용만 적어 주세요.') +
       input('deadline', '인원·구성 최종 확정일', svc.deadline, 'date') + area('extra', '추가 인원·옵션 조건', svc.extra, '추가 단가와 요청 기한 또는 해당 없음')
