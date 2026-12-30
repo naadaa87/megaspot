@@ -248,6 +248,7 @@
       // A zero from an undecided buffet is a missing quote, rather than a free service.
       if(!c.course&&!c.bbq&&!c.beer&&!c.soju&&!c.canned_beer&&!c.ice&&!c.total)rows[rows.length-1].amount=null;
       rows[rows.length-1].breakdown=cateringBreakdown(c,rows[rows.length-1].amount);
+      if(c.course){rows[rows.length-1].menuCourse=String(c.course);rows[rows.length-1].menuPeople=Number(c.bill_people||c.people)||0;}
     }
     var rec=reception(d),receptionNeedsQuote=!!(opts.editable&&d.reception&&rec&&!rec.cancelled&&rec.amount>0&&!d.reception_in_quote&&!(Number(d.included_reception_amount)>0));
     if(rec){
@@ -314,7 +315,9 @@
     var time=editable&&model.inquiryRef&&!row.cancelled&&row.timeEditable!==false
       ?'<button type="button" class="btn btn-light btn-sm" data-service-target="inquiry/'+esc(model.inquiryRef)+'/'+row.kind+'" aria-haspopup="dialog" aria-expanded="false" aria-label="'+esc(row.title)+' 시작 시간 변경">시작 시간 변경</button>':'';
     var remove=editable?'<button type="button" class="btn btn-light btn-sm" data-food-remove="'+row.kind+'" aria-label="'+esc(row.title)+' 삭제">이 구성 삭제</button>':'';
-    return copy||time||remove?'<div class="dr-plan-service-actions">'+copy+time+remove+'</div>':'';
+    // 출장뷔페 코스 메뉴 복사 (관리자 화면이 data-menu-copy 클릭을 처리합니다, 2026-12-30)
+    var menu=row.kind==='catering'&&row.menuCourse&&!row.cancelled?'<button type="button" class="btn btn-light btn-sm" data-menu-copy="catering" data-menu-course="'+esc(row.menuCourse)+'" data-menu-people="'+esc(row.menuPeople||'')+'">코스 메뉴 복사</button>':'';
+    return copy||menu||time||remove?'<div class="dr-plan-service-actions">'+copy+menu+time+remove+'</div>':'';
   }
   function render(m){
     var heading=(m.includeRoom?'공간·':'')+'식음료 견적 요약';

@@ -76,7 +76,7 @@ test('real administrator copies select the correct menu, tier and supplier amoun
  for(const name of ['food-services','inquiry-overview'])vm.runInContext(source('assets/js/'+name+'.js'),ctx);
  const admin=source('assets/js/pages/admin.js');
  vm.runInContext(admin.slice(admin.indexOf('  function quoteBuffet('),admin.indexOf('  function foodCancellationLines(')),ctx);
- for(const name of ['ctVendorLines','ctCustText','ctMenuText','ctOrderText','ctMatchesSaved','ctQuoteRow']){
+ for(const name of ['ctVendorLines','ctCustText','ctMenuText','cateringMenuText','ctOrderText','ctMatchesSaved','ctQuoteRow']){
   const start=admin.indexOf('  function '+name+'('),end=admin.indexOf('\n  function ',start+1);
   vm.runInContext(admin.slice(start,end),ctx);
  }
