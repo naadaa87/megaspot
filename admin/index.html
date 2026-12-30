@@ -48,7 +48,7 @@
 <link rel="stylesheet" href="/assets/css/admin-payout-tasks.css?v=a236a5cfc1c1">
 <link rel="stylesheet" href="/assets/css/quote-print.css?v=d1e4f83d7513">
 <link rel="stylesheet" href="/assets/css/admin-confirmation.css?v=44a979488a83">
-<link rel="stylesheet" href="/assets/css/admin-food-pricing.css?v=20261103foodprices1">
+<link rel="stylesheet" href="/assets/css/admin-food-pricing.css?v=d130d96277c9">
 <link rel="stylesheet" href="/assets/css/admin-cocktail.css?v=c1dfdbb5ee34">
 <link rel="stylesheet" href="/assets/css/admin-food-operations.css?v=bf7aa68e5485">
 <link rel="stylesheet" href="/assets/css/admin-settlement.css?v=5c03d8b70056">
@@ -445,6 +445,7 @@
             <div class="field-row three mt-1" id="ct-bbq-extra-fields"></div>
           </div>
           <div class="f"><label for="ct-ice">식용 얼음 + 바스켓</label><select class="select" id="ct-ice"></select></div>
+          <div id="ct-custom"></div>
           <div class="f"><label for="ct-note">요청·메모 <span class="tiny muted">(밥·국 선택, 알레르기, 세팅 위치 등 — 안내문과 발주 메모에 함께 들어갑니다)</span></label><textarea class="textarea" id="ct-note" style="min-height:70px" placeholder="예: 볶음밥 선택, 미역국 선택, 견과류 알레르기 1명, 창가 쪽 세팅"></textarea></div>
         </form>
         <div class="q-result-wrap">
@@ -514,6 +515,7 @@
         <div class="f"><label for="ak-time">칵테일 제공 시작 시간</label><select class="select" id="ak-time"></select></div>
         <div class="f"><label for="ak-menus">희망 메뉴 (최대 8개 · 여러 개 선택 가능)</label><select class="select" id="ak-menus" multiple size="8"></select></div>
         <label class="chk"><input type="checkbox" id="ak-nonalcohol"> 논알코올 구성 상담</label>
+        <div id="ak-custom"></div>
         <div class="f"><label for="ak-note">요청·안내</label><textarea class="textarea" id="ak-note" maxlength="300"></textarea></div>
         <p id="ak-result" role="status"></p><p id="ak-saved-price" class="small muted"></p><p class="tiny muted">판매가는 부가세 별도이며 견적 합계에는 부가세 10%가 포함됩니다. 출장·운영·재료 포함 범위는 상담 후 확인합니다. 공간 대관료는 별도입니다.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" id="ak-save">이 문의에 저장</button><button class="btn btn-light" type="button" id="ak-to-quote">대관 견적에 넣기 →</button><button class="btn btn-light" type="button" id="ak-open" hidden>문의 열기</button></div>
@@ -621,6 +623,7 @@
           <div class="field-row"><div class="f"><label for="ar-format">제공 방식</label><select class="select" id="ar-format"><option value="">상담 후 결정</option><option value="table" selected>테이블 세팅</option><option value="box">박스 케이터링</option><option value="snackbox">다과박스</option><option value="sandwichbox">샌드위치 도시락</option><option value="fusionbox">퓨전 도시락</option></select></div><div class="f"><label for="ar-people">식사 인원</label><input class="input" id="ar-people" type="number" min="1" max="100000" step="1" value="50"></div></div>
           <div class="f"><label for="ar-time">식사 시작 시간</label><select class="select" id="ar-time"></select></div>
           <div class="f" id="ar-status-field"><label for="ar-status">진행 상태</label><select class="select" id="ar-status"><option value="pending">대기</option><option value="confirmed">확정</option><option value="cancelled">취소 · 합계 제외</option></select></div>
+          <div id="ar-custom"></div>
           <div class="f"><label for="ar-note">고객 안내·요청 메모</label><textarea class="textarea" id="ar-note" maxlength="500" placeholder="예: 희망 메뉴 변경, 알레르기, 세팅 위치"></textarea></div>
 
           <div class="f" id="ar-budget-group"><label for="ar-budget">희망 1인 예산 (원, 상담 참고)</label><input class="input" id="ar-budget" type="number" min="1" max="10000000" placeholder="확정 판매가 아님"></div><details><summary>희망 메뉴 선택 · 변경</summary><div id="ar-menu-choices" class="plan-food-menu-grid"></div></details><div class="f"><label for="ar-request-note">고객 추가 요청</label><textarea class="textarea" id="ar-request-note" maxlength="500"></textarea></div><details><summary>참고 메뉴 예시</summary><div id="ar-menu" class="small" style="white-space:pre-line"></div></details>
@@ -907,33 +910,34 @@
 <script src="/assets/js/data/pricing-gundae2.js?v=066e98746f12"></script>
 <script src="/assets/js/pricing-engine-v3.2.js?v=f4b1ea366902"></script>
 <script src="/assets/js/data/catering.js?v=7c61d7004742"></script>
-<script src="/assets/js/catering-calc.js?v=f34b1e4e3d3c"></script>
+<script src="/assets/js/catering-calc.js?v=ce5940fce5f4"></script>
 <script src="/assets/js/data/reception-quote.js?v=d6fc9eb3cbf6"></script>
-<script src="/assets/js/reception-calc.js?v=d9f21b77e2ac"></script>
+<script src="/assets/js/reception-calc.js?v=717b64d900c1"></script>
 <script src="/assets/js/reception-choice-ui.js?v=7caccb105990"></script>
 <script src="/assets/js/food-pricing.js?v=14dd823ee033"></script>
 <script src="/assets/js/food-time.js?v=b4efcdf78a49"></script>
-<script src="/assets/js/food-services.js?v=4ca242c4c5c6"></script>
+<script src="/assets/js/food-services.js?v=8991cd0f4718"></script>
 <script src="/assets/js/settlement.js?v=5ac341380161"></script>
 <script src="/assets/js/revenue-taxonomy.js?v=02b7309dad4c"></script>
 <script src="/assets/js/confirm-doc.js?v=61549d83c0f2"></script>
 <script src="/assets/js/cards.js?v=afcd1fa11817"></script>
-<script src="/assets/js/cocktail-calc.js?v=784129aaf16c"></script>
-<script src="/assets/js/inquiry-overview.js?v=0359809a2f97"></script>
+<script src="/assets/js/cocktail-calc.js?v=d8d351fb23b7"></script>
+<script src="/assets/js/inquiry-overview.js?v=7c03ef7d7d03"></script>
 <script src="/assets/js/quote-calculation.js?v=7925aff73c60"></script>
 <script src="/assets/js/quote-policy.js?v=792aecde65eb"></script>
 <script src="/assets/js/pages/admin-food-filter.js?v=e6689c0f6f74"></script>
 <script src="/assets/js/pages/admin-reservation-period.js?v=d19a2c8a0701"></script>
-<script src="/assets/js/pages/admin.js?v=8c3e6c1a62ef"></script>
+<script src="/assets/js/pages/admin-custom-items.js?v=73d1ab2ef5d6"></script>
+<script src="/assets/js/pages/admin.js?v=51e2c30452ac"></script>
 <script src="/assets/js/pages/admin-sales-crm.js?v=78c79681cbb5"></script>
 <script src="/assets/js/pages/admin-sales-outreach.js?v=e50ad393b206"></script>
 <script src="/assets/js/pages/admin-sales-promo-review.js?v=f900de58661e"></script>
 <script src="/assets/js/pages/admin-receipt-review.js?v=172b4c1b0c0d"></script>
 <script src="/assets/js/pages/admin-service-status.js?v=b6bef709d39e"></script>
 <script src="/assets/js/pages/admin-platform.js?v=20261102adminux1"></script>
-<script src="/assets/js/pages/admin-cocktail.js?v=e4708033b015"></script>
+<script src="/assets/js/pages/admin-cocktail.js?v=4951fda0e311"></script>
 <script src="/assets/js/pages/admin-food-pricing.js?v=7ecc71034ca4"></script>
-<script src="/assets/js/pages/admin-reception.js?v=f9066a0658e9"></script>
+<script src="/assets/js/pages/admin-reception.js?v=88c5ab7f911f"></script>
 <script src="/assets/js/pages/parking-receipt.js?v=20261211-entry-first"></script>
 <script src="/assets/js/pages/admin-parking-view.js?v=a9024cd24815"></script>
 <script src="/assets/js/pages/admin-parking.js?v=80498f4866c6"></script>

@@ -2,8 +2,17 @@
 import C from '../../assets/js/reception-calc.js';
 import { kstToday, str } from './_lib.js';
 import { FOOD_TIME_ERROR, foodTimeFields } from './_food_time.js';
+import F from '../../assets/js/food-services.js';
 
 export function receptionAdmin(value,data,previous,original) {
+  const result = receptionAdminBase(value,data,previous,original);
+  const items = result ? F.customItems(value.custom_items) : [];
+  if (!items.length) return result;
+  const out = (data?C.create(data):C).addCustom(result, items);
+  if (out.total != null) out.summary = `${out.summary} · 직접 추가 ${F.customText(items)}`;
+  return out;
+}
+function receptionAdminBase(value,data,previous,original) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const calc=data?C.create(data):C;
   const time = foodTimeFields(value,previous,original);
@@ -29,7 +38,7 @@ export function receptionExtra(extras,data,previous,original) {
   const rows = (Array.isArray(extras) ? extras : []).filter(x => x.kind === 'reception');
   if (!rows.length) return { amount: 0, reception: null };
   if (rows.length !== 1) return { error: '테이블·박스 케이터링은 견적에 한 번만 추가해 주세요.' };
-  const raw=rows[0].reception,saved=previous?.reception??original,preserve=saved&&raw&&['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(k=>String(raw[k]??(k==='vat_excluded'?false:''))===String(saved[k]??(k==='vat_excluded'?false:'')))&&Number(rows[0].amount)===Number(saved.total);
+  const raw=rows[0].reception,saved=previous?.reception??original,preserve=saved&&raw&&['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note'].every(k=>String(raw[k]??(k==='vat_excluded'?false:''))===String(saved[k]??(k==='vat_excluded'?false:'')))&&JSON.stringify(F.customItems(raw.custom_items))===JSON.stringify(F.customItems(saved.custom_items))&&Number(rows[0].amount)===Number(saved.total);
   const time = foodTimeFields(raw,saved,original);
   if (!time) return {error: FOOD_TIME_ERROR};
   const reception = preserve?{...saved,...C.forDocument(saved),...time}:receptionAdmin(raw,data,saved,original);

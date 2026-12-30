@@ -7,7 +7,7 @@ export function cocktailAdmin(value,prices,revision,previous,original){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const status=value.status||'pending';if(!['pending','confirmed','cancelled'].includes(status))return null;
  const time=foodTimeFields(value,previous,original);
- const result=time&&cocktailFrom(value,prices,revision);return result?{...result,...time,status,by:'admin'}:null;
+ const result=time&&cocktailFrom(value,prices,revision,{custom:true});return result?{...result,...time,status,by:'admin'}:null;
 }
 export function syncFoodInput(input,data,fresh=false){return F.syncQuote(input,data,fresh);}
 export function updateFood(data,kind,value){

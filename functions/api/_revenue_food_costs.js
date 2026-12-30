@@ -129,7 +129,7 @@ function itemizedCatering(sale,snapshot,policy,tax) {
   const rows=snapshot.lines;
   if(!Array.isArray(rows)||!rows.length)return null;
   const keys=new Set();
-  const valid=rows.every(row=>row&&typeof row.key==='string'&&/^(?:course|delivery|bbq|beer|soju|canned_beer|ice|bbqExtra\.[a-zA-Z0-9_-]+)$/.test(row.key)&&
+  const valid=rows.every(row=>row&&typeof row.key==='string'&&/^(?:course|delivery|bbq|beer|soju|canned_beer|ice|bbqExtra\.[a-zA-Z0-9_-]+|custom\.\d+)$/.test(row.key)&&
     !keys.has(row.key)&&keys.add(row.key)&&money(row.amount)!=null);
   const mismatch=()=>{const out=legacyLine('catering',sale,snapshot,policy);out.cost=out.profit=null;out.reasons.push(issue('service_composition_unknown','저장된 식음료 항목 합계와 공급가액·선택 내역을 확인해야 합니다.'));return [out];};
   if(!valid||rows.reduce((sum,row)=>sum+Number(row.amount),0)!==tax.supply)return mismatch();

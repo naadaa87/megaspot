@@ -1,2 +1,15 @@
 .fp-table{overflow-x:auto;margin-top:18px;max-height:640px}.fp-table table{min-width:900px}.fp-table th{position:sticky;top:0;background:#f5f6fa;z-index:1}.fp-table input{width:145px;min-width:120px}.fp-table td:first-child{min-width:190px}.fp-table small{display:block;color:#6b7280;font-size:11px}.fp-table [data-margin]{white-space:nowrap}.fp-loss [data-margin]{color:#b42318;font-weight:700}
 @media(max-width:600px){.fp-table table{min-width:0;width:100%}.fp-table thead{display:none}.fp-table tbody{display:block}.fp-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;border-bottom:1px solid #d9dde1;padding:14px 0}.fp-table td{display:block;border:0;padding:0!important;min-width:0!important}.fp-table td:first-child{grid-column:1/-1}.fp-table td:nth-child(2)::before{content:'공급가 (원)'}.fp-table td:nth-child(3)::before{content:'판매가 (원)'}.fp-table td:nth-child(4)::before{content:'마진 / 마진율'}.fp-table td:nth-child(5)::before{content:'부가세 / 합계'}.fp-table td::before{display:block;font-size:11px;font-weight:400;color:#6b7280;margin-bottom:5px}.fp-table input{width:100%;min-width:0}.fp-table [data-margin]{white-space:normal;font-size:12px}.fp-table [data-vat]{font-size:12px}.fp-table{max-height:650px}.fp-table small{display:inline;margin-left:8px}}
+/* 식음료 견적 '직접 추가 품목' 입력 칸 (admin-custom-items.js) — 출장뷔페·칵테일·케이터링 공통 */
+.cit-head,.cit-row{display:grid;grid-template-columns:minmax(0,1fr) 76px 120px auto;gap:6px;align-items:center}
+.cit-head{margin:4px 0 2px}
+.cit-rows{display:grid;gap:6px;margin-bottom:6px}
+.cit-row .input{min-width:0}
+.cit-add{justify-self:start}
+.cit-hint{margin-top:4px}
+@media (max-width:600px){
+  .cit-head{display:none!important}
+  .cit-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .cit-row .cit-name{grid-column:1/-1}
+  .cit-row .cit-del{grid-column:1/-1;justify-self:end}
+}
