@@ -197,7 +197,7 @@
     if (food) {
       h += section('2. 행사와 식음료', [['행사명', c.event], ['행사 일시', [dateText(c.date), timeRange(c.start, c.end, c.overnight)].filter(Boolean).join(' ')], ['장소', c.location],
         ['인원', c.headcount ? n(c.headcount).toLocaleString('ko-KR') + '명' : ''], ['서비스', (s.kinds || []).map(function (key) { return FOOD_LABELS[key]; }).filter(Boolean).join(' · ')],
-        ['메뉴와 제공 범위', s.scope], ['세팅·식사·철수', s.schedule], ['알레르기·현장 요청', s.dietary]]);
+        ['메뉴', s.scope], ['세팅·식사·철수', s.schedule], ['알레르기·현장 요청', s.dietary]]);
       h += section('3. 금액과 결제', [], price + '<table class="cdoc-tbl cdoc-kv cdoc-pay"><tbody>' + [['청구 방식', c.billing === 'included' ? billing : ''], ['결제', c.payment]].filter(function (row) { return row[1]; })
         .map(function (row) { return '<tr><th scope="row">' + row[0] + '</th><td>' + nl(row[1]) + '</td></tr>'; }).join('') + '</tbody></table>');
       h += section('4. 함께 지킬 내용', [['인원·메뉴 확정', [dateText(s.deadline), s.extra].filter(Boolean).join('\n')], ['취소와 환불', c.after], ['변경', c.change], ['그 밖의 약속', c.special]]);

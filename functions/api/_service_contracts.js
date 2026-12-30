@@ -123,13 +123,6 @@ function withFoodTerms(data, terms) {
 }
 
 const clock = hours => quoteTime(Number(hours));
-function menuText(course, labels, people) {
-  if (!course?.menu) return '';
-  const lines = Object.entries(course.menu).map(([key, items]) => (labels[key] || key) + ': ' + items.join(', '));
-  if (course.live && course.liveMin && people >= course.liveMin) lines.push('즉석 코너: ' + course.live);
-  return lines.join('\n');
-}
-
 async function orderSource(env, ref) {
   const row = await env.DB.prepare(`SELECT co.*, b.space_id AS b_space, b.headcount AS b_people, ${bookingHourSql('b', 'i', 'start_h')} AS start_h, ${bookingHourSql('b', 'i', 'end_h')} AS end_h,
       i.email, i.data AS inquiry_data FROM catering_orders co LEFT JOIN bookings b ON b.booking_code=co.booking_code LEFT JOIN inquiries i ON i.ref=co.inquiry_ref
@@ -168,8 +161,9 @@ async function orderSource(env, ref) {
       type: 'food', renter, date: row.event_date, start, end, overnight: !!(start && end && end <= start), headcount: people,
       event: lease?.event || iq.theme || line((renter.name || '') + ' 행사', 80), location: venue(row.b_space || row.space_id), billing: 'separate',
       service: { kinds: ['catering'], course: order.course, dietary: order.note,
-        scope: [[order.course_name ? order.course_name + ' 코스' : '', people ? people + '명' : '', course?.dishes ? '요리 ' + course.dishes + '종' : ''].filter(Boolean).join(' · '),
-          menuText(course, catalog.menuLabels, people || 0), others.length ? '추가: ' + others.join(', ') : '', '접시·그릇·수저 등 식기와 뷔페 세팅, 식사 후 철수 포함'].filter(Boolean).join('\n') },
+        // 계약서에는 코스·인원·가짓수만 적습니다. 세부 메뉴는 메뉴 안내서와 출장뷔페 안내에서 봅니다 (2026-12-30)
+        scope: [[[order.course_name ? order.course_name + ' 코스' : '', people ? people + '명' : ''].filter(Boolean).join(' '), course?.dishes ? '음식 ' + course.dishes + '종' : ''].filter(Boolean).join(' · '),
+          others.length ? '추가: ' + others.join(', ') : ''].filter(Boolean).join('\n') },
       price: { items, vat, expected: total }
     }), terms)
   };

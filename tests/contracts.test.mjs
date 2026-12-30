@@ -630,9 +630,7 @@ test('출장뷔페 계약: 저장한 진행 건에서 고객·메뉴·금액·�
   assert.equal(src.data.renter.name, '테스트학과');
   assert.equal(CD.operatorKey(src.data.operator), 'blank');
   assert.equal(src.data.service.course, 'basic');
-  assert.match(src.data.service.scope, /베이직 코스 · 80명 · 요리 30종/);
-  assert.match(src.data.service.scope, /전통한방소갈비찜/);
-  assert.doesNotMatch(src.data.service.scope, /즉석 코너/, '100명 미만');
+  assert.equal(src.data.service.scope, '베이직 코스 80명 · 음식 30종', '세부 메뉴는 적지 않는다');
   assert.match(src.data.service.schedule, /세팅 16:30부터/);
   assert.equal(src.data.service.dietary, '견과류 알레르기 1명');
   assert.equal(src.data.service.deadline, day(23));
