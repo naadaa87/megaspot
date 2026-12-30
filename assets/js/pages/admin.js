@@ -2394,11 +2394,13 @@
     L.push('최종 인원은 행사 전에 한 번 더 확인드리겠습니다.');
     return L.join('\n');
   }
-  function ctMenuText(){
-    var c=CR&&CR.course; if(!c) return '';
+  function ctMenuText(){ return cateringMenuText(CR); }
+  // 출장뷔페 코스 메뉴 문구 — 출장뷔페 화면, 문의·예약 상세의 식음료 요약, 진행 건 목록에서 함께 씁니다.
+  function cateringMenuText(r){
+    var c=r&&r.course; if(!c) return '';
     var menuCourse=CC.course(c.menuCourse);
     var L=['[메가스팟 출장뷔페 · '+c.name+(menuCourse?' · '+menuCourse.name:'')+' 코스 메뉴 · '+c.dishes+'종]'];
-    if(c.tierPeople) L.push('· 적용 구간: '+(c.tierPeople===20?'20~29명':'30~39명')+' · 식사 '+CR.billPeople+'명');
+    if(c.tierPeople) L.push('· 적용 구간: '+(c.tierPeople===20?'20~29명':'30~39명')+' · 식사 '+r.billPeople+'명');
     Object.keys(c.menu).forEach(function(k){ var v=c.menu[k]; if(v&&v.length) L.push('· '+CD.menuLabels[k]+' ('+v.length+'): '+v.join(', ')); });
     if(c.live) L.push('· 즉석 코너 ('+CC.liveMin(c)+'인 이상): '+c.live);
     if(c.note) L.push('※ '+c.note);
@@ -2728,7 +2730,7 @@
     box.innerHTML='<table class="rs-table ct-otable"><thead><tr><th>행사일</th><th>고객</th><th>연결된 건</th><th>구성</th><th class="r">금액</th><th>상태</th><th></th></tr></thead><tbody>'+list.map(function(o){
       var link=o.booking_code?'<span class="st '+((BST[o.target_status]||[])[1]||'st-ok')+'">'+esc((BST[o.target_status]||['예약'])[0])+'</span><small>'+esc(o.booking_code)+'</small>'
         :o.inquiry_ref?stBadge(o.target_status||'문의')+'<small>'+esc(o.inquiry_ref)+'</small>':'';
-      var acts=(o.status!=='confirmed'?'<button class="btn btn-light btn-xs btn-ok" type="button" data-cosact="confirmed" data-coref="'+esc(o.ref)+'">확정</button>':'')
+      var acts=(o.course&&o.status!=='cancelled'?'<button class="btn btn-light btn-xs" type="button" data-menu-copy="catering" data-menu-course="'+esc(o.course)+'" data-menu-people="'+esc(o.bill_people||o.people||'')+'">메뉴 복사</button>':'')+(o.status!=='confirmed'?'<button class="btn btn-light btn-xs btn-ok" type="button" data-cosact="confirmed" data-coref="'+esc(o.ref)+'">확정</button>':'')
         +(o.status!=='pending'?'<button class="btn btn-light btn-xs" type="button" data-cosact="pending" data-coref="'+esc(o.ref)+'">대기</button>':'')
         +(o.status!=='cancelled'?'<button class="btn btn-light btn-xs" type="button" data-cosact="cancelled" data-coref="'+esc(o.ref)+'">취소</button>':'');
       return '<tr class="rs-row ct-orow co-'+esc(o.status)+(o.status==='cancelled'?' cancelled':'')+(o.date&&o.date<today?' past':'')+(CT.oref===o.ref?' is-cur':'')+'" data-coopen="'+esc(o.ref)+'" tabindex="0">'
@@ -2754,6 +2756,13 @@
     $('#ct-form').addEventListener('input', ctCalc); $('#ct-form').addEventListener('change', ctCalc);
     $('#ct-reset').addEventListener('click', function(){ CT=blankCT(); ctFill(); ctCalc(); ctPickCollapse(false); drawCtTargets(); $$('#ct-check input').forEach(function(x){ x.checked=false; }); $('#ct-msg').hidden=true; });
     $('#ct-copy-cust').addEventListener('click', function(){ ctCalc(); if(!CR||CR.empty) return M.toast('구성을 먼저 골라 주세요.'); if(CR.requiresConsultation) return M.toast(CR.warn[0]); ctCopy(ctCustText(), '고객 안내문을 복사했습니다. 카카오톡·문자에 붙여 넣으세요.'); });
+    document.addEventListener('click', function(e){
+      var b=e.target.closest&&e.target.closest('[data-menu-copy="catering"]'); if(!b||!CC) return;
+      e.preventDefault(); e.stopPropagation();
+      var r=CC.course(b.dataset.menuCourse)?CC.quote({course:b.dataset.menuCourse, people:+b.dataset.menuPeople||0}):null, t=cateringMenuText(r);
+      if(!t) return M.toast('저장된 코스를 찾지 못했습니다. 출장뷔페 화면에서 확인해 주세요.');
+      ctCopy(t, '코스 메뉴를 복사했습니다.');
+    }, true);
     $('#ct-copy-menu').addEventListener('click', function(){ ctCalc(); var t=ctMenuText(); if(!t) return M.toast('코스를 먼저 골라 주세요.'); ctCopy(t, '코스 메뉴를 복사했습니다.'); });
     $('#ct-copy-order').addEventListener('click', function(){ ctCalc(); if(!CR||CR.empty) return M.toast('구성을 먼저 골라 주세요.'); if(CR.requiresConsultation) return M.toast(CR.warn[0]); if(!CSET) return M.toast('발주처 정보를 불러온 뒤 다시 눌러 주세요.'); ctCopy(ctOrderText(), '발주 메모를 복사했습니다.'+(CSET.vendor_name?' '+CSET.vendor_name+'에 보내 주세요.':'')); });
     $('#ct-to-quote').addEventListener('click', function(){ ctCalc(); ctToQuote(); });
