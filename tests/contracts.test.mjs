@@ -639,6 +639,7 @@ test('출장뷔페 계약: 저장한 진행 건에서 고객·메뉴·금액·�
   assert.match(src.data.service.extra, /44,000원/);
   assert.match(src.data.after, /50% 환불/);
   assert.match(src.data.payment, /계좌이체/);
+  assert.doesNotMatch(src.data.payment, /\d월/, '결제일은 적지 않는다');
   assert.match(src.notices.join(' '), /대관은 18:00부터인데/, '세팅이 대관 시작보다 빠르면 알림');
 
   // 채워진 그대로 바로 발급할 수 있다

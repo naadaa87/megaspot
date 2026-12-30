@@ -126,7 +126,7 @@
   // 코스 메뉴·세팅 사진 안내서 (고객 계약 화면에서 내려받기) — 파일이 있는 코스만
   var MENU_GUIDES = { basic: '/assets/docs/megaspot-catering-basic-menu.pdf' };
   // 식음료 계약 기본 조건 (2026-12-30) — 계약서 설정에서 바꿀 수 있고, 계약서마다 문구를 고칠 수 있습니다.
-  //  confirm_days: 행사 며칠 전까지 인원·메뉴 확정·결제·전액 환불 / partial_days: 일부 환불을 받는 마지막 날 / partial_rate: 그때 환불 비율(%)
+  //  confirm_days: 행사 며칠 전까지 인원·메뉴 확정·전액 환불 / partial_days: 일부 환불을 받는 마지막 날 / partial_rate: 그때 환불 비율(%)
   var FOOD_TERMS = { confirm_days: 7, partial_days: 4, partial_rate: 50 };
   function cleanFoodTerms(v) {
     v = v || {};
@@ -136,6 +136,7 @@
   }
   function shiftDay(iso, days) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
   // 행사일에 맞춰 확정일·취소 환불·변경·결제 문구를 만듭니다. 이미 지난 날짜는 오늘로 당깁니다.
+  // 결제일은 고객에게 따로 안내하므로 문구에 넣지 않습니다. 필요하면 계약서마다 직접 적습니다.
   // d: { date, meal_time, kinds, unit(1인 부가세 포함 금액) }  o: { terms, bank, today }
   function foodTerms(d, o) {
     if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return null;
@@ -153,7 +154,7 @@
       after: md(due) + '까지 취소: 전액 환불\n' + (partial ? md(partialFrom) + (partialTo > partialFrom ? '부터 ' + md(partialTo) + '까지' : '') + ' 취소: ' + t.partial_rate + '% 환불\n' : '') +
         md(noneFrom) + '부터 행사 당일 취소: 환불 없음\n공급 사업자 사정으로 제공하지 못하면 받은 금액을 모두 돌려드립니다.',
       change: '행사일·메뉴 변경은 ' + md(deadline) + '까지 협의할 수 있습니다. 계절과 식재료 수급에 따라 일부 메뉴는 같은 급의 다른 요리로 바뀔 수 있습니다.',
-      payment: '서비스 총액을 ' + md(deadline) + '까지 계좌이체\n' + bank.bank + ' ' + bank.number + ' (예금주: ' + bank.holder + ')',
+      payment: '서비스 총액을 계좌이체\n' + bank.bank + ' ' + bank.number + ' (예금주: ' + bank.holder + ')',
       special: buffet ? '알레르기나 피해야 할 재료는 인원 확정일까지 알려 주세요.\n위생을 위해 남은 음식은 포장해 드리지 않습니다.' : ''
     };
   }

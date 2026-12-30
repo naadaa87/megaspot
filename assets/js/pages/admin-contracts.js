@@ -454,7 +454,7 @@
       '<h3 style="margin-top:14px">입금 계좌 · 기본값</h3><div class="act-3">' + inp('b_bank', '은행', bk.bank, 'maxlength="20"') + inp('b_number', '계좌번호', bk.number, 'maxlength="30"') + inp('b_holder', '예금주', bk.holder, 'maxlength="40"') + '</div>' +
       '<div class="act-3">' + inp('balance_days', '잔금 기한 기본값 (이용일 며칠 전)', s.balance_days, 'inputmode="numeric" maxlength="2"') + '</div>' +
       '<h3 style="margin-top:14px">식음료 계약 기본 조건 <small class="muted">새 식음료 계약서의 약속 문구에 들어갑니다</small></h3><div class="act-3">' +
-      inp('f_confirm', '인원 확정·결제·전액 환불 (행사 며칠 전까지)', s.food_terms.confirm_days, 'inputmode="numeric" maxlength="2"') +
+      inp('f_confirm', '인원 확정·전액 환불 (행사 며칠 전까지)', s.food_terms.confirm_days, 'inputmode="numeric" maxlength="2"') +
       inp('f_partial', '일부 환불 (행사 며칠 전까지)', s.food_terms.partial_days, 'inputmode="numeric" maxlength="2"') +
       '<label>일부 환불 비율 (%)<input class="input" name="f_rate" value="' + esc(s.food_terms.partial_rate) + '" inputmode="numeric" maxlength="3"></label></div>' +
       '<p class="small" style="margin:6px 0 4px">기본 결제 방법</p><div class="act-checks">' + C.METHODS.map(function (x) { return '<label><input type="checkbox" name="methods" value="' + x[0] + '"' + (s.methods.indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>' +
