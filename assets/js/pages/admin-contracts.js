@@ -453,6 +453,10 @@
       inp('o_address', '주소', op.address, 'maxlength="120"') + inp('o_phone', '연락처', op.phone, 'maxlength="20"') + inp('o_email', '이메일', op.email, 'maxlength="80"') + '</div>' +
       '<h3 style="margin-top:14px">입금 계좌 · 기본값</h3><div class="act-3">' + inp('b_bank', '은행', bk.bank, 'maxlength="20"') + inp('b_number', '계좌번호', bk.number, 'maxlength="30"') + inp('b_holder', '예금주', bk.holder, 'maxlength="40"') + '</div>' +
       '<div class="act-3">' + inp('balance_days', '잔금 기한 기본값 (이용일 며칠 전)', s.balance_days, 'inputmode="numeric" maxlength="2"') + '</div>' +
+      '<h3 style="margin-top:14px">식음료 계약 기본 조건 <small class="muted">새 식음료 계약서의 약속 문구에 들어갑니다</small></h3><div class="act-3">' +
+      inp('f_confirm', '인원 확정·결제·전액 환불 (행사 며칠 전까지)', s.food_terms.confirm_days, 'inputmode="numeric" maxlength="2"') +
+      inp('f_partial', '일부 환불 (행사 며칠 전까지)', s.food_terms.partial_days, 'inputmode="numeric" maxlength="2"') +
+      '<label>일부 환불 비율 (%)<input class="input" name="f_rate" value="' + esc(s.food_terms.partial_rate) + '" inputmode="numeric" maxlength="3"></label></div>' +
       '<p class="small" style="margin:6px 0 4px">기본 결제 방법</p><div class="act-checks">' + C.METHODS.map(function (x) { return '<label><input type="checkbox" name="methods" value="' + x[0] + '"' + (s.methods.indexOf(x[0]) >= 0 ? ' checked' : '') + '> ' + esc(x[1]) + '</label>'; }).join('') + '</div>' +
       '<div class="act-sticky"><button class="btn btn-primary" type="submit">설정 저장</button></div></form>' +
       '<div class="adm-card"><h3>법인 도장 <small class="muted">계약서 운영자 서명란 ‘(인)’ 위에 찍힙니다</small></h3><p class="small muted">계약서마다 고른 계약자 회사의 도장이 들어갑니다. 실제 사용인감을 흰 종이에 찍어 사진으로 올리면 가장 정확하고, ‘도장 만들기’로 전자 계약서용 도장을 새로 만들 수도 있습니다. 서명을 마친 계약서는 서명할 때의 도장이 그대로 남습니다.</p>' +
@@ -475,7 +479,8 @@
     body.onsubmit = function (e) {
       e.preventDefault(); var v = e.target.elements;
       A('settings', { operator: { name: v.o_name.value, rep: v.o_rep.value, rep_name: v.o_rep_name.value, bizno: v.o_bizno.value, address: v.o_address.value, phone: v.o_phone.value, email: v.o_email.value, company: op.company },
-        bank: { bank: v.b_bank.value, number: v.b_number.value, holder: v.b_holder.value }, balance_days: Number(v.balance_days.value) || 0, methods: $$('input[name=methods]:checked', e.target).map(function (x) { return x.value; }) })
+        bank: { bank: v.b_bank.value, number: v.b_number.value, holder: v.b_holder.value }, balance_days: Number(v.balance_days.value) || 0,
+        food_terms: { confirm_days: v.f_confirm.value, partial_days: v.f_partial.value, partial_rate: v.f_rate.value }, methods: $$('input[name=methods]:checked', e.target).map(function (x) { return x.value; }) })
         .then(function () { M.toast('설정을 저장했습니다. 새로 만드는 계약서부터 들어갑니다.'); again(); }, oops);
     };
     body.onchange = function (e) {
@@ -520,11 +525,11 @@
 
   function servicePicker(type) {
     var body = drawer('새 ' + C.title({ type: type })); S.cur = '';
-    var food = type === 'food', label = food ? '저장 견적' : 'MC 섭외 요청';
+    var food = type === 'food', label = food ? '출장뷔페·식음료 견적' : 'MC 섭외 요청';
     body.innerHTML = '<div class="adm-card"><h3>' + label + ' 불러오기</h3><p class="small muted">' +
-      (food ? '식음료 단독 견적과 대관 견적의 식음료 항목을 불러올 수 있습니다.' : '고객 요청과 저장한 진행자 배정·고객 견적을 불러옵니다.') +
+      (food ? '출장뷔페 화면에 저장한 건과 식음료가 들어간 견적을 불러옵니다. 고객 정보·메뉴·금액·약속 문구가 채워집니다.' : '고객 요청과 저장한 진행자 배정·고객 견적을 불러옵니다.') +
       '</p><form class="act-search"><input class="input" name="q" maxlength="60" aria-label="' + label + ' 검색" placeholder="' +
-      (food ? '견적 번호·문의 번호·고객명' : '요청 번호·행사명·고객명') +
+      (food ? '고객명·연락처·예약번호·견적 번호' : '요청 번호·행사명·고객명') +
       '"><button class="btn btn-primary" type="submit">검색</button><button type="button" class="btn btn-light" data-svc-blank>직접 작성</button></form></div><div data-svc-results class="act-srcs" aria-live="polite"></div>';
     var results = $('[data-svc-results]', body), search = $('.act-search', body), seq = 0;
     function run() {
@@ -533,8 +538,8 @@
       A('service-sources?' + new URLSearchParams({ type: type, q: search.elements.q.value.trim() })).then(function (res) {
         if (current !== seq) return;
         results.innerHTML = res.items.map(function (item) {
-          return '<button type="button" class="act-src" data-svc-ref="' + esc(item.ref) + '"><b>' + esc(item.name || item.ref) +
-            '</b><small>' + esc([item.ref, kd(item.date), item.detail].filter(Boolean).join(' · ')) + '</small></button>';
+          return '<button type="button" class="act-src" ' + (item.kind === 'booking' ? 'data-svc-booking' : 'data-svc-ref') + '="' + esc(item.ref) + '"><b>' + esc(item.name || item.ref) +
+            '</b><small>' + esc([item.ref, kd(item.date), item.detail].filter(Boolean).join(' · ')) + '</small>' + (item.kind === 'booking' ? '<span class="st st-pay">구성 저장 필요</span>' : item.kind === 'order' ? '<span class="st st-ok">출장뷔페</span>' : '') + '</button>';
         }).join('') || '<p class="small muted">일치하는 ' + label + '이 없습니다.</p>';
       }, function (e) { if (current === seq) { results.textContent = e.message; oops(e); } });
     }
@@ -542,6 +547,9 @@
     body.onclick = function (e) {
       var source = e.target.closest('[data-svc-ref]');
       if (source) fetchService(type, source.dataset.svcRef);
+      // 출장뷔페를 아직 저장하지 않은 예약은 계산기로 보내 코스·인원·식사 시각부터 저장합니다
+      var bare = e.target.closest('[data-svc-booking]');
+      if (bare) { X.closeDrawer(dr, true); X.go('catering'); window.dispatchEvent(new CustomEvent('admin-catering-pick', { detail: { code: bare.dataset.svcBooking } })); }
       if (e.target.closest('[data-svc-blank]')) serviceForm({ type: type }, {});
     };
     run();
@@ -568,7 +576,9 @@
       return '<label class="act-field">' + label + '<input class="input" name="' + name + '" type="' + (type || 'text') + '" value="' + esc(value ?? '') + '" ' + (attrs || '') + '></label>';
     }
     function area(name, label, value, example, limit) {
-      return '<label class="act-field">' + label + '<textarea class="input" name="' + name + '" rows="2" maxlength="' + (limit || 1000) +
+      // 채워진 문구가 잘려 보이지 않게 줄 수에 맞춰 칸을 키웁니다
+      var rows = Math.max(2, Math.min(9, String(value || '').split('\n').reduce(function (sum, row) { return sum + Math.max(1, Math.ceil(row.length / 42)); }, 0)));
+      return '<label class="act-field">' + label + '<textarea class="input" name="' + name + '" rows="' + rows + '" maxlength="' + (limit || 1000) +
         '" placeholder="' + esc(example || '') + '">' + esc(value || '') + '</textarea></label>';
     }
     function check(name, label, on) { return '<label><input type="checkbox" name="' + name + '"' + (on ? ' checked' : '') + '> ' + label + '</label>'; }
@@ -607,7 +617,7 @@
         area('prep', '대본·큐시트·준비물 분담', svc.prep, '게임 준비, 상품, 시상 자료, 음향 등을 누가 준비하는지') +
         area('extra', '시간 초과·추가 업무 조건', svc.extra, '추가 진행 가능 여부, 계산 단위와 금액') +
         area('replacement', '대체 진행 조건', svc.replacement, '대체 진행자를 제안하는 절차와 고객 확인 방식');
-    var savedNotice = source.ref ? '<p class="small muted">연결 ' + esc(source.ref) + (source.combined ? ' · 대관 포함 견적에서 식음료 항목만 불러왔습니다.' : '') +
+    var savedNotice = source.ref ? '<p class="small muted">연결 ' + esc(source.ref) + (/^CO-/.test(source.ref) ? ' · 저장한 출장뷔페 구성을 불러왔습니다.' : source.combined ? ' · 대관 포함 견적에서 식음료 항목만 불러왔습니다.' : '') +
       (source.estimate ? ' · 예산 기준으로 저장된 항목이 있습니다. 확정한 구성과 금액을 검토해 주세요.' : '') + '</p>' : '';
     var req = state.requested;
     var proposal = req && (req.names.length || req.message) ? '<details class="act-svc-reference"><summary>고객 요청 참고</summary>' +
@@ -622,9 +632,11 @@
       (d.billing === 'included' ? ' selected' : '') + '>서명 완료된 대관 계약에 이미 포함 · 별도 청구 0원</option></select></label>' +
       '<div data-svc-parent>' + input('parent', '기존 대관 계약번호', d.parent, 'text', 'maxlength="20" placeholder="RC-…"') + '</div>' +
       area('payment', '결제 방법·기한', d.payment, '선금·잔금, 결제 기한, 결제 방법. 포함 청구일 때는 필요한 안내만 적습니다.');
-    body.innerHTML = '<form id="act-service" class="act-form act-service-form" novalidate>' + savedNotice + proposal +
+    var notices = (source.notices || []).length ? '<div class="act-svc-notice" role="note"><b>보내기 전에 확인해 주세요</b><ul>' + source.notices.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '';
+    var fillTerms = food ? '<div class="act-svc-fill"><button type="button" class="btn btn-light btn-sm" data-svc-terms>행사일 기준으로 약속 문구 채우기</button><span class="small muted">확정일·취소 환불·변경·결제 문구를 계약서 설정의 기본 조건으로 다시 씁니다.</span></div>' : '';
+    body.innerHTML = '<form id="act-service" class="act-form act-service-form" novalidate>' + notices + savedNotice + proposal +
       card('계약 당사자', about + rFields) + card('행사 정보', event) + card('서비스 범위', scope) + card('서비스 금액', pricing) +
-      card('청구 및 결제 약정', billing) + card('취소·변경 및 특약', area('after', '취소 및 환불 조건', d.after, '취소 시점별 수수료·환불 기준') +
+      card('청구 및 결제 약정', billing) + card('취소·변경 및 특약', fillTerms + area('after', '취소 및 환불 조건', d.after, '취소 시점별 수수료·환불 기준') +
         area('change', '일정·구성 변경 조건', d.change, '변경 요청 기한, 가능 범위와 비용') + area('special', '특약 (선택)', d.special)) + '</form>';
     var fm = $('#act-service', body), el = fm.elements, rows = $('[data-svc-prices]', fm);
     var ready = state.status === 'ready';
@@ -647,6 +659,19 @@
     }
     fm.addEventListener('input', recalc);
     fm.addEventListener('click', function (e) {
+      if (e.target.closest('[data-svc-terms]')) {
+        A('settings').then(function (s) {
+          var kinds = $$('[name=kind]:checked', fm).map(function (x) { return x.value; });
+          var course = $$('[name=item_detail]', fm).map(function (x) { return /1인당 ([\d,]+)원/.exec(x.value); }).filter(Boolean)[0], sums = C.serviceTotals({ price: price() });
+          var unit = course && sums.supply ? Math.round(Number(course[1].replace(/,/g, '')) * sums.total / sums.supply) : null;
+          var t = C.foodTerms({ date: val('date'), kinds: kinds, unit: unit }, { terms: s.food_terms, bank: s.bank, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) });
+          if (!t) { M.toast('행사일을 먼저 적어 주세요.'); el.date.focus(); return; }
+          ['deadline', 'extra', 'after', 'change', 'payment'].forEach(function (name) { el[name].value = t[name]; });
+          ['schedule', 'special'].forEach(function (name) { if (!val(name)) el[name].value = t[name]; });
+          M.toast('기본 조건으로 채웠습니다. 문구를 확인해 주세요.');
+        }, oops);
+        return;
+      }
       if (e.target.closest('[data-svc-add]') && rows.children.length < 40) {
         rows.insertAdjacentHTML('beforeend', priceRow({}));
         $('input', rows.lastElementChild).focus();
@@ -660,7 +685,7 @@
       var renter = {};
       ['name', 'rep', 'phone', 'email', 'bizno', 'address'].forEach(function (name) { renter[name] = val(name); });
       var service = food ? { kinds: $$('[name=kind]:checked', fm).map(function (x) { return x.value; }), scope: val('scope'), schedule: val('schedule'),
-        dietary: val('dietary'), deadline: val('deadline'), extra: val('extra') } : { host: val('host'), start: val('mc_start'), end: val('mc_end'),
+        dietary: val('dietary'), deadline: val('deadline'), extra: val('extra'), course: svc.course } : { host: val('host'), start: val('mc_start'), end: val('mc_end'),
         overnight: el.mc_overnight.checked, scope: val('scope'), rehearsal: val('rehearsal'), prep: val('prep'), extra: val('extra'), replacement: val('replacement') };
       var data = { type: d.type, renter: renter, event: val('event'), date: val('date'), location: val('location'), headcount: number(el.headcount), start: val('start'),
         end: val('end'), overnight: el.overnight.checked, service: service, price: price(), billing: val('billing'), parent: val('parent'),
@@ -681,13 +706,14 @@
       '</h3><p class="small muted">' + esc([r.name, C.dateText(data.date), data.location, d.source?.ref].filter(Boolean).join(' · ')) + '</p></div><div class="act-sum-amt"><b>' +
       won(c.totals.total) + '</b>' + (data.billing === 'included' ? '<span>대관 계약에 포함 · 별도 청구 0원</span>' : '') + '</div></div>';
     function action(key, label, style) { return '<button type="button" class="btn btn-' + (style || 'light') + ' btn-sm" data-svc-action="' + key + '">' + label + '</button>'; }
-    var actions = '', context = '';
+    var actions = '', context = '', smsTo = String(r.phone || '').replace(/\D/g, '');
+    if (!/^01\d{8,9}$/.test(smsTo)) smsTo = '';
     if (c.status === 'draft') {
       context = '<p class="small muted">초안을 열어 필수 항목을 확인한 뒤 발급하면 고객용 링크가 만들어집니다.</p>';
       actions = action('edit', '초안 열기', 'primary') + action('void', '초안 취소');
     } else if (c.status === 'ready') {
       context = '<p class="small muted">' + (c.viewed_at ? '고객이 ' + esc(kst(c.viewed_at)) + '에 열었습니다.' : c.sent_at ? esc(kst(c.sent_at)) + '에 발송을 기록했습니다.' : '고객에게 보낸 기록이 없습니다.') + '</p>';
-      actions = action('copy', '안내 문구와 링크 복사', 'primary') + action('edit', '내용 수정') + action('relink', '링크 다시 만들기') + action('void', '계약서 취소');
+      actions = action('copy', '안내 문구와 링크 복사', 'primary') + (smsTo ? action('sms', '문자로 보내기') : '') + action('edit', '내용 수정') + action('relink', '링크 다시 만들기') + action('void', '계약서 취소');
     } else if (c.status === 'signed') {
       context = '<p class="small muted">서명 ' + esc(c.signed.signer) + ' · ' + esc(c.signed.at) + (c.signed.hash ? ' · 문서 확인값 ' + esc(c.signed.hash.slice(0, 16)) : '') + '</p>';
       actions = d.successor ? action('successor', '변경 계약 열기') : action('amend', '변경 계약 초안 만들기');
@@ -707,7 +733,9 @@
       '<div class="adm-card"><h3>계약서 미리보기</h3><div class="act-paper">' + C.html(data, { seal: d.seal, signature: c.signature,
         signed_at: c.signed?.at, signer: c.signed?.signer, hash: c.signed?.hash, draft: c.status !== 'signed' }) + '</div></div>';
     var message = (r.rep || r.name || '고객') + '님, 메가스팟 ' + C.title(data) + '를 보내드립니다.\n' +
-      (c.status === 'signed' ? '아래에서 완료된 계약서 PDF를 내려받을 수 있습니다.' : '아래에서 계약 내용을 확인하고 서명해 주세요.') + '\n' + link;
+      (data.type === 'food' ? [C.dateText(data.date), data.headcount ? data.headcount + '명' : '', '총액 ' + won(c.totals.total) + ' (부가세 포함)'].filter(Boolean).join(' · ') + '\n' : '') +
+      (c.status === 'signed' ? '아래에서 완료된 계약서 PDF를 내려받을 수 있습니다.' : data.type === 'food' ? '아래 링크에서 내용을 확인하고 ‘확인하고 계약 확정’을 눌러 주세요.' : '아래에서 계약 내용을 확인하고 서명해 주세요.') + '\n' + link;
+    function markSent() { if (c.status === 'ready') A('sent', { id: c.id }).then(load, function () {}); }
     body.onclick = function (e) {
       var button = e.target.closest('[data-svc-action]'); if (!button) return;
       var key = button.dataset.svcAction;
@@ -717,7 +745,8 @@
         return serviceForm(replacement, { amends: c.id, source: d.source && Object.assign({}, d.source, { lockedPrice: false }) });
       }
       if (key === 'successor') return open(d.successor);
-      if (key === 'copy') return copy(message, '안내 문구와 링크를 복사했습니다.');
+      if (key === 'copy') { copy(message, '안내 문구와 링크를 복사했습니다. 카카오톡이나 문자에 붙여 넣어 주세요.'); markSent(); return; }
+      if (key === 'sms') { location.href = 'sms:' + smsTo + '?&body=' + encodeURIComponent(message); markSent(); return; }
       if (key === 'void' || key === 'relink') {
         var confirmText = key === 'void' ? '이 계약서를 취소 처리할까요?' : '이전 링크는 열리지 않습니다. 링크를 다시 만들까요?';
         if (!window.confirm(confirmText)) return;

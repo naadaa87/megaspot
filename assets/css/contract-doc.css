@@ -62,3 +62,16 @@
   .cdoc-estimate tfoot{display:table-row-group}
   .cdoc-cb.on{background:none;border-color:#1E2225;color:#1E2225}
 }
+
+/* 식음료 계약서 · 고객 화면 세팅 사진 (2026-12-30) */
+.cdoc-food .cdoc-pay{margin-top:8px}
+.page-contract .ct-sum b{white-space:normal;overflow-wrap:anywhere}
+.ct-menu{margin-top:16px}
+.ct-menu h2{margin:0 0 10px}
+.ct-shots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ct-shots figure{margin:0}
+.ct-shots img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-radius:6px}
+.ct-shots figcaption{margin-top:4px;font-size:12.5px;color:#5B6168}
+.ct-next{margin:10px 0 0;padding:10px 14px;border-left:3px solid #1F53D5;background:#F4F7FE;font-size:14px;line-height:1.7}
+@media (max-width:600px){.ct-shots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media print{.ct-menu,.ct-next{display:none!important}}
