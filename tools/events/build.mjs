@@ -515,9 +515,11 @@ function renderStory(S, e) {
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Photos</div><h2 class="h-l mt-1" id="ev-photos-title">현장 사진</h2></div><p>사진을 누르면 크게 볼 수 있습니다.</p></div>
     <div data-event-gallery data-event-caption="${esc(st.galleryCaption)}">
-      <div class="event-photo-grid">${figs}</div>
-    </div>${st.video ? `
-    <figure class="photo-video tall ev-video mt-3"><video controls playsinline muted preload="none" width="${st.video.width}" height="${st.video.height}" poster="${st.video.poster}" aria-label="${esc(st.video.cap)}"><source src="${st.video.src}" type="video/mp4"></video><figcaption>${esc(st.video.cap)}</figcaption></figure>` : ''}${st.galleryNote ? `
+      ${st.video ? `<div class="photo-duo">
+        <div class="photo-car-box"><div class="photo-car one" role="group" aria-label="현장 사진">${figs}</div></div>
+        <figure class="photo-video tall"><video controls playsinline muted preload="none" width="${st.video.width}" height="${st.video.height}" poster="${st.video.poster}" aria-label="${esc(st.video.cap)}"><source src="${st.video.src}" type="video/mp4"></video><figcaption>${esc(st.video.cap)}</figcaption></figure>
+      </div>` : `<div class="event-photo-grid">${figs}</div>`}
+    </div>${st.galleryNote ? `
     <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.galleryNote)}</p>` : ''}
   </div>
 </section>
