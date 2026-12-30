@@ -383,3 +383,4 @@
   .page-events main .ev-links a.go{justify-content:center}
   .page-events main .ev-links a:not(.go)>span[aria-hidden]{margin-left:auto}
 }
+.ev-video{width:min(100%,340px);margin-inline:auto}
