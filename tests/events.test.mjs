@@ -214,7 +214,7 @@ test('행사 카드에 날짜·요일·시각이 없고, 지난 행사의 날짜
 });
 
 test('미리크리스마스 행사 기록: 현장 사진 4장과 무음 영상, 카드 대표 사진 (2026-12-30)', () => {
-  const page = read('events/gwangjin-solo-christmas-2026/index.html'), dir = '/assets/img/events/2026-gwangjin-christmas-mosaic/';
+  const page = read('events/gwangjin-solo-christmas-2026/index.html'), dir = '/assets/img/events/2026-gwangjin-christmas-mosaic-v2/';
   for (const n of [1, 2, 3, 4]) assert.ok(page.includes(`href="${dir}photo-0${n}.webp" data-event-photo`), n + '번 사진');
   assert.ok(page.includes(`<source src="${dir}buffet.mp4" type="video/mp4">`));
   assert.doesNotMatch(page, /모자이크|가림 처리/);
