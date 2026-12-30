@@ -131,7 +131,7 @@
       +'<tfoot><tr><th colspan="2">합계 <small>'+esc(String(R.vatNote||'').replace('표시 금액은 ','').replace(' 기준입니다.',''))+'</small></th><th>'+esc(won(R.total))+'</th></tr><tr><td colspan="2">'+esc((D.deposit&&D.deposit.label)||'이용 보증금')+' (별도 · 이용 뒤 확인 후 반환)</td><td>'+esc(won(R.deposit))+'</td></tr></tfoot></table>'
       +'<ul class="qp-notes">'+notes.map(function(n){ return '<li>'+esc(n).replace(/\n/g,'<br>')+'</li>'; }).join('')+'</ul>'
       +'<div class="qp-grid"><div><h3>기본 제공 (무료)</h3><p>'+(D.included||[]).map(function(i){ return esc(i.label); }).join(' · ')+'</p><h3>취소 시 환불 기준 (첫 이용일 '+esc(e.kdate(R.from))+' 기준)</h3><p class="qp-refund">'+(refund||'—')+'</p><p class="qp-small">'+esc(D.refundNote||'')+' '+esc(D.corporate||'')+'</p></div>'
-      +'<div class="qp-contact"><h3>문의</h3><p>전화 '+esc(C.phone||'')+'<br>이메일 '+esc(C.email||'')+'<br>카카오톡 '+esc(String(C.kakaoChannel||'').replace(/^https?:\/\//,''))+'<br>홈페이지 megaspot.kr</p><img src="/assets/img/brand/kakao-qr.svg" alt="카카오톡 문의 채널 QR코드" width="88" height="88"></div></div>'
+      +'<div class="qp-contact"><h3>문의</h3><p>전화 '+esc(C.phone||'')+'<br>이메일 '+esc(C.inquiryEmail||C.email||'')+'<br>카카오톡 '+esc(String(C.kakaoChannel||'').replace(/^https?:\/\//,''))+'<br>홈페이지 megaspot.kr</p><img src="/assets/img/brand/kakao-qr.svg" alt="카카오톡 문의 채널 QR코드" width="88" height="88"></div></div>'
       +'<footer class="qp-foot">이 견적은 유효기간까지 같은 조건으로 적용합니다. 예약금 결제가 끝나면 예약이 확정되며, 날짜·시간·인원이 바뀌면 금액을 다시 안내드립니다. '+esc(R.version)+(X.photographyNotice?X.photographyNotice():'')+'</footer></div>'
       +(window.MEGASPOT_QUOTE_POLICY?window.MEGASPOT_QUOTE_POLICY.html(space):'');
     return (D.fileTag||'메가스팟')+'_연속대관견적서_'+R.from+(customer?'_'+customer.split('·')[0].trim():'');
