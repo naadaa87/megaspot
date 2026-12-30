@@ -10,7 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { onRequest as api } from '../functions/api/contracts/[[path]].js';
 import { kstToday } from '../functions/api/_lib.js';
-import { CONTRACT_TEMPLATE, cleanContract, linkKey, purgeContracts } from '../functions/api/_contracts.js';
+import { CONTRACT_TEMPLATE, cleanContract, contractEmail, linkKey, purgeContracts } from '../functions/api/_contracts.js';
 import { templateVars, renderTemplate } from '../functions/api/_custom_alimtalk.js';
 import CD from '../assets/js/kit/contract-doc.js';
 
@@ -589,4 +589,14 @@ test('계약서 저장은 연속 대관 날짜를 정렬·중복 제거하고 2�
   assert.equal(one.period, undefined); assert.deepEqual([one.date, one.start, one.end], ['2027-01-01', '09:00', '12:00']);
   assert.equal(CD.periodText(c), '2027년 1월 20일 (수) ~ 1월 22일 (금) · 2일');
   assert.equal(CD.periodText(one), CD.dateText('2027-01-01'));
+});
+
+test('계약서 메일은 연속 대관이면 이용 기간을, 하루 대관이면 이용 날짜를 적는다', () => {
+  const base = { renter: { name: '테스트팀', rep: '담당자' }, space: 'megaspot-gundae-2', date: '2027-01-21', start: '14:00', end: '22:00', fee: {} };
+  const multi = cleanContract({ ...base, period: { days: ['2027-01-21', '2027-01-22', '2027-01-23', '2027-01-24'].map(date => ({ date, start: '10:00', end: '22:00' })) } });
+  const m = contractEmail({ id: 'RC-2612-TEST' }, multi, 'https://megaspot.kr/contract/#id=RC-2612-TEST&k=x');
+  assert.match(m.text, /이용 기간: 2027년 1월 21일 \(목\) ~ 1월 24일 \(일\) · 4일/); assert.doesNotMatch(m.text, /이용 날짜/);
+  assert.match(m.html, /이용 기간: 2027년 1월 21일 \(목\) ~ 1월 24일 \(일\) · 4일/);
+  const one = contractEmail({ id: 'RC-2612-ONE1' }, cleanContract(base), 'https://megaspot.kr/contract/#id=RC-2612-ONE1&k=x');
+  assert.match(one.text, /이용 날짜: 2027년 1월 21일 \(목요일\)/);
 });

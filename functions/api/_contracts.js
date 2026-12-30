@@ -427,7 +427,7 @@ export const emailReady = env => !!(env.RESEND_API_KEY && /@/.test(env.MAIL_FROM
 export function contractEmail(row, data, url) {
   const c = data, r = c.renter || {}, service = CD.isService(c), who = r.rep || r.name || (service ? '고객' : '대관자');
   const title = CD.title(c), subject = '[메가스팟] ' + title + ' 확인 안내 (' + row.id + ')';
-  const lines = [who + '님, 메가스팟 ' + title + '를 보내드립니다.', '', (service ? '행사 장소: ' + c.location : '예약 공간: ' + (CD.SPACES[c.space] || '메가스팟')), '이용 날짜: ' + (CD.dateText(c.date) || '협의'), '계약 번호: ' + row.id, '',
+  const lines = [who + '님, 메가스팟 ' + title + '를 보내드립니다.', '', (service ? '행사 장소: ' + c.location : '예약 공간: ' + (CD.SPACES[c.space] || '메가스팟')), (!service && CD.period(c) ? '이용 기간: ' + CD.periodText(c) : '이용 날짜: ' + (CD.dateText(c.date) || '협의')), '계약 번호: ' + row.id, '',
     '아래 링크에서 계약 내용과 ' + (service ? '고객' : '대관자') + ' 정보를 확인하고 ‘확인하고 계약 완료’를 눌러 주세요. 완료하면 같은 화면에서 계약서 PDF와 이미지를 내려받을 수 있습니다.', url, '', '문의: 메가스팟 카카오톡 https://pf.kakao.com/_LnxbmX/chat · 010-2384-9580'];
   const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const html = '<div style="font-family:Apple SD Gothic Neo,Malgun Gothic,sans-serif;font-size:15px;line-height:1.7;color:#1E2225;max-width:560px">' +
