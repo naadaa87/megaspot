@@ -51,7 +51,7 @@ test('이벤트 화면: 제목·주소·카드·구조화 데이터·질문', ()
   assert.doesNotMatch(s, /data-ev-tabs|data-ev-filter|class="ev-hero-cta"|#gundae-[12]"/);   // 호점 고르기 칩과 첫 화면 버튼은 두지 않음
   for (const e of EVENTS) {
     assert.ok(s.includes(`id="e-${e.slug}"`), e.slug + ' 카드');
-    const past = Date.parse(`${e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00');
+    const past = e.done || Date.parse(`${e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00');
     assert.ok(s.includes(`data-ev-venue="${e.venue}" data-ev-start="${past ? e.date.slice(0, 7) : e.start ? `${e.date}T${e.start}:00+09:00` : e.date}"`), e.slug + ' 날짜 값');
     if (e.sources.length) assert.ok(s.includes(e.sources[0].url.replace(/&/g, '&amp;')), e.slug + ' 출처 링크');
   }
@@ -196,7 +196,7 @@ test('세종대학교에서 열리는 포워드톤은 메가스팟 행사로 표
 test('행사 카드에 날짜·요일·시각이 없고, 지난 행사의 날짜는 어느 화면에도 나가지 않는다', async () => {
   const { buildAll: build } = await import('../tools/events/build.mjs');
   const { files } = build();
-  const past = EVENTS.filter(e => Date.parse(`${e.end && e.endNextDay ? e.date : e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00'));
+  const past = EVENTS.filter(e => e.done || Date.parse(`${e.end && e.endNextDay ? e.date : e.date}T${e.end || '23:59'}:00+09:00`) < Date.parse(ASOF + 'T00:00:00+09:00'));
   assert.ok(past.length >= 1);
   const day = e => { const [y, m, d] = e.date.split('-').map(Number); return [new RegExp(`${m}월 ${d}일`), new RegExp(`${y}\\.${String(m).padStart(2, '0')}\\.${String(d).padStart(2, '0')}`), new RegExp(`(?<!dateModified":"|<lastmod>)${e.date}`), new RegExp(`${e.date}T${e.start}`)]; };   // 화면 자체의 수정일·lastmod 는 행사 날짜가 아님
   for (const [f, body] of Object.entries(files)) for (const e of past) for (const re of day(e)) assert.doesNotMatch(body, re, `${f} 에 ${e.slug} 의 날짜·시각`);
@@ -211,4 +211,13 @@ test('행사 카드에 날짜·요일·시각이 없고, 지난 행사의 날짜
     assert.doesNotMatch(card, /class="ev-date|data-ev-exact|data-ev-month|data-ev-dday|<dt>시간<\/dt>/, e.slug);
     assert.doesNotMatch(card.replace(/<[^>]+>/g, '|'), /\d{1,2}월 ?\d{1,2}일|\d{1,2}:\d{2}|[월화수목금토일]요일/, e.slug);
   }
+});
+
+test('미리크리스마스 행사 기록: 현장 사진 4장과 무음 영상, 카드 대표 사진 (2026-12-30)', () => {
+  const page = read('events/gwangjin-solo-christmas-2026/index.html'), dir = '/assets/img/events/2026-gwangjin-christmas-mosaic/';
+  for (const n of [1, 2, 3, 4]) assert.ok(page.includes(`href="${dir}photo-0${n}.webp" data-event-photo`), n + '번 사진');
+  assert.ok(page.includes(`<source src="${dir}buffet.mp4" type="video/mp4">`));
+  assert.doesNotMatch(page, /모자이크|가림 처리/);
+  const card = read('events/index.html').split('id="e-gwangjin-solo-christmas-2026"')[1].split('</article>')[0];
+  assert.ok(card.includes(`${dir}thumb-02.webp`) && card.includes('href="/events/gwangjin-solo-christmas-2026/"'));
 });

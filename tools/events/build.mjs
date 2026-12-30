@@ -37,7 +37,7 @@ const parts = d => { const [y, m, day] = d.split('-').map(Number); return { y, m
 const plusDay = d => new Date(Date.parse(d + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
 const startIso = e => e.start ? `${e.date}T${e.start}:00+09:00` : e.date;
 const endIso = e => e.end ? `${e.endNextDay ? plusDay(e.date) : e.date}T${e.end}:00+09:00` : `${e.date}T23:59:59+09:00`;
-const isUpcoming = e => Date.parse(endIso(e)) >= Date.parse(ASOF + 'T00:00:00+09:00');
+const isUpcoming = e => !e.done && Date.parse(endIso(e)) >= Date.parse(ASOF + 'T00:00:00+09:00');
 const dateLong = e => { const p = parts(e.date); return `${p.y}년 ${p.m}월 ${p.day}일(${p.dow})`; };
 const dateShort = d => { const p = parts(d); return `${p.m}월 ${p.day}일(${p.dow})`; };
 const dotDate = d => { const p = parts(d); return `${p.y}.${String(p.m).padStart(2, '0')}.${String(p.day).padStart(2, '0')}`; };
@@ -515,9 +515,12 @@ function renderStory(S, e) {
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Photos</div><h2 class="h-l mt-1" id="ev-photos-title">현장 사진</h2></div><p>사진을 누르면 크게 볼 수 있습니다.</p></div>
     <div data-event-gallery data-event-caption="${esc(st.galleryCaption)}">
-      <div class="event-photo-grid">${figs}</div>
-    </div>
-    <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.galleryNote)}</p>
+      ${st.video ? `<div class="photo-duo">
+        <div class="photo-car-box"><div class="photo-car one" role="group" aria-label="현장 사진">${figs}</div></div>
+        <figure class="photo-video tall"><video controls playsinline muted preload="none" width="${st.video.width}" height="${st.video.height}" poster="${st.video.poster}" aria-label="${esc(st.video.cap)}"><source src="${st.video.src}" type="video/mp4"></video><figcaption>${esc(st.video.cap)}</figcaption></figure>
+      </div>` : `<div class="event-photo-grid">${figs}</div>`}
+    </div>${st.galleryNote ? `
+    <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.galleryNote)}</p>` : ''}
   </div>
 </section>
 ${st.stories ? `
