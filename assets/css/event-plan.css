@@ -103,9 +103,12 @@
     font-size: 13px;
     white-space: nowrap;
   }
+  /* 패키지 할인 칩은 '총 N시간'과 같은 줄 왼쪽에 둡니다 (아래 줄로 떨어져 왼쪽 위가 비던 문제, 2026-12-30) */
+  [data-price="estimator"] .rv-hours { align-items: center; }
   [data-price="estimator"] .rv-hours > .badge {
-    grid-column: 1 / -1;
+    grid-area: 1 / 1;
     justify-self: start;
+    align-self: center;
   }
 }
 @media (max-width: 999px) {

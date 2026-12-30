@@ -354,10 +354,12 @@
       + '<div class="f"><label for="' + pid + '-start">시작 시간</label><select class="select" id="' + pid + '-start" name="start" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom, D.openTo - 1, st.start) + '</select></div>'
       + '<div class="f"><label for="' + pid + '-end">종료 시간</label><select class="select" id="' + pid + '-end" name="end" aria-describedby="' + pid + '-time-note">' + hourOpts(D.openFrom + 1, D.openTo, st.end) + '</select></div>'
       + '</div><div class="rv-hours" data-out="hours"></div></div></div>'
+      // 확정 예약 확인 문구는 고른 날짜·시간 바로 아래에 둡니다 (패키지 카드 아래로 떨어져 있던 것, 2026-12-30)
+      + '<section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section>'
       + '<div class="rv-pkg-head"><b>패키지로 묶으면 최대 ' + maxPkgPct() + '% 할인</b></div>'
       + '<div class="slot-pick" data-out="pkgs">' + D.packages.map(function(p){ return '<button type="button" class="slot-btn" data-pkg="' + p.id + '" aria-pressed="false"><b>' + esc(p.label) + '</b><span>' + esc(p.time) + ' · ' + p.hours + '시간</span><em data-out="pkg-' + p.id + '"></em></button>'; }).join('') + '</div>'
       + (D.dawn ? '<p class="hint mt-1">새벽 <span class="nw">' + String(D.dawn.from).padStart(2, '0') + '–' + String(D.dawn.to).padStart(2, '0') + '시</span>는 심야 요금 적용</p>' : '')
-      + '<section class="rv-availability" data-out="availability" aria-label="선택한 일정의 확정 예약 확인" hidden><p data-availability-message role="status" aria-live="polite" aria-atomic="true"></p><div data-availability-options></div></section></section>'
+      + '</section>'
       // ② 인원
       + '<section class="rv-step"><h4><span>2</span>인원 <em data-out="people-base">기준 ' + D.people.base + '명 포함 · ' + (D.people.base + 1) + '명째부터 1명당 ' + esc(man(D.people.extra)) + '</em></h4>'
       + '<div class="est-row"><div class="f" style="flex:0 1 140px"><label for="' + pid + '-people" class="sr-only">인원</label><input class="input" type="number" inputmode="numeric" id="' + pid + '-people" name="people" min="1" step="1" required aria-describedby="' + pid + '-capacity" value="' + esc(initialPeople) + '"></div>'
