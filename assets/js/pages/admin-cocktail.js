@@ -3,10 +3,11 @@
   'use strict';
   var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,C=window.MEGASPOT_COCKTAIL_CALC,T=window.MEGASPOT_FOOD_TIME,F=window.MEGASPOT_FOOD_SERVICES;
   if(!X||!M||!C||!T||!F)return;
+  var CIT=window.MEGASPOT_CUSTOM_ITEMS_UI;
   var $=M.$,state={target:null,foodQuote:null,dirty:false,busy:false,request:0,opening:false,pricing:null,loadingPricing:false,pricingDraft:null,pricingRevision:0,pricingDirty:false,savingPricing:false,saved:null,loadedConfig:null};
   function config(){
     var q=C.quote({cups:$('#ak-cups').value,menus:Array.from($('#ak-menus').selectedOptions).map(function(o){return o.value;}),
-      nonalcohol:$('#ak-nonalcohol').checked,note:$('#ak-note').value.trim()});
+      nonalcohol:$('#ak-nonalcohol').checked,note:$('#ak-note').value.trim(),custom_items:CIT?CIT.read($('#ak-custom')):[]});
     q.status=$('#ak-status').value;
     q.summary=C.summary(q);
     q.meal_time=$('#ak-time').value;
@@ -14,7 +15,7 @@
     return q;
   }
   function fillTime(value){$('#ak-time').innerHTML=T.options(value||'','시간 미정');}
-  function configKey(value){return JSON.stringify([value.cups,value.menus,value.nonalcohol,value.note,value.status]);}
+  function configKey(value){var key=[value.cups,value.menus,value.nonalcohol,value.note,value.status],custom=F.customItems(value.custom_items);if(custom.length)key.push(custom);return JSON.stringify(key);}
   function remember(saved){
     state.saved=saved&&!saved.removed&&saved.status!=='cancelled'?saved:null;
     state.loadedConfig=state.saved?configKey(config()):null;
@@ -73,6 +74,7 @@
   function fill(q,saved){
     $('#ak-cups').value=q.cups||100;$('#ak-status').value=q.status||'pending';
     $('#ak-note').value=q.note||'';$('#ak-nonalcohol').checked=!!q.nonalcohol;
+    if(CIT)CIT.set($('#ak-custom'),F.customItems(q.custom_items));
     fillTime(q.meal_time);
     Array.from($('#ak-menus').options).forEach(function(o){o.selected=(q.menus||[]).indexOf(o.value)>=0;});
     remember(saved);
@@ -118,6 +120,7 @@
   $('#ak-pricing-form').addEventListener('submit',function(e){e.preventDefault();savePricing();});
   $('#ak-pricing-reload').addEventListener('click',function(){loadPricing(true);});
   $('#ak-pricing').addEventListener('input',function(e){var input=e.target.closest('[data-price-field]');if(!input)return;var cups=Number(input.closest('[data-package]').dataset.package),row=state.pricingDraft.find(function(x){return x.cups===cups;});row[input.dataset.priceField]=input.value;state.pricingDirty=true;pricingPreview();});
+  if(CIT){$('#ak-custom').innerHTML=CIT.html('직접 추가 품목');CIT.bind($('#ak-custom'),function(){state.dirty=true;paint();});}
   $('#ak-form').addEventListener('submit',function(e){e.preventDefault();});['input','change'].forEach(function(name){$('#ak-form').addEventListener(name,function(e){if(e.target.id!=='ak-ref')state.dirty=true;paint();});});$('#ak-ref').addEventListener('input',function(){++state.request;$('#ak-load').disabled=false;if(state.target&&this.value.trim().toUpperCase()!==state.target.ref){state.target=null;remember(null);}paint();});$('#ak-ref').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();load(this.value);}});$('#ak-load').addEventListener('click',function(){load($('#ak-ref').value);});$('#ak-save').addEventListener('click',save);$('#ak-open').addEventListener('click',function(){if(state.target)X.openInquiry(state.target.ref);});
   $('#ak-to-quote').addEventListener('click',function(){
     if(state.foodQuote){

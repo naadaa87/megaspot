@@ -18,6 +18,9 @@
   function iceRow(id){ return D.ice.rows.find(function(row){ return row.id === id; }) || null; }
   function fromPrice(c){ return c.tiers ? c.tiers[0].price : c.price; }
   function liveMin(c){ return c.liveMin || 100; }
+  // 관리자 직접 입력 품목은 food-services.js 의 공통 규칙으로 정리합니다 (고객 화면에는 입력 칸이 없음)
+  function F(){ return window.MEGASPOT_FOOD_SERVICES || { customItems: function(){ return []; }, customLines: function(){ return []; }, customText: function(){ return ''; } }; }
+  function customLines(raw){ return F().customLines(raw); }
   function drinkCount(n){ return Math.max(0, Math.min(999, Math.round(+n || 0))); }
   function bbqExtraCount(value){
     var n=Number(value);
@@ -59,7 +62,7 @@
     var people = Math.max(0, Math.min(999, Math.round(+o.people || 0))), lines = [], warn = [], billPeople = people;
     var fee = o.fee != null && o.fee !== '' && !isNaN(+o.fee) ? Math.max(0, Math.round(+o.fee)) : D.delivery.fee;
     if (c && c.max && people > c.max) {
-      return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, canned_beer: cannedBeer, ice: ice, people: people, billPeople: null, lines: [], supply: null, vat: null, total: null, fee: null, perPerson: null,
+      return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, canned_beer: cannedBeer, ice: ice, custom_items: F().customItems(o.custom_items), people: people, billPeople: null, lines: [], supply: null, vat: null, total: null, fee: null, perPerson: null,
         requiresConsultation: true, warn: [c.name + '은 ' + c.max + '인까지입니다. 인원에 맞는 코스를 다시 고르거나 상담해 주세요.'], empty: false };
     }
     if (c) {
@@ -96,11 +99,12 @@
     if (cannedBeer) lines.push({ key: 'canned_beer', label: D.cannedBeer.name + ' 1캔 ' + won(D.cannedBeer.price) + ' × ' + cannedBeer + '캔',
       qty: cannedBeer + '캔', unitPrice: D.cannedBeer.price, amount: cannedBeer * D.cannedBeer.price, people: 0 });
     if (ice) lines.push({ key: 'ice', label: ice.name, qty: '1세트', unitPrice: ice.price, amount: ice.price, people: 0 });
+    customLines(o.custom_items).forEach(function(line){ lines.push({ key: line.key, label: line.label + ' ' + won(line.unitPrice) + ' × ' + line.qty, qty: line.qty, unitPrice: line.unitPrice, amount: line.amount, people: 0, custom: true }); });
     if (lines.length && fee) lines.push({ key: 'delivery', label: D.delivery.label, amount: fee, people: 0 });
     var supply = lines.reduce(function(a, x){ return a + x.amount; }, 0), vat = Math.round(supply * D.vat), total = supply + vat;
     if (c && people > 350) warn.push('350명 초과는 공간과 제공 가능 여부를 별도 상담해 주세요.');
     if (c && c.live && billPeople >= liveMin(c)) warn.push(liveMin(c) + '인 이상이라 즉석 코너(' + c.live.replace(/ — .*/, '') + ')가 함께 운영됩니다.');
-    return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, canned_beer: cannedBeer, ice: ice, people: people || billPeople, billPeople: billPeople, lines: lines, supply: supply, vat: vat, total: total, fee: fee,
+    return { course: c, bbq: b, bbqExtras: bbqExtras, beer: beer, soju: soju, canned_beer: cannedBeer, ice: ice, custom_items: F().customItems(o.custom_items), people: people || billPeople, billPeople: billPeople, lines: lines, supply: supply, vat: vat, total: total, fee: fee,
              perPerson: billPeople ? Math.round(total / billPeople) : 0, warn: warn, empty: !lines.length };
   }
   function parts(r){
@@ -112,6 +116,7 @@
     if (r.soju) p.push('소주 ' + r.soju + '병');
     if (r.canned_beer) p.push(D.cannedBeer.name + ' ' + r.canned_beer + '캔');
     if (r.ice) p.push(r.ice.name);
+    if (r.custom_items && r.custom_items.length) p.push(F().customText(r.custom_items));
     return p.join(' · ');
   }
   function summary(r){

@@ -3,6 +3,7 @@
   'use strict';
   var X=window.MEGASPOT_ADMIN,M=window.MEGASPOT,C=window.MEGASPOT_RECEPTION_CALC,T=window.MEGASPOT_FOOD_TIME;
   if(!X||!M||!C||!T||!window.MEGASPOT_RECEPTION_CHOICES)return;
+  var CIT=window.MEGASPOT_CUSTOM_ITEMS_UI,FS=window.MEGASPOT_FOOD_SERVICES;
   var $=M.$,esc=M.esc,state={target:null,dirty:false,busy:false,request:0,initialized:false,foodQuote:null,quoteDraft:null,saved:null,loadedConfig:null};
   function config(){
     return {
@@ -10,7 +11,8 @@
       format:$('#ar-format').value,people:$('#ar-people').value,meal_time:$('#ar-time').value,
       status:$('#ar-status').value,note:$('#ar-note').value.trim(),
       menu_ids:Array.from(document.querySelectorAll('#ar-menu-choices input:checked')).map(function(x){return x.value;}),
-      budget_per_person:$('#ar-budget').value,request_note:$('#ar-request-note').value
+      budget_per_person:$('#ar-budget').value,request_note:$('#ar-request-note').value,
+      custom_items:CIT?CIT.read($('#ar-custom')):[]
     };
   }
   function fillTime(value){$('#ar-time').innerHTML=T.options(value||'','시간 미정');}
@@ -30,7 +32,7 @@
   function quoteConfig(cfg){
     var snapshot=pricedSnapshot(cfg);
     if(snapshot)return {ok:true,...C.forDocument(snapshot),feeLabel:snapshot.feeLabel};
-    var q=C.quote(cfg.people,cfg.format,cfg.course,cfg.unit_price),saved=state.target&&C.fromInquiry(state.target.data);
+    var q=C.quote(cfg.people,cfg.format,cfg.course,cfg.unit_price);if(q.ok&&FS)q=C.addCustom(q,FS.customItems(cfg.custom_items));var saved=state.target&&C.fromInquiry(state.target.data);
     if(!q.ok&&saved&&saved.total!=null&&!C.compatible(saved.course,saved.format)&&saved.course===cfg.course&&saved.format===cfg.format&&Number(saved.people)===Number(cfg.people))return Object.assign({ok:true},saved);
     return q;
   }
@@ -90,7 +92,7 @@
       return;
     }
     box.innerHTML='<h2>'+esc(q.formatName)+'</h2><div class="cc-total"><span>'+(cancelled?'취소 구성 · 합계 제외':esc(q.courseName)+' 예상 금액')+'<small>'+(C.isBudget(q.course)?'예산 기준 예상 금액 · ':'')+'부가세 10% 포함</small></span><b>'+C.won(q.total)+'</b></div>'
-      +'<table class="q-table"><tbody><tr><td>'+esc(q.courseName)+' '+q.people+'명<small>1인 '+C.won(q.unitPrice)+'</small></td><td>'+C.won(q.food)+'</td></tr><tr><td>'+esc(q.feeName)+'<small>'+esc(q.feeLabel)+'</small></td><td data-ar-fee>'+C.won(q.fee)+'</td></tr><tr><td>공급가액 (부가세 별도)</td><td data-ar-supply>'+C.won(q.supply)+'</td></tr><tr><td>부가세 10%</td><td data-ar-vat>'+C.won(q.vat)+'</td></tr></tbody><tfoot><tr><td>합계</td><td data-ar-total>'+C.won(q.total)+'</td></tr></tfoot></table>'
+      +'<table class="q-table"><tbody><tr><td>'+esc(q.courseName)+' '+q.people+'명<small>1인 '+C.won(q.unitPrice)+'</small></td><td>'+C.won(q.food)+'</td></tr><tr><td>'+esc(q.feeName)+'<small>'+esc(q.feeLabel)+'</small></td><td data-ar-fee>'+C.won(q.fee)+'</td></tr>'+(q.custom_items||[]).map(function(item){return '<tr><td>'+esc(item.name)+'<small>'+item.qty+'개 × '+C.won(item.unit_price)+' · 직접 추가</small></td><td>'+C.won(item.qty*item.unit_price)+'</td></tr>';}).join('')+'<tr><td>공급가액 (부가세 별도)</td><td data-ar-supply>'+C.won(q.supply)+'</td></tr><tr><td>부가세 10%</td><td data-ar-vat>'+C.won(q.vat)+'</td></tr></tbody><tfoot><tr><td>합계</td><td data-ar-total>'+C.won(q.total)+'</td></tr></tfoot></table>'
       +(cancelled?'':timeLine)+'<p class="tiny muted">테이블은 출장세팅비, 나머지 제공 방식은 인원수와 관계없이 배송비를 적용합니다. 철수 등 포함 범위는 최종 견적에서 확인합니다. 메뉴와 출장·세팅비는 부가세 별도이고 위 합계에 부가세 10%를 반영했습니다. 최소 주문 조건은 최종 견적에서 확인하며, 공간 대관료와 반환 보증금은 별도입니다.</p><p class="small muted">'+esc(C.data.menuNote)+'</p>';
   }
   function load(ref){
@@ -102,7 +104,7 @@
       if(request!==state.request)return false;
       var it=r.item,d=it.data||{},saved=C.fromInquiry(d);state.target=it;state.dirty=false;state.foodQuote=null;state.quoteDraft=null;
       $('#ar-ref').value=it.ref;$('#ar-customer').value=d.name||it.name||'';$('#ar-phone').value=d.phone||it.phone||'';$('#ar-date').value=d.date||it.event_date||'';$('#ar-space').value=it.space_id==='megaspot-gundae-2'?it.space_id:'megaspot-gundae';
-      $('#ar-format').value=saved?saved.format:'table';courseOptions(saved&&saved.course);$('#ar-people').value=saved?(saved.people||''):(it.headcount||50);$('#ar-status').value=saved&&saved.status||'pending';$('#ar-note').value=saved&&saved.note||'';
+      $('#ar-format').value=saved?saved.format:'table';courseOptions(saved&&saved.course);$('#ar-people').value=saved?(saved.people||''):(it.headcount||50);$('#ar-status').value=saved&&saved.status||'pending';$('#ar-note').value=saved&&saved.note||'';if(CIT)CIT.set($('#ar-custom'),FS.customItems(saved&&saved.custom_items));
       fillPreferences(Object.assign({},saved,{meal_time:saved?.meal_time??d.food_request?.reception?.time}));
       remember(d.reception);
       $('#ar-msg').hidden=true;paint();return true;
@@ -118,6 +120,7 @@
   $('#ar-ref').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();load(this.value);}});
   $('#ar-ref').addEventListener('input',function(){++state.request;$('#ar-load').disabled=false;if(state.target&&this.value.trim().toUpperCase()!==state.target.ref){state.target=null;remember(null);}paint();});
   $('#ar-form').addEventListener('submit',function(e){e.preventDefault();});
+  if(CIT){$('#ar-custom').innerHTML=CIT.html('직접 추가 품목');CIT.bind($('#ar-custom'),function(){state.dirty=true;paint();});}
   $('#ar-form').addEventListener('input',function(e){if(e.target.id!=='ar-ref')state.dirty=true;paint();});
   $('#ar-form').addEventListener('change',function(e){if(e.target.id!=='ar-ref')state.dirty=true;paint();});
   $('#ar-save').addEventListener('click',function(){
@@ -164,7 +167,7 @@
     if(!ref){
       if(state.dirty&&!confirm('작성 중인 케이터링을 바꾸고 이 견적 조건을 불러올까요?'))return;
       context=context||{};var saved=context.reception||{};state.target=null;state.foodQuote=context.foodQuote||null;state.quoteDraft=context.quoteDraft||null;state.dirty=false;++state.request;$('#ar-ref').value='';
-      $('#ar-customer').value=context.customer||'';$('#ar-phone').value=context.phone||'';$('#ar-date').value=context.date||'';$('#ar-space').value=context.space||'megaspot-gundae';$('#ar-people').value=saved.people||context.people||50;$('#ar-format').value=saved.format||'table';courseOptions(saved.course);fillPreferences(saved);$('#ar-status').value=saved.status||'pending';$('#ar-note').value=saved.note||'';$('#ar-msg').hidden=true;
+      $('#ar-customer').value=context.customer||'';$('#ar-phone').value=context.phone||'';$('#ar-date').value=context.date||'';$('#ar-space').value=context.space||'megaspot-gundae';$('#ar-people').value=saved.people||context.people||50;$('#ar-format').value=saved.format||'table';courseOptions(saved.course);fillPreferences(saved);$('#ar-status').value=saved.status||'pending';$('#ar-note').value=saved.note||'';if(CIT)CIT.set($('#ar-custom'),FS.customItems(saved.custom_items));$('#ar-msg').hidden=true;
       remember((state.foodQuote||state.quoteDraft)?.extras?.find(function(row){return row.kind==='reception';})?.reception);
     }
     state.initialized=true;state.opening=true;X.go('reception');state.opening=false;if(ref)load(ref);

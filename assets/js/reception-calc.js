@@ -141,15 +141,23 @@
     return ['course','unit_price','people','format','status','note','vat_excluded','supply','vat','provider','menu_ids','budget_per_person','request_note','meal_time'].every(function(key){return String((saved.reception||{})[key]||(key==='status'?'pending':''))===String(rec[key]||(key==='status'?'pending':''));})&&Number(saved.amount)===Number(rec.total);
   }
   // Documents use stored amounts, so reopening an issued quote never reprices it.
+  // 관리자가 직접 입력한 추가 품목 (food-services.js customItems()로 정리한 값)을 공급가·부가세·합계에 더합니다 (2026-12-30).
+  function customSum(items){return (Array.isArray(items)?items:[]).reduce(function(sum,item){var q=Number(item&&item.qty),p=Number(item&&item.unit_price);return Number.isSafeInteger(q)&&q>0&&Number.isSafeInteger(p)&&p>=0?sum+q*p:sum;},0);}
+  function addCustom(q,items){
+    if(!q||!Array.isArray(items)||!items.length)return q;
+    var out=Object.assign({},q,{custom_items:items});
+    if(Number.isSafeInteger(q.supply)&&q.total!=null){out.supply=q.supply+customSum(items);out.vat=Math.round(out.supply/10);out.total=out.supply+out.vat;}
+    return out;
+  }
   function forDocument(value,total){
     if(!value||typeof value!=='object')return null;
     var selected=course(value.course),amount=total===undefined?value.total:total;
     var money=function(n){return n!=null&&n!==''&&Number.isFinite(Number(n))&&Number(n)>=0?Number(n):null;};
     var result={course:value.course||'all',courseName:value.courseName||(selected?selected.name:'코스 미정'),people:value.people?Number(value.people):null,format:value.format||'',formatName:value.formatName||formatLabel(value.format)||'제공 방식 상담 후 결정',status:value.status||'pending',total:money(amount),unitPrice:null,food:null,fee:null,feeName:value.feeName||D.feeLabels[value.format]||'출장·세팅 비용',vat_excluded:value.vat_excluded===true,tax_pending:value.vat_excluded!==true,supply:null,vat:null,pricing_version:value.pricing_version||null,note:value.note||'',menuNote:value.menuNote||D.menuNote};
-    if(money(value.total)===result.total&&money(value.food)!=null&&money(value.fee)!=null&&Number(value.food)+Number(value.fee)===(result.vat_excluded?money(value.supply):result.total)){result.food=Number(value.food);result.fee=Number(value.fee);result.unitPrice=money(value.unitPrice);}
+    if(money(value.total)===result.total&&money(value.food)!=null&&money(value.fee)!=null&&Number(value.food)+Number(value.fee)+customSum(value.custom_items)===(result.vat_excluded?money(value.supply):result.total)){result.food=Number(value.food);result.fee=Number(value.fee);result.unitPrice=money(value.unitPrice);}
     if(result.vat_excluded&&money(value.supply)!=null&&money(value.vat)!=null&&Number(value.supply)+Number(value.vat)===result.total){result.supply=Number(value.supply);result.vat=Number(value.vat);}
-    ['unit_price','price_basis','provider','providerName','catalog_version','menu_ids','menuNames','budget_per_person','request_note','meal_time'].forEach(function(k){if(value[k]!==undefined)result[k]=value[k];});
+    ['unit_price','price_basis','provider','providerName','catalog_version','menu_ids','menuNames','budget_per_person','request_note','meal_time','custom_items'].forEach(function(k){if(value[k]!==undefined)result[k]=value[k];});
     return result;
   }
-  return {customerReply:customerReply,isManual:isManual,formatMode:formatMode,isBudget:isBudget,compatible:compatible,choiceLabel:choiceLabel,activeCourses:activeCourses,activeFormats:activeFormats,isActive:isActive,requestText:requestText,create:create,data:D,course:course,selection:selection,fromInquiry:fromInquiry,revision:revision,syncQuote:syncQuote,quoteCurrent:quoteCurrent,forDocument:forDocument,quote:quote,won:won,formatLabel:formatLabel,customerText:customerText,inquiryText:inquiryText};
+  return {addCustom:addCustom,customSum:customSum,customerReply:customerReply,isManual:isManual,formatMode:formatMode,isBudget:isBudget,compatible:compatible,choiceLabel:choiceLabel,activeCourses:activeCourses,activeFormats:activeFormats,isActive:isActive,requestText:requestText,create:create,data:D,course:course,selection:selection,fromInquiry:fromInquiry,revision:revision,syncQuote:syncQuote,quoteCurrent:quoteCurrent,forDocument:forDocument,quote:quote,won:won,formatLabel:formatLabel,customerText:customerText,inquiryText:inquiryText};
 });

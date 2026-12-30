@@ -23,6 +23,22 @@
     }
     return chosen;
   }
+  // 관리자가 직접 입력한 추가 품목 (이름·수량·단가, 부가세 별도) — 출장뷔페·칵테일·케이터링 공통 (2026-12-30)
+  var CUSTOM_MAX=10;
+  function customItems(raw){
+    var out=[];if(!Array.isArray(raw))return out;
+    raw.forEach(function(item){
+      if(!item||typeof item!=='object'||out.length>=CUSTOM_MAX)return;
+      var name=String(item.name==null?'':item.name).replace(/\s+/g,' ').trim().slice(0,40);
+      var qty=Number(item.qty),price=Number(item.unit_price);
+      if(!name||!Number.isSafeInteger(qty)||qty<1||qty>9999||!Number.isSafeInteger(price)||price<0||price>100000000)return;
+      out.push({name:name,qty:qty,unit_price:price});
+    });
+    return out;
+  }
+  function customLines(raw){return customItems(raw).map(function(item,i){return {key:'custom.'+(i+1),label:item.name,qty:item.qty+'개',unitPrice:item.unit_price,amount:item.qty*item.unit_price,custom:true};});}
+  function customTotal(raw){return customItems(raw).reduce(function(sum,item){return sum+item.qty*item.unit_price;},0);}
+  function customText(raw){return customItems(raw).map(function(item){return item.name+' '+item.qty+'개';}).join(' · ');}
   function bbqExtraRows(value){
     var lines=Array.isArray(value?.lines)?value.lines:[];
     return Object.entries(bbqExtras(value)).map(function(entry){
@@ -45,10 +61,11 @@
     var identity=fields.map(function(k){var v=value[k];return k==='status'?(v||'pending'):(k==='soju'||k==='canned_beer')?(Number(v)||0):v==null?'':v;});
     var extras=kind==='catering'?Object.entries(bbqExtras(value)):[];
     if(extras.length)identity.push(extras);
+    var custom=customItems(value.custom_items);if(custom.length)identity.push(['custom',custom]);
     return JSON.stringify(identity);
   }
   function isRow(kind,row){return row.kind===kind||(kind==='catering'&&/^출장뷔페 ·/.test(row.label||''));}
-  function publicCocktail(value){var out={};['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','pricing_version','pricing_revision','unit','menus','menu_names','nonalcohol','note','summary','status','meal_time','by','kind','amount','included','removed'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(value,k))out[k]=value[k];});return out;}
+  function publicCocktail(value){var out={};['cups','price','bartender_fee','subtotal','vat','total','vat_excluded','pricing_version','pricing_revision','unit','menus','menu_names','nonalcohol','note','summary','status','meal_time','by','kind','amount','included','removed','custom_items'].forEach(function(k){if(Object.prototype.hasOwnProperty.call(value,k))out[k]=value[k];});return out;}
   function extra(kind,value){var row={kind:kind,label:(kind==='catering'?'출장뷔페 · ':'출장 칵테일 · ')+(value.summary||'저장 구성'),amount:amount(kind,value)};row[kind]=JSON.parse(JSON.stringify(kind==='cocktail'?publicCocktail(value):value));return row;}
   function state(data){return JSON.stringify(types.map(function(kind){return [key(kind,data[kind]),!!data[kind+'_in_quote'],Number(data['included_'+kind+'_amount'])||0];}));}
   function syncQuote(input,data,fresh){
@@ -86,6 +103,7 @@
       var bbqItems=bbqExtraRows(value).map(function(row){return row.label+' · '+row.qty+row.unit;});
       if(bbqItems.length)out.push(['바베큐 추가 신청',bbqItems.join(' · ')]);
     }else{out.push(['패키지',value.cups+'잔']);var names=value.menu_names||(value.menus||[]).map(function(id){return typeof window!=='undefined'&&window.MEGASPOT_COCKTAIL_CALC?window.MEGASPOT_COCKTAIL_CALC.names[id]||id:id;});if(names.length)out.push(['희망 메뉴',names.join(', ')]);if(value.nonalcohol)out.push(['논알코올','논알코올 구성 상담']);}
+    if(customItems(value.custom_items).length)out.push(['직접 추가 품목',customItems(value.custom_items).map(function(item){return item.name+' '+item.qty+'개'+(show!==false&&!cancelled?' × '+won(item.unit_price)+' = '+won(item.qty*item.unit_price)+' (부가세 별도)':'');}).join(' · ')]);
     if(!cancelled&&value.meal_time)out.push([kind==='catering'?'식사 시작 시간':'제공 시작 시간',value.meal_time]);
     out.push(['진행 상태',cancelled?'취소 · 합계 제외':value.status==='confirmed'?'확정':'대기']);
     if(!cancelled&&kind==='catering'&&(value.course||value.course_name)){
@@ -95,5 +113,5 @@
     if(value.note)out.push(['요청·안내',value.note]);return out;
   }
   function documentRows(doc){var out=[];(doc.food_services||[]).forEach(function(value){rows(value,doc.show_amount).forEach(function(row){out.push([(value.kind==='catering'?'출장뷔페 ':'칵테일 ')+row[0],row[1]]);});});return out;}
-  return {bbqExtras:bbqExtras,bbqExtraRows:bbqExtraRows,publicCocktail:publicCocktail,types:types,cateringPolicy:cateringPolicy,amount:amount,key:key,isRow:isRow,extra:extra,state:state,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
+  return {customItems:customItems,customLines:customLines,customTotal:customTotal,customText:customText,bbqExtras:bbqExtras,bbqExtraRows:bbqExtraRows,publicCocktail:publicCocktail,types:types,cateringPolicy:cateringPolicy,amount:amount,key:key,isRow:isRow,extra:extra,state:state,syncQuote:syncQuote,current:current,documents:documents,rows:rows,documentRows:documentRows};
 });

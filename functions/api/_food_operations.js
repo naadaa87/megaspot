@@ -39,6 +39,7 @@ async function context(env, code) {
       const extras = F.bbqExtras(item);
       if (Object.keys(extras).length) values.push(extras);
     }
+    if (F.customItems(item.custom_items).length) values.push({custom_items:F.customItems(item.custom_items)});
     return [kind, values];
   });
   const menuRevision = await sha256(JSON.stringify([row.reconfirmation, menuSelections]));
@@ -135,6 +136,7 @@ function present(ctx) {
       if (kind === 'catering') {
         details.push(item.canned_beer?'캔맥주 355ml '+item.canned_beer+'캔':'', item.ice_name, ...F.bbqExtraRows(item).map(row => row.label+' · '+row.qty+row.unit));
       }
+      if (F.customItems(item.custom_items).length) details.push(F.customText(item.custom_items));
       return {
         kind, label:labels[kind],
         item:str(details.filter(Boolean).join(' · '), 250),
