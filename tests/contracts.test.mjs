@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { onRequest as api } from '../functions/api/contracts/[[path]].js';
+import { onRequest as adminApi } from '../functions/api/admin/[[path]].js';
 import { kstToday } from '../functions/api/_lib.js';
 import { CONTRACT_TEMPLATE, cleanContract, contractEmail, linkKey, purgeContracts } from '../functions/api/_contracts.js';
 import { templateVars, renderTemplate } from '../functions/api/_custom_alimtalk.js';
@@ -599,4 +600,84 @@ test('계약서 메일은 연속 대관이면 이용 기간을, 하루 대관이
   assert.match(m.html, /이용 기간: 2027년 1월 21일 \(목\) ~ 1월 24일 \(일\) · 4일/);
   const one = contractEmail({ id: 'RC-2612-ONE1' }, cleanContract(base), 'https://megaspot.kr/contract/#id=RC-2612-ONE1&k=x');
   assert.match(one.text, /이용 날짜: 2027년 1월 21일 \(목요일\)/);
+});
+
+test('출장뷔페 계약: 저장한 진행 건에서 고객·메뉴·금액·약속 문구를 채우고, 고객 확정이 진행 현황에 보인다', async t => {
+  const f = fixture(t), date = day(30);
+  f.booking('MS-2611-FFFF', { space: 'megaspot-gundae', name: '테스트학과 사무국', phone: '010-7777-8888', date, start: 18, end: 21, amount: 1650000 });
+  const admin = async (path, method = 'GET', body) => {
+    const res = await adminApi({ env: f.env, params: { path: path.split('?')[0].split('/') }, request: new Request(ORIGIN + '/api/admin/' + path, { method, headers: { 'x-admin-key': 'test-only', origin: ORIGIN, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) }) });
+    return { status: res.status, json: await res.json() };
+  };
+  // 같은 예약의 대관 계약서(블랭크)가 있으면 고객 정보와 계약자를 이어 쓴다
+  const rental = await f.call('admin/save', { method: 'POST', admin: true, body: { operator_key: 'blank', data: { renter: { name: '테스트학과', rep: '김담당', phone: '010-7777-8888', address: '서울시 테스트구 1' }, space: 'megaspot-gundae', date, start: '18:00', end: '21:00', booking_code: 'MS-2611-FFFF', fee: { space: 1650000 } } } });
+  assert.equal(rental.status, 200, JSON.stringify(rental.json));
+
+  // 출장뷔페를 저장하기 전에는 '구성 저장 필요'로만 보이고 계약서를 만들 수 없다
+  const search = q => f.call('admin/service-sources?type=food&q=' + encodeURIComponent(q), { admin: true });
+  assert.deepEqual((await search('7777-8888')).json.items.map(x => [x.ref, x.kind]), [['MS-2611-FFFF', 'booking']]);
+  assert.equal((await f.call('admin/service-prefill?type=food&ref=MS-2611-FFFF', { admin: true })).status, 404);
+
+  const saved = await admin('catering/orders', 'POST', { booking_code: 'MS-2611-FFFF', config: { course: 'basic', people: 80, note: '견과류 알레르기 1명' }, meal_time: '18:30' });
+  assert.equal(saved.status, 200, JSON.stringify(saved.json));
+  const co = saved.json.item.ref;
+  assert.equal(saved.json.item.contract, null);
+  assert.deepEqual((await search('테스트학과')).json.items.map(x => [x.ref, x.kind]), [[co, 'order']]);
+
+  const src = (await f.call('admin/service-prefill?type=food&ref=' + co, { admin: true })).json;
+  assert.equal(src.lockedPrice, true);
+  assert.deepEqual(CD.serviceTotals(src.data), { supply: 3300000, vat: 330000, total: 3630000, additional: 3630000 });
+  assert.equal(src.data.renter.name, '테스트학과');
+  assert.equal(CD.operatorKey(src.data.operator), 'blank');
+  assert.equal(src.data.service.course, 'basic');
+  assert.match(src.data.service.scope, /베이직 코스 · 80명 · 요리 30종/);
+  assert.match(src.data.service.scope, /전통한방소갈비찜/);
+  assert.doesNotMatch(src.data.service.scope, /즉석 코너/, '100명 미만');
+  assert.match(src.data.service.schedule, /세팅 16:30부터/);
+  assert.equal(src.data.service.dietary, '견과류 알레르기 1명');
+  assert.equal(src.data.service.deadline, day(23));
+  assert.match(src.data.service.extra, /44,000원/);
+  assert.match(src.data.after, /50% 환불/);
+  assert.match(src.data.payment, /계좌이체/);
+  assert.doesNotMatch(src.data.payment, /\d월/, '결제일은 적지 않는다');
+  assert.match(src.notices.join(' '), /대관은 18:00부터인데/, '세팅이 대관 시작보다 빠르면 알림');
+
+  // 채워진 그대로 바로 발급할 수 있다
+  const issued = await f.call('admin/service-save', { method: 'POST', admin: true, body: { data: src.data, source_ref: co, operator_key: 'blank', issue: true } });
+  assert.equal(issued.status, 200, JSON.stringify(issued.json));
+  assert.equal((await f.call('admin/service-save', { method: 'POST', admin: true, body: { data: src.data, source_ref: co, operator_key: 'blank', issue: true } })).json.code, 'DUPLICATE');
+  const order = async () => (await admin('catering/orders/' + co)).json.item;
+  assert.equal((await order()).contract.status, 'ready');
+  assert.equal((await order()).contract.outdated, false);
+
+  const key = f.link((await f.call('admin/detail?id=' + issued.json.id, { admin: true })).json.link);
+  const view = (await f.call('view?' + new URLSearchParams(key))).json;
+  const paper = CD.html(view.contract.data);
+  for (const label of ['5. 서명', '3,630,000원', '4. 함께 지킬 내용', '전액 환불']) assert.ok(paper.includes(label), label);
+  assert.equal(view.contract.data.source, undefined);
+  const amount = () => f.db.prepare("SELECT amount FROM bookings WHERE booking_code='MS-2611-FFFF'").get().amount;
+  const before = amount();
+  const done = await f.call('sign', { method: 'POST', body: { ...key, revision: view.revision, renter: {}, agree: true } });
+  assert.equal(done.json.contract?.status, 'signed', JSON.stringify(done.json));
+
+  // 고객 확정은 진행 현황에 표시만 하고, 주문 확정(예약 금액 반영)은 관리자가 누른다
+  assert.equal((await order()).contract.status, 'signed');
+  assert.equal((await order()).status, 'pending');
+  assert.equal(amount(), before);
+  assert.equal((await admin('dashboard')).json.catering.catering_contract_signed, 1);
+  const revised = await admin('catering/orders', 'POST', { booking_code: 'MS-2611-FFFF', config: { course: 'basic', people: 90 }, meal_time: '18:30' });
+  assert.equal(revised.json.item.contract.outdated, true, '계약 뒤 금액이 바뀌면 표시');
+});
+
+test('식음료 계약 기본 조건: 설정값·지난 확정일·일부 환불 없음', async t => {
+  const f = fixture(t), post = body => f.call('admin/settings', { method: 'POST', admin: true, body });
+  assert.deepEqual((await f.call('admin/settings', { admin: true })).json.food_terms, { confirm_days: 7, partial_days: 4, partial_rate: 50 });
+  assert.deepEqual((await post({ food_terms: { confirm_days: 10, partial_days: 15, partial_rate: 30 } })).json.food_terms, { confirm_days: 10, partial_days: 10, partial_rate: 30 });
+  assert.equal((await post({ balance_days: 10 })).json.food_terms.confirm_days, 10, '예전 화면에서 저장해도 유지');
+  const base = { date: '2027-01-16', kinds: ['catering'] };
+  assert.equal(CD.foodTerms(base).deadline, '2027-01-09');
+  assert.equal(CD.foodTerms(base, { today: '2027-01-14' }).deadline, '2027-01-14');
+  assert.equal(CD.foodTerms(base, { terms: { partial_rate: 0 } }).after.split('\n')[1], '1월 10일(일)부터 행사 당일 취소: 환불 없음');
+  assert.equal(CD.foodTerms({ date: '2027-01-16', kinds: ['cocktail'] }).schedule, '');
+  assert.equal(CD.foodTerms({ date: '' }), null);
 });

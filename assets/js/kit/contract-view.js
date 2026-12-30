@@ -28,10 +28,20 @@
 
   function summary(c) {
     var d = c.data, t = c.totals || C.totals(d.fee);
-    if (C.isService(d)) return '<div class="ct-sum"><div><span>행사 장소</span><b>' + esc(d.location) + '</b></div><div><span>행사일</span><b>' + esc(C.dateText(d.date)) + '</b></div>' +
+    if (C.isService(d)) return '<div class="ct-sum"><div><span>행사 장소</span><b>' + esc(String(d.location || '').split(' · ')[0]) + '</b></div><div><span>행사일</span><b>' + esc(C.dateText(d.date)) + '</b></div>' +
       '<div><span>행사 시간</span><b>' + esc(C.timeRange(d.start, d.end, d.overnight)) + '</b></div><div><span>' + (d.billing === 'included' ? '별도 청구' : '서비스 총액') + '</span><b>' + esc(C.won(t.additional)) + '</b></div></div>';
     return '<div class="ct-sum"><div><span>대관 공간</span><b>' + esc(C.SPACES[d.space] || '-') + '</b></div><div><span>이용일</span><b>' + esc(C.dateText(d.date) || '-') + '</b></div>' +
       '<div><span>이용 시간</span><b>' + esc((d.start || '') + ' ~ ' + (d.end || '')) + '</b></div><div><span>대관료 합계</span><b>' + esc(C.won(t.total)) + '</b></div></div>';
+  }
+  // 출장뷔페 계약: 세팅 사진과 메뉴 안내서를 계약서와 함께 보여 줍니다 (2026-12-30)
+  var SHOTS = [['c01', '뷔페 라인'], ['c03', '더운 요리'], ['c04', '회·초밥'], ['c05', '샐러드·한식'], ['c06', '김밥·롤'], ['c08', '음료·과일']];
+  function foodGuide(d) {
+    if (d.type !== 'food' || (d.service.kinds || []).indexOf('catering') < 0) return '';
+    var pdf = C.MENU_GUIDES[d.service.course];
+    return '<section class="kit-panel ct-menu"><h2>이렇게 차려집니다</h2><div class="ct-shots">' + SHOTS.map(function (x) {
+      return '<figure><img src="/assets/img/catering/t/' + x[0] + '.webp" alt="메가스팟 출장뷔페 ' + x[1] + '" loading="lazy" width="720" height="540"><figcaption>' + x[1] + '</figcaption></figure>';
+    }).join('') + '</div><p class="hint" style="margin:8px 0 0">실제 세팅 사진입니다. 요리와 그릇은 코스·인원·계절에 따라 달라집니다.</p>' +
+      '<div class="kit-row" style="margin-top:10px">' + (pdf ? '<a class="btn btn-light btn-sm" href="' + pdf + '" target="_blank" rel="noopener">메뉴 안내서 PDF</a>' : '') + '<a class="btn btn-light btn-sm" href="/catering/" target="_blank" rel="noopener">출장뷔페 안내 보기</a></div></section>';
   }
   function docHtml() {
     var c = S.contract, d = Object.assign({}, c.data, { renter: renter || c.data.renter });
@@ -49,7 +59,7 @@
   }
 
   function render() {
-    var c = S.contract, service = C.isService(c.data), label = C.title(c.data), party = service ? '고객' : '대관자'; shot = null;
+    var c = S.contract, service = C.isService(c.data), food = c.data.type === 'food', done = food ? '확인하고 계약 확정' : '확인하고 계약 완료', label = C.title(c.data), party = service ? '고객' : '대관자'; shot = null;
     document.title = label + ' ' + c.id + ' · 메가스팟';
     var head = '<div class="ct-top"><div><h1>' + esc(label) + '</h1><p class="muted">계약 번호 ' + esc(c.id) + '</p></div>' +
       '<span class="ct-badge st-' + esc(c.status) + '">' + esc(c.status_label) + '</span></div>';
@@ -58,8 +68,8 @@
       return;
     }
     if (c.status === 'signed') {
-      root.innerHTML = head + '<div class="ct-done kit-panel"><div><span class="kit-tag">계약 완료</span><h2>계약을 마쳤습니다</h2><p class="desc">' + esc(c.signed.at) + ' · ' + esc(c.signed.signer) + ' 님이 확인했습니다. 계약서를 PDF나 이미지로 내려받아 보관해 주세요.</p></div>' + tools(true) + '</div>' +
-        '<div class="ct-paper" data-doc>' + docHtml() + '</div><div data-invite></div>';
+      root.innerHTML = head + '<div class="ct-done kit-panel"><div><span class="kit-tag">계약 완료</span><h2>' + (food ? '계약이 확정되었습니다' : '계약을 마쳤습니다') + '</h2><p class="desc">' + esc(c.signed.at) + ' · ' + esc(c.signed.signer) + ' 님이 확인했습니다. 계약서를 PDF나 이미지로 내려받아 보관해 주세요.</p>' + (food && c.data.billing === 'separate' && c.data.payment ? '<p class="ct-next"><b>결제 안내</b><br>' + esc(c.data.payment).replace(/\n/g, '<br>') + '</p>' : '') + '</div>' + tools(true) + '</div>' +
+        '<div class="ct-paper" data-doc>' + docHtml() + '</div>' + foodGuide(c.data) + '<div data-invite></div>';
       drawInvite();
       return;
     }
@@ -67,8 +77,8 @@
     var r = renter;
     var field = function (k, label, attrs, hint) { return '<div class="f"><label for="ct-' + k + '">' + label + '</label><input class="input" id="ct-' + k + '" data-r="' + k + '" value="' + esc(r[k] || '') + '" ' + (attrs || '') + '>' + (hint ? '<span class="hint">' + hint + '</span>' : '') + '</div>'; };
     root.innerHTML = head + summary(c) +
-      '<ol class="ct-steps"><li class="on"><b>1</b>계약 내용 확인</li><li><b>2</b>' + party + ' 정보</li><li><b>3</b>확인하고 계약 완료</li></ol>' +
-      '<div class="ct-split"><div><div class="ct-doc-tools">' + tools(false) + '</div><div class="ct-paper" data-doc>' + docHtml() + '</div></div>' +
+      '<ol class="ct-steps"><li class="on"><b>1</b>계약 내용 확인</li><li><b>2</b>' + party + ' 정보</li><li><b>3</b>' + done + '</li></ol>' +
+      '<div class="ct-split"><div><div class="ct-doc-tools">' + tools(false) + '</div><div class="ct-paper" data-doc>' + docHtml() + '</div>' + foodGuide(c.data) + '</div>' +
       '<form class="kit-panel ct-form" data-form novalidate><div class="form">' +
       '<div><h2>' + party + ' 정보</h2><p class="desc" style="margin:2px 0 0">미리 채워진 내용을 확인하고 필요한 곳을 고쳐 주세요.</p></div>' +
       field('name', '상호·성명 <span class="req">*</span>', 'maxlength="60" autocomplete="organization"', '단체·회사라면 단체명, 개인이라면 이름') +
@@ -79,7 +89,7 @@
       '<details class="ct-sign-opt"><summary>손글씨 서명 넣기 (선택)</summary><p class="hint" style="margin:6px 0 8px">그리지 않으면 대표자·담당자 이름이 전자 서명으로 들어갑니다.</p>' +
       '<div class="ct-pad"><canvas data-pad aria-label="서명 칸"></canvas><span class="ct-pad-hint" data-pad-hint>여기에 서명</span><div class="ct-pad-tools"><button type="button" class="btn btn-light btn-sm" data-undo>한 획 지우기</button><button type="button" class="btn btn-light btn-sm" data-clear>다시 쓰기</button></div></div></details>' +
       '<p class="kit-msg err" data-err role="alert"></p>' +
-      '<button type="submit" class="btn btn-primary btn-lg">확인하고 계약 완료</button>' +
+      '<button type="submit" class="btn btn-primary btn-lg">' + done + '</button>' +
       '<p class="hint" style="margin:0">확인을 누르면 계약 내용이 확정되어 고칠 수 없습니다. 내용이 다르면 먼저 <a href="' + HELP + '" target="_blank" rel="noopener" style="text-decoration:underline">카카오톡으로 알려 주세요</a>.</p>' +
       '</div></form></div><div data-invite></div>';
     var f = K.$('[data-form]', root), det = K.$('.ct-sign-opt', root);
@@ -111,9 +121,9 @@
     say(''); btn.disabled = true; btn.textContent = '계약을 저장하는 중…';
     api('sign', { id: id, k: key, revision: S.revision, renter: renter, signer: renter.rep, agree: true, signature: pad && !pad.isEmpty() ? pad.toDataURL() : '' }).then(function (j) {
       S.contract = j.contract; if ('seal' in j) S.seal = j.seal; render(); window.scrollTo({ top: 0, behavior: 'auto' });
-      K.toast('계약이 완료되었습니다. 계약서를 PDF나 이미지로 내려받아 보관해 주세요.');
+      K.toast((S.contract.data.type === 'food' ? '계약이 확정되었습니다.' : '계약이 완료되었습니다.') + ' 계약서를 PDF나 이미지로 내려받아 보관해 주세요.');
     }, function (er) {
-      btn.disabled = false; btn.textContent = '확인하고 계약 완료';
+      btn.disabled = false; btn.textContent = S.contract.data.type === 'food' ? '확인하고 계약 확정' : '확인하고 계약 완료';
       if (er.code === 'CHANGED') { f.agree.checked = false; step(); }
       say(er.message);
     });

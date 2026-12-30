@@ -39,10 +39,12 @@ function cleanOperator(o) {
 function cleanBank(b) { b = b || {}; return { bank: line(b.bank, 20) || CD.BANK.bank, number: line(b.number, 30) || CD.BANK.number, holder: line(b.holder, 40) || CD.BANK.holder }; }
 export async function contractSettings(env) {
   const s = parse(await getSetting(env, CONTRACT_SETTINGS));
-  return { operator: cleanOperator(s.operator), bank: cleanBank(s.bank), balance_days: clampInt(s.balance_days, 0, 90, 15), methods: subset(s.methods, CD.METHODS) };
+  return { operator: cleanOperator(s.operator), bank: cleanBank(s.bank), balance_days: clampInt(s.balance_days, 0, 90, 15), methods: subset(s.methods, CD.METHODS), food_terms: CD.cleanFoodTerms(s.food_terms) };
 }
 export async function saveSettings(env, d) {
-  const next = { operator: cleanOperator(d.operator), bank: cleanBank(d.bank), balance_days: clampInt(d.balance_days, 0, 90, 15), methods: subset(d.methods, CD.METHODS) };
+  // 예전 화면은 식음료 기본 조건을 보내지 않으므로 저장된 값을 그대로 둡니다
+  const food = d.food_terms === undefined ? (await contractSettings(env)).food_terms : CD.cleanFoodTerms(d.food_terms);
+  const next = { operator: cleanOperator(d.operator), bank: cleanBank(d.bank), balance_days: clampInt(d.balance_days, 0, 90, 15), methods: subset(d.methods, CD.METHODS), food_terms: food };
   await putSetting(env, CONTRACT_SETTINGS, JSON.stringify(next)); return next;
 }
 // 운영자 도장 (2026-12-01 회사별) — 계약자(지유공간개발·블랭크)마다 법인 도장을 따로 둡니다.

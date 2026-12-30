@@ -247,3 +247,10 @@
 .act-period-row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:0 10px;align-items:end}
 .act-period-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 @media (max-width:600px){.act-period-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.act-period-row .act-field:first-child{grid-column:1/-1}.act-period-row [data-period-del]{grid-column:1/-1;justify-self:start;margin-bottom:10px}}
+
+/* 출장뷔페 계약서 (2026-12-30) */
+.act-svc-notice{margin:0 0 14px;padding:12px 14px;border:1px solid #E7C9A6;border-radius:var(--radius);background:#FFF8EF;font-size:13.5px}
+.act-svc-notice ul{margin:6px 0 0;padding-left:18px}
+.act-svc-fill{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-bottom:8px}
+.ct-ctr{display:block;margin-top:4px;font-weight:600;color:#8A5A12}
+.ct-ctr-signed{color:#1B6B3A}

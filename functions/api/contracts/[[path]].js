@@ -99,7 +99,7 @@ async function sign(request, env) {
   const r = await env.DB.prepare("UPDATE rental_contracts SET status = 'signed', renter = ?, signer = ?, signature = ?, signed_at = ?, signed_ip = ?, signed_ua = ?, doc_hash = ?, terms_version = ?, operator_seal = ?, updated_at = ? WHERE id = ? AND status = 'ready' AND link_ver = ? AND data = ?")
     .bind(JSON.stringify(renter), signer, signature || null, at, clientIp(request).slice(0, 64), str(request.headers.get('user-agent'), 200), hash, CD.isService(data) ? row.terms_version || CD.SERVICE_TERMS_VERSION : CD.TERMS_VERSION, opSeal || (CD.isService(data) ? '' : null), at, row.id, row.link_ver, row.data).run();
   if (!Number(r.meta?.changes ?? r.changes)) return changedContract();
-  await log(env, 'contract.signed', row.booking_code || row.id, 'customer', { id: row.id });
+  await log(env, 'contract.signed', row.booking_code || row.id, 'customer', { id: row.id, ...(CD.isService(data) ? { type: data.type, source: data.source?.ref || '' } : {}) });
   const fresh = await byId(env, row.id);
   return json({ ok: true, contract: publicContract(fresh), seal: opSeal || '' });
 }
@@ -305,6 +305,7 @@ async function searchService(env, url, route) {
     AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END,'$.type')=?
     AND json_extract(CASE WHEN json_valid(data) THEN data ELSE '{}' END,'$.source.ref')=?
     ORDER BY rowid DESC LIMIT 1`).bind(type, source.ref).first();
+  if (source.operatorKey && CD.companyOf(source.operatorKey)) source.data.operator = CD.companyOf(source.operatorKey);
   return json({ ok: true, ...source, existing: existing?.id || '' });
 }
 
@@ -335,6 +336,7 @@ async function saveService(request, env) {
   if (d.type === 'food' && source && original) {
     d.price.expected = old ? null : original.price.expected;
     d.service.kinds = original.service.kinds;
+    if (original.service.course) d.service.course = original.service.course; else delete d.service.course;
     if (source.lockedPrice) d.price = original.price;
   } else d.price.expected = null;
   const company = CD.companyOf(str(input.operator_key, 10));

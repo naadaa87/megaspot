@@ -13,10 +13,18 @@ import {buffetDocumentSql,updateVenueBuffet} from './_catering_quote_sync.js';
 
 export const CAT_STATUS = { pending: '대기', confirmed: '확정', cancelled: '취소' };
 const ACTIVE_INQ = ['문의 접수', '조건 확인', '견적 발송', '결제 대기'];
-const COLS = `co.id, co.ref, co.inquiry_ref, co.booking_code, co.space_id, co.event_date, co.meal_time, co.customer, co.phone, co.people, co.status, co.total, co.data, co.created_at, co.updated_at, COALESCE((SELECT json_extract(i.data, '$.reception_revision') FROM inquiries i WHERE i.ref=co.inquiry_ref),(SELECT CAST(value AS INTEGER) FROM settings WHERE key='food_revision:'||co.booking_code),json_extract(co.data, '$.food_revision'),0) AS food_revision`;
+// 이 진행 건으로 만든 식음료 계약서 (취소한 계약서 제외, 가장 최근 것) — 고객이 확인했는지 목록에서 바로 보이게 합니다
+const CONTRACT_OF_ORDER = `(SELECT json_object('id', rc.id, 'status', rc.status, 'expected', json_extract(rc.data, '$.price.expected')) FROM rental_contracts rc
+  WHERE rc.status <> 'void' AND json_valid(rc.data) AND json_extract(rc.data, '$.type') = 'food' AND json_extract(rc.data, '$.source.ref') = co.ref ORDER BY rc.rowid DESC LIMIT 1)`;
+const CONTRACT_STATUS = { draft: '초안', ready: '고객 확인 대기', signed: '고객 확정' };
+const COLS = `co.id, co.ref, co.inquiry_ref, co.booking_code, co.space_id, co.event_date, co.meal_time, co.customer, co.phone, co.people, co.status, co.total, co.data, co.created_at, co.updated_at, COALESCE((SELECT json_extract(i.data, '$.reception_revision') FROM inquiries i WHERE i.ref=co.inquiry_ref),(SELECT CAST(value AS INTEGER) FROM settings WHERE key='food_revision:'||co.booking_code),json_extract(co.data, '$.food_revision'),0) AS food_revision, ${CONTRACT_OF_ORDER} AS contract`;
 function safe(s) { try { return JSON.parse(s || '{}') || {}; } catch { return {}; } }
 function addDays(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 
+function orderContract(r) {
+  const c = safe(r.contract);
+  return c.id ? { id: c.id, status: c.status, status_label: CONTRACT_STATUS[c.status] || c.status, outdated: c.expected != null && c.expected !== r.total } : null;
+}
 export function publicOrder(r) {
   if (!r) return null;
   const d = safe(r.data), bbqExtras = F.bbqExtras(d);
@@ -26,7 +34,7 @@ export function publicOrder(r) {
     ...(Object.keys(bbqExtras).length ? {bbq_extras:bbqExtras} : {}),
     ...(F.customItems(d.custom_items).length ? {custom_items:F.customItems(d.custom_items)} : {}),
     fee: d.fee ?? null, supply: d.supply ?? null, vat: d.vat ?? null, lines: Array.isArray(d.lines) ? d.lines : [], note: d.note || '', version: d.version || '', confirmed_at: d.confirmed_at || '',
-    created_at: r.created_at, updated_at: r.updated_at || '',
+    created_at: r.created_at, updated_at: r.updated_at || '', contract: orderContract(r),
     ...(r.t_status !== undefined ? { target_status: r.t_status || '', target_kind: r.t_kind || '' } : {}) };
 }
 // 문의 data.catering 에 넣는 값 (문의 목록·상세·예약확정서가 읽음)
@@ -91,6 +99,8 @@ export async function cateringCounts(env) {
   return {
     catering_pending: await one(`SELECT COUNT(*) AS n FROM catering_orders co WHERE co.status = 'pending' AND ${upcoming}`, today),
     catering_confirmed: await one(`SELECT COUNT(*) AS n FROM catering_orders co WHERE co.status = 'confirmed' AND ${upcoming}`, today),
+    // 고객이 계약서를 확정했는데 주문은 아직 '대기'인 건
+    catering_contract_signed: await one(`SELECT COUNT(*) AS n FROM catering_orders co WHERE co.status = 'pending' AND ${upcoming} AND json_extract(${CONTRACT_OF_ORDER}, '$.status') = 'signed'`, today),
     catering_requested: await one(`SELECT COUNT(*) AS n FROM inquiries i WHERE i.status IN ('${ACTIVE_INQ.join("','")}', '예약 확정') AND json_extract(i.data, '$.catering') IS NOT NULL
       AND COALESCE(json_extract(i.data, '$.catering.by'), '') <> 'admin' AND (i.event_date IS NULL OR i.event_date = '' OR i.event_date >= ?)
       AND NOT EXISTS (SELECT 1 FROM catering_orders co WHERE co.inquiry_ref = i.ref)`, today)

@@ -248,7 +248,7 @@
       var chip=function(go,label,n,hot,note){ return n?'<button type="button" class="dash-chip'+(hot?' hot':'')+'" data-go="'+go+'">'+esc(label)+' <b>'+n+'</b>'+(note?'<small>'+esc(note)+'</small>':'')+'</button>':''; };
       $('#dash-kpis').innerHTML=[
         chip('inq:문의 접수','새 문의',c['문의 접수'],true),chip('inq:조건 확인','조건 확인 중',c['조건 확인']),chip('inq:견적 발송','견적 발송',c['견적 발송']),chip('inq:결제 대기','결제 대기',c['결제 대기']),
-        chip('visits','현장답사 조율',vc.visits_requested,true),chip('catering','출장뷔페 대기',(cc.catering_pending||0)+(cc.catering_requested||0),true,cc.catering_requested?'고객 요청 '+cc.catering_requested+'건 계산 전':''),
+        chip('visits','현장답사 조율',vc.visits_requested,true),chip('catering','출장뷔페 계약 확정 · 주문 확정 필요',cc.catering_contract_signed,true),chip('catering','출장뷔페 대기',(cc.catering_pending||0)+(cc.catering_requested||0),true,cc.catering_requested?'고객 요청 '+cc.catering_requested+'건 계산 전':''),
         chip('reviews','후기 승인 대기',d.reviews_pending,true),chip('meetups','모임 공개 검토',pf.meetups_pending,true),chip('hosts','새 입점·광고 신청',pf.partners_new,true)
       ].join('');
       dashAt=Date.now();
@@ -2674,6 +2674,7 @@
     $('#ct-include-booking').disabled=CT.status==='confirmed';
     if(CT.status==='confirmed')$('#ct-include-booking').checked=true;
     $('#ct-save').disabled=!has||!!CT.loading; $('#ct-del').hidden=!CT.oref; $('#ct-save-box').classList.toggle('off', !has);
+    var ctr=$('#ct-contract'); if(ctr){ ctr.hidden=!CT.oref||CT.status==='cancelled'; ctr.dataset.sourceRef=CT.oref||''; ctr.textContent=CT.order&&CT.order.contract?'계약서 열기':'계약서 만들기'; }
     $('#ct-save-state').innerHTML=CT.order?esc(CT.order.ref)+' '+catBadge(CT.order)+' 저장됨':'';
     $('#ct-save-hint').textContent=!has?'위 ① 목록에서 예약이나 문의를 고르면 이 계산을 그 건에 저장하고 대기·확정을 관리할 수 있습니다.'
       :CT.status==='confirmed'?'확정으로 저장하면 출장뷔페 금액이 견적과 연동된 예약 금액에 반영됩니다.'
@@ -2718,6 +2719,9 @@
     var box=$('#ct-orders'); if(!COS.items.length) box.innerHTML='<div class="empty small">불러오는 중…</div>';
     A('/catering/orders?'+cosQuery()).then(function(r){ COS.items=r.items||[]; COS.counts=r; setCount('catering', (r.catering_pending||0)+(r.catering_requested||0)); drawCtOrders(); }).catch(fail(box));
   }
+  // 출장뷔페 계약서: 저장한 진행 건에서 바로 만들고, 고객이 확인했는지 목록에 표시 (계약서 화면은 admin-contracts.js)
+  function ctContractTag(o){ var c=o.contract; if(!c) return ''; return '<small class="ct-ctr ct-ctr-'+esc(c.status)+'">계약서 '+esc(c.status_label)+(c.outdated?' · 금액 다름':'')+'</small>'; }
+  function ctContractBtn(o){ if(o.status==='cancelled'&&!o.contract) return ''; return '<button class="btn btn-light btn-xs" type="button" data-service-contract="food" data-source-ref="'+esc(o.ref)+'">'+(o.contract?'계약서 열기':'계약서 만들기')+'</button>'; }
   function drawCtOrders(){
     var r=COS.counts||{}, list=COS.items, box=$('#ct-orders');
     var sumConf=list.filter(function(o){ return o.status==='confirmed'; }).reduce(function(a,o){ return a+(+o.total||0); },0);
@@ -2730,7 +2734,7 @@
     box.innerHTML='<table class="rs-table ct-otable"><thead><tr><th>행사일</th><th>고객</th><th>연결된 건</th><th>구성</th><th class="r">금액</th><th>상태</th><th></th></tr></thead><tbody>'+list.map(function(o){
       var link=o.booking_code?'<span class="st '+((BST[o.target_status]||[])[1]||'st-ok')+'">'+esc((BST[o.target_status]||['예약'])[0])+'</span><small>'+esc(o.booking_code)+'</small>'
         :o.inquiry_ref?stBadge(o.target_status||'문의')+'<small>'+esc(o.inquiry_ref)+'</small>':'';
-      var acts=(o.course&&o.status!=='cancelled'?'<button class="btn btn-light btn-xs" type="button" data-menu-copy="catering" data-menu-course="'+esc(o.course)+'" data-menu-people="'+esc(o.bill_people||o.people||'')+'">메뉴 복사</button>':'')+(o.status!=='confirmed'?'<button class="btn btn-light btn-xs btn-ok" type="button" data-cosact="confirmed" data-coref="'+esc(o.ref)+'">확정</button>':'')
+      var acts=ctContractBtn(o)+(o.course&&o.status!=='cancelled'?'<button class="btn btn-light btn-xs" type="button" data-menu-copy="catering" data-menu-course="'+esc(o.course)+'" data-menu-people="'+esc(o.bill_people||o.people||'')+'">메뉴 복사</button>':'')+(o.status!=='confirmed'?'<button class="btn btn-light btn-xs btn-ok" type="button" data-cosact="confirmed" data-coref="'+esc(o.ref)+'">확정</button>':'')
         +(o.status!=='pending'?'<button class="btn btn-light btn-xs" type="button" data-cosact="pending" data-coref="'+esc(o.ref)+'">대기</button>':'')
         +(o.status!=='cancelled'?'<button class="btn btn-light btn-xs" type="button" data-cosact="cancelled" data-coref="'+esc(o.ref)+'">취소</button>':'');
       return '<tr class="rs-row ct-orow co-'+esc(o.status)+(o.status==='cancelled'?' cancelled':'')+(o.date&&o.date<today?' past':'')+(CT.oref===o.ref?' is-cur':'')+'" data-coopen="'+esc(o.ref)+'" tabindex="0">'
@@ -2739,7 +2743,7 @@
         +'<td data-th="연결">'+link+'</td>'
         +'<td data-th="구성">'+esc(catPlain(o.summary))+(o.note?'<small>'+esc(o.note)+'</small>':'')+'</td>'
         +'<td data-th="금액" class="r"><b>'+esc(won(o.total||0))+'</b><small>부가세 포함</small></td>'
-        +'<td data-th="상태">'+catBadge(o)+'</td>'
+        +'<td data-th="상태">'+catBadge(o)+ctContractTag(o)+'</td>'
         +'<td class="rs-acts">'+acts+'</td></tr>';
     }).join('')+'</tbody></table>';
   }
@@ -2752,6 +2756,11 @@
       loadCtOrders(); loadCtTargets(); refreshLists();
     }).catch(function(e){ if(!guard(e)) M.toast(e.message); });
   }
+  // 계약서 화면에서 출장뷔페가 없는 예약을 고르면 그 예약을 불러온 채로 계산기를 엽니다
+  window.addEventListener('admin-catering-pick', function(e){
+    var code=e.detail&&e.detail.code; if(!code) return;
+    A('/catering/targets?q='+encodeURIComponent(code)).then(function(r){ var x=(r.items||[]).filter(function(i){ return i.code===code; })[0]; if(x) ctSelect(x); else M.toast('예약을 찾지 못했습니다.'); }).catch(function(er){ if(!guard(er)) M.toast(er.message); });
+  });
   if($('#ct-form')){
     $('#ct-form').addEventListener('input', ctCalc); $('#ct-form').addEventListener('change', ctCalc);
     $('#ct-reset').addEventListener('click', function(){ CT=blankCT(); ctFill(); ctCalc(); ctPickCollapse(false); drawCtTargets(); $$('#ct-check input').forEach(function(x){ x.checked=false; }); $('#ct-msg').hidden=true; });

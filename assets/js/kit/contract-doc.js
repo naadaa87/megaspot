@@ -121,10 +121,48 @@
   }
   function checkGroup(choices) { return '<div class="cdoc-cbs">' + choices.join('') + '</div>'; }
 
-  var SERVICE_TERMS_VERSION = 'service-2026-12-08-v1';
+  var SERVICE_TERMS_VERSION = 'service-2026-12-30-v2';
   var FOOD_LABELS = { catering: '출장뷔페', reception: '케이터링', cocktail: '출장 칵테일' };
+  // 코스 메뉴·세팅 사진 안내서 (고객 계약 화면에서 내려받기) — 파일이 있는 코스만
+  var MENU_GUIDES = { basic: '/assets/docs/megaspot-catering-basic-menu.pdf' };
+  // 식음료 계약 기본 조건 (2026-12-30) — 계약서 설정에서 바꿀 수 있고, 계약서마다 문구를 고칠 수 있습니다.
+  //  confirm_days: 행사 며칠 전까지 인원·메뉴 확정·전액 환불 / partial_days: 일부 환불을 받는 마지막 날 / partial_rate: 그때 환불 비율(%)
+  var FOOD_TERMS = { confirm_days: 7, partial_days: 4, partial_rate: 50 };
+  function cleanFoodTerms(v) {
+    v = v || {};
+    var pick = function (key, lo, hi) { var x = Number(v[key]); return v[key] == null || v[key] === '' || !isFinite(x) ? FOOD_TERMS[key] : Math.max(lo, Math.min(hi, Math.round(x))); };
+    var confirm = pick('confirm_days', 1, 60);
+    return { confirm_days: confirm, partial_days: Math.min(pick('partial_days', 1, 60), confirm), partial_rate: pick('partial_rate', 0, 100) };
+  }
+  function shiftDay(iso, days) { var d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+  // 행사일에 맞춰 확정일·취소 환불·변경·결제 문구를 만듭니다. 이미 지난 날짜는 오늘로 당깁니다.
+  // 결제일은 고객에게 따로 안내하므로 문구에 넣지 않습니다. 필요하면 계약서마다 직접 적습니다.
+  // d: { date, meal_time, kinds, unit(1인 부가세 포함 금액) }  o: { terms, bank, today }
+  function foodTerms(d, o) {
+    if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.date || '')) return null;
+    o = o || {};
+    var t = cleanFoodTerms(o.terms), bank = Object.assign({}, BANK, o.bank || {}), md = function (iso) { return shortDate(iso).replace(' (', '('); };
+    var due = shiftDay(d.date, -t.confirm_days), partialFrom = shiftDay(due, 1), partialTo = shiftDay(d.date, -t.partial_days), noneFrom = shiftDay(d.date, 1 - t.partial_days);
+    var deadline = o.today && due < o.today ? (o.today < d.date ? o.today : d.date) : due;
+    var partial = t.partial_rate > 0 && partialFrom <= partialTo, buffet = !d.kinds || (d.kinds.length === 1 && d.kinds[0] === 'catering');
+    if (!partial) noneFrom = partialFrom;
+    var meal = /^(\d{2}):(\d{2})$/.exec(d.meal_time || ''), setup = meal ? ('0' + ((+meal[1] + 22) % 24)).slice(-2) + ':' + meal[2] : '';
+    return {
+      deadline: deadline,
+      schedule: !buffet ? '' : (meal ? '세팅 ' + setup + '부터 (식사 시작 2시간 전)\n식사 ' + d.meal_time + ' 시작, 최대 3시간' : '식사 시작 시각은 협의해 정하고, 세팅은 식사 시작 2시간 전부터 합니다.\n식사는 시작부터 최대 3시간입니다.') + '\n식사가 끝나면 식기와 기물을 모두 철수합니다.',
+      extra: '최종 인원을 ' + md(deadline) + '까지 알려 주세요. ' + (d.unit ? '인원이 늘면 1명당 ' + won(d.unit) + '(부가세 포함)이 더해지고, ' : '인원이 늘면 늘어난 만큼 금액이 더해지고, ') + '확정일이 지난 뒤에는 인원이 줄어도 금액은 그대로입니다.',
+      after: md(due) + '까지 취소: 전액 환불\n' + (partial ? md(partialFrom) + (partialTo > partialFrom ? '부터 ' + md(partialTo) + '까지' : '') + ' 취소: ' + t.partial_rate + '% 환불\n' : '') +
+        md(noneFrom) + '부터 행사 당일 취소: 환불 없음\n공급 사업자 사정으로 제공하지 못하면 받은 금액을 모두 돌려드립니다.',
+      change: '행사일·메뉴 변경은 ' + md(deadline) + '까지 협의할 수 있습니다. 계절과 식재료 수급에 따라 일부 메뉴는 같은 급의 다른 요리로 바뀔 수 있습니다.',
+      payment: '서비스 총액을 계좌이체\n' + bank.bank + ' ' + bank.number + ' (예금주: ' + bank.holder + ')',
+      special: buffet ? '알레르기나 피해야 할 재료는 인원 확정일까지 알려 주세요.\n위생을 위해 남은 음식은 포장해 드리지 않습니다.' : ''
+    };
+  }
   function isService(c) { return !!c && (c.type === 'food' || c.type === 'mc'); }
-  function title(c) { return c && c.type === 'food' ? '식음료 서비스 계약서' : c && c.type === 'mc' ? '행사 진행(MC) 계약서' : '공간대관 계약서'; }
+  function title(c) {
+    var kinds = c && c.type === 'food' && c.service && c.service.kinds || [];
+    return kinds.length === 1 && FOOD_LABELS[kinds[0]] ? FOOD_LABELS[kinds[0]] + ' 계약서' : c && c.type === 'food' ? '식음료 서비스 계약서' : c && c.type === 'mc' ? '행사 진행(MC) 계약서' : '공간대관 계약서';
+  }
   function serviceTotals(c) {
     var p = (c && c.price) || {};
     var supply = (p.items || []).reduce(function (sum, row) { return sum + n(row.amount); }, 0), vat = n(p.vat), total = supply + vat;
@@ -140,7 +178,7 @@
         return '<tr><th scope="row">' + esc(row[0]) + '</th><td>' + nl(row[1]) + '</td></tr>';
       }).join('') + '</tbody></table>' : '') + (body || '') + '</section>';
     };
-    var h = '<article class="cdoc cdoc-service" lang="ko"><header class="cdoc-head"><div class="cdoc-brand">MEGASPOT</div><h1>메가스팟 ' + title(c) + '</h1>' +
+    var h = '<article class="cdoc cdoc-service' + (food ? ' cdoc-food' : '') + '" lang="ko"><header class="cdoc-head"><div class="cdoc-brand">MEGASPOT</div><h1>메가스팟 ' + title(c) + '</h1>' +
       (c.id ? '<p class="cdoc-no">계약 번호 ' + esc(c.id) + '</p>' : '') + '</header>';
     if (c.amends) h += '<p class="cdoc-intro">변경 계약 · 기존 계약 번호 ' + esc(c.amends) + '<br>변경 계약이 발효되면 아래 내용이 기존 계약의 해당 내용을 변경합니다.</p>';
     var party = '<table class="cdoc-tbl cdoc-party"><thead><tr><th scope="col">구분</th><th scope="col">공급 사업자</th><th scope="col">고객</th></tr></thead><tbody>' +
@@ -148,13 +186,6 @@
         return '<tr><th scope="row">' + esc(row[0]) + '</th><td>' + esc(op[row[1]]) + '</td><td>' + esc(r[row[1]]) + '</td></tr>';
       }).join('') + '</tbody></table>';
     h += section('1. 계약 당사자', [], party);
-    h += section('2. 행사 정보', [['행사명', c.event], ['행사일', dateText(c.date)], ['행사 시간', timeRange(c.start, c.end, c.overnight)],
-      ['행사 장소', c.location], ['행사 인원', c.headcount ? n(c.headcount).toLocaleString('ko-KR') + '명' : '']]);
-    var scope = food ? [['서비스 종류', (s.kinds || []).map(function (key) { return FOOD_LABELS[key]; }).filter(Boolean).join(' · ')], ['메뉴·수량 및 제공 범위', s.scope],
-      ['세팅·제공·철수 일정', s.schedule], ['알레르기·식이 및 현장 요청', s.dietary], ['인원·구성 확정일', dateText(s.deadline)], ['추가 인원·옵션 조건', s.extra]]
-      : [['확정 진행자', s.host], ['실제 진행 시간', timeRange(s.start, s.end, s.overnight)], ['도착·리허설', s.rehearsal],
-        ['진행 범위', s.scope], ['대본·큐시트·준비물 분담', s.prep], ['시간 초과·추가 업무', s.extra], ['대체 진행 조건', s.replacement]];
-    h += section('3. 서비스 범위', scope);
     var price = '<table class="cdoc-tbl cdoc-estimate"><thead><tr><th scope="col">항목 및 산출 내역</th><th scope="col">금액</th></tr></thead><tbody>' +
       (p.items || []).map(function (item) {
         return '<tr class="cdoc-estimate-row"><td><b>' + esc(item.label) + '</b>' + (item.detail ? '<div class="cdoc-estimate-detail">' + nl(item.detail) + '</div>' : '') +
@@ -162,16 +193,30 @@
       }).join('') + '<tr><td>공급가액</td><td>' + won(t.supply) + '</td></tr><tr><td>부가세</td><td>' + (p.vat == null ? '—' : won(t.vat)) +
       '</td></tr></tbody><tfoot><tr><td><b>서비스 총액</b></td><td><b>' + won(t.total) + '</b></td></tr></tfoot></table>';
     var billing = c.billing === 'included' ? '대관 계약 ' + c.parent + '에 포함 · 별도 청구 0원' : c.billing === 'separate' ? '별도 청구 ' + won(t.additional) : '';
-    h += section('4. 서비스 금액', [], price);
-    h += section('5. 청구 및 결제 약정', [['청구 방식', billing], ['결제 방법·기한', c.payment]]);
-    h += section('6. 취소·변경 및 특약', [['취소 및 환불', c.after], ['일정·구성 변경', c.change], ['특약', c.special || '없음']]);
+    // 식음료 계약서는 한눈에 읽히게 다섯 묶음으로 줄였습니다 (2026-12-30)
+    if (food) {
+      h += section('2. 행사와 식음료', [['행사명', c.event], ['행사 일시', [dateText(c.date), timeRange(c.start, c.end, c.overnight)].filter(Boolean).join(' ')], ['장소', c.location],
+        ['인원', c.headcount ? n(c.headcount).toLocaleString('ko-KR') + '명' : ''], ['서비스', (s.kinds || []).map(function (key) { return FOOD_LABELS[key]; }).filter(Boolean).join(' · ')],
+        ['메뉴와 제공 범위', s.scope], ['세팅·식사·철수', s.schedule], ['알레르기·현장 요청', s.dietary]]);
+      h += section('3. 금액과 결제', [], price + '<table class="cdoc-tbl cdoc-kv cdoc-pay"><tbody>' + [['청구 방식', c.billing === 'included' ? billing : ''], ['결제', c.payment]].filter(function (row) { return row[1]; })
+        .map(function (row) { return '<tr><th scope="row">' + row[0] + '</th><td>' + nl(row[1]) + '</td></tr>'; }).join('') + '</tbody></table>');
+      h += section('4. 함께 지킬 내용', [['인원·메뉴 확정', [dateText(s.deadline), s.extra].filter(Boolean).join('\n')], ['취소와 환불', c.after], ['변경', c.change], ['그 밖의 약속', c.special]]);
+    } else {
+      h += section('2. 행사 정보', [['행사명', c.event], ['행사일', dateText(c.date)], ['행사 시간', timeRange(c.start, c.end, c.overnight)],
+        ['행사 장소', c.location], ['행사 인원', c.headcount ? n(c.headcount).toLocaleString('ko-KR') + '명' : '']]);
+      h += section('3. 서비스 범위', [['확정 진행자', s.host], ['실제 진행 시간', timeRange(s.start, s.end, s.overnight)], ['도착·리허설', s.rehearsal],
+        ['진행 범위', s.scope], ['대본·큐시트·준비물 분담', s.prep], ['시간 초과·추가 업무', s.extra], ['대체 진행 조건', s.replacement]]);
+      h += section('4. 서비스 금액', [], price);
+      h += section('5. 청구 및 결제 약정', [['청구 방식', billing], ['결제 방법·기한', c.payment]]);
+      h += section('6. 취소·변경 및 특약', [['취소 및 환불', c.after], ['일정·구성 변경', c.change], ['특약', c.special || '없음']]);
+    }
     var cd = o.signed_at ? dateText(String(o.signed_at).slice(0, 10)) : '';
     var proof = o.signed_at ? '<p class="cdoc-evidence">전자서명 기록 · ' + esc(o.signed_at) + ' (한국 시간) · ' + esc(o.signer || r.rep) + ' · 계약 번호 ' + esc(c.id) +
       (o.hash ? ' · 문서 확인값 ' + esc(String(o.hash).slice(0, 16)) : '') + '</p>' : '<p class="cdoc-evidence">서명 전 문서입니다.</p>';
-    h += '<section class="cdoc-sec cdoc-sign"><h2>7. 서명</h2><p>계약 당사자는 위 계약 내용을 확인합니다.</p>' +
+    h += '<section class="cdoc-sec cdoc-sign"><h2>' + (food ? 5 : 7) + '. 서명</h2><p>계약 당사자는 위 계약 내용을 확인합니다.</p>' +
       (cd ? '<p class="cdoc-date"><b>계약일 ' + esc(cd) + '</b></p>' : '') +
       '<table class="cdoc-tbl cdoc-signs"><thead><tr><th scope="col">공급 사업자</th><th scope="col">고객</th></tr></thead><tbody><tr><td>' +
-      esc(op.name) + '<br>' + esc(op.rep) + (o.seal ? ' <span class="cdoc-stamp cdoc-sealed"><span class="cdoc-in">(인)</span><img class="cdoc-seal" src="' + esc(o.seal) + '" alt="공급사 도장"></span>' : '') +
+      esc(op.name) + '<br>' + esc(op.rep) + (o.seal ? ' <span class="cdoc-stamp cdoc-sealed"><span class="cdoc-in">(인)</span><img class="cdoc-seal" src="' + esc(o.seal) + '" alt="공급사 도장"></span>' : ' <span class="cdoc-stamp">(인)</span>') +
       '</td><td>' + esc(r.name) + '<br>' + esc(r.rep) + ' <span class="cdoc-stamp">' +
       (o.signature ? '<img src="' + esc(o.signature) + '" alt="고객 서명">' : o.signed_at ? '<span class="cdoc-esign">' + esc(o.signer || r.rep) + '<small>전자서명</small></span>' : '(서명 또는 인)') +
       '</span></td></tr></tbody></table>' + proof + '</section>';
@@ -240,6 +285,6 @@
     return h + '</article>';
   }
   return { TERMS_VERSION: TERMS_VERSION, OPERATOR: OPERATOR, OLD_OPERATOR: OLD_OPERATOR, COMPANIES: COMPANIES, operatorKey: operatorKey, companyOf: companyOf, BANK: BANK, SPACES: SPACES, SPACE_ADDRESS: SPACE_ADDRESS, OPTIONS: OPTIONS, METHODS: METHODS, BALANCE_WHEN: BALANCE_WHEN, EXTRA_PERSON: EXTRA_PERSON, SECURITY: SECURITY,
-    SERVICE_TERMS_VERSION: SERVICE_TERMS_VERSION, isService: isService, title: title, serviceTotals: serviceTotals, timeRange: timeRange, FOOD_LABELS: FOOD_LABELS,
+    SERVICE_TERMS_VERSION: SERVICE_TERMS_VERSION, isService: isService, title: title, serviceTotals: serviceTotals, timeRange: timeRange, FOOD_LABELS: FOOD_LABELS, MENU_GUIDES: MENU_GUIDES, FOOD_TERMS: FOOD_TERMS, cleanFoodTerms: cleanFoodTerms, foodTerms: foodTerms,
     INTRO: INTRO, CLAUSES: CLAUSES, REFUND: REFUND, SIGN_TEXT: SIGN_TEXT, totals: totals, balanceText: balanceText, balanceWhen: balanceWhen, hours: hours, dateText: dateText, period: period, periodText: periodText, periodHours: periodHours, shortDate: shortDate, won: won, html: html };
 });
