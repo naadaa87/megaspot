@@ -1,3 +1,4 @@
+import {ssoTicketOk,ssoGo} from '../_family_sso.js';
 import {foodCancellationTerms} from '../_food_cancellation_terms.js';
 import {multidayOfRow,publicPeriod} from '../_multiday.js';
 import {paymentLinksAdmin} from '../_payment_links.js';
@@ -311,11 +312,25 @@ function rememberPreviousEstimate(updated,previous,nextText){
   if(text||total!==null)updated.estimate_before_requote={text,total};
 }
 
+// 관리자 세션을 만들고 쿠키를 돌려줍니다 (본인 확인이 끝난 뒤에만 부릅니다)
+async function startAdminSession(env, request, hours, via) {
+  const ip = clientIp(request), token = randomToken(), t = now();
+  await env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').bind(t).run();
+  await env.DB.prepare('INSERT INTO admin_sessions (token_hash, created_at, expires_at, ip) VALUES (?,?,?,?)').bind(await sha256(token), t, later(hours / 24), ip).run();
+  await log(env, 'admin.login', '', 'admin', via ? { ip, via } : { ip });
+  return adminCookie(token, hours);
+}
+
 export async function onRequest({ request, env, params, waitUntil }) {
   if (!hasDb(env)) return err('데이터베이스가 연결되어 있지 않습니다.', 503, 'NO_DB');
   const path = (params.path || []).join('/');
   const method = request.method.toUpperCase();
   const url = new URL(request.url);
+  // choisijun.com 통합 관리자 로그인: 다른 사이트에서 오는 요청이라 서명된 표로 확인합니다
+  if (path === 'sso' && method === 'POST') {
+    if (!env.ADMIN_KEY || !(await ssoTicketOk(request, 'megaspot'))) return ssoGo('/admin/');
+    return ssoGo('/admin/', [await startAdminSession(env, request, 12, 'choisijun.com')]);
+  }
   if (method !== 'GET' && !sameOrigin(request)) return err('허용되지 않은 요청입니다.', 403, 'FORBIDDEN');
 
   // ---- 관리자 로그인·로그아웃 (로그인 확인 전에 처리) ----
@@ -326,11 +341,8 @@ export async function onRequest({ request, env, params, waitUntil }) {
     let d; try { d = await readJson(request); } catch (e) { return err(e.message); }
     if (!adminKeyOk(d.key, env)) { await hit(env, 'adminlogin:' + ip, 15); return err('관리자 비밀번호가 올바르지 않습니다.', 401, 'UNAUTHORIZED'); }
     await clearHits(env, 'adminlogin:' + ip);
-    const hours = d.remember ? 24 * 7 : 12, token = randomToken(), t = now();
-    await env.DB.prepare('DELETE FROM admin_sessions WHERE expires_at < ?').bind(t).run();
-    await env.DB.prepare('INSERT INTO admin_sessions (token_hash, created_at, expires_at, ip) VALUES (?,?,?,?)').bind(await sha256(token), t, later(hours / 24), ip).run();
-    await log(env, 'admin.login', '', 'admin', { ip });
-    return withCookies(json({ ok: true, hours }), [adminCookie(token, hours)]);
+    const hours = d.remember ? 24 * 7 : 12;
+    return withCookies(json({ ok: true, hours }), [await startAdminSession(env, request, hours)]);
   }
   if (path === 'logout' && method === 'POST') {
     const tok = getCookie(request, 'ms_admin');
