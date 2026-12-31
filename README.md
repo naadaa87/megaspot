@@ -1100,3 +1100,13 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **이메일(선택)**: Cloudflare 에 `RESEND_API_KEY`·`MAIL_FROM` 이 있으면 ① 접수 확인(고객, 이메일을 적은 경우) ② 제안 도착(고객, 관리자가 ‘이메일로도 알리기’를 고른 경우) ③ 새 요청·브리프 완료·고객 글·진행 결정(운영팀, `PLANNING_ALERT_TO` 없으면 대표 메일)이 나갑니다. 설정이 없으면 아무것도 보내지 않습니다. 코드 `functions/api/_planning_mail.js`.
 - **서버**: `functions/api/planning.js`(고객: 접수 POST · 조회 GET · 브리프 PUT · `action` accept/message/task), `functions/api/_planning_admin.js`(관리자 `/api/hq/planning`), `functions/api/_planning.js`(공통). 표 `planning_requests` 에 `brief`·`work` 칸을 더했고(기존 DB 에는 첫 요청 때 자동으로 추가), 주고받은 글은 새 표 `planning_messages` 입니다.
 - 시험 `node --test tests/planning-flow.test.mjs tests/hostplat.test.mjs`.
+
+## 인스타그램 게시물 (2026-12-31)
+
+공식 계정 @megaspot.kr의 게시물을 첫 화면, 호점 상세, 모아보기(`/instagram/`)에 보여 줍니다. 누르면 홈페이지 안에서 크게 열리고 견적 버튼이 함께 나옵니다. 인스타그램 삽입 코드나 외부 위젯은 쓰지 않습니다.
+
+- **담아 둔 게시물:** `tools/instagram/posts.mjs`에서 고릅니다. 사진은 `assets/img/instagram/`, 영상은 `assets/video/instagram/`에 있습니다. 고친 뒤 `node tools/instagram/build.mjs`를 실행합니다.
+- **새 게시물:** 관리자 › 인스타그램에서 액세스 토큰을 한 번 등록하면 방문이 있을 때 3시간마다 확인합니다. 가져온 게시물은 '확인 대기'에 들어가고, 공개한 것만 보입니다. 서버는 `functions/api/_instagram.js`, 표는 `instagram_posts`·`instagram_media`입니다.
+- **토큰:** `ADMIN_KEY`에서 만든 열쇠로 암호화해 `settings` 표에 둡니다. 60일짜리 토큰을 일주일마다 연장합니다. `ADMIN_KEY`를 바꾸면 다시 등록해야 합니다. 새 환경 변수는 없습니다.
+- **영상:** 가져온 릴스는 저장하지 않고 재생할 때 유효한 주소를 받아 넘깁니다. 연결이 끊기면 표지와 인스타그램 링크만 남습니다.
+- **하이라이트:** 가져오는 공식 기능을 찾지 못해 연동하지 않았습니다. 모아보기의 분류 버튼이 그 역할을 합니다.

@@ -25,7 +25,7 @@
     {id:'booking',label:'예약',open:true,items:[menuOf('resv','예약 현황'),['contracts','계약서']]},
     {id:'money',label:'돈',open:true,items:[menuOf('orders','결제'),menuOf('collections','수납'),menuOf('payout','지급·환급')].concat(has('proof-requests')?[['proof-requests','증빙 요청']]:[]).concat(has('statements')?[['statements','거래명세서']]:[])},
     {id:'event',label:'행사 지원',items:[['catering','식음료 서비스']].concat(has('talent')?[['talent','MC·강사 섭외']]:[]).concat([['parking','주차권 관리'],['hp-planning','행사 준비 요청'],['invites','모임 초대장']])},
-    {id:'after',label:'이용 후',items:[menuOf('reviews','후기·의견')].concat(has('event-cases')?[['event-cases','행사 사례']]:[])},
+    {id:'after',label:'이용 후',items:[menuOf('reviews','후기·의견')].concat(has('event-cases')?[['event-cases','행사 사례']]:[]).concat(has('instagram')?[['instagram','인스타그램']]:[])},
     {id:'analysis',label:'분석',items:[['revenue','매출'],menuOf('kpi','지표')]},
     {id:'platform',label:'회원·플랫폼',items:[['members','회원'],menuOf('meetups','모임·커뮤니티'),menuOf('hosts','입점 플랫폼')]},
     {id:'settings',label:'설정',items:[menuOf('sendlog','발송 기록'),['settings','설정']]}

@@ -1,0 +1,24 @@
+/* 관리자 · 인스타그램 (2026-12-31) */
+.igm-view a{color:#1F53D5;text-decoration:underline}
+.igm-view .btn{text-decoration:none}
+.igm-card{display:grid;gap:14px}
+.igm-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.igm-top p{margin:4px 0 0}
+.igm-warn{color:#8A5A00}
+.igm-acts,.igm-chks{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}
+.igm-form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.igm-form label{flex:1 1 280px}
+.igm-view label{display:grid;gap:4px;font-size:13px;font-weight:700;color:#3C4248}
+.igm-view label.igm-chk{display:inline-flex;gap:6px;align-items:center;min-height:32px;font-size:14px;font-weight:600}
+.igm-how ol{margin:8px 0 0;padding-left:20px;display:grid;gap:6px;font-size:14px;line-height:1.6}
+.igm-list{display:grid;gap:12px;margin-top:10px}
+.igm-item{display:grid;grid-template-columns:132px minmax(0,1fr);gap:18px;align-items:start}
+.igm-item>img{width:132px;max-height:234px;object-fit:cover;border-radius:8px;background:#EEF1F4}
+.igm-body{display:grid;gap:10px;min-width:0}
+.igm-body p{margin:0}
+.igm-body fieldset{display:grid;gap:10px;margin:0;padding:0;border:0;min-width:0}
+.igm-cap{white-space:pre-line;margin-top:8px!important;line-height:1.6}
+.igm-pill{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:700;background:#EEF1F4;color:#5B6168}
+.igm-pill.is-pending{background:#FBF1D9;color:#8A5A00}
+.igm-pill.is-published{background:#E3F2E8;color:#2E7D4F}
+@media(max-width:600px){.igm-item{grid-template-columns:84px minmax(0,1fr);gap:12px}.igm-item>img{width:84px}}
