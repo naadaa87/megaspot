@@ -439,7 +439,7 @@ window.MEGASPOT_PRICING['megaspot-gundae-2'] = {
   /* ---------- 기본 제공 (무료) ---------- */
   included: [
     { label: '200인치 레이저 빔프로젝터 2대', big: true },
-    { label: '무선마이크 2대' }, { label: '4웨이 앰프·스피커' }, { label: '테이블·의자 350명분' },
+    { label: '무선마이크 2대' }, { label: '4웨이 앰프·스피커' }, { label: '테이블·의자 500명분' },
     { label: '레이저 미러볼' }, { label: '행사용품·레크리에이션 물품' }, { label: '싱크대·냉장고' },
     { label: '대형 창고' }, { label: '진행팀 카운터' }, { label: '최상급 와이파이·유선 랜' }, { label: '엘리베이터' }
   ],
