@@ -30,7 +30,7 @@
     const seats = find('#facilities .vf-grid > li:nth-child(2) h3 b');
     const facts = [
       ['<circle cx="9" cy="7" r="3.7"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4a3.5 3.5 0 0 1 0 6.5M18 13a5.5 5.5 0 0 1 4 5v2"/>','최대 인원', (space && space.capacity ? space.capacity.max : second ? 500 : 200)+'명'],
-      ['<path d="M5 13V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8M4 13h16v4H4zM6 17v4m12-4v4"/>','기본 테이블·의자', seats ? seats.textContent : second ? '350명분' : '200명분'],
+      ['<path d="M5 13V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8M4 13h16v4H4zM6 17v4m12-4v4"/>','기본 테이블·의자', seats ? seats.textContent : second ? '500명분' : '200명분'],
       ['<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4M8 21h8"/>','레이저 빔프로젝터', '200인치 '+number+'대'],
       ['<rect x="2.7" y="2.7" width="18.6" height="18.6" rx="4.5"/><path d="M9.5 17V7h3.1a3.1 3.1 0 0 1 0 6.2H10"/>','건물 유료 주차', (space && space.parking ? space.parking.spaces : 120)+'여 대']
     ];
