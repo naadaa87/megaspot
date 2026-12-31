@@ -31,6 +31,7 @@ import {searchPerfAdmin} from '../_search_perf.js';   // 검색 성과 (검색�
 import {collectionsAdmin} from '../_collections.js';   // 수납 관리 (사전고지·완납 확인·예외 · 2026-11-26)
 import {ledgerAdmin} from '../_ledger.js';   // 수납 장부 (고객별 수납 내역·수납방법·수납일자 · 2026-11-28)
 import {eventCasesAdmin} from '../_event_cases.js';   // 행사 사례 (주최 측 동의를 받은 사례만 공개 · 2026-11-25)
+import { instagramAdmin } from '../_instagram.js';
 import {talentAdmin} from '../_talent.js';
 import {multidayQuotesAdmin,releaseMultidayHolds,multidayOf,multidayLabel,multidayConfirmStatements} from '../_multiday_quotes.js';   // 연속 대관 견적 저장·달력 가예약 (2026-12-15)   // MC·아나운서·강사·레크리에이션 섭외 (진행자 연락처는 관리자 API 에서만 · 2026-11-25)
 import {cancellationAdmin} from '../_cancellation.js';
@@ -369,6 +370,7 @@ export async function onRequest({ request, env, params, waitUntil }) {
     if(path==='proof-requests'||path.startsWith('proof-requests/')){const pr=await proofRequestsAdmin({request,env,path,method,url});if(pr)return pr;}
     if(path==='search-perf'||path.startsWith('search-perf/')){const sp=await searchPerfAdmin({request,env,path,method,url});if(sp)return sp;}
     if(path==='event-cases'||path.startsWith('event-cases/')){const ec=await eventCasesAdmin({request,env,path,method,url});if(ec)return ec;}
+    if(path==='instagram'||path.startsWith('instagram/')){const ig=await instagramAdmin({request,env,path,method});if(ig)return ig;}
     if(path==='collections'||path.startsWith('collections/')){const co=await collectionsAdmin({request,env,path,method,url});if(co)return co;}
     if(path==='ledger'||path.startsWith('ledger/')){const lg=await ledgerAdmin({request,env,path,method,url});if(lg)return lg;}
     if(path==='talent'||path.startsWith('talent/')){const tl=await talentAdmin({request,env,path,method,url});if(tl)return tl;}

@@ -1,0 +1,95 @@
+/* 인스타그램 게시물 (2026-12-31) — 첫 화면·호점 상세 구간, 모아보기(/instagram/), 크게 보기 */
+.ig-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ig-band{background:#fff}
+.ms-live.page-home .ig-band{padding:clamp(53px,6vw,96px) 0}
+.ig-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px 24px;flex-wrap:wrap;margin-bottom:28px}
+.ms-live.page-home .ig-head h2{font-size:clamp(30px,3vw,48px);line-height:1.22;font-weight:760;letter-spacing:-.052em;color:var(--ink)}
+.ig-follow{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:16px;font-weight:700;color:var(--cobalt);letter-spacing:-.01em}
+.ig-follow:hover{color:var(--cobalt-2);text-decoration:underline;text-underline-offset:4px}
+.ig-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px}
+.ig-row.three{grid-template-columns:repeat(3,minmax(0,300px))}
+.ig-card{display:block;min-width:0;color:var(--ink)}
+.ig-card[hidden]{display:none}
+.ig-ph{position:relative;display:block;overflow:hidden;border-radius:14px;background:#262b2e;aspect-ratio:9/16}
+.ig-card.is-post .ig-ph{aspect-ratio:1;background:var(--concrete-3)}
+.ig-ph img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.ig-card:hover .ig-ph img{transform:scale(1.03)}
+.ig-card:focus-visible{outline:3px solid var(--cobalt);outline-offset:4px;border-radius:14px}
+.ig-badge{position:absolute;left:12px;bottom:12px;display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:var(--radius-tag,6px);background:#1e2225;color:#fff;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.ig-card.is-post .ig-badge{left:auto;right:12px;bottom:auto;top:12px}
+.ig-badge svg{width:10px;height:12px;fill:#fff}
+body .ig-card h3{margin:14px 0 3px;font-size:clamp(16px,1.3vw,19px);font-weight:700;line-height:1.4;letter-spacing:-.035em;word-break:keep-all}
+.ig-tag{display:block;font-size:14px;line-height:1.5;color:#565d67}
+.ig-more{display:flex;justify-content:center;align-items:center;width:fit-content;min-height:48px;margin:36px auto 0;padding:12px 23px;border:1px solid #c8c8c5;border-radius:var(--radius-btn,10px);font-size:16px;font-weight:650;color:var(--ink)}
+.ig-more:hover{background:var(--concrete-3)}
+
+/* 모아보기 */
+.ig-hero{padding:clamp(44px,5vw,80px) 0 clamp(24px,2.6vw,36px);background:#fff}
+body .ig-hero h1{margin:0;font-family:var(--font-body);font-size:clamp(2.1rem,4vw,3.6rem);font-weight:770;line-height:1.22;letter-spacing:-.05em;word-break:keep-all}
+.ig-hero p{max-width:600px;margin:18px 0 10px;font-size:clamp(1rem,1.2vw,1.12rem);line-height:1.7;color:var(--ink-2);word-break:keep-all}
+.ig-filter{position:sticky;top:var(--ms-bar,var(--header-h));z-index:12;background:#fff;border-block:1px solid var(--concrete-2)}
+.ig-filter .container{display:flex;gap:8px;padding-block:12px;overflow-x:auto;scrollbar-width:none}
+.ig-filter .container::-webkit-scrollbar{display:none}
+.ig-filter button{flex:0 0 auto;min-height:44px;padding:0 18px;border:1px solid #d8d6cf;border-radius:var(--radius-btn,10px);background:#fff;color:#34383c;font-size:15px;font-weight:620;cursor:pointer}
+.ig-filter button[aria-pressed=true]{background:var(--cobalt);border-color:var(--cobalt);color:#fff}
+.ig-sec[hidden]{display:none}
+body.ms-native .ig-sec{padding-block:clamp(36px,4vw,60px) 0;background:#fff}
+body .ig-sec h2{margin:0 0 20px;font-size:clamp(1.5rem,2.2vw,2rem);font-weight:760;letter-spacing:-.045em}
+.ig-grid{display:grid;gap:34px 20px}
+.ig-grid.is-reels{grid-template-columns:repeat(4,minmax(0,1fr))}
+.ig-grid.is-posts{grid-template-columns:repeat(3,minmax(0,1fr))}
+body.ms-native .ig-end{margin-top:clamp(50px,6vw,90px);background:var(--concrete-3);padding-block:clamp(40px,4.5vw,64px)}
+.ig-end .container{display:flex;flex-wrap:wrap;gap:22px 40px;align-items:center;justify-content:space-between}
+body .ig-end h2{margin:0;font-size:clamp(1.5rem,2.2vw,2rem);font-weight:760;letter-spacing:-.045em}
+.ig-end p{margin:8px 0 0;color:var(--ink-2)}
+.ig-end-cta{display:flex;flex-wrap:wrap;gap:10px}
+
+/* 크게 보기 */
+.ig-dialog{width:min(960px,calc(100vw - 48px));height:min(760px,calc(100dvh - 48px));max-width:none;max-height:none;margin:auto;padding:0;border:0;border-radius:var(--radius-dialog,16px);background:#fff;color:var(--ink);overflow:hidden}
+.ig-dialog::backdrop{background:rgba(18,20,22,.72)}
+.ig-dialog[open]{display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.ig-dialog.is-reel[open]{width:min(780px,calc(100vw - 48px))}
+.ig-stage{position:relative;min-width:0;min-height:0;background:#15181a}
+.ig-stage video{display:block;width:100%;height:100%;object-fit:contain;background:#15181a}
+.ig-slides{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ig-slides::-webkit-scrollbar{display:none}
+.ig-slides>*{flex:0 0 100%;width:100%;height:100%;object-fit:contain;scroll-snap-align:center}
+.ig-nav{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:var(--ink);cursor:pointer}
+.ig-nav[data-dir="-1"]{left:12px}.ig-nav[data-dir="1"]{right:12px}
+.ig-nav[hidden]{display:none}
+.ig-nav svg,.ig-close svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ig-count{position:absolute;left:12px;top:12px;padding:4px 11px;border-radius:var(--radius-tag,6px);background:#1e2225;color:#fff;font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.ig-info{display:flex;flex-direction:column;min-height:0;overflow:auto;padding:68px 26px 26px}
+body .ig-info h2{margin:4px 0 0;font-size:24px;font-weight:760;line-height:1.35;letter-spacing:-.045em;word-break:keep-all}
+.ig-info p{margin:12px 0 0;font-size:16px;line-height:1.7;color:var(--ink-2);word-break:keep-all;white-space:pre-line}
+.ig-info .ig-note{font-size:14px;color:#565d67}
+.ig-acts{display:grid;gap:8px;margin-top:auto;padding-top:24px}
+.ig-acts a{display:grid;place-items:center;min-height:50px;padding:10px 16px;border-radius:var(--radius-btn,10px);font-size:16px;font-weight:700;text-align:center}
+.ig-acts .is-main{background:var(--cobalt);color:#fff}.ig-acts .is-main:hover{background:var(--cobalt-2)}
+.ig-acts .is-sub{background:var(--concrete-3);color:var(--ink)}
+.ig-close{position:absolute;right:12px;top:12px;z-index:2;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--concrete-3);color:var(--ink);cursor:pointer}
+.ig-dialog :is(button,a):focus-visible{outline:3px solid var(--cobalt);outline-offset:2px}
+.ig-lock{overflow:hidden}
+
+@media(max-width:899px){
+  .ig-row,.ig-row.three{display:flex;gap:12px;margin-inline:calc(var(--ms-pad,20px) * -1);padding-inline:var(--ms-pad,20px);overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--ms-pad,20px);scrollbar-width:none}
+  .ig-row::-webkit-scrollbar{display:none}
+  .ig-row .ig-card{flex:0 0 min(56vw,232px);scroll-snap-align:start}
+  .ig-head{margin-bottom:20px}
+  .ig-more{margin-top:26px}
+  .ig-grid.is-reels,.ig-grid.is-posts{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}
+  .ig-badge{left:8px;bottom:8px;font-size:13px;min-height:28px;padding:0 10px}
+  .ig-card.is-post .ig-badge{right:8px;top:8px}
+}
+@media(min-width:600px) and (max-width:899px){.ig-grid.is-reels,.ig-grid.is-posts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:719px){
+  .ig-dialog,.ig-dialog.is-reel{width:100vw;height:100dvh;border-radius:0}
+  .ig-dialog[open],.ig-dialog.is-reel[open]{width:100vw;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}
+  .ig-info{max-height:52dvh;padding:18px 20px calc(18px + env(safe-area-inset-bottom))}
+  body .ig-info h2{font-size:20px}
+  .ig-info p{margin-top:6px;font-size:15px;line-height:1.6}
+  .ig-acts{grid-template-columns:1fr 1fr;padding-top:16px}
+  .ig-acts a{min-height:48px;font-size:15px;padding:8px}
+  .ig-close{background:#fff}
+}
+@media(prefers-reduced-motion:reduce){.ig-ph img{transition:none}.ig-card:hover .ig-ph img{transform:none}}

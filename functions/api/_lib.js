@@ -176,6 +176,7 @@ TABLES.push('booking_deposit_methods','booking_deposit_card_cancellations');
 TABLES.push('crawler_hits');   // 검색봇 방문 기록 (2026-11-23)
 TABLES.push('community_photos');   // 커뮤니티 모임 사진 (2026-11-23)
 TABLES.push('planning_messages');   // 행사 준비 요청에서 주고받은 글 (2026-12-15)
+TABLES.push('instagram_posts', 'instagram_media');   // 인스타그램 새 게시물 (2026-12-31)
 
 // ---------- 관리자 로그인 ----------
 // /admin 화면은 ADMIN_KEY 로 로그인하면 HttpOnly 쿠키(ms_admin)를 받아 그 뒤 요청에 씁니다.
