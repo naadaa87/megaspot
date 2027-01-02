@@ -233,3 +233,12 @@ test('새해맞이 파티 행사 기록: 현장 영상 4개와 카드 대표 사
   assert.ok(card.includes(`${dir}thumb-01.webp`) && card.includes('href="/events/new-year-party-2026/"'));
   assert.match(read('events/index.html'), /data-ev-state="past" id="e-new-year-party-2026"/);
 });
+
+test("행사 기록의 '다른 행사' 목록에도 월·날짜·요일을 쓰지 않는다 (2027-01-02)", () => {
+  for (const e of stories) {
+    const more = read(`events/${e.slug}/index.html`).split('<div class="ev-more">')[1].split('</div>')[0];
+    const labels = [...more.matchAll(/<small>([^<]*)<\/small>/g)].map(m => m[1]);
+    assert.equal(labels.length, 3, e.slug);
+    for (const l of labels) assert.doesNotMatch(l, /\d{1,2}월|\d{1,2}일|\([월화수목금토일]\)|요일/, e.slug + ' ' + l);
+  }
+});

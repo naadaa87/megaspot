@@ -568,7 +568,7 @@ ${(st.gallery || []).length ? `<section class="section sec-line" id="photos" ari
   <div class="container">
     <div class="ev-sec-head"><div><h2 class="h-m" id="ev-more-title">메가스팟의 다른 행사</h2></div><a class="read-more" href="/events/">메가스팟 이벤트 모두 보기 →</a></div>
     <div class="ev-more">
-      ${others.map(o => `<a href="${eventUrl(o)}"><small>${VENUES[o.venue].label} · ${isPast(o) ? monthKo(o.date) : dateShort(o.date)}</small><b>${esc(o.title)}</b></a>`).join('\n      ')}
+      ${others.map(o => `<a href="${eventUrl(o)}"><small>${VENUES[o.venue].label} · ${esc(TYPES[o.type].label)}</small><b>${esc(o.title)}</b></a>`).join('\n      ')}
     </div>
     <p class="ev-policy">행사의 내용과 주장은 주최 측의 것이며, 메가스팟은 행사 장소를 제공했습니다. 이 글은 주최 측이 공개한 안내와 현장 기록을 바탕으로 정리했습니다. 고치거나 내릴 내용이 있으면 <a href="https://pf.kakao.com/_LnxbmX/chat" target="_blank" rel="noopener" data-kakao>카카오톡 채널</a>로 알려 주세요.</p>
   </div>
