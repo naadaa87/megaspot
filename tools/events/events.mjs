@@ -11,7 +11,7 @@
 //  name   사진 위와 카드에 쓰는 짧은 이름        use    공간을 꾸민 방식 한 줄
 //  cover  기사 카드의 사진                     photos 사진 창에 나오는 사진(dir 폴더의 photo-NN · thumb-NN)
 //  undated true 면 정확한 날짜를 모르는 행사입니다. date 는 정렬에만 쓰는 어림값이고, 달도 내보내지 않습니다
-//  videos 무음 영상   credit 사진·영상 출처    sources press(기사) · host(주최 측 게시물)
+//  videos 무음 영상   credit 사진·영상 출처(내부 기록, 화면에는 안 나옴)    sources press(기사) · host(주최 측 게시물)
 
 export const ASOF = '2027-01-02';
 
