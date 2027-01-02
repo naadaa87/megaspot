@@ -53,6 +53,7 @@ export const KINDS = {
 
 // 목록에는 행사마다 대표 사진 한 장만 나옵니다. 현장 사진이나 영상이 있는 행사가 최신순으로 저절로 들어갑니다.
 //  대표 사진은 cover 이고, 다른 사진을 쓰려면 행사에 lead: 번호 를 적습니다.
+//  현장 사진이 없어도 기사 사진으로 목록에 넣으려면 행사에 listed: true 를 적습니다.
 //  PINNED 는 맨 앞에 두는 행사입니다. 첫 번째로 보이는 행사 사진이 크게 나오므로 호점마다 하나씩 적습니다.
 export const PINNED = ['hanatour-global-mingling-time-2026', 'rocky-fanmeeting-2026'];
 export const STEP = 12;   // 처음 보이는 행사 수이자 '더 보기'를 누를 때마다 늘어나는 수 (3칸 줄에 맞게 3의 배수)
@@ -108,8 +109,16 @@ export const EVENTS = [
     date: '2026-11-18', start: '18:30',
     title: 'APEX 11월 모임 · 초청 강연', name: 'APEX 초청 강연', host: 'APEX',
     summary: '젊은 사업가들이 매달 모이는 APEX의 11월 모임입니다. 초청 연사의 강연 「당신은 무엇을 팔고 있습니까?」와 회원 교류로 진행됐습니다.',
-    use: '초청 연사의 강연과 회원 교류를 한 홀에서 이어 갔습니다.',
-    cover: { src: '/assets/img/events/instagram/apex-november-talk.webp', alt: 'APEX 초청 강연 「당신은 무엇을 팔고 있습니까?」 포스터', width: 719, height: 900, poster: true },
+    use: '대형 스크린을 향해 긴 테이블을 나란히 놓고, 벽면에 강연 현수막을 걸었습니다.',
+    cover: { dir: '2026-apex-november', n: 1, alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+    dir: '2026-apex-november',
+    photos: [
+      { n: 1, title: '강연장 전경', alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+      { n: 2, title: '초청 강연', alt: '대형 스크린 앞에서 마이크를 들고 강연하는 연사' },
+      { n: 3, title: '모임 소개', alt: 'APEX 소개 화면 옆 연단에서 진행하는 사회자와 참석자들' },
+      { n: 4, title: '객석 뒤에서 본 홀', alt: '객석 뒤에서 본 스크린과 펜던트 조명, 벽면 현수막' },
+      { n: 5, title: '단체 촬영', alt: '현수막 앞 테이블에 앉아 함께 사진을 찍는 참석자들' },
+    ],
     sources: [
       { kind: 'host', where: 'Instagram · APEX', label: '11월 모임 초청 강연 안내', url: 'https://www.instagram.com/p/DfTQ3euk7Xx/' },
     ],
@@ -232,12 +241,12 @@ export const EVENTS = [
     ],
   },
   {
-    slug: 'pharms-night-2026', venue: 'g1', type: 'campus',
+    slug: 'pharms-night-2026', venue: 'g1', type: 'campus', listed: true,
     date: '2026-12-22', start: '16:00', end: '19:00',
     title: '2026 약대협 결산총회: 팜즈나잇', name: '약대협 결산총회 팜즈나잇', host: '대한약학대학학생협회',
     summary: '전국 약대생이 모여 약대협의 한 해 활동을 돌아보고 교류한 결산총회입니다. 우수 협력동아리 시상과 결산발표에 이어 크리스마스 퀴즈와 사연 읽기 레크리에이션을 진행했습니다.',
     use: '메인 스크린 앞에 객석을 두고 시상과 결산발표, 레크리에이션을 진행했습니다.',
-    cover: { src: '/assets/img/events/news/pharms-night-2026.webp', width: 556, height: 417, credit: '대한약학대학학생협회 제공 · 약사공론', alt: 'Pharm\'s Night 화면이 띄워진 메가스팟 건대 1호점 홀과 객석 · 참석자 얼굴 흐림 처리' },
+    cover: { src: '/assets/img/events/news/pharms-night-2026.webp', pos: 'center top', width: 556, height: 417, credit: '대한약학대학학생협회 제공 · 약사공론', alt: 'Pharm\'s Night 화면이 띄워진 메가스팟 건대 1호점 홀과 객석 · 참석자 얼굴 흐림 처리' },
     credit: [['대한약학대학학생협회 제공 · 약사공론']],
     sources: [
       { kind: 'host', where: 'Instagram · 대한약학대학학생협회', label: '팜즈나잇 일정과 모집 안내', url: 'https://www.instagram.com/p/Dfw2vfjPfQD/' },
@@ -399,8 +408,8 @@ export const EVENTS = [
     title: 'Coupang Ads Year-End Party 2026', name: '쿠팡 애즈 송년회', host: 'Coupang Ads',
     summary: '메가스팟 건대 1호점에서 열린 쿠팡 애즈 팀의 송년회입니다. 식사를 하며 대형 스크린에 띄운 게임을 함께 즐겼습니다.',
     use: '긴 원목 테이블에 크리스마스 매트와 랜턴을 놓고, 대형 스크린에 참여 게임을 띄웠습니다.',
-    cover: { dir: '2026-coupang-ads-year-end', n: 1, alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
-    dir: '2026-coupang-ads-year-end',
+    cover: { dir: '2026-coupang-ads-year-end-v2', n: 1, alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
+    dir: '2026-coupang-ads-year-end-v2',
     photos: [
       { n: 1, title: '송년회 홀 전경', alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
       { n: 2, title: '스크린을 향한 테이블', alt: '펜던트 조명 아래 스크린을 향해 놓은 긴 테이블' },

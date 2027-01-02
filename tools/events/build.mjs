@@ -74,8 +74,8 @@ function validate() {
   if (text(HUB.title).length > 60 || HUB.desc.length > 160) throw new Error('행사 사례 화면 제목·설명 길이');
 }
 const eventUrl = e => `/events/#e-${e.slug}`;
-// 목록에 나오는 행사: 현장 사진이나 영상이 있는 행사. PINNED 다음에 최신순
-const LIST = PAST.filter(e => (e.photos || []).length || e.videos).sort((a, b) => (PINNED.indexOf(a.slug) + 1 || 99) - (PINNED.indexOf(b.slug) + 1 || 99));
+// 목록에 나오는 행사: 현장 사진이나 영상이 있거나 listed 인 행사. PINNED 다음에 최신순
+const LIST = PAST.filter(e => (e.photos || []).length || e.videos || e.listed).sort((a, b) => (PINNED.indexOf(a.slug) + 1 || 99) - (PINNED.indexOf(b.slug) + 1 || 99));
 const kindOf = e => Object.keys(KINDS).find(k => KINDS[k].types.includes(e.type));
 function lead(e) {   // 목록의 대표 사진
   const g = e.lead && (e.photos || []).find(x => x.n === e.lead);
@@ -205,7 +205,7 @@ function eventLd(e) {
 const SIZES = { big: '(max-width:759px) 100vw, 740px', one: '(max-width:759px) 50vw, 360px' };   // events.js 도 같은 값을 씁니다
 function tile(e, i) {
   const s = lead(e), cls = ['ev-tile', i ? '' : 'big', i >= STEP ? 'is-more' : i >= STEP - 1 ? 'is-late' : ''].filter(Boolean).join(' ');
-  return `<li class="${cls}" data-ev-hall="${e.venue}" data-ev-kind="${kindOf(e)}"><a href="#e-${e.slug}" data-ev-open="${e.slug}"${e.photos ? ` data-ev-photo="${s.src}"` : ''}><img src="${s.thumb}" srcset="${s.thumb} 720w, ${s.src} 1600w" sizes="${i ? SIZES.one : SIZES.big}" alt="${esc(s.alt)}" ${i < 3 ? (i ? '' : 'fetchpriority="high" ') : 'loading="lazy" '}decoding="async"><span class="ev-tile-cap"><b>${esc(e.name)}</b><small>${VENUES[e.venue].label.replace('건대 ', '')} · ${esc(TYPES[e.type])}</small></span>${e.photos ? '' : '<span class="ev-tile-play">영상</span>'}</a></li>`;
+  return `<li class="${cls}" data-ev-hall="${e.venue}" data-ev-kind="${kindOf(e)}"><a href="#e-${e.slug}" data-ev-open="${e.slug}"${e.photos ? ` data-ev-photo="${s.src}"` : ''}><img src="${s.thumb}"${s.thumb === s.src ? '' : ` srcset="${s.thumb} 720w, ${s.src} 1600w"`} sizes="${i ? SIZES.one : SIZES.big}"${e.cover.pos && !e.lead ? ` style="object-position:${e.cover.pos}"` : ''} alt="${esc(s.alt)}" ${i < 3 ? (i ? '' : 'fetchpriority="high" ') : 'loading="lazy" '}decoding="async"><span class="ev-tile-cap"><b>${esc(e.name)}</b><small>${VENUES[e.venue].label.replace('건대 ', '')} · ${esc(TYPES[e.type])}</small></span>${e.photos || !e.videos ? '' : '<span class="ev-tile-play">영상</span>'}</a></li>`;
 }
 function dialog(e) {
   const v = VENUES[e.venue], photos = (e.photos || []).map(g => ({ ...pic({ dir: e.dir, n: g.n }), ...g })), solo = !photos.length && !e.videos;
