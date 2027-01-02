@@ -134,6 +134,9 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
     // 공간 상세에는 행사 목록 없이 사진 섹션 끝의 링크 한 줄만 둔다
     const s = read(v.path.slice(1) + 'index.html'), gallery = s.slice(s.indexOf('id="event-gallery"'), s.indexOf(k === 'g1' ? 'id="layout"' : 'id="intro"'));
     assert.ok(gallery.includes(`href="/events/?hall=${k}"`), v.label);
+    const shots = [...gallery.matchAll(/(?:href|src)="(\/assets\/img\/[^"]+)"/g)].map(m => m[1]);
+    assert.equal((gallery.match(/data-event-photo/g) || []).length, 6, v.label + ' 대표 사진 6장'); assert.equal(new Set(shots).size, 12);
+    for (const f of shots) assert.ok(existsSync(at(f.slice(1))), f);
     assert.ok(s.includes('href="#event-gallery"') && !s.includes('#events"') && !s.includes('id="events"') && !s.includes('events:venue'), v.label);
   }
   assert.match(read('cases/index.html'), /href="\/events\/"/);

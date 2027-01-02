@@ -205,8 +205,7 @@
   border-radius: var(--radius);
   background: var(--white);
 }
-:is(.venue-advanced, .venue-faq .acc > details) > summary,
-.venue-event-album-toggle {
+:is(.venue-advanced, .venue-faq .acc > details) > summary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 28px;
   align-items: center;
@@ -220,23 +219,22 @@
   list-style: none;
   cursor: pointer;
 }
-:is(.venue-advanced, .venue-faq .acc > details) > summary::-webkit-details-marker,
-.venue-event-album-toggle::-webkit-details-marker { display: none; }
-:is(.venue-advanced > summary, .venue-faq .acc > details > summary, .venue-event-album-toggle)::before,
-:is(.venue-advanced > summary, .venue-faq .acc > details > summary, .venue-event-album-toggle)::after {
+:is(.venue-advanced, .venue-faq .acc > details) > summary::-webkit-details-marker { display: none; }
+:is(.venue-advanced > summary, .venue-faq .acc > details > summary)::before,
+:is(.venue-advanced > summary, .venue-faq .acc > details > summary)::after {
   content: "";
   position: static;
   grid-column: -2 / -1;
   grid-row: 1;
   place-self: center;
 }
-:is(.venue-advanced > summary, .venue-faq .acc > details > summary, .venue-event-album-toggle)::before {
+:is(.venue-advanced > summary, .venue-faq .acc > details > summary)::before {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
   background: var(--cobalt-soft);
 }
-:is(.venue-advanced > summary, .venue-faq .acc > details > summary, .venue-event-album-toggle)::after {
+:is(.venue-advanced > summary, .venue-faq .acc > details > summary)::after {
   width: 8px;
   height: 8px;
   margin-top: -4px;
@@ -245,7 +243,7 @@
   transform: rotate(45deg);
   transition: none;
 }
-:is(.venue-advanced, .venue-faq .acc > details, .venue-event-more)[open] > summary::after {
+:is(.venue-advanced, .venue-faq .acc > details)[open] > summary::after {
   content: "";
   margin-top: 4px;
   transform: rotate(225deg);
@@ -256,7 +254,7 @@
     background: var(--concrete-3);
   }
 }
-:is(.venue-advanced, .venue-faq .acc > details, .venue-event-more) > summary:focus-visible { outline-offset: -3px; }
+:is(.venue-advanced, .venue-faq .acc > details) > summary:focus-visible { outline-offset: -3px; }
 .acc:has(> .venue-advanced) { border: 0; }
 :is(.venue-advanced, .venue-faq .acc > details)[open] > summary { border-radius: var(--radius) var(--radius) 0 0; }
 .venue-advanced > :not(summary),
@@ -315,61 +313,12 @@
   }
   .page-space:has(.venue-section-nav) .venue-hero-gallery .gallery > button:nth-child(n + 4) { display: none; }
 }
-.venue-event-album + .venue-event-album {
-  margin-top: clamp(28px, 4vw, 48px);
-  padding-top: clamp(20px, 3vw, 32px);
-  border-block-start: 1px solid var(--concrete-2);
-}
-.venue-event-album-head { margin-bottom: 14px; }
-.venue-event-album-head p { margin-top: 5px; }
-.venue-event-more { margin-top: 12px; }
-.venue-event-more > .event-photo-grid { margin-top: 14px; }
-.venue-event-album-toggle {
-  width: fit-content;
-  max-width: 100%;
-  min-height: 44px;
-  padding: 7px 11px 7px 14px;
-  border: 1px solid var(--concrete-2);
-  border-radius: var(--radius);
-  background: var(--white);
-  font-size: 14px;
-}
-.venue-event-album-toggle:hover { background: var(--concrete-3); color: var(--cobalt-2); }
-#navy-linen-gallery .venue-event-preview,
-#use-case-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.venue-event-media {
-  display: grid;
-  gap: clamp(12px, 2vw, 20px);
-  align-items: start;
-}
-.venue-event-media > video {
-  display: block;
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  aspect-ratio: 9 / 16;
-  margin-inline: auto;
-  border-radius: var(--radius);
-  background: var(--ink);
-}
-@media (min-width: 601px) {
-  .venue-event-media { grid-template-columns: minmax(0, 64fr) minmax(0, 27fr); }
-  .venue-event-media > video { max-width: none; }
-}
-@media (max-width: 560px) {
-  .venue-event-album .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .venue-event-preview > .event-photo:first-child:nth-last-child(3) { grid-column: 1 / -1; }
-}
+/* 공간 상세 행사 사진: 대표 6장 (휴대폰 2장씩, 넓은 화면 3장씩) */
+.venue-event-picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 760px) { .venue-event-picks { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
 
-/* Keep both views of the year-end banquet in their original 4:3 framing. */
-#jci-year-end-gallery { scroll-margin-top: 120px; }
-#jci-year-end-gallery .venue-event-preview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 어두운 현장 사진 밝기 보정 */
 .page-space2 img[src*="/2026-gwangjin-jci-year-end-mosaic/"] { filter: brightness(1.12) contrast(.95); }
-@media (max-width: 560px) {
-  #jci-year-end-gallery .venue-event-preview { grid-template-columns: minmax(0, 1fr); }
-}
-
-#misope-year-end-gallery { scroll-margin-top: 120px; }
 .page-space img[src*="/2026-misope-year-end-mosaic/"] { filter: brightness(1.14) contrast(.94); }
 
 /* 자주 묻는 질문: 상자 대신 구분선 목록으로 (상자가 겹겹이 떠 보이지 않게) */

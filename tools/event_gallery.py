@@ -46,52 +46,11 @@ FAN_MEETING_SOURCES = [
     ('Kelly · 팬미팅 사진', 'https://x.com/Kelly_Minhyuk/status/2126778903700410537'),
     ('Tweety · 현장 사진', 'https://x.com/tweety_R_/status/2126668868458615146'),
 ]
-NAVY_LINEN_ASSET_DIR = '/assets/img/events/20261202-navy-linen-daylight'
-# 테이블보·의자 커버 세팅 예시 (2026-12-14: 사진을 늘리고 묶음을 맨 앞으로 옮김 — 2호 상세에서 가장 먼저 보이게)
-NAVY_LINEN_PHOTOS = [
-    (3, '창가에서 본 네이비 의자 커버', '창가 쪽에서 본 네이비 테이블보와 의자 커버, 아이보리 리본을 적용한 연회 세팅 예시'),
-    (1, '네이비 연회석과 중앙 통로', '스크린을 향해 놓은 네이비 연회석과 가운데 통로, 아이보리 레이스 러너를 적용한 세팅 예시'),
-    (4, '아이보리 리본과 레이스 러너', '네이비 의자 커버에 묶은 아이보리 리본과 테이블 위 레이스 러너를 가까이에서 본 세팅 예시'),
-    (5, '테이블 조명을 켠 저녁 연회', '원형 테이블마다 조명을 올리고 홀 조명을 낮춘 저녁 연회 세팅 예시'),
-    (6, '크리스마스 송년 만찬', '네이비 테이블보와 의자 커버에 초와 장식을 더한 크리스마스 송년 만찬 세팅 예시'),
-    (2, '측면에서 본 네이비 세팅', '홀 측면에서 본 네이비 테이블보·의자 커버와 아이보리 레이스 러너 세팅 예시'),
-]
-NAVY_LINEN_NOTE = '테이블보·의자 커버·레이스 러너는 별도 대여 품목입니다.'
-# 모임별 활용 예시 (2026-12-14) — 행사 모습을 미리 그려 보는 예시 이미지이고 실제 행사 사진이 아닙니다
-USE_CASE_ASSET_DIR = '/assets/img/events/20261214-use-cases'
-USE_CASE_PHOTOS = [
-    (1, '기업 교육용 책상 배치', '사각 테이블을 강연대 쪽으로 줄지어 놓고 자리마다 필기구와 물을 둔 교육 배치 예시'),
-    (2, '노트북 실습 세미나', '책상형 배치에서 노트북을 펴고 강의를 듣는 실습 세미나 예시 이미지'),
-    (3, '긴 테이블에서 즐기는 팀 회식', '네이비 테이블보를 깐 긴 테이블에 마주 앉아 식사하는 저녁 모임 예시 이미지'),
-    (4, '동문회와 기수별 오찬', '원형 테이블에 둘러앉아 식사하고 서서 인사를 나누는 오찬 모임 예시 이미지'),
-]
-USE_CASE_NOTE = '행사 모습을 미리 그려 보는 예시 이미지입니다. 실제 행사 사진이 아닙니다.'
 JCI_YEAR_END_ASSET_DIR = '/assets/img/events/2026-gwangjin-jci-year-end-mosaic'
 JCI_YEAR_END_TITLE = '서울광진청년회의소 2026년 이·취임식 및 전역식 겸 송년의 밤'
-JCI_YEAR_END_PHOTOS = [
-    (1, '송년 만찬 현장', '레드카펫 옆 원형 테이블에서 식사하는 송년 행사 참석자들'),
-    (2, '송년의밤 홀 전경', '송년 행사 스크린 앞 네이비 원형 테이블과 흰 리본을 묶은 의자'),
-    # 2026-12-28 추가: 같은 행사(12/10) 사진 2장, 얼굴·현수막 인물 사진 모자이크
-    (3, '원형 테이블 만찬', '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
-    (4, '레드카펫과 무대', '2027년 회장단 이·취임식 현수막 아래 무대와 강연대, 무대까지 이어진 레드카펫'),
-]
 BUFFET_RECEPTION_ASSET_DIR = '/assets/img/events/gundae-2-buffet'
-DINNER_ASSET_DIR = '/assets/img/events/2026-11-dinner'
 MISOPE_YEAR_END_ASSET_DIR = '/assets/img/events/2026-misope-year-end-mosaic'
-MISOPE_YEAR_END_TITLE = '미소페 2026년 송년의밤'
-MISOPE_YEAR_END_PHOTOS = [
-    (1, '크리스마스 테마 좌석', '산타 의상을 입은 참석자들과 따뜻한 조명 아래 마련된 좌석'),
-    (2, '연말 시상식 스크린', '연말 시상식 화면과 크리스마스 테이블에 둘러앉은 참석자들'),
-    (3, '송년의밤 홀 전경', '펜던트 조명 아래 길게 배치된 테이블과 행사장 중앙 통로'),
-]
 OB_YEAR_END_ASSET_DIR = '/assets/img/events/ob-beer-year-end-redacted-v2'
-OB_YEAR_END_TITLE = '2026 IH Year-End Party'
-OB_YEAR_END_PHOTOS = [
-    (1, '송년회 메인 홀 전경', '대형 스크린을 중심으로 긴 테이블에 참석자들이 둘러앉은 메인 홀'),
-    (2, '홀 측면에서 본 송년회', '송년회 현수막과 테이블 배치가 보이는 메인 홀 측면'),
-    (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
-    (4, '케이터링 이용 현장', '음식과 꽃으로 꾸민 케이터링 테이블을 이용하는 참석자들'),
-]
 SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-shadowverse-viewing-v2'
 SHADOWVERSE_TITLE = '섀도우버스 월드 그랑프리 2026 한국 뷰잉파티'
 SHADOWVERSE_PHOTOS = [
@@ -130,24 +89,6 @@ AIR_YEAR_END_PHOTOS = [
     (2, '새해 포토존', 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
     (3, '포토존 정면', '은색 커튼과 크리스마스 풍선 포토존 정면'),
     (4, '옷걸이 존', '참석자 외투를 거는 행거'),
-]
-DINNER_PHOTOS = [
-    (1, '메인 홀 단체 촬영', '긴 테이블과 펜던트 조명이 보이는 메인 홀'),
-    (2, '스크린 앞 단체 촬영', '대형 스크린 앞에 의자를 배치한 모습'),
-    (3, '메인 홀과 테이블 배치', '벽면 조명과 원목 테이블이 있는 행사장 전경'),
-    (4, '긴 테이블 디너 세팅', '긴 테이블 양쪽에 참석자들이 둘러앉은 모습'),
-    (5, '스크린 앞 기념 촬영', '메인 홀 스크린 앞 기념 촬영'),
-    (6, '마이크 진행', '스크린 앞에서 마이크로 행사를 진행하는 모습'),
-    (7, '진행자와 패널 좌석', '진행자와 패널을 위해 나란히 놓인 좌석'),
-    (8, '패널 토크', '패널 좌석과 마이크를 활용한 토크 현장'),
-    (9, '스크린 옆 패널 배치', '스크린 옆의 패널 좌석과 이동 동선'),
-    (10, '샹들리에 아래 촬영', '샹들리에와 홀 안쪽의 촬영 배경'),
-    (11, '뷔페 테이블 앞 촬영', '홀 안쪽에 마련한 뷔페 테이블'),
-    (12, '거울 앞 기념 촬영', '메인 홀의 조명과 장식 거울'),
-    (13, '뷔페와 통로', '뷔페 공간에서 메인 홀로 이어지는 통로'),
-    (14, '행사 준비 공간', '스크린 옆에 마련한 행사 준비 공간'),
-    (15, '벽면 장식과 테이블 준비', '메인 홀 벽면과 원목 테이블의 행사 준비 모습'),
-    (17, '입구 쪽 촬영 동선', '메인 홀 입구 쪽 통로와 벽면 좌석'),
 ]
 RECENT_PHOTOS = [
     ('와인잔과 테이블 세팅', '와인잔과 병이 준비된 긴 테이블과 행사 공간'),
@@ -194,90 +135,6 @@ def event_photo_grid(asset_dir, photos, featured, caption=''):
     preview = ''.join(cards[i] for i in featured)
     more = ''.join(card for i, card in cards.items() if i not in featured)
     return preview, more
-
-def venue_album(marker, album_id, title, note, caption, asset_dir, photos, featured, extra=''):
-    preview, more = event_photo_grid(asset_dir, photos, featured)
-    # 캐러셀로 보여 주므로 '더 보기' 없이 사진을 모두 한 줄에 넣습니다 (2026-12-21)
-    preview, more = preview + more, ''
-    remaining = 0
-    reveal = ''
-    if more:
-        reveal = f'''
-  <details class="venue-event-more">
-    <summary class="venue-event-album-toggle">사진 {remaining}장 더 보기</summary>
-    <div class="event-photo-grid">{more}</div>
-  </details>'''
-    footer = f'\n  {extra}' if extra else ''
-    return f'''<!-- {marker}_GALLERY_START -->
-<section class="venue-event-album" id="{album_id}" aria-labelledby="{album_id}-title" data-event-gallery data-event-caption="{escape(caption)}">
-  <header class="venue-event-album-head">
-    <h3 class="h-m" id="{album_id}-title">{escape(title)}</h3>
-    <p class="small muted">{escape(note)} · 사진 {len(photos)}장</p>
-  </header>
-  <div class="event-photo-grid venue-event-preview">{preview}</div>{reveal}{footer}
-</section>
-<!-- {marker}_GALLERY_END -->'''
-
-
-def fan_meeting_gallery():
-    featured = (17, 13, 14)
-    sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
-                         for label, url in FAN_MEETING_SOURCES)
-    return venue_album(
-        'FAN_MEETING', 'fan-meeting-gallery', '라키 데뷔 3주년 팬미팅', '행사 현장 · 2026년 11월',
-        '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅', FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, featured,
-        f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>',
-    )
-
-def table_lighting_gallery():
-    return venue_album(
-        'TABLE_LIGHTING', 'table-lighting-gallery', '기본 가구와 조명 배치', '현장 사진 · 기본 제공 테이블·의자',
-        '메가스팟 건대 2호 · 기본 가구와 조명 배치', TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, (11, 1, 5),
-    )
-
-
-def navy_linen_gallery():
-    return venue_album(
-        'NAVY_LINEN', 'navy-linen-gallery', '테이블보·의자 커버 세팅 예시', '세팅 예시 이미지 · 테이블보·의자 커버·레이스 러너 별도 대여',
-        f'세팅 예시 이미지 · {NAVY_LINEN_NOTE}', NAVY_LINEN_ASSET_DIR, NAVY_LINEN_PHOTOS, (3, 1, 4, 5),
-    )
-
-
-def use_case_gallery():
-    return venue_album(
-        'USE_CASE', 'use-case-gallery', '모임별 활용 예시', '예시 이미지 · 실제 행사 사진이 아닙니다',
-        f'모임별 활용 예시 · {USE_CASE_NOTE}', USE_CASE_ASSET_DIR, USE_CASE_PHOTOS, (1, 2, 3, 4),
-    )
-
-
-
-def jci_year_end_gallery():
-    return venue_album(
-        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장 · 2026년 12월',
-        f'메가스팟 건대 2호 · {JCI_YEAR_END_TITLE}', JCI_YEAR_END_ASSET_DIR, JCI_YEAR_END_PHOTOS, (4, 2, 1, 3),
-    )
-
-
-def buffet_reception_gallery():
-    asset_dir = BUFFET_RECEPTION_ASSET_DIR
-    photos = [(1, '창가 뷔페와 연회 좌석', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석')]
-    preview, _ = event_photo_grid(asset_dir, photos, (1,))
-    return f'''<!-- BUFFET_RECEPTION_GALLERY_START -->
-<section class="venue-event-album" id="buffet-reception-gallery" aria-labelledby="buffet-reception-title" data-event-gallery data-event-caption="메가스팟 건대 2호 · 뷔페 리셉션">
-  <header class="venue-event-album-head">
-    <h3 class="h-m" id="buffet-reception-title">뷔페 리셉션</h3>
-    <p class="small muted">행사 현장 · 사진 1장 · 무음 영상 1편</p>
-  </header>
-  <div class="venue-event-media">
-    {preview}
-    <video controls playsinline muted preload="none" width="720" height="1280" poster="{asset_dir}/buffet-poster.webp" aria-label="건대 2호점 뷔페 리셉션 현장 영상">
-      <source src="{asset_dir}/buffet-reception.mp4" type="video/mp4">
-      <a href="{asset_dir}/buffet-reception.mp4">뷔페 리셉션 영상 보기</a>
-    </video>
-  </div>
-</section>
-<!-- BUFFET_RECEPTION_GALLERY_END -->'''
-
 
 def home_second_gallery():
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
@@ -379,115 +236,70 @@ def build_home():
     if SCRIPT_LINK not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
     path.write_text(page)
 
-def build_venue():
-    path=ROOT/'spaces/megaspot-gundae/index.html';page=path.read_text()
-    cards=[]
-    for i,(title,alt) in enumerate(RECENT_PHOTOS,1):
-        cards.append(f'<figure class="event-photo"><a href="{RECENT_ASSET_DIR}/photo-{i:02}.jpg" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{RECENT_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>')
-    dinner = [
-        f'<figure class="event-photo"><a href="{DINNER_ASSET_DIR}/photo-{i:02}.webp" data-event-photo data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{DINNER_ASSET_DIR}/thumb-{i:02}.webp" alt="{alt}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>'
-        for i,title,alt in DINNER_PHOTOS
-    ]
-    featured = (0, 2, 3)
-    dinner_preview = ''.join(dinner[i] for i in featured)
-    dinner_more = ''.join(card for i,card in enumerate(dinner) if i not in featured)
-    misope_year_end = venue_album(
-        'MISOPE_YEAR_END', 'misope-year-end-gallery', MISOPE_YEAR_END_TITLE, '행사 현장',
-        f'메가스팟 건대 1호 · {MISOPE_YEAR_END_TITLE}', MISOPE_YEAR_END_ASSET_DIR, MISOPE_YEAR_END_PHOTOS, (2, 1, 3),
-    )
-    hanatour = venue_album(
-        'HANATOUR', 'hanatour-mingling-gallery', HANATOUR_TITLE, '행사 현장 · 2026년 12월',
-        f'메가스팟 건대 1호 · {HANATOUR_TITLE}', HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, (7, 9, 2),
-    )
-    shadowverse = venue_album(
-        'SHADOWVERSE', 'shadowverse-viewing-gallery', SHADOWVERSE_TITLE, '행사 현장 · 2026년 12월 · 사진 Cygames Korea',
-        f'메가스팟 건대 1호 · {SHADOWVERSE_TITLE}', SHADOWVERSE_ASSET_DIR, SHADOWVERSE_PHOTOS, (3, 4, 2),
-    )
-    year_end = venue_album(
-        'OB_YEAR_END', 'ob-beer-year-end-gallery', OB_YEAR_END_TITLE, '송년 만찬과 케이터링 세팅',
-        f'메가스팟 건대 1호 · {OB_YEAR_END_TITLE}', OB_YEAR_END_ASSET_DIR, OB_YEAR_END_PHOTOS, (1, 3, 4),
-    )
-    section=f'''<!-- VENUE_EVENT_GALLERY_START -->
-<section class="section sec-white sec-line" id="event-gallery">
+# 공간 상세의 행사 사진 — 호점마다 서로 다른 장면 6장만 둡니다 (2027-01-02)
+# (폴더, 번호, 화면에 적는 쓰임새, 크게 볼 때 나오는 행사 이름, 사진 설명)
+VENUE_PICKS = {
+    'megaspot-gundae': {
+        'label': '건대 1호', 'hall': 'g1',
+        'photos': [
+            (HANATOUR_ASSET_DIR, 7, '네트워킹 모임', HANATOUR_TITLE, 'MERRY MINGLING 화면 앞에 도시 이름 팻말을 올린 긴 테이블'),
+            (SHADOWVERSE_ASSET_DIR, 3, '뷰잉파티', f'{SHADOWVERSE_TITLE} · 사진 Cygames Korea', '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
+            (MISOPE_YEAR_END_ASSET_DIR, 2, '기업 송년회', '미소페 2026년 송년의밤', '연말 시상식 화면과 크리스마스 테이블에 둘러앉은 참석자들'),
+            (OB_YEAR_END_ASSET_DIR, 1, '연회 만찬', '2026 IH Year-End Party', '대형 스크린을 중심으로 긴 테이블에 참석자들이 둘러앉은 메인 홀'),
+            (OB_YEAR_END_ASSET_DIR, 3, '뷔페 세팅', '2026 IH Year-End Party', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
+            (RECENT_ASSET_DIR, 2, '발표·설명회', '행사 준비 현장', '대형 빔프로젝터 스크린과 행사 준비 공간'),
+        ],
+        'sources': '뷰잉파티 사진 출처 · Cygames Korea',
+    },
+    'megaspot-gundae-2': {
+        'label': '건대 2호', 'hall': 'g2',
+        'photos': [
+            (JCI_YEAR_END_ASSET_DIR, 4, '이·취임식', JCI_YEAR_END_TITLE, '2027년 회장단 이·취임식 현수막 아래 무대와 강연대, 무대까지 이어진 레드카펫'),
+            (BUFFET_RECEPTION_ASSET_DIR, 1, '뷔페 리셉션', '뷔페 리셉션', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석'),
+            (FAN_MEETING_ASSET_DIR, 17, '팬미팅', '라키 데뷔 3주년 팬미팅', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
+            (AIR_YEAR_END_ASSET_DIR, 5, '기업 송년회', AIR_YEAR_END_TITLE, '긴 메인 홀에 줄지어 놓인 테이블'),
+            (JCI_YEAR_END_ASSET_DIR, 3, '연회 만찬', JCI_YEAR_END_TITLE, '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
+            (AIR_YEAR_END_ASSET_DIR, 2, '포토존', AIR_YEAR_END_TITLE, 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
+        ],
+        'sources': '팬미팅 사진 출처 · ' + ' · '.join(
+            f'<a href="{url}" target="_blank" rel="noopener">X {label}</a>' for label, url in FAN_MEETING_SOURCES),
+    },
+}
+
+
+def venue_picks_section(space):
+    v = VENUE_PICKS[space]
+    cards = []
+    for directory, i, title, event, alt in v['photos']:
+        ext = 'jpg' if directory == RECENT_ASSET_DIR else 'webp'
+        cards.append(f'''      <figure class="event-photo"><a href="{directory}/photo-{i:02}.{ext}" data-event-photo data-event-caption="{escape(f'메가스팟 {v["label"]} · {event}')}" data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{directory}/thumb-{i:02}.webp" alt="{escape(alt)}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>''')
+    photos = '\n'.join(cards)
+    return f'''<!-- VENUE_EVENT_GALLERY_START -->
+<section class="section sec-white sec-line" id="event-gallery" aria-labelledby="event-gallery-title">
   <div class="container">
-    <div class="section-head"><h2 class="h-l">실제 행사 현장</h2></div>
-{hanatour}
-{shadowverse}
-{misope_year_end}
-{year_end}
-    <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 디너 행사">
-      <h3 class="h-m">디너 행사 현장</h3>
-      <p class="small muted mt-1 mb-3">만찬 테이블, 단체 촬영과 패널 토크 · 사진 {len(dinner)}장</p>
-      <div class="event-photo-grid">{dinner_preview}{dinner_more}</div>
+    <div class="section-head"><h2 class="h-l" id="event-gallery-title">실제 행사 현장</h2></div>
+    <div class="venue-event-picks" data-event-gallery>
+{photos}
     </div>
-    <div class="mt-5" data-event-gallery data-event-caption="메가스팟 건대 1호 · 행사 준비">
-      <h3 class="h-m">행사 준비 현장</h3>
-      <p class="small muted mt-1 mb-3">와인잔을 준비한 테이블부터 대형 스크린과 전체 배치까지 확인하세요.</p>
-      <div class="event-photo-grid">{''.join(cards)}</div>
-    </div>
-    <p class="mt-5"><a class="read-more" href="/events/?hall=g1">건대 1호점 행사 사례 더 보기 →</a></p>
+    <p class="mt-3"><a class="read-more" href="/events/?hall={v["hall"]}">{v["label"]}점 행사 사례 더 보기 →</a></p>
+    <p class="event-photo-sources tiny muted mt-1">{v["sources"]}</p>
   </div>
 </section>
 <!-- VENUE_EVENT_GALLERY_END -->'''
-    if '<!-- VENUE_EVENT_GALLERY_START -->' in page:
-        page=re.sub(r'<!-- VENUE_EVENT_GALLERY_START -->.*?<!-- VENUE_EVENT_GALLERY_END -->',lambda _:section,page,flags=re.S)
-    else:
-        marker='<!-- ===== ② 내부 배치와 동선 ===== -->'
-        if marker not in page:raise ValueError('Venue gallery insertion point missing')
-        page=page.replace(marker,section+'\n\n'+marker,1)
-    if '/assets/css/event-gallery.css?' not in page:page=page.replace('</head>',CSS_LINK+'\n</head>')
-    if '/assets/js/event-gallery.js?' not in page:page=page.replace('</body>',SCRIPT_LINK+'\n</body>')
-    path.write_text(page)
 
-def build_second_venue():
-    path = ROOT / 'spaces/megaspot-gundae-2/index.html'
+
+def build_venue(space):
+    path = ROOT / f'spaces/{space}/index.html'
     page = path.read_text()
-    marker = '<!-- FAN_MEETING_GALLERY_START -->'
-    if marker in page:
-        page = re.sub(r'<!-- FAN_MEETING_GALLERY_START -->.*?<!-- FAN_MEETING_GALLERY_END -->',
-                      lambda _: fan_meeting_gallery(), page, flags=re.S)
-    else:
-        controls_end = 'id="open-all-photos">전체 보기</button>\n    </div>'
-        if controls_end not in page:
-            raise ValueError('Second venue gallery insertion point missing')
-        page = page.replace(controls_end, controls_end + '\n\n' + fan_meeting_gallery(), 1)
-    lighting_end = '<!-- FAN_MEETING_GALLERY_END -->'
-    if '<!-- TABLE_LIGHTING_GALLERY_START -->' in page:
-        page = re.sub(r'<!-- TABLE_LIGHTING_GALLERY_START -->.*?<!-- TABLE_LIGHTING_GALLERY_END -->',
-                      lambda _: table_lighting_gallery(), page, flags=re.S)
-    else:
-        page = page.replace(lighting_end, lighting_end + '\n\n' + table_lighting_gallery(), 1)
-    if '<!-- NAVY_LINEN_GALLERY_START -->' in page:
-        page = re.sub(r'<!-- NAVY_LINEN_GALLERY_START -->.*?<!-- NAVY_LINEN_GALLERY_END -->',
-                      lambda _: navy_linen_gallery(), page, flags=re.S)
-    else:
-        marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
-        page = page.replace(marker, marker + '\n\n' + navy_linen_gallery(), 1)
-    if '<!-- USE_CASE_GALLERY_START -->' in page:
-        page = re.sub(r'<!-- USE_CASE_GALLERY_START -->.*?<!-- USE_CASE_GALLERY_END -->',
-                      lambda _: use_case_gallery(), page, flags=re.S)
-    else:
-        marker = '<!-- TABLE_LIGHTING_GALLERY_END -->'
-        page = page.replace(marker, marker + '\n\n' + use_case_gallery(), 1)
-    if '<!-- BUFFET_RECEPTION_GALLERY_START -->' in page:
-        page = re.sub(r'<!-- BUFFET_RECEPTION_GALLERY_START -->.*?<!-- BUFFET_RECEPTION_GALLERY_END -->',
-                      lambda _: buffet_reception_gallery(), page, flags=re.S)
-    else:
-        marker = '<!-- FAN_MEETING_GALLERY_START -->'
-        page = page.replace(marker, buffet_reception_gallery() + '\n\n' + marker, 1)
-    if '<!-- JCI_YEAR_END_GALLERY_START -->' in page:
-        page = re.sub(r'<!-- JCI_YEAR_END_GALLERY_START -->.*?<!-- JCI_YEAR_END_GALLERY_END -->',
-                      lambda _: jci_year_end_gallery(), page, flags=re.S)
-    else:
-        marker = '<!-- BUFFET_RECEPTION_GALLERY_START -->'
-        page = page.replace(marker, jci_year_end_gallery() + '\n\n' + marker, 1)
-    if '/assets/css/event-gallery.css?' not in page:
-        page = page.replace('</head>', CSS_LINK + '\n</head>')
-    if '/assets/js/event-gallery.js?' not in page:
-        page = page.replace('</body>', SCRIPT_LINK + '\n</body>')
+    page, count = re.subn(r'<!-- VENUE_EVENT_GALLERY_START -->.*?<!-- VENUE_EVENT_GALLERY_END -->',
+                          lambda _: venue_picks_section(space), page, flags=re.S)
+    if count != 1:
+        raise ValueError(f'{space}: venue gallery markers missing')
+    page = re.sub(r'<link rel="stylesheet" href="/assets/css/event-gallery\.css\?v=[0-9a-f]+">', CSS_LINK, page)
     path.write_text(page)
 
 if __name__=='__main__':
-    build_home()
-    build_venue()
-    build_second_venue()
+    # 첫 화면의 2호점 사진은 2026-12-24 에 손으로 다시 골랐고 이 도구에는 반영되지 않았습니다.
+    # build_home() 을 돌리면 그 구성이 예전으로 돌아가므로 기본 실행에서는 공간 상세만 만듭니다.
+    for space in VENUE_PICKS:
+        build_venue(space)
