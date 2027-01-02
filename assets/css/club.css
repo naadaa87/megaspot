@@ -75,6 +75,7 @@
 .cl-order{counter-reset:st}
 .cl-order li{counter-increment:st}
 .cl-order li::before{content:counter(st);display:block;margin-bottom:8px;font-size:28px;font-weight:700;line-height:1;color:#1F53D5}
+.cl-after{margin-top:24px}
 
 /* 7 질문 · 문의 */
 @media (min-width:960px){.cl-qa{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:56px;align-items:start}}
