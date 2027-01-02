@@ -36,6 +36,7 @@ const isPast = e => e.done || Date.parse(endIso(e)) < Date.parse(ASOF + 'T00:00:
 const monthOf = d => d.slice(0, 7);   // 2026-11
 const EXACT = /\d{1,2}월 ?\d{1,2}일|\d{4}[.\-/] ?\d{1,2}[.\-/] ?\d{1,2}|\b\d{1,2}:\d{2}\b|\d{1,2}시(?!간)( ?\d{1,2}분)?|[월화수목금토일]요일/;
 const PAST = EVENTS.filter(isPast).sort((a, b) => startIso(b).localeCompare(startIso(a)));
+const DATED = PAST.filter(e => !e.undated);   // 구조화 데이터의 Event 는 시작한 달이 있어야 해서 날짜를 아는 행사만
 
 // ---------- 자료 확인 ----------
 const bySlug = Object.fromEntries(PAST.map(e => [e.slug, e]));
@@ -218,7 +219,7 @@ function dialog(e) {
   const v = VENUES[e.venue], photos = (e.photos || []).map(g => ({ ...pic({ dir: e.dir, n: g.n }), ...g })), solo = !photos.length && !e.videos;
   const list = solo ? [{ ...pic(e.cover), title: e.name, alt: e.cover.alt }] : photos;
   const fill = list.length > 1 ? 1 + (4 - (list.length + 3) % 4) % 4 : 0;   // 마지막 사진이 남는 칸을 채웁니다
-  const p = press(e), h = host(e), duo = photos.length === 4 && e.videos?.length === 1;
+  const p = press(e), h = host(e), duo = [1, 4].includes(photos.length) && e.videos?.length === 1;
   return `<dialog class="ev-dialog" id="e-${e.slug}" aria-labelledby="t-${e.slug}">
   <div class="ev-dialog-box">
     <header><div><small><a href="${v.path}">${v.label}</a> · ${esc(TYPES[e.type])}</small><h2 id="t-${e.slug}">${esc(e.title)}</h2><p>${esc(e.use)}</p></div><button type="button" class="ev-dialog-x" data-ev-close aria-label="닫기">×</button></header>${duo ? '\n    <div class="ev-duo">' : ''}${list.length ? `
@@ -271,7 +272,7 @@ function renderHub(S) {
 ${PAST.map(dialog).join('\n')}`;
   const graph = [
     { '@type': 'CollectionPage', '@id': url + '#webpage', url, name: HUB.title, description: HUB.desc, inLanguage: 'ko', isPartOf: { '@id': SITE + '/#website' }, publisher: { '@id': SITE + '/#org' }, about: { '@id': SITE + '/#org' }, breadcrumb: { '@id': url + '#breadcrumb' }, dateModified: ASOF,
-      mainEntity: { '@type': 'ItemList', name: '메가스팟에서 열린 행사', numberOfItems: PAST.length, itemListElement: PAST.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: eventLd(e) })) } },
+      mainEntity: { '@type': 'ItemList', name: '메가스팟에서 열린 행사', numberOfItems: DATED.length, itemListElement: DATED.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: eventLd(e) })) } },
     crumbsLd(url, [['홈', '/'], ['행사 사례', p]]),
   ];
   const c = pic(bySlug[GRID.all.first[0][0]].cover);
@@ -332,7 +333,7 @@ function feeds() {
   const llmsBody = `## 행사 사례
 
 - [메가스팟 행사 사례](${SITE}/events/): 메가스팟 건대 1호점·2호점에서 열린 행사의 현장 사진과 공간을 꾸민 방식, 기사·주최 측 게시물
-${PAST.map(e => `- ${monthOf(e.date)} · 메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host}) — ${e.use}`).join('\n')}
+${PAST.map(e => `- ${e.undated ? '' : monthOf(e.date) + ' · '}메가스팟 ${VENUES[e.venue].label} · ${e.title} (주최 ${e.host}) — ${e.use}`).join('\n')}
 `;
   let llms = read('llms.txt');
   const re = /## (?:메가스팟 이벤트|행사 사례)[^\n]*\n[\s\S]*?(?=\n## )/;
