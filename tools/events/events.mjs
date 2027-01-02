@@ -455,8 +455,8 @@ export const EVENTS = [
     title: '서울시정신건강복지센터 액티비티 팀빌딩', name: '정신건강복지센터 팀빌딩', host: '서울시정신건강복지센터',
     summary: '서울시정신건강복지센터가 메가스팟 건대 2호점에서 연 액티비티 팀빌딩입니다. 팀 조끼를 나눠 입고 넓은 홀에서 몸을 움직이는 프로그램을 했습니다.',
     use: '가운데를 넓게 비워 활동 공간으로 쓰고, 스크린 앞과 창가에 좌석과 짐 놓을 테이블을 두었습니다.',
-    cover: { dir: '2026-smhwc-team-building', n: 1, alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
-    dir: '2026-smhwc-team-building',
+    cover: { dir: '2026-smhwc-team-building-v2', n: 1, alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
+    dir: '2026-smhwc-team-building-v2',
     photos: [
       { n: 1, title: '넓게 비운 홀과 스크린', alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
       { n: 2, title: '팀별 테이블', alt: '팀 조끼를 입고 테이블에 모인 참가자들과 비워 둔 활동 공간' },
@@ -470,8 +470,8 @@ export const EVENTS = [
     title: '2026 에코붓다 환경 워크숍 「사는 재미 말고 사는 재미」', name: '에코붓다 환경 워크숍', host: '에코붓다',
     summary: '에코붓다가 메가스팟 건대 2호점에서 연 환경 워크숍입니다. 지회마다 전시와 체험 부스를 차리고, 무대에서 이야기를 나누었습니다.',
     use: '가운데에 테이블 좌석을 깔고, 창가와 거울 벽을 따라 지회별 전시·체험 부스를 둘렀습니다.',
-    cover: { dir: '2026-ecobuddha-workshop', n: 1, alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
-    dir: '2026-ecobuddha-workshop',
+    cover: { dir: '2026-ecobuddha-workshop-v2', n: 1, alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
+    dir: '2026-ecobuddha-workshop-v2',
     photos: [
       { n: 1, title: '홀 전체와 무대', alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
       { n: 2, title: '창가 체험 부스', alt: '창가를 따라 늘어선 양천·노원 지회 부스와 테이블 좌석' },
