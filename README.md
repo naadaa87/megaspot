@@ -338,7 +338,7 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 
 - 총 15장: `건대/메가스팟 건대 사진 모음/실제 행사 사진` 폴더의 얼굴 흐림 처리 사진 10장을 먼저 보여 주고, 앞서 모자이크·밝기 보정한 파티 사진 5장을 이어서 보여 줍니다. 확대본까지 검토한 공개 이미지만 사용하며, 폴더의 원본 PNG는 수정하지 않습니다.
 - 폴더 사진: `assets/img/events/20261102-folder/photo-01.jpg` ~ `photo-10.jpg`. 기존 파티 사진: `assets/img/events/20261102/photo-01.jpg` ~ `photo-05.jpg`. 각 폴더의 `thumb-*.jpg`는 목록용으로 지연 로딩하며, 확대 화면도 얼굴이 가려진 공개본을 사용합니다.
-- 정적 섹션 생성: `tools/event_gallery.py` (`python tools/event_gallery.py`로 홈페이지 재생성). 실제 행사 현장 15장은 홈페이지에만 표시합니다. 케이터링 페이지의 케이터링 테이블 참고 사진 8장은 별도로 유지합니다. 스타일과 사진 확대 연결은 `assets/css/event-gallery.css`, `assets/js/event-gallery.js`가 담당합니다.
+- 정적 섹션 생성: `tools/event_gallery.py` (첫 화면은 2026-12-24 에 손으로 다시 골라서 도구의 `build_home()` 을 돌리면 예전 구성으로 돌아갑니다. 기본 실행은 공간 상세만 만듭니다). 실제 행사 현장 15장은 홈페이지에만 표시합니다. 케이터링 페이지의 케이터링 테이블 참고 사진 8장은 별도로 유지합니다. 스타일과 사진 확대 연결은 `assets/css/event-gallery.css`, `assets/js/event-gallery.js`가 담당합니다.
 - 행사명·고객사·제공한 케이터링 상품은 사진으로 임의 확정하지 않고, 보이는 모임의 모습만 제목으로 안내합니다.
 
 ### 출장 케이터링 (`/reception/`, 2026-11-02)
@@ -1084,10 +1084,24 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **넣지 않는 것(운영자 결정)**: 다가오는 행사, 행사 후기, 행사별 개별 페이지, 두 공간 소개, 자주 묻는 질문, 날짜·요일·시각, 얼굴 처리 안내 문구.
 - **주소**: `/events/?hall=g1`·`?hall=g2` 는 호점을 고른 상태, `/events/#e-<행사>` 는 그 행사의 사진 창입니다. 예전 개별 페이지 주소(`/events/<행사>/`)는 `_redirects` 가 사진 창으로 보냅니다.
 - **고치는 곳**: `tools/events/events.mjs` 한 곳입니다. 행사는 `EVENTS`, 그리드에 놓을 사진과 크기는 `GRID`(전체·호점별로 따로), 기사 카드 순서는 `NEWS_ORDER` 입니다. 고친 뒤 `ASOF`(기준일)를 그날로 바꾸고 `node tools/events/build.mjs` 를 돌립니다(확인만: `--check`). 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌립니다.
-- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, 건대 1호·2호 상세의 `<!-- events:venue:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **공간 상세**: 건대 1호·2호 상세에는 행사 목록을 넣지 않고, '실제 행사 현장'에 호점마다 대표 사진 6장과 `/events/?hall=g1`·`g2` 링크만 둡니다(2027-01-02 · 묶음이 많아 복잡해서 줄임). 사진은 `tools/event_gallery.py` 의 `VENUE_PICKS` 에서 고르고 `python3 tools/event_gallery.py` 로 다시 만듭니다.
 - **올리는 기준**: 주최 측 안내·보도·현장 기록으로 확인한 내용만 적고 출처를 링크합니다. 확인하지 못한 인원·금액, 주최 측 담당자 이름·전화·입금 계좌, 참가비는 넣지 않습니다. 참석자 얼굴은 가림 처리한 사진만 쓰고, 가림이 크게 보이는 사진은 첫 화면에 두지 않습니다. 주최 측이 원하면 바로 내립니다.
-- **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
+- **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(새 사진은 긴 변 1080, 예전 사진은 720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
 - 모양 `assets/css/events.css`, 동작 `assets/js/pages/events.js`, 시험 `node --test tests/events.test.mjs`. 관리자에서 등록하는 행사 소개(`/cases/`)와는 따로 운영합니다.
+
+## 현장 사진 보정 — `tools/photo/tune.py` (2027-01-02)
+행사·현장 사진은 손으로 그때그때 보정하지 않고 이 도구로만 만듭니다. 그래야 사진마다 밝기·색·선명도가 달라지지 않습니다. 필요한 것은 python3, Pillow, numpy 입니다.
+
+1. 휴대폰 원본(JPG)을 **저장소 밖** 폴더에 모읍니다. 카카오톡으로 받을 때는 '원본' 화질로 받습니다. 이미 보정한 사진이나 영상 장면을 키운 사진은 쓰지 않습니다.
+2. `python3 -I tools/photo/tune.py <원본폴더> --init` → 생긴 `spots.json` 에 사진마다 가릴 얼굴(`faces`)과 걷을 빛줄기(`streaks`)를 적습니다. 적지 않은 사진이 있으면 도구가 멈춥니다.
+3. `… <원본폴더> --preview <미리보기.jpg>` 로 전후를 보고, 놓친 얼굴이 없는지 사람이 확인합니다.
+4. `… <원본폴더> --out assets/img/events/<새 폴더>` 로 `photo-NN.webp`(긴 변 2000)·`thumb-NN.webp`(긴 변 1080)를 만듭니다. 사진은 1년 캐시되므로 늘 새 폴더에 만듭니다.
+
+- **목표 톤**: 운영자가 고른 뷔페 사진(`assets/img/events/20261102-folder/photo-02-redacted.jpg`). 검은색은 깊고 색이 끼지 않게, 중간 밝기는 따뜻하고 진하게, 흰 테이블보는 환하게. 기준값은 `STD`, 올려도 되는 범위는 `OK` 에만 있습니다.
+- **순서**: 크기 → 빛줄기 → 검은색·밝기 → 채도 → 선명도 → 얼굴 모자이크. 흰 홀처럼 밝은 사진은 검은색만 잡고 밝기는 거의 그대로 둡니다.
+- **모자이크**: 흐림 처리 대신 네모 모자이크를 씁니다. 촬영 위치 같은 EXIF 는 지워집니다.
+- **점검**: `python3 -I tools/photo/tune.py --measure <사진폴더>`. 시험 `node --test tests/photo-tune.test.mjs`.
 
 ## 행사 준비 맡기기 — 접수부터 정산까지 한 흐름으로 (`/planning/`, 2026-12-15)
 행사를 처음부터 끝까지 맡기는 고객(풀서비스)을 같은 순서로 처리하도록 ‘행사 준비 맡기기’를 넓혔습니다. 단계는 **접수 → 상담·행사 브리프 → 구성·견적 제안 → 확정·계약 → 행사 준비 → 완료** 여섯 가지이고, 상태 하나가 단계 하나입니다(`new · planning · proposed · won · preparing · done`, 그 밖에 `closed`).

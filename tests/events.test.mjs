@@ -1,5 +1,5 @@
 // 행사 사례 (/events/ · 2026-12-02 · 2027-01-02 사진 그리드로 개편)
-//  · tools/events/build.mjs 결과물이 저장소와 같다 (행사 사례 화면 · 첫 화면 띠 · 공간 상세 구역 · sitemap · rss · llms.txt)
+//  · tools/events/build.mjs 결과물이 저장소와 같다 (행사 사례 화면 · 첫 화면 띠 · sitemap · rss · llms.txt)
 //  · 지난 행사만 나오고, 사진 그리드에 빈칸이 없고, 행사마다 사진 창이 있다
 //  · 기사·주최 측 게시물은 행사마다 한 장으로 묶이고, 후기·날짜·연락처·계좌·금액은 나오지 않는다
 //  · 예전 개별 페이지 주소는 사진 창으로 이어진다
@@ -131,10 +131,13 @@ test('머리말·전체 메뉴·꼬리말·첫 화면·공간 상세·사이트�
   const home = read('index.html').split('<!-- events:home:start')[1].split('<!-- events:home:end -->')[0];
   assert.ok(home.includes('href="/events/"') && home.includes('href="/events/#news"')); assert.doesNotMatch(home, /다가오는|후기/);
   for (const [k, v] of Object.entries(VENUES)) {
-    const s = read(v.path.slice(1) + 'index.html'), block = s.split('<!-- events:venue:start')[1].split('<!-- events:venue:end -->')[0];
-    assert.ok(block.includes(`href="/events/?hall=${k}"`), v.label); assert.doesNotMatch(block, /다가오는|후기/);
-    for (const e of EVENTS) if (e.venue !== k) assert.ok(!block.includes(`#e-${e.slug}"`), v.label + ' · ' + e.slug);
-    assert.match(s, /\/assets\/css\/events\.css\?v=[0-9a-f]{12}">/);
+    // 공간 상세에는 행사 목록 없이 사진 섹션 끝의 링크 한 줄만 둔다
+    const s = read(v.path.slice(1) + 'index.html'), gallery = s.slice(s.indexOf('id="event-gallery"'), s.indexOf(k === 'g1' ? 'id="layout"' : 'id="intro"'));
+    assert.ok(gallery.includes(`href="/events/?hall=${k}"`), v.label);
+    const shots = [...gallery.matchAll(/(?:href|src)="(\/assets\/img\/[^"]+)"/g)].map(m => m[1]);
+    assert.equal((gallery.match(/data-event-photo/g) || []).length, 6, v.label + ' 대표 사진 6장'); assert.equal(new Set(shots).size, 12);
+    for (const f of shots) assert.ok(existsSync(at(f.slice(1))), f);
+    assert.ok(s.includes('href="#event-gallery"') && !s.includes('#events"') && !s.includes('id="events"') && !s.includes('events:venue'), v.label);
   }
   assert.match(read('cases/index.html'), /href="\/events\/"/);
   assert.ok(read('sitemap.xml').includes('<loc>https://megaspot.kr/events/</loc>') && read('rss.xml').includes('<link>https://megaspot.kr/events/</link>'));
