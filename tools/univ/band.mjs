@@ -1,6 +1,6 @@
 // 대학(원)생 단체 할인 배너 (2026-12-26)
 //
-// 공간 상세 · 단체 안내 · 대학 행사 · 동아리 제휴 · 문의 화면에 같은 문구로 넣는 띠 배너입니다.
+// 공간 상세 · 단체 안내 · 대학 행사 · 문의 화면에 같은 문구로 넣는 띠 배너입니다.
 // 화면 생성기(tools/seo-pages)는 이 함수를 불러 쓰고, 손으로 쓰는 화면은 이 함수가 만든 HTML을 그대로 붙여 둡니다.
 // tests/univ.test.mjs 가 화면마다 이 함수의 결과와 똑같은지 확인하므로, 문구는 여기서만 고칩니다.
 //   · 링크 주소의 ?ref= 값으로 어느 배너에서 왔는지 문의와 함께 남깁니다(메가스팟 배너는 ms-…).
@@ -14,7 +14,6 @@ export const UNIV_BANDS = {
   'spaces/megaspot-gundae-2/index.html': 'ms-space2',
   'group/index.html': 'ms-group',
   'venues/campus/index.html': 'ms-campus',
-  'club/index.html': 'ms-club',
   'inquiry/index.html': 'ms-inquiry'
 };
 
@@ -38,6 +37,9 @@ export function univBand(ref) {
 //   · 언제 뜨는지·닫으면 숨기는 기간은 assets/js/univ-sheet.js 에 있습니다.
 //   · 창을 닫은 사람도 다시 찾을 수 있게 첫 화면에 한 줄 링크(univLink)를 남깁니다.
 export const UNIV_HOME = { page: 'index.html', link: 'ms-home', sheet: 'ms-home-pop' };
+
+// 제휴 안내(/club/)는 제휴 문의가 먼저 보이도록 띠 배너 대신 한 줄 링크를 씁니다 (2027-01-02).
+export const UNIV_LINKS = { 'club/index.html': 'ms-club' };
 
 export function univLink(ref) {
   if (!/^ms-[a-z0-9-]{1,30}$/.test(ref)) throw new Error('배너 꼬리표 형식: ' + ref);

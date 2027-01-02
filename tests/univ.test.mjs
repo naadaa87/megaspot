@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { univBand, univLink, univSheet, UNIV_BANDS, UNIV_HOME } from '../tools/univ/band.mjs';
+import { univBand, univLink, univSheet, UNIV_BANDS, UNIV_LINKS, UNIV_HOME } from '../tools/univ/band.mjs';
 import { cameFrom, REF_TAG, onRequestPost as inquire } from '../functions/api/inquiry.js';
 import { fixture } from './helpers/admin-fixture.mjs';
 
@@ -21,6 +21,14 @@ test('배너: 정해 둔 화면마다 같은 문구와 각자의 꼬리표로 �
   }
   assert.match(univBand('ms-home'), /href="\/univ\/\?ref=ms-home"/);
   assert.throws(() => univBand('sf-home'));
+});
+
+test('띠 배너 대신 한 줄 링크를 쓰는 화면은 공용 문구와 같다', () => {
+  for (const [page, ref] of Object.entries(UNIV_LINKS)) {
+    const html = read(page);
+    assert.equal(html.split(univLink(ref)).length - 1, 1, page + ' 한 줄 링크');
+    assert.ok(!html.includes('class="univ-band"'), page + ' 에 띠 배너를 함께 두지 않음');
+  }
 });
 
 test('홈: 띠 배너 대신 한 줄 링크와 아래에서 올라오는 안내 창', () => {
