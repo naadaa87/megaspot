@@ -74,6 +74,7 @@ function validate() {
       if (e.story.desc.length > 160) throw new Error(e.slug + ': 설명 160자 초과 (' + e.story.desc.length + ')');
       for (const z of e.story.zones || []) pic(z.img);
       for (const g of e.story.gallery || []) pic(g);
+      for (const x of e.story.videos || []) for (const f of [x.src, x.poster]) if (!has(f)) throw new Error(e.slug + ': 영상 파일이 없습니다 ' + f);
       for (const [href] of e.story.related || []) if (!has(href + 'index.html')) throw new Error(e.slug + ': 없는 화면 ' + href);
     }
   }
@@ -91,7 +92,7 @@ function validate() {
   for (const e of EVENTS.filter(isPast)) {
     const st = e.story || {}, bits = [['제목', e.title], ['요약', e.summary], ['장소 메모', e.venueNote], ['대표 사진 설명', e.cover && e.cover.alt], ['설명', st.desc], ['첫 문단', st.lead], ['한 줄 정리', st.voices],
       ...(st.table || []).map(([k, v]) => ['표 · ' + k, v]), ...(st.flow || []).map(([, h, d]) => ['흐름', h + ' ' + d]), ...(st.tips || []).map(x => ['팁', x]),
-      ...(st.zones || []).map(z => ['구역', z.h + ' ' + z.p + ' ' + z.img.alt]), ...(st.gallery || []).map(g => ['사진', g.title + ' ' + g.alt]), ['안내 사진', st.notice && st.notice.alt + ' ' + st.notice.cap]];
+      ...(st.zones || []).map(z => ['구역', z.h + ' ' + z.p + ' ' + z.img.alt]), ...(st.gallery || []).map(g => ['사진', g.title + ' ' + g.alt]), ...(st.videos || []).map(x => ['영상', x.cap]), ['안내 사진', st.notice && st.notice.alt + ' ' + st.notice.cap]];
     for (const [k, v] of bits) if (v && EXACT.test(text(v))) throw new Error(`${e.slug}: 지난 행사라 날짜·시각을 뺄 곳 — ${k}: ${text(v).match(EXACT)[0]}`);
   }
   for (const [q, a] of HUB.faq) for (const e of EVENTS.filter(isPast)) { const p = parts(e.date); if (new RegExp(`${p.m}월 ${p.day}일`).test(q + a)) throw new Error('자주 묻는 질문에 지난 행사 날짜: ' + q); }
@@ -511,7 +512,7 @@ function renderStory(S, e) {
   </div>
 </section>
 
-<section class="section sec-line" id="photos" aria-labelledby="ev-photos-title">
+${(st.gallery || []).length ? `<section class="section sec-line" id="photos" aria-labelledby="ev-photos-title">
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Photos</div><h2 class="h-l mt-1" id="ev-photos-title">현장 사진</h2></div><p>사진을 누르면 크게 볼 수 있습니다.</p></div>
     <div data-event-gallery data-event-caption="${esc(st.galleryCaption)}">
@@ -523,7 +524,16 @@ function renderStory(S, e) {
     <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.galleryNote)}</p>` : ''}
   </div>
 </section>
-${st.stories ? `
+` : ''}${st.videos ? `<section class="section sec-line" id="videos" aria-labelledby="ev-videos-title">
+  <div class="container">
+    <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Videos</div><h2 class="h-l mt-1" id="ev-videos-title">현장 영상</h2></div><p>재생 버튼을 누르면 무음으로 볼 수 있습니다.</p></div>
+    <div class="ev-videos">
+      ${st.videos.map(x => `<figure class="photo-video tall"><video controls playsinline muted preload="none" width="${x.width}" height="${x.height}" poster="${x.poster}" aria-label="${esc(x.cap)}"><source src="${x.src}" type="video/mp4"></video><figcaption>${esc(x.cap)}</figcaption></figure>`).join('\n      ')}
+    </div>${st.videosNote ? `
+    <p class="tiny mt-3" style="color:var(--ink-3)">${esc(st.videosNote)}</p>` : ''}
+  </div>
+</section>
+` : ''}${st.stories ? `
 <section class="section sec-line" id="stories" aria-labelledby="ev-stories-title">
   <div class="container">
     <div class="ev-sec-head"><div><div class="eyebrow"><span class="idx">${idx()}</span>Stories</div><h2 class="h-l mt-1" id="ev-stories-title">${esc(st.stories.title)}</h2></div><p>${esc(st.stories.desc)}</p></div>

@@ -97,7 +97,7 @@ test('행사 기록: 흐름·공간 구성·사진·출처가 있고 사진 파�
   for (const e of stories) {
     const s = read(`events/${e.slug}/index.html`), v = VENUES[e.venue];
     assert.ok(s.includes(`<link rel="canonical" href="https://megaspot.kr/events/${e.slug}/">`), e.slug);
-    for (const id of ['flow', 'space', 'photos', 'sources', 'tips']) assert.ok(s.includes(`id="${id}"`), e.slug + ' #' + id);
+    for (const id of ['flow', 'space', e.story.videos ? 'videos' : 'photos', 'sources', 'tips']) assert.ok(s.includes(`id="${id}"`), e.slug + ' #' + id);
     assert.ok(s.includes(`href="${v.path}#estimate"`), e.slug + ' 견적 버튼'); assert.ok(s.includes('href="/visit/"'), e.slug + ' 답사 버튼');
     for (const src of e.sources) assert.ok(s.includes(src.url.replace(/&/g, '&amp;')), e.slug + ' → ' + src.url);
     for (const m of s.matchAll(/(?:src|href)="(\/assets\/img\/events\/[^"]+)"/g)) assert.ok(existsSync(new URL('..' + m[1], import.meta.url)), m[1]);
@@ -220,4 +220,16 @@ test('미리크리스마스 행사 기록: 현장 사진 4장과 무음 영상, 
   assert.doesNotMatch(page, /모자이크|가림 처리/);
   const card = read('events/index.html').split('id="e-gwangjin-solo-christmas-2026"')[1].split('</article>')[0];
   assert.ok(card.includes(`${dir}thumb-02.webp`) && card.includes('href="/events/gwangjin-solo-christmas-2026/"'));
+});
+
+test('새해맞이 파티 행사 기록: 현장 영상 4개와 카드 대표 사진 (2027-01-02)', () => {
+  const page = read('events/new-year-party-2026/index.html'), dir = '/assets/img/events/2026-new-year-party-mosaic/';
+  for (const n of ['countdown', 'dj', 'venue', 'hall']) {
+    assert.ok(page.includes(`<source src="${dir}${n}.mp4" type="video/mp4">`) && page.includes(`poster="${dir}${n}-poster.webp"`), n);
+  }
+  assert.equal((page.match(/<video controls playsinline muted preload="none"/g) || []).length, 4);
+  assert.doesNotMatch(page, /모자이크|가림 처리|id="photos"/);
+  const card = read('events/index.html').split('id="e-new-year-party-2026"')[1].split('</article>')[0];
+  assert.ok(card.includes(`${dir}thumb-01.webp`) && card.includes('href="/events/new-year-party-2026/"'));
+  assert.match(read('events/index.html'), /data-ev-state="past" id="e-new-year-party-2026"/);
 });
