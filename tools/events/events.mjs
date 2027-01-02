@@ -600,11 +600,50 @@ export const EVENTS = [
     slug: 'new-year-party-2026', venue: 'g1', type: 'party',
     date: '2026-12-31', start: '21:00', end: '02:00', endNextDay: true, timeText: '21:00–다음 날 02:00',
     title: 'New Year’s Eve 파티 · The Movement × The Boys', host: 'The Movement',
-    summary: '라이브 DJ와 함께 새해를 맞는 칵테일 스타일 파티입니다. 게임과 경품 이벤트가 준비됩니다.',
-    facts: [['구성', '라이브 DJ · 칵테일 스타일 스탠딩 · 게임·경품'], ['참가', '사전 등록 또는 현장 구매']],
-    venueNote: '주최 측 안내의 장소 표기는 ‘MegaSpot 건대’입니다.',
+    // 2027-01-02: 운영자가 보낸 주최 측 스토리 영상 4개로 행사 기록을 만듦. 참석자 얼굴과 벽면 안내문은 가림 처리, 소리는 뺌.
+    done: true,
+    summary: '라이브 DJ와 칵테일을 즐기며 함께 새해를 맞은 스탠딩 파티입니다. 메인 스크린에 카운트다운을 띄우고 잔을 들어 2027년을 맞았습니다.',
+    facts: [['구성', '라이브 DJ · 칵테일 스타일 스탠딩 · 새해 카운트다운'], ['참가', '사전 등록 또는 현장 구매']],
+    cover: { dir: '2026-new-year-party-mosaic', n: 1, alt: '2027 새해 화면을 띄운 메인 스크린 앞에서 잔과 손을 든 참석자들' },
     sources: [
       { kind: '주최 측 안내', label: '새해 파티 안내', where: 'Instagram · The Movement', url: `${IG}/p/DgJ4MizIxcm/` },
     ],
+    story: {
+      title: '새해맞이 DJ 파티 The Movement × The Boys | 메가스팟 건대 1호점',
+      og: 'New Year’s Eve 파티 · 메가스팟 건대 1호점',
+      desc: '2026년 12월 메가스팟 건대 1호점에서 열린 The Movement × The Boys 새해맞이 파티의 현장 영상 4개와 공간 구성을 모았습니다.',
+      lead: '2026년 12월, The Movement와 The Boys가 메가스팟 건대 1호점에서 새해맞이 파티를 열었습니다. 바에 DJ 장비를 놓고 홀은 스탠딩으로 비웠고, 메인 스크린에 카운트다운을 띄워 다 같이 2027년을 맞았습니다.',
+      table: [
+        ['행사', 'New Year’s Eve 파티<small>The 2027 New Year’s Gala</small>'],
+        ['주최', 'The Movement × The Boys'],
+        ['장소', '<a href="/spaces/megaspot-gundae/">메가스팟 건대 1호점</a>'],
+        ['형식', '칵테일 스타일 스탠딩<small>라이브 DJ · 새해 카운트다운</small>'],
+      ],
+      flowNote: '주최 측 안내와 현장 영상 기준',
+      flow: [
+        ['교류', '칵테일 스탠딩', '참석자들이 바에서 음료를 받아 홀 곳곳에서 어울렸습니다.'],
+        ['카운트다운', '새해 카운트다운', '메인 스크린에 남은 시간을 띄우고, 잔을 들어 함께 새해를 맞았습니다.'],
+        ['공연', '라이브 DJ', '바에 놓은 DJ 부스 앞으로 모여 음악을 즐겼습니다.'],
+      ],
+      zones: [
+        { h: '메인 스크린', p: '대형 스크린에 카운트다운과 새해 화면을 띄워 홀 뒤쪽에서도 함께 볼 수 있게 했습니다.', img: { dir: '2026-new-year-party-mosaic', n: 2, alt: '새해 카운트다운을 띄운 메인 스크린과 휴대폰으로 찍는 참석자들' } },
+        { h: '바 위의 DJ 부스', p: '바 상판에 DJ 컨트롤러와 모니터 스피커를 놓아 참석자와 마주 보는 부스를 만들었습니다.', img: { dir: '2026-new-year-party-mosaic', n: 3, alt: '바 위에 놓은 DJ 컨트롤러와 스피커, 그 앞에 모인 참석자들' } },
+        { h: '스탠딩 홀', p: '가운데를 비워 서서 이야기하고 춤출 자리를 넓게 두었습니다.', img: { dir: '2026-new-year-party-mosaic', n: 4, alt: '초록 조명 아래 홀을 가득 채운 참석자들' } },
+      ],
+      videos: [
+        { src: '/assets/img/events/2026-new-year-party-mosaic/countdown.mp4', poster: '/assets/img/events/2026-new-year-party-mosaic/countdown-poster.webp', width: 720, height: 1280, cap: '새해 카운트다운' },
+        { src: '/assets/img/events/2026-new-year-party-mosaic/dj.mp4', poster: '/assets/img/events/2026-new-year-party-mosaic/dj-poster.webp', width: 720, height: 1280, cap: '라이브 DJ' },
+        { src: '/assets/img/events/2026-new-year-party-mosaic/venue.mp4', poster: '/assets/img/events/2026-new-year-party-mosaic/venue-poster.webp', width: 720, height: 1280, cap: '파티 현장 둘러보기' },
+        { src: '/assets/img/events/2026-new-year-party-mosaic/hall.mp4', poster: '/assets/img/events/2026-new-year-party-mosaic/hall-poster.webp', width: 720, height: 1280, cap: '새해를 맞은 홀' },
+      ],
+      videosNote: '영상 출처 · Instagram The Movement',
+      voices: '주최 측이 인스타그램에 올린 새해 파티 안내를 연결했습니다.',
+      tips: [
+        '카운트다운은 메인 스크린에 크게 띄우면 홀 어디에서나 같은 순간을 맞을 수 있습니다.',
+        'DJ 부스를 바에 두면 홀 바닥을 스탠딩 공간으로 넓게 쓸 수 있습니다.',
+        '자정을 넘기는 파티라면 정리와 귀가 시간까지 넣어 이용 시간을 잡아 보세요.',
+      ],
+      related: [['/venues/party/', '대형 파티 장소 안내'], ['/catering/', '출장뷔페·생맥주'], ['/parking/', '오시는 길·주차']],
+    },
   },
 ];
