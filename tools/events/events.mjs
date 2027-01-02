@@ -170,7 +170,6 @@ export const EVENTS = [
       { n: 3, title: '간식 배식 코너', alt: '간식을 준비하는 배식 코너' },
       { n: 4, title: '꼬치·어묵·김밥', alt: '테이블에 차린 꼬치와 어묵, 김밥' },
     ],
-    credit: [['X @Kelly_Minhyuk', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'], ['X @tweety_R_', 'https://x.com/tweety_R_/status/2126668868458615146']],
     sources: [
       { kind: 'host', where: 'X · WONIJIN OFFICIAL', label: 'VIP 선예매·현장 안내', url: 'https://x.com/wonijin_ent/status/2123347042642575440' },
       { kind: 'host', where: 'X · WONIJIN OFFICIAL', label: '1:1 특전회 안내', url: 'https://x.com/wonijin_ent/status/2124835359364177950' },
