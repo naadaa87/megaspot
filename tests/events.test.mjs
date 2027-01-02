@@ -46,7 +46,8 @@ test('행사 사례 화면: 제목·필터·구조화 데이터가 있고 뺀 �
   assert.doesNotMatch(main, /다가오는|곧 열릴|후기|자주 묻는 질문|당일 흐름|이런 행사가 열립니다|두 공간|모자이크|가림 처리/);
   const g = lds(hub)[0]['@graph'], list = g.find(x => x['@type'] === 'CollectionPage').mainEntity.itemListElement.map(x => x.item);
   assert.ok(!g.some(x => x['@type'] === 'FAQPage'));
-  assert.equal(list.length, past.length);
+  assert.equal(list.length, past.filter(e => !e.undated).length);
+  for (const e of past.filter(x => x.undated)) assert.ok(read('llms.txt').includes(`- 메가스팟 ${VENUES[e.venue].label} · ${e.title}`), e.slug + ' 은 달을 적지 않는다');
   for (const ev of list) { assert.match(ev.startDate, /^\d{4}-\d\d$/); assert.equal(ev.endDate, undefined); assert.deepEqual(ev.location.address, POSTAL_ADDRESS); assert.match(ev.location.name, /^메가스팟 건대 [12]호$/); }
   assert.match(hub, /\/assets\/js\/pages\/events\.js\?v=[0-9a-f]{12}" defer><\/script>/);
 });
