@@ -219,7 +219,7 @@ def venue_album(marker, album_id, title, note, caption, asset_dir, photos, featu
 
 
 def fan_meeting_gallery():
-    featured = (17, 13, 14)
+    featured = (17, 13, 2)
     sources = ' · '.join(f'<a href="{url}" target="_blank" rel="noopener">{label}</a>'
                          for label, url in FAN_MEETING_SOURCES)
     return venue_album(
