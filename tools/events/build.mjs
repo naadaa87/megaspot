@@ -5,7 +5,7 @@
 //   node tools/events/build.mjs --check   → 저장된 파일이 최신인지 확인만 합니다 (다르면 종료 코드 1 · 테스트용)
 //
 // 만드는 것
-//  · events/index.html                    사진 그리드(전체 · 1호점 · 2호점) · 기사와 주최 측 게시물 · 행사별 사진 창
+//  · events/index.html                    행사 목록(행사마다 대표 사진 한 장 · 호점과 유형 필터) · 기사와 주최 측 게시물 · 행사별 사진 창
 //  · index.html                           첫 화면의 '행사 사례' 띠            (<!-- events:home:start --> … end)
 //  · sitemap.xml · rss.xml · llms.txt     행사 사례 구간
 // 내용은 events.mjs 한 곳에 있습니다. 머리말·꼬리말은 about/index.html 에서 가져오므로
@@ -15,7 +15,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { ASOF, VENUES, TYPES, HUB, GRID, MOBILE_FIRST, NEWS_ORDER, EVENTS } from './events.mjs';
+import { ASOF, VENUES, TYPES, HUB, KINDS, PINNED, STEP, NEWS_ORDER, EVENTS } from './events.mjs';
 import { PLACE, POSTAL_ADDRESS, VENUE_NAME } from '../../functions/api/_site_info.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -66,20 +66,21 @@ function validate() {
   }
   for (const e of PAST) for (const v of [e.title, e.name, e.summary, e.use, e.cover.alt, ...(e.photos || []).flatMap(g => [g.title, g.alt]), ...(e.videos || []).map(x => x.cap)])
     if (EXACT.test(text(v))) throw new Error(`${e.slug}: 지난 행사라 날짜·시각을 뺄 곳 — ${text(v)}`);
-  for (const [k, g] of Object.entries(GRID)) for (const [slug, n] of [...g.first, ...g.more]) {
-    const e = bySlug[slug]; if (!e) throw new Error(`사진 그리드(${k})에 없는 행사: ${slug}`);
-    if (k !== 'all' && e.venue !== k) throw new Error(`사진 그리드(${k})에 다른 호점 행사: ${slug}`);
-    shot(e, n);
-  }
+  for (const t of Object.keys(TYPES)) if (Object.values(KINDS).filter(k => k.types.includes(t)).length !== 1) throw new Error('유형 필터(KINDS) 한 곳에만 넣어 주세요: ' + t);
+  for (const p of PINNED) if (!LIST.some(e => e.slug === p)) throw new Error('맨 앞에 둘 행사(PINNED)가 목록에 없습니다: ' + p);
+  for (const e of LIST) lead(e);
   for (const s of NEWS_ORDER) if (!bySlug[s]) throw new Error('기사 카드에 없는 행사: ' + s);
   for (const e of PAST) if (e.sources.length && !NEWS_ORDER.includes(e.slug)) throw new Error('기사 카드 순서(NEWS_ORDER)에 빠진 행사: ' + e.slug);
   if (text(HUB.title).length > 60 || HUB.desc.length > 160) throw new Error('행사 사례 화면 제목·설명 길이');
 }
 const eventUrl = e => `/events/#e-${e.slug}`;
-function shot(e, n) {   // 그리드 한 칸의 사진 또는 영상
-  if (typeof n === 'string') { const v = (e.videos || [])[Number(n.slice(1))]; if (!v) throw new Error(`${e.slug}: 없는 영상 ${n}`); return { ...pic(e.cover), alt: e.cover.alt, video: true }; }
-  const g = (e.photos || []).find(x => x.n === n); if (!g) throw new Error(`${e.slug}: photos 에 없는 사진 ${n}`);
-  return { ...pic({ dir: e.dir, n }), alt: g.alt };
+// 목록에 나오는 행사: 현장 사진이나 영상이 있거나 listed 인 행사. PINNED 다음에 최신순
+const LIST = PAST.filter(e => (e.photos || []).length || e.videos || e.listed).sort((a, b) => (PINNED.indexOf(a.slug) + 1 || 99) - (PINNED.indexOf(b.slug) + 1 || 99));
+const kindOf = e => Object.keys(KINDS).find(k => KINDS[k].types.includes(e.type));
+function lead(e) {   // 목록의 대표 사진
+  const g = e.lead && (e.photos || []).find(x => x.n === e.lead);
+  if (e.lead && !g) throw new Error(`${e.slug}: photos 에 없는 대표 사진 ${e.lead}`);
+  return g ? { ...pic({ dir: e.dir, n: g.n }), alt: g.alt } : { ...pic(e.cover), alt: e.cover.alt };
 }
 
 // ---------- 기사·주최 측 게시물 ----------
@@ -201,19 +202,10 @@ function eventLd(e) {
 }
 
 // ---------- 행사 사례 화면 ----------
-const SIZES = { b: '(max-width:759px) 100vw, 640px', w: '(max-width:759px) 100vw, 640px', t: '(max-width:759px) 75vw, 620px', '': '(max-width:759px) 50vw, 320px' };
-function tile(k, [slug, n, size], i, more) {
-  const e = bySlug[slug], s = shot(e, n), cls = ['ev-tile', size, more ? 'is-more' : i >= MOBILE_FIRST ? 'is-late' : ''].filter(Boolean).join(' ');
-  return `<li class="${cls}"><a href="#e-${slug}" data-ev-open="${slug}"${s.video ? '' : ` data-ev-photo="${s.src}"`}><img src="${s.thumb}" srcset="${s.thumb} 720w, ${s.src} 1600w" sizes="${SIZES[size]}" alt="${esc(s.alt)}" ${k === 'all' && !more && i < 3 ? (i ? '' : 'fetchpriority="high" ') : 'loading="lazy" '}decoding="async"><span class="ev-tile-cap"><b>${esc(e.name)}</b><small>${VENUES[e.venue].label.replace('건대 ', '')}</small></span>${s.video ? '<span class="ev-tile-play">영상</span>' : ''}</a></li>`;
-}
-function panel(k) {
-  const g = GRID[k];
-  return `<div class="ev-panel" data-ev-panel="${k}"${k === 'all' ? '' : ' hidden'}>
-      <ul class="ev-bento">
-        ${[...g.first.map((t, i) => tile(k, t, i, false)), ...g.more.map((t, i) => tile(k, t, i, true))].join('\n        ')}
-      </ul>
-      <button type="button" class="btn btn-light ev-more-btn" data-ev-more>사진 더 보기</button>
-    </div>`;
+const SIZES = { big: '(max-width:759px) 100vw, 740px', one: '(max-width:759px) 50vw, 360px' };   // events.js 도 같은 값을 씁니다
+function tile(e, i) {
+  const s = lead(e), cls = ['ev-tile', i ? '' : 'big', i >= STEP ? 'is-more' : i >= STEP - 1 ? 'is-late' : ''].filter(Boolean).join(' ');
+  return `<li class="${cls}" data-ev-hall="${e.venue}" data-ev-kind="${kindOf(e)}"><a href="#e-${e.slug}" data-ev-open="${e.slug}"${e.photos ? ` data-ev-photo="${s.src}"` : ''}><img src="${s.thumb}"${s.thumb === s.src ? '' : ` srcset="${s.thumb} 720w, ${s.src} 1600w"`} sizes="${i ? SIZES.one : SIZES.big}"${e.cover.pos && !e.lead ? ` style="object-position:${e.cover.pos}"` : ''} alt="${esc(s.alt)}" ${i < 3 ? (i ? '' : 'fetchpriority="high" ') : 'loading="lazy" '}decoding="async"><span class="ev-tile-cap"><b>${esc(e.name)}</b><small>${VENUES[e.venue].label.replace('건대 ', '')} · ${esc(TYPES[e.type])}</small></span>${e.photos || !e.videos ? '' : '<span class="ev-tile-play">영상</span>'}</a></li>`;
 }
 function dialog(e) {
   const v = VENUES[e.venue], photos = (e.photos || []).map(g => ({ ...pic({ dir: e.dir, n: g.n }), ...g })), solo = !photos.length && !e.videos;
@@ -245,7 +237,14 @@ function renderHub(S) {
       <button type="button" data-ev-hall-btn="all" aria-pressed="true">전체</button>
       ${Object.entries(VENUES).map(([k, v]) => `<button type="button" data-ev-hall-btn="${k}" aria-pressed="false">${v.label}</button>`).join('\n      ')}
     </div>
-    ${Object.keys(GRID).map(panel).join('\n    ')}
+    <div class="ev-filter ev-kinds" role="group" aria-label="행사 유형별로 보기">
+      <button type="button" data-ev-kind-btn="all" aria-pressed="true">모든 유형</button>
+      ${Object.entries(KINDS).filter(([k]) => LIST.some(e => kindOf(e) === k)).map(([k, v]) => `<button type="button" data-ev-kind-btn="${k}" aria-pressed="false">${v.label}</button>`).join('\n      ')}
+    </div>
+    <ul class="ev-list" data-ev-step="${STEP}">
+      ${LIST.map(tile).join('\n      ')}
+    </ul>
+    <button type="button" class="btn btn-light ev-more-btn" data-ev-more${LIST.length > STEP ? '' : ' hidden'}>행사 더 보기</button>
   </div>
 </section>
 
@@ -275,7 +274,7 @@ ${PAST.map(dialog).join('\n')}`;
       mainEntity: { '@type': 'ItemList', name: '메가스팟에서 열린 행사', numberOfItems: DATED.length, itemListElement: DATED.map((e, i) => ({ '@type': 'ListItem', position: i + 1, item: eventLd(e) })) } },
     crumbsLd(url, [['홈', '/'], ['행사 사례', p]]),
   ];
-  const c = pic(bySlug[GRID.all.first[0][0]].cover);
+  const c = pic(LIST[0].cover);
   return page(S, { path: p, title: HUB.title, desc: HUB.desc, og: HUB.og, keywords: HUB.keywords, bodyClass: 'page-events', graph, main, gallery: true, image: c.src, imageAlt: HUB.h1 });
 }
 
@@ -325,7 +324,7 @@ function feedBlock(src, body, before, indent) {
 }
 const rfc822 = d => { const t = new Date(d + 'T09:00:00+09:00'), k = new Date(t.getTime() + 9 * 3600e3); return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][k.getUTCDay()]}, ${String(k.getUTCDate()).padStart(2, '0')} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][k.getUTCMonth()]} ${k.getUTCFullYear()} 09:00:00 +0900`; };
 function feeds() {
-  const pages = [{ path: '/events/', title: HUB.title, desc: HUB.desc, pri: '0.8', freq: 'weekly', img: [pic(bySlug[GRID.all.first[0][0]].cover).src, HUB.h1] }];
+  const pages = [{ path: '/events/', title: HUB.title, desc: HUB.desc, pri: '0.8', freq: 'weekly', img: [pic(LIST[0].cover).src, HUB.h1] }];
   const sm = pages.map(p => `  <url><loc>${SITE}${p.path}</loc><lastmod>${ASOF}</lastmod><changefreq>${p.freq}</changefreq><priority>${p.pri}</priority>${p.img ? `\n    <image:image><image:loc>${SITE}${p.img[0]}</image:loc><image:title>${esc(p.img[1])}</image:title></image:image>\n  ` : ''}</url>`).join('\n');
   const items = pages.map(p => `  <item>\n   <title>${esc(p.title)}</title>\n   <link>${SITE}${p.path}</link>\n   <guid isPermaLink="true">${SITE}${p.path}</guid>\n   <description>${esc(p.desc)}</description>\n   <pubDate>${rfc822(ASOF)}</pubDate>\n  </item>`).join('\n');
   let rss = feedBlock(read('rss.xml'), items, '</channel>', '  ');

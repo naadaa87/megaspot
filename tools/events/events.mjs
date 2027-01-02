@@ -9,7 +9,7 @@
 //
 // 행사 한 건
 //  name   사진 위와 카드에 쓰는 짧은 이름        use    공간을 꾸민 방식 한 줄
-//  cover  기사 카드의 사진                     photos 사진 창에 나오는 사진(dir 폴더의 photo-NN · thumb-NN)
+//  cover  목록과 기사 카드의 사진                     photos 사진 창에 나오는 사진(dir 폴더의 photo-NN · thumb-NN)
 //  undated true 면 정확한 날짜를 모르는 행사입니다. date 는 정렬에만 쓰는 어림값이고, 달도 내보내지 않습니다
 //  videos 무음 영상   credit 사진·영상 출처(내부 기록, 화면에는 안 나옴)    sources press(기사) · host(주최 측 게시물)
 
@@ -43,113 +43,20 @@ export const HUB = {
   lead: '실제 행사 사진으로 공간을 살펴보세요.',
 };
 
-// 사진 그리드 — [행사, 사진 번호('v0' 은 첫 번째 영상), 크기]
-//  크기: b 가로 2칸·세로 2칸 · w 가로 2칸 · t 세로 2칸 · '' 한 칸
-//  first 는 처음 보이는 사진, more 는 '사진 더 보기'를 누르면 이어지는 사진입니다.
-//  PC(4칸)와 모바일(2칸) 모두 빈칸이 없게 맞췄습니다. 고친 뒤 시험(tests/events.test.mjs)이 빈칸을 확인합니다.
-export const GRID = {
-  all: { first: [
-    ['hanatour-global-mingling-time-2026', 7, 'b'],
-    ['gsis-winter-gala-2026', 1, 't'],
-    ['air-year-end-party-2026', 5, ''],
-    ['hanatour-global-mingling-time-2026', 9, ''],
-    ['gwangjin-solo-christmas-2026', 4, 't'],
-    ['shadowverse-wgp-viewing-2026', 3, 'w'],
-    ['gwangjin-jci-inauguration-2026', 4, ''],
-    ['rocky-fanmeeting-2026', 18, 'b'],
-    ['gsis-winter-gala-2026', 6, ''],
-    ['gsis-winter-gala-2026', 8, ''],
-    ['air-year-end-party-2026', 2, ''],
-    ['new-year-party-2026', 'v0', 'w'],
-    ['misope-year-end-2026', 2, 'w'],
-  ], more: [
-    ['ecobuddha-workshop-2026', 2, 'w'],
-    ['coupang-ads-year-end-2026', 1, 'w'],
-    ['smhwc-team-building-2026', 1, 'w'],
-    ['ecobuddha-workshop-2026', 4, 'w'],
-    ['air-year-end-party-2026', 7, 'w'],
-    ['shadowverse-wgp-viewing-2026', 5, ''],
-    ['gsis-winter-gala-2026', 3, ''],
-    ['hanatour-global-mingling-time-2026', 6, ''],
-    ['gsis-winter-gala-2026', 12, ''],
-    ['gwangjin-solo-christmas-2026', 1, 'w'],
-    ['rocky-fanmeeting-2026', 13, 'w'],
-    ['air-year-end-party-2026', 10, ''],
-    ['gsis-winter-gala-2026', 10, ''],
-    ['shadowverse-wgp-viewing-2026', 4, 'w'],
-    ['gwangjin-jci-inauguration-2026', 1, 'w'],
-    ['the-table-2026', 1, 'w'],
-    ['hanatour-global-mingling-time-2026', 2, 'w'],
-    ['gsis-winter-gala-2026', 5, 'w'],
-    ['ih-year-end-party-2026', 3, 'w'],
-    ['buffet-reception-2026', 2, 'w'],
-    ['wine-dinner-setting-2026', 4, 'w'],
-  ] },
-  g1: { first: [
-    ['hanatour-global-mingling-time-2026', 7, 'b'],
-    ['gsis-winter-gala-2026', 1, 't'],
-    ['gsis-winter-gala-2026', 6, ''],
-    ['hanatour-global-mingling-time-2026', 9, ''],
-    ['gwangjin-solo-christmas-2026', 4, 't'],
-    ['shadowverse-wgp-viewing-2026', 3, 'w'],
-    ['gsis-winter-gala-2026', 10, ''],
-    ['gwangjin-solo-christmas-2026', 3, 'b'],
-    ['hanatour-global-mingling-time-2026', 6, ''],
-    ['gsis-winter-gala-2026', 8, ''],
-    ['shadowverse-wgp-viewing-2026', 5, ''],
-    ['hanatour-global-mingling-time-2026', 8, 'w'],
-    ['misope-year-end-2026', 2, 'w'],
-  ], more: [
-    ['coupang-ads-year-end-2026', 1, 'w'],
-    ['coupang-ads-year-end-2026', 3, 'w'],
-    ['gwangjin-solo-christmas-2026', 1, 'w'],
-    ['gsis-winter-gala-2026', 3, ''],
-    ['gsis-winter-gala-2026', 12, ''],
-    ['hanatour-global-mingling-time-2026', 10, ''],
-    ['shadowverse-wgp-viewing-2026', 2, ''],
-    ['shadowverse-wgp-viewing-2026', 4, 'w'],
-    ['new-year-party-2026', 'v0', 'w'],
-    ['the-table-2026', 1, 'w'],
-    ['hanatour-global-mingling-time-2026', 2, 'w'],
-    ['gsis-winter-gala-2026', 15, ''],
-    ['hanatour-global-mingling-time-2026', 4, ''],
-    ['gwangjin-solo-christmas-2026', 2, 'w'],
-    ['gsis-winter-gala-2026', 7, 'w'],
-    ['gsis-winter-gala-2026', 5, 'w'],
-    ['ih-year-end-party-2026', 3, 'w'],
-    ['ih-year-end-party-2026', 1, 'w'],
-    ['wine-dinner-setting-2026', 4, 'w'],
-    ['misope-year-end-2026', 3, 'w'],
-    ['wine-dinner-setting-2026', 2, 'w'],
-  ] },
-  g2: { first: [
-    ['rocky-fanmeeting-2026', 18, 'b'],
-    ['gwangjin-jci-inauguration-2026', 4, 'w'],
-    ['air-year-end-party-2026', 5, ''],
-    ['air-year-end-party-2026', 2, ''],
-    ['buffet-reception-2026', 2, 'w'],
-    ['smhwc-team-building-2026', 1, 'w'],
-    ['air-year-end-party-2026', 10, ''],
-    ['rocky-fanmeeting-2026', 13, ''],
-    ['ecobuddha-workshop-2026', 2, 'w'],
-  ], more: [
-    ['ecobuddha-workshop-2026', 4, 'w'],
-    ['smhwc-team-building-2026', 2, 'w'],
-    ['gwangjin-jci-inauguration-2026', 2, 'w'],
-    ['air-year-end-party-2026', 11, 'w'],
-    ['rocky-fanmeeting-2026', 4, 'w'],
-    ['air-year-end-party-2026', 6, 'w'],
-    ['rocky-fanmeeting-2026', 2, ''],
-    ['gwangjin-jci-inauguration-2026', 3, ''],
-    ['air-year-end-party-2026', 9, 'w'],
-    ['gwangjin-jci-inauguration-2026', 1, 'w'],
-    ['air-year-end-party-2026', 4, ''],
-    ['rocky-fanmeeting-2026', 3, ''],
-    ['air-year-end-party-2026', 7, 'w'],
-    ['air-year-end-party-2026', 8, 'w'],
-  ] },
+// 유형 필터 — 행사가 늘어도 네다섯 개로 유지합니다. 새 유형(TYPES)을 만들면 여기 한 곳에 꼭 넣습니다
+export const KINDS = {
+  party: { label: '송년회·연회', types: ['corporate', 'party', 'banquet'] },
+  org: { label: '기관·단체', types: ['public', 'talk'] },
+  meet: { label: '네트워킹·대학', types: ['networking', 'dinner', 'campus', 'hackathon'] },
+  fan: { label: '팬미팅·관람', types: ['fan', 'viewing'] },
 };
-export const MOBILE_FIRST = 9;   // 모바일에서 처음 보이는 사진 수
+
+// 목록에는 행사마다 대표 사진 한 장만 나옵니다. 현장 사진이나 영상이 있는 행사가 최신순으로 저절로 들어갑니다.
+//  대표 사진은 cover 이고, 다른 사진을 쓰려면 행사에 lead: 번호 를 적습니다.
+//  현장 사진이 없어도 기사 사진으로 목록에 넣으려면 행사에 listed: true 를 적습니다.
+//  PINNED 는 맨 앞에 두는 행사입니다. 첫 번째로 보이는 행사 사진이 크게 나오므로 호점마다 하나씩 적습니다.
+export const PINNED = ['hanatour-global-mingling-time-2026', 'rocky-fanmeeting-2026'];
+export const STEP = 12;   // 처음 보이는 행사 수이자 '더 보기'를 누를 때마다 늘어나는 수 (3칸 줄에 맞게 3의 배수)
 
 // 기사·주최 측 게시물 카드 순서
 export const NEWS_ORDER = ['hanatour-global-mingling-time-2026', 'shadowverse-wgp-viewing-2026', 'pharms-night-2026', 'the-table-2026', 'gsis-winter-gala-2026', 'gwangjin-solo-christmas-2026', 'rocky-fanmeeting-2026', 'new-year-party-2026', 'apex-talk-2026-11'];
@@ -202,8 +109,16 @@ export const EVENTS = [
     date: '2026-11-18', start: '18:30',
     title: 'APEX 11월 모임 · 초청 강연', name: 'APEX 초청 강연', host: 'APEX',
     summary: '젊은 사업가들이 매달 모이는 APEX의 11월 모임입니다. 초청 연사의 강연 「당신은 무엇을 팔고 있습니까?」와 회원 교류로 진행됐습니다.',
-    use: '초청 연사의 강연과 회원 교류를 한 홀에서 이어 갔습니다.',
-    cover: { src: '/assets/img/events/instagram/apex-november-talk.webp', alt: 'APEX 초청 강연 「당신은 무엇을 팔고 있습니까?」 포스터', width: 719, height: 900, poster: true },
+    use: '대형 스크린을 향해 긴 테이블을 나란히 놓고, 벽면에 강연 현수막을 걸었습니다.',
+    cover: { dir: '2026-apex-november', n: 1, alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+    dir: '2026-apex-november',
+    photos: [
+      { n: 1, title: '강연장 전경', alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+      { n: 2, title: '초청 강연', alt: '대형 스크린 앞에서 마이크를 들고 강연하는 연사' },
+      { n: 3, title: '모임 소개', alt: 'APEX 소개 화면 옆 연단에서 진행하는 사회자와 참석자들' },
+      { n: 4, title: '객석 뒤에서 본 홀', alt: '객석 뒤에서 본 스크린과 펜던트 조명, 벽면 현수막' },
+      { n: 5, title: '단체 촬영', alt: '현수막 앞 테이블에 앉아 함께 사진을 찍는 참석자들' },
+    ],
     sources: [
       { kind: 'host', where: 'Instagram · APEX', label: '11월 모임 초청 강연 안내', url: 'https://www.instagram.com/p/DfTQ3euk7Xx/' },
     ],
@@ -279,6 +194,7 @@ export const EVENTS = [
     summary: '한 기업 팀이 메가스팟 건대 2호점에서 연 송년회입니다. 무대 진행과 레크리에이션, 경품 추첨, 크리스마스·새해 포토존을 한 홀에 꾸몄습니다.',
     use: '홀 전체에 테이블을 깔고, 은색 커튼 포토월과 새해 풍선 포토존을 따로 꾸몄습니다.',
     cover: { dir: '2026-air-yearend', n: 6, alt: '무대 앞 테이블에 모인 송년회 참석자들' },
+    lead: 5,
     dir: '2026-air-yearend',
     photos: [
       { n: 6, title: '무대와 메인 홀', alt: '무대 앞 테이블에 모인 송년회 참석자들' },
@@ -300,6 +216,7 @@ export const EVENTS = [
     summary: '연세대학교 국제학대학원 학생회가 연 겨울 갈라입니다. ‘A Night in Hollywood’를 주제로 레드카펫 입장, 디너, 영화 게임, DJ 공연을 저녁 다섯 시간 동안 진행했습니다.',
     use: '입구에 레드카펫과 골드 포토월을 두고, 메인 홀 곳곳에 영화 게임 보드를 놓았습니다.',
     cover: { dir: '2026-gsis-gala-v2', n: 7, alt: 'GSIS Winter Gala 메인 홀에서 식사하는 참석자들' },
+    lead: 1,
     dir: '2026-gsis-gala-v2',
     photos: [
       { n: 1, title: '레드카펫 입장', alt: '레드카펫과 포토월이 있는 갈라 입구' },
@@ -324,12 +241,12 @@ export const EVENTS = [
     ],
   },
   {
-    slug: 'pharms-night-2026', venue: 'g1', type: 'campus',
+    slug: 'pharms-night-2026', venue: 'g1', type: 'campus', listed: true,
     date: '2026-12-22', start: '16:00', end: '19:00',
     title: '2026 약대협 결산총회: 팜즈나잇', name: '약대협 결산총회 팜즈나잇', host: '대한약학대학학생협회',
     summary: '전국 약대생이 모여 약대협의 한 해 활동을 돌아보고 교류한 결산총회입니다. 우수 협력동아리 시상과 결산발표에 이어 크리스마스 퀴즈와 사연 읽기 레크리에이션을 진행했습니다.',
     use: '메인 스크린 앞에 객석을 두고 시상과 결산발표, 레크리에이션을 진행했습니다.',
-    cover: { src: '/assets/img/events/news/pharms-night-2026.webp', width: 556, height: 417, credit: '대한약학대학학생협회 제공 · 약사공론', alt: 'Pharm\'s Night 화면이 띄워진 메가스팟 건대 1호점 홀과 객석 · 참석자 얼굴 흐림 처리' },
+    cover: { src: '/assets/img/events/news/pharms-night-2026.webp', pos: 'center top', width: 556, height: 417, credit: '대한약학대학학생협회 제공 · 약사공론', alt: 'Pharm\'s Night 화면이 띄워진 메가스팟 건대 1호점 홀과 객석 · 참석자 얼굴 흐림 처리' },
     credit: [['대한약학대학학생협회 제공 · 약사공론']],
     sources: [
       { kind: 'host', where: 'Instagram · 대한약학대학학생협회', label: '팜즈나잇 일정과 모집 안내', url: 'https://www.instagram.com/p/Dfw2vfjPfQD/' },
@@ -455,8 +372,8 @@ export const EVENTS = [
     title: '서울시정신건강복지센터 액티비티 팀빌딩', name: '정신건강복지센터 팀빌딩', host: '서울시정신건강복지센터',
     summary: '서울시정신건강복지센터가 메가스팟 건대 2호점에서 연 액티비티 팀빌딩입니다. 팀 조끼를 나눠 입고 넓은 홀에서 몸을 움직이는 프로그램을 했습니다.',
     use: '가운데를 넓게 비워 활동 공간으로 쓰고, 스크린 앞과 창가에 좌석과 짐 놓을 테이블을 두었습니다.',
-    cover: { dir: '2026-smhwc-team-building', n: 1, alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
-    dir: '2026-smhwc-team-building',
+    cover: { dir: '2026-smhwc-team-building-v2', n: 1, alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
+    dir: '2026-smhwc-team-building-v2',
     photos: [
       { n: 1, title: '넓게 비운 홀과 스크린', alt: '팀빌딩 화면을 띄운 스크린 앞 좌석과 가운데를 비운 홀' },
       { n: 2, title: '팀별 테이블', alt: '팀 조끼를 입고 테이블에 모인 참가자들과 비워 둔 활동 공간' },
@@ -470,8 +387,9 @@ export const EVENTS = [
     title: '2026 에코붓다 환경 워크숍 「사는 재미 말고 사는 재미」', name: '에코붓다 환경 워크숍', host: '에코붓다',
     summary: '에코붓다가 메가스팟 건대 2호점에서 연 환경 워크숍입니다. 지회마다 전시와 체험 부스를 차리고, 무대에서 이야기를 나누었습니다.',
     use: '가운데에 테이블 좌석을 깔고, 창가와 거울 벽을 따라 지회별 전시·체험 부스를 둘렀습니다.',
-    cover: { dir: '2026-ecobuddha-workshop', n: 1, alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
-    dir: '2026-ecobuddha-workshop',
+    cover: { dir: '2026-ecobuddha-workshop-v2', n: 1, alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
+    lead: 2,
+    dir: '2026-ecobuddha-workshop-v2',
     photos: [
       { n: 1, title: '홀 전체와 무대', alt: '테이블 좌석을 채운 홀과 무대 대담을 띄운 스크린' },
       { n: 2, title: '창가 체험 부스', alt: '창가를 따라 늘어선 양천·노원 지회 부스와 테이블 좌석' },
@@ -490,8 +408,8 @@ export const EVENTS = [
     title: 'Coupang Ads Year-End Party 2026', name: '쿠팡 애즈 송년회', host: 'Coupang Ads',
     summary: '메가스팟 건대 1호점에서 열린 쿠팡 애즈 팀의 송년회입니다. 식사를 하며 대형 스크린에 띄운 게임을 함께 즐겼습니다.',
     use: '긴 원목 테이블에 크리스마스 매트와 랜턴을 놓고, 대형 스크린에 참여 게임을 띄웠습니다.',
-    cover: { dir: '2026-coupang-ads-year-end', n: 1, alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
-    dir: '2026-coupang-ads-year-end',
+    cover: { dir: '2026-coupang-ads-year-end-v2', n: 1, alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
+    dir: '2026-coupang-ads-year-end-v2',
     photos: [
       { n: 1, title: '송년회 홀 전경', alt: '크리스마스 풍선과 대형 스크린 사이 긴 테이블에 앉은 참석자들' },
       { n: 2, title: '스크린을 향한 테이블', alt: '펜던트 조명 아래 스크린을 향해 놓은 긴 테이블' },
