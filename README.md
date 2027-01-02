@@ -1087,8 +1087,21 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
 - **공간 상세**: 건대 1호·2호 상세에는 행사 목록을 넣지 않고, '실제 행사 현장'에 호점마다 대표 사진 6장과 `/events/?hall=g1`·`g2` 링크만 둡니다(2027-01-02 · 묶음이 많아 복잡해서 줄임). 사진은 `tools/event_gallery.py` 의 `VENUE_PICKS` 에서 고르고 `python3 tools/event_gallery.py` 로 다시 만듭니다.
 - **올리는 기준**: 주최 측 안내·보도·현장 기록으로 확인한 내용만 적고 출처를 링크합니다. 확인하지 못한 인원·금액, 주최 측 담당자 이름·전화·입금 계좌, 참가비는 넣지 않습니다. 참석자 얼굴은 가림 처리한 사진만 쓰고, 가림이 크게 보이는 사진은 첫 화면에 두지 않습니다. 주최 측이 원하면 바로 내립니다.
-- **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
+- **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(새 사진은 긴 변 1080, 예전 사진은 720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
 - 모양 `assets/css/events.css`, 동작 `assets/js/pages/events.js`, 시험 `node --test tests/events.test.mjs`. 관리자에서 등록하는 행사 소개(`/cases/`)와는 따로 운영합니다.
+
+## 현장 사진 보정 — `tools/photo/tune.py` (2027-01-02)
+행사·현장 사진은 손으로 그때그때 보정하지 않고 이 도구로만 만듭니다. 그래야 사진마다 밝기·색·선명도가 달라지지 않습니다. 필요한 것은 python3, Pillow, numpy 입니다.
+
+1. 휴대폰 원본(JPG)을 **저장소 밖** 폴더에 모읍니다. 카카오톡으로 받을 때는 '원본' 화질로 받습니다. 이미 보정한 사진이나 영상 장면을 키운 사진은 쓰지 않습니다.
+2. `python3 -I tools/photo/tune.py <원본폴더> --init` → 생긴 `spots.json` 에 사진마다 가릴 얼굴(`faces`)과 걷을 빛줄기(`streaks`)를 적습니다. 적지 않은 사진이 있으면 도구가 멈춥니다.
+3. `… <원본폴더> --preview <미리보기.jpg>` 로 전후를 보고, 놓친 얼굴이 없는지 사람이 확인합니다.
+4. `… <원본폴더> --out assets/img/events/<새 폴더>` 로 `photo-NN.webp`(긴 변 2000)·`thumb-NN.webp`(긴 변 1080)를 만듭니다. 사진은 1년 캐시되므로 늘 새 폴더에 만듭니다.
+
+- **목표 톤**: 운영자가 고른 뷔페 사진(`assets/img/events/20261102-folder/photo-02-redacted.jpg`). 검은색은 깊고 색이 끼지 않게, 중간 밝기는 따뜻하고 진하게, 흰 테이블보는 환하게. 기준값은 `STD`, 올려도 되는 범위는 `OK` 에만 있습니다.
+- **순서**: 크기 → 빛줄기 → 검은색·밝기 → 채도 → 선명도 → 얼굴 모자이크. 흰 홀처럼 밝은 사진은 검은색만 잡고 밝기는 거의 그대로 둡니다.
+- **모자이크**: 흐림 처리 대신 네모 모자이크를 씁니다. 촬영 위치 같은 EXIF 는 지워집니다.
+- **점검**: `python3 -I tools/photo/tune.py --measure <사진폴더>`. 시험 `node --test tests/photo-tune.test.mjs`.
 
 ## 행사 준비 맡기기 — 접수부터 정산까지 한 흐름으로 (`/planning/`, 2026-12-15)
 행사를 처음부터 끝까지 맡기는 고객(풀서비스)을 같은 순서로 처리하도록 ‘행사 준비 맡기기’를 넓혔습니다. 단계는 **접수 → 상담·행사 브리프 → 구성·견적 제안 → 확정·계약 → 행사 준비 → 완료** 여섯 가지이고, 상태 하나가 단계 하나입니다(`new · planning · proposed · won · preparing · done`, 그 밖에 `closed`).
