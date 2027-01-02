@@ -3868,3 +3868,14 @@ body:not(.page-admin):not(.page-hostcenter) main :is(.i-specs>li,.fam-facts>li,.
 /* 대학(원)생 단체 할인: 메뉴에서 바로 눈에 띄게 */
 .site-header .gnb-nav .gnb-univ,.gnb-menu-links a[href^="/univ/"]{color:#1f53d5}
 @media (min-width:1100px) and (max-width:1179px){body:not(.ms-live) .site-header.gnb-header .gnb-nav{gap:3px}}
+/* 이용 안내: 네 단계, 환불표와 보증금, 접어 둔 자세한 내용 */
+body.ms-native.page-guide #flow .gd-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;list-style:none;padding:0}
+body.ms-native.page-guide #flow .gd-steps .step{display:block;height:auto;padding:24px;background:#f6f7f9;border:0;border-radius:var(--radius-lg)}
+body.ms-native.page-guide #flow .gd-steps .step::after{display:none}
+.page-guide .gd-refund{gap:28px;align-items:start}
+.page-guide main p>a[href="/visit/"]{font-weight:700}
+.page-guide .gd-more .numbered,.page-guide .gd-more .bullets{display:grid;gap:10px}
+.page-guide .gd-more .bullets b{margin-right:6px}
+@media (max-width:899px){body.ms-native.page-guide #flow .gd-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:599px){body.ms-native.page-guide #flow .gd-steps{grid-template-columns:minmax(0,1fr);gap:10px}body.ms-native.page-guide #flow .gd-steps .step{padding:18px 20px}}
+.page-guide #refund td:last-child{white-space:nowrap}
