@@ -36,14 +36,9 @@ test('건대 2호 사진: 예시 이미지와 현장 사진을 구분해 표시�
   assert.match(page, /id="media-note"[^>]*><strong>테이블보·의자 커버 세팅은 예시 이미지<\/strong>/);
 });
 
-test('건대 2호 상세: 세팅 예시 묶음이 행사 사진 맨 앞, 3D 조감도와 활용 예시 묶음이 있다', () => {
-  const order = [...page.matchAll(/<!-- ([A-Z_]+)_GALLERY_START -->/g)].map(m => m[1]);
-  assert.equal(order[0], 'NAVY_LINEN');
-  assert.ok(order.includes('USE_CASE'));
-  const album = id => page.slice(page.indexOf(`id="${id}"`), page.indexOf('</section>', page.indexOf(`id="${id}"`)));
-  assert.match(album('navy-linen-gallery'), /테이블보·의자 커버 세팅 예시/);
-  assert.match(album('navy-linen-gallery'), /별도 대여/);
-  assert.match(album('use-case-gallery'), /실제 행사 사진이 아닙니다/);
+test('건대 2호 상세: 행사 사진은 실제 현장만, 3D 조감도가 있다', () => {
+  const gallery = page.slice(page.indexOf('<!-- VENUE_EVENT_GALLERY_START -->'), page.indexOf('<!-- VENUE_EVENT_GALLERY_END -->'));
+  assert.doesNotMatch(gallery, /navy-linen|use-cases|예시/);
   for (const m of page.matchAll(/(?:href|src)="(\/assets\/img\/(?:gundae2|events\/2026121[0-9][^"\/]*|events\/20261202-navy-linen-daylight|events\/20261127-table-lighting)\/[^"]+)"/g)) assert.ok(existsSync(join(ROOT, m[1])), m[1]);
   const plan = page.slice(page.indexOf('id="plan3d"'), page.indexOf('</section>', page.indexOf('id="plan3d"')));
   assert.equal((plan.match(/data-event-photo/g) || []).length, 3);

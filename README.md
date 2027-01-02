@@ -338,7 +338,7 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 
 - 총 15장: `건대/메가스팟 건대 사진 모음/실제 행사 사진` 폴더의 얼굴 흐림 처리 사진 10장을 먼저 보여 주고, 앞서 모자이크·밝기 보정한 파티 사진 5장을 이어서 보여 줍니다. 확대본까지 검토한 공개 이미지만 사용하며, 폴더의 원본 PNG는 수정하지 않습니다.
 - 폴더 사진: `assets/img/events/20261102-folder/photo-01.jpg` ~ `photo-10.jpg`. 기존 파티 사진: `assets/img/events/20261102/photo-01.jpg` ~ `photo-05.jpg`. 각 폴더의 `thumb-*.jpg`는 목록용으로 지연 로딩하며, 확대 화면도 얼굴이 가려진 공개본을 사용합니다.
-- 정적 섹션 생성: `tools/event_gallery.py` (`python tools/event_gallery.py`로 홈페이지 재생성). 실제 행사 현장 15장은 홈페이지에만 표시합니다. 케이터링 페이지의 케이터링 테이블 참고 사진 8장은 별도로 유지합니다. 스타일과 사진 확대 연결은 `assets/css/event-gallery.css`, `assets/js/event-gallery.js`가 담당합니다.
+- 정적 섹션 생성: `tools/event_gallery.py` (첫 화면은 2026-12-24 에 손으로 다시 골라서 도구의 `build_home()` 을 돌리면 예전 구성으로 돌아갑니다. 기본 실행은 공간 상세만 만듭니다). 실제 행사 현장 15장은 홈페이지에만 표시합니다. 케이터링 페이지의 케이터링 테이블 참고 사진 8장은 별도로 유지합니다. 스타일과 사진 확대 연결은 `assets/css/event-gallery.css`, `assets/js/event-gallery.js`가 담당합니다.
 - 행사명·고객사·제공한 케이터링 상품은 사진으로 임의 확정하지 않고, 보이는 모임의 모습만 제목으로 안내합니다.
 
 ### 출장 케이터링 (`/reception/`, 2026-11-02)
@@ -1084,7 +1084,8 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **넣지 않는 것(운영자 결정)**: 다가오는 행사, 행사 후기, 행사별 개별 페이지, 두 공간 소개, 자주 묻는 질문, 날짜·요일·시각, 얼굴 처리 안내 문구.
 - **주소**: `/events/?hall=g1`·`?hall=g2` 는 호점을 고른 상태, `/events/#e-<행사>` 는 그 행사의 사진 창입니다. 예전 개별 페이지 주소(`/events/<행사>/`)는 `_redirects` 가 사진 창으로 보냅니다.
 - **고치는 곳**: `tools/events/events.mjs` 한 곳입니다. 행사는 `EVENTS`, 그리드에 놓을 사진과 크기는 `GRID`(전체·호점별로 따로), 기사 카드 순서는 `NEWS_ORDER` 입니다. 고친 뒤 `ASOF`(기준일)를 그날로 바꾸고 `node tools/events/build.mjs` 를 돌립니다(확인만: `--check`). 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌립니다.
-- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, 건대 1호·2호 상세의 `<!-- events:venue:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **공간 상세**: 건대 1호·2호 상세에는 행사 목록을 넣지 않고, '실제 행사 현장'에 호점마다 대표 사진 6장과 `/events/?hall=g1`·`g2` 링크만 둡니다(2027-01-02 · 묶음이 많아 복잡해서 줄임). 사진은 `tools/event_gallery.py` 의 `VENUE_PICKS` 에서 고르고 `python3 tools/event_gallery.py` 로 다시 만듭니다.
 - **올리는 기준**: 주최 측 안내·보도·현장 기록으로 확인한 내용만 적고 출처를 링크합니다. 확인하지 못한 인원·금액, 주최 측 담당자 이름·전화·입금 계좌, 참가비는 넣지 않습니다. 참석자 얼굴은 가림 처리한 사진만 쓰고, 가림이 크게 보이는 사진은 첫 화면에 두지 않습니다. 주최 측이 원하면 바로 내립니다.
 - **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
 - 모양 `assets/css/events.css`, 동작 `assets/js/pages/events.js`, 시험 `node --test tests/events.test.mjs`. 관리자에서 등록하는 행사 소개(`/cases/`)와는 따로 운영합니다.
