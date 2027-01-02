@@ -256,8 +256,6 @@ VENUE_PICKS = {
             (JCI_YEAR_END_ASSET_DIR, 3, '연회 만찬', JCI_YEAR_END_TITLE, '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
             (AIR_YEAR_END_ASSET_DIR, 2, '포토존', AIR_YEAR_END_TITLE, 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
         ],
-        'sources': '팬미팅 사진 출처 · ' + ' · '.join(
-            f'<a href="{url}" target="_blank" rel="noopener">X {label}</a>' for label, url in FAN_MEETING_SOURCES),
     },
 }
 
@@ -269,7 +267,7 @@ def venue_picks_section(space):
         ext = 'jpg' if directory == RECENT_ASSET_DIR else 'webp'
         cards.append(f'''      <figure class="event-photo"><a href="{directory}/photo-{i:02}.{ext}" data-event-photo data-event-caption="{escape(f'메가스팟 {v["label"]} · {event}')}" data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{directory}/thumb-{i:02}.webp" alt="{escape(alt)}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>''')
     photos = '\n'.join(cards)
-    # 출처 줄은 적어 둔 호점에만 나옵니다 (1호점은 2027-01-02 운영자 요청으로 뺌)
+    # 출처 줄은 적어 둔 호점에만 나옵니다 (1·2호점은 2027-01-02 운영자 요청으로 뺌)
     sources = f'\n    <p class="event-photo-sources tiny muted mt-1">{v["sources"]}</p>' if v.get('sources') else ''
     return f'''<!-- VENUE_EVENT_GALLERY_START -->
 <section class="section sec-white sec-line" id="event-gallery" aria-labelledby="event-gallery-title">
