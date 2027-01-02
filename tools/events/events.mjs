@@ -109,8 +109,16 @@ export const EVENTS = [
     date: '2026-11-18', start: '18:30',
     title: 'APEX 11월 모임 · 초청 강연', name: 'APEX 초청 강연', host: 'APEX',
     summary: '젊은 사업가들이 매달 모이는 APEX의 11월 모임입니다. 초청 연사의 강연 「당신은 무엇을 팔고 있습니까?」와 회원 교류로 진행됐습니다.',
-    use: '초청 연사의 강연과 회원 교류를 한 홀에서 이어 갔습니다.',
-    cover: { src: '/assets/img/events/instagram/apex-november-talk.webp', alt: 'APEX 초청 강연 「당신은 무엇을 팔고 있습니까?」 포스터', width: 719, height: 900, poster: true },
+    use: '대형 스크린을 향해 긴 테이블을 나란히 놓고, 벽면에 강연 현수막을 걸었습니다.',
+    cover: { dir: '2026-apex-november', n: 1, alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+    dir: '2026-apex-november',
+    photos: [
+      { n: 1, title: '강연장 전경', alt: '강연 화면과 벽면 현수막을 바라보며 긴 테이블에 앉은 참석자들' },
+      { n: 2, title: '초청 강연', alt: '대형 스크린 앞에서 마이크를 들고 강연하는 연사' },
+      { n: 3, title: '모임 소개', alt: 'APEX 소개 화면 옆 연단에서 진행하는 사회자와 참석자들' },
+      { n: 4, title: '객석 뒤에서 본 홀', alt: '객석 뒤에서 본 스크린과 펜던트 조명, 벽면 현수막' },
+      { n: 5, title: '단체 촬영', alt: '현수막 앞 테이블에 앉아 함께 사진을 찍는 참석자들' },
+    ],
     sources: [
       { kind: 'host', where: 'Instagram · APEX', label: '11월 모임 초청 강연 안내', url: 'https://www.instagram.com/p/DfTQ3euk7Xx/' },
     ],
