@@ -7,7 +7,6 @@
 // 만드는 것
 //  · events/index.html                    사진 그리드(전체 · 1호점 · 2호점) · 기사와 주최 측 게시물 · 행사별 사진 창
 //  · index.html                           첫 화면의 '행사 사례' 띠            (<!-- events:home:start --> … end)
-//  · spaces/megaspot-gundae(-2)/…         공간 상세의 '이 공간에서 열린 행사' (<!-- events:venue:start --> … end)
 //  · sitemap.xml · rss.xml · llms.txt     행사 사례 구간
 // 내용은 events.mjs 한 곳에 있습니다. 머리말·꼬리말은 about/index.html 에서 가져오므로
 // 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌린 뒤 이 도구를 돌립니다.
@@ -100,7 +99,7 @@ function newsCard(e) {
         </div>
       </li>`;
 }
-function pressStrip(list, title, href) {   // 첫 화면 띠 · 공간 상세 구역 — 행사마다 기사 한 건
+function pressStrip(list, title, href) {   // 첫 화면 띠 — 행사마다 기사 한 건
   const pick = NEWS_ORDER.map(s => bySlug[s]).filter(e => list.includes(e) && press(e).length).slice(0, 4);
   if (!pick.length) return '';
   return `
@@ -302,11 +301,6 @@ function band(cls, id, title, desc, href, body) {
 }
 const homeBlock = () => band('ev-band', 'home-events-title', '메가스팟 행사 사례', '건대 1호점과 2호점에서 열린 행사를 현장 사진으로 살펴보세요.', '/events/',
   rows(PAST, true) + pressStrip(PAST, '언론에 소개된 행사', '/events/#news'));
-function venueBlock(k) {
-  const v = VENUES[k], list = PAST.filter(e => e.venue === k);
-  return band('ev-band white', 'venue-events-title', `${v.label}에서 열린 행사`, '이 공간을 어떻게 꾸몄는지 현장 사진으로 살펴보세요.', `/events/?hall=${k}`,
-    rows(list, false) + pressStrip(list, '언론에 소개된 행사', `/events/?hall=${k}#news`));
-}
 const MARK = name => [`<!-- events:${name}:start · tools/events/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->`, `<!-- events:${name}:end -->`];
 function patch(src, name, body, anchor, after, file) {
   const [a, b] = MARK(name), re = new RegExp(`<!-- events:${name}:start[^>]*-->[\\s\\S]*?<!-- events:${name}:end -->`);
@@ -353,8 +347,6 @@ export function buildAll() {
   const S = shell(), files = {};
   files['events/index.html'] = renderHub(S);
   files['index.html'] = withAssets(patch(read('index.html'), 'home', homeBlock(), '<!-- EVENT_GALLERY_START -->', false, 'index.html'));
-  files['spaces/megaspot-gundae/index.html'] = withAssets(patch(read('spaces/megaspot-gundae/index.html'), 'venue', venueBlock('g1'), '<!-- VENUE_EVENT_GALLERY_END -->', true, '건대 1호 상세'));
-  files['spaces/megaspot-gundae-2/index.html'] = withAssets(patch(read('spaces/megaspot-gundae-2/index.html'), 'venue', venueBlock('g2'), '<!-- ===== 공간 구조와 동선 ===== -->', false, '건대 2호 상세'));
   for (const file of Object.keys(files)) files[file] = publicDesign(file, files[file]);
   Object.assign(files, feeds());
   return { files, events: EVENTS };

@@ -123,14 +123,12 @@ body.page-events main .ev-dialog h2{margin:3px 0 0;font-size:clamp(19px,2.2vw,25
 .ev-tag.v-g1{background:var(--cobalt-soft);color:var(--cobalt-2)}
 .ev-tag.v-g2{background:var(--rust-soft);color:#8A3F22}
 .ev-band{padding:64px 0;background:var(--chalk);border-top:1px solid var(--concrete-2)}
-.ev-band.white{background:var(--white)}
 .ev-band-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;margin-bottom:22px}
 .ev-band-head h2{margin:6px 0 0;font-size:clamp(26px,3.4vw,38px);line-height:1.2;letter-spacing:-.03em;color:var(--graphite)}
 .ev-band-head p{margin:10px 0 0;color:var(--ink-2);line-height:1.7;max-width:58ch}
 .ev-rows{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 @media (min-width:900px){.ev-rows.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}}
 .ev-row a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:14px 16px;background:var(--white);border:1px solid var(--concrete-2);border-radius:var(--radius-lg);height:100%}
-.ev-band.white .ev-row a{background:var(--concrete-3)}
 .ev-row a:hover{border-color:var(--cobalt)}
 .ev-row .ti{font-weight:700;font-size:15.5px;line-height:1.45;color:var(--graphite);min-width:0}
 .ev-row .me{grid-column:1;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:13px;color:var(--ink-3)}
@@ -139,7 +137,6 @@ body.page-events main .ev-dialog h2{margin:3px 0 0;font-size:clamp(19px,2.2vw,25
 .ev-band-news-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 20px;margin-bottom:12px}
 .ev-band-news-head h3{margin:0}
 @media (min-width:900px){.ev-src.news.two{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}}
-.ev-band.white .ev-src.news li a{background:var(--concrete-3)}
 .ev-src{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-width:880px}
 .ev-src li a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:13px 16px;border:1px solid var(--concrete-2);border-radius:var(--radius);background:var(--white)}
 .ev-src li a:hover{border-color:var(--cobalt)}

@@ -425,6 +425,7 @@ def build_venue():
       <p class="small muted mt-1 mb-3">와인잔을 준비한 테이블부터 대형 스크린과 전체 배치까지 확인하세요.</p>
       <div class="event-photo-grid">{''.join(cards)}</div>
     </div>
+    <p class="mt-5"><a class="read-more" href="/events/?hall=g1">건대 1호점 행사 사례 더 보기 →</a></p>
   </div>
 </section>
 <!-- VENUE_EVENT_GALLERY_END -->'''

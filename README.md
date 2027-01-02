@@ -1084,7 +1084,8 @@ QR 이미지는 `assets/img/brand/kakao-qr.svg` 입니다. **채널 주소를 �
 - **넣지 않는 것(운영자 결정)**: 다가오는 행사, 행사 후기, 행사별 개별 페이지, 두 공간 소개, 자주 묻는 질문, 날짜·요일·시각, 얼굴 처리 안내 문구.
 - **주소**: `/events/?hall=g1`·`?hall=g2` 는 호점을 고른 상태, `/events/#e-<행사>` 는 그 행사의 사진 창입니다. 예전 개별 페이지 주소(`/events/<행사>/`)는 `_redirects` 가 사진 창으로 보냅니다.
 - **고치는 곳**: `tools/events/events.mjs` 한 곳입니다. 행사는 `EVENTS`, 그리드에 놓을 사진과 크기는 `GRID`(전체·호점별로 따로), 기사 카드 순서는 `NEWS_ORDER` 입니다. 고친 뒤 `ASOF`(기준일)를 그날로 바꾸고 `node tools/events/build.mjs` 를 돌립니다(확인만: `--check`). 공통 메뉴를 고쳤다면 `node tools/site-chrome/build.mjs` 를 먼저 돌립니다.
-- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, 건대 1호·2호 상세의 `<!-- events:venue:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **만들어지는 것**: `events/index.html`, 첫 화면의 `<!-- events:home:start -->` 구간, `sitemap.xml`·`rss.xml` 의 `events` 구간, `llms.txt` 의 '행사 사례' 구역. 표시된 구간은 손으로 고치지 않습니다.
+- **공간 상세**: 건대 1호·2호 상세에는 행사 목록을 넣지 않고, 행사 사진 섹션 끝에 `/events/?hall=g1`·`g2` 링크 한 줄만 둡니다(2027-01-02 · 사진 섹션과 내용이 겹쳐서 뺌).
 - **올리는 기준**: 주최 측 안내·보도·현장 기록으로 확인한 내용만 적고 출처를 링크합니다. 확인하지 못한 인원·금액, 주최 측 담당자 이름·전화·입금 계좌, 참가비는 넣지 않습니다. 참석자 얼굴은 가림 처리한 사진만 쓰고, 가림이 크게 보이는 사진은 첫 화면에 두지 않습니다. 주최 측이 원하면 바로 내립니다.
 - **사진**: `assets/img/events/<행사 폴더>/` 의 `photo-NN.webp`·`thumb-NN.webp`(720×540). 사진은 1년 캐시라, 바꿀 때는 폴더 이름도 바꿉니다.
 - 모양 `assets/css/events.css`, 동작 `assets/js/pages/events.js`, 시험 `node --test tests/events.test.mjs`. 관리자에서 등록하는 행사 소개(`/cases/`)와는 따로 운영합니다.
