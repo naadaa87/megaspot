@@ -57,7 +57,7 @@
 <link rel="stylesheet" href="/assets/css/home-flow.css?v=ed66a907dde8">
 <link rel="stylesheet" href="/assets/css/mobile-viewport.css?v=3649f4ce0b64">
 <script src="/assets/js/mobile-viewport.js?v=1528b2053d85" defer></script>
-<link rel="stylesheet" href="/assets/css/events.css?v=77f4b0d2fa6f">
+<link rel="stylesheet" href="/assets/css/events.css?v=6ebcd1e03b67">
 <link rel="stylesheet" href="/assets/css/public-design.css?v=7dcd3cf64a35">
 <link rel="stylesheet" href="/assets/css/home-design.css?v=f71810cf3216">
 <script src="/assets/js/pages/home-design.js?v=9449139d4341" defer></script>
@@ -71,7 +71,7 @@
     <nav class="nav gnb-nav" aria-label="주요 메뉴">
       <a class="nav-primary" href="/spaces/megaspot-gundae/">건대 1호점</a>
       <a class="nav-primary" href="/spaces/megaspot-gundae-2/">건대 2호점</a>
-      <a class="nav-primary" href="/events/">메가스팟 이벤트</a>
+      <a class="nav-primary" href="/events/">행사 사례</a>
       <a class="nav-primary gnb-wide" href="/club/">단체·모임 제휴</a>
       <a class="nav-primary gnb-univ" href="/univ/?ref=ms-menu">대학생 할인</a>
       <details class="nav-group nav-primary" data-gnb-disclosure>
@@ -106,7 +106,7 @@
         <a href="/spaces/megaspot-gundae-2/">건대 2호점 <small>400평 · 최대 500명</small></a>
         <a href="/univ/?ref=ms-menu">대학생 할인 <small>학기 중 단체 최대 40%</small></a>
         <a href="/group/">단체 행사 안내 <small>담당자용 한 장 안내</small></a>
-        <a href="/events/">메가스팟 이벤트 <small>호점별 행사 소식·레퍼런스</small></a>
+        <a href="/events/">행사 사례 <small>호점별 현장 사진</small></a>
         <a href="/my-booking/">내 예약 조회</a>
         <a href="/visit/">사전답사 신청</a>
       </div>
@@ -276,12 +276,12 @@
         </div>
       </div>
       <div class="ms-stories" aria-live="polite">
-        <a href="/events/hanatour-global-mingling-time-2026/" data-hall="1"><figure><img src="/assets/img/events/2026-hanatour-mingling-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>하나투어 글로벌 밍글링 타임</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12</span></a>
-        <a href="/events/air-year-end-party-2026/" data-hall="2"><figure><img src="/assets/img/events/2026-air-yearend/photo-06.webp" alt="" loading="lazy"></figure><strong>2026 AIR 기업 송년회</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.12</span></a>
-        <a href="/events/gsis-winter-gala-2026/" data-hall="1"><figure><img src="/assets/img/events/2026-gsis-gala-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>연세대 국제학대학원 윈터 갈라</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12</span></a>
-        <a href="/events/rocky-fanmeeting-2026/" data-hall="2"><figure><img src="/assets/img/events/2026-11-fanmeeting/photo-17.webp" alt="" loading="lazy"></figure><strong>라키 솔로 데뷔 3주년 팬미팅</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.11</span></a>
+        <a href="/events/#e-hanatour-global-mingling-time-2026" data-hall="1"><figure><img src="/assets/img/events/2026-hanatour-mingling-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>하나투어 글로벌 밍글링 타임</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12</span></a>
+        <a href="/events/#e-air-year-end-party-2026" data-hall="2"><figure><img src="/assets/img/events/2026-air-yearend/photo-06.webp" alt="" loading="lazy"></figure><strong>2026 AIR 기업 송년회</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.12</span></a>
+        <a href="/events/#e-gsis-winter-gala-2026" data-hall="1"><figure><img src="/assets/img/events/2026-gsis-gala-v2/photo-07.webp" alt="" loading="lazy"></figure><strong>연세대 국제학대학원 윈터 갈라</strong><span>건대 1호점 &nbsp;·&nbsp; 2026.12</span></a>
+        <a href="/events/#e-rocky-fanmeeting-2026" data-hall="2"><figure><img src="/assets/img/events/2026-11-fanmeeting/photo-17.webp" alt="" loading="lazy"></figure><strong>라키 솔로 데뷔 3주년 팬미팅</strong><span>건대 2호점 &nbsp;·&nbsp; 2026.11</span></a>
       </div>
-      <a href="/events/" class="ms-open-all">행사 기록 전체 보기 &nbsp; ↗</a>
+      <a href="/events/" class="ms-open-all">행사 사례 모두 보기 &nbsp; ↗</a>
     </div>
   </section>
   <section class="home-help" id="help" aria-labelledby="help-title" tabindex="-1">
@@ -346,31 +346,24 @@
   </div>
 </section>
 <!-- events:home:start · tools/events/build.mjs 가 만드는 구간입니다. 손으로 고치지 마세요 -->
-<section class="ev-band" id="events" aria-labelledby="home-events-title" data-ev-root>
+<section class="ev-band" id="events" aria-labelledby="home-events-title">
   <div class="container">
     <div class="ev-band-head">
       <div>
-        <div class="eyebrow">MEGASPOT EVENTS</div>
-        <h2 id="home-events-title">메가스팟에서 열리는 행사</h2>
-        <p>팬미팅과 네트워킹 디너, 뷰잉파티, 해커톤까지. 건대 1호점과 2호점에서 열렸거나 곧 열릴 행사를 모았습니다.</p>
+        <div class="eyebrow">EVENT CASES</div>
+        <h2 id="home-events-title">메가스팟 행사 사례</h2>
+        <p>건대 1호점과 2호점에서 열린 행사를 현장 사진으로 살펴보세요.</p>
       </div>
-      <a class="btn btn-light" href="/events/">메가스팟 이벤트 모두 보기 <span class="arrow">→</span></a>
+      <a class="btn btn-light" href="/events/">행사 사례 보기 <span class="arrow">→</span></a>
     </div>
-      <div data-ev-wrap="upcoming" hidden>
-        <h3 class="h-s" style="margin:0 0 10px">다가오는 행사</h3>
-        <ul class="ev-rows two" data-ev-list="upcoming" data-ev-max="4"></ul>
-      </div>
-      <div style="margin-top:22px" data-ev-wrap="past">
-        <h3 class="h-s" style="margin:0 0 10px">지난 행사</h3>
-        <ul class="ev-rows two" data-ev-list="past" data-ev-max="4"><li class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/new-year-party-2026/"><span class="ti">New Year’s Eve 파티 · The Movement × The Boys</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>연말·새해 파티</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/hanatour-global-mingling-time-2026/"><span class="ti">하나투어 글로벌 밍글링 타임 서울편</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>네트워킹·교류</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/#e-pharms-night-2026"><span class="ti">2026 약대협 결산총회: 팜즈나잇</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>대학 행사</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/gsis-winter-gala-2026/"><span class="ti">연세대학교 국제학대학원 「GSIS Winter Gala」</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>대학 행사</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g2" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/air-year-end-party-2026/"><span class="ti">기업 송년회 「2026 AIR Year-End Party」</span><span class="me"><span class="ev-tag v-g2">건대 2호점</span><span>기업 송년회</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/gwangjin-solo-christmas-2026/"><span class="ti">광진구1인가구지원센터 「미리크리스마스」</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>기관·단체 프로그램</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/shadowverse-wgp-viewing-2026/"><span class="ti">Shadowverse World Grand Prix 2026 Grand Finals 한국 뷰잉파티</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>뷰잉파티·단체 관람</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g2" data-ev-start="2026-12" data-ev-end="2026-12" data-ev-state="past"><a href="/events/gwangjin-jci-inauguration-2026/"><span class="ti">서울광진청년회의소 「2026년 이·취임식 및 전역식 겸 송년의 밤」</span><span class="me"><span class="ev-tag v-g2">건대 2호점</span><span>기관·단체 프로그램</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-11" data-ev-end="2026-11" data-ev-state="past"><a href="/events/the-table-2026/"><span class="ti">THE TABLE 2026 · 청년 네트워킹 디너쇼</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>네트워킹 디너</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g2" data-ev-start="2026-11" data-ev-end="2026-11" data-ev-state="past"><a href="/events/rocky-fanmeeting-2026/"><span class="ti">라키(ROCKY) 솔로 데뷔 3주년 팬미팅</span><span class="me"><span class="ev-tag v-g2">건대 2호점</span><span>팬미팅·팬 이벤트</span></span><span class="ar" aria-hidden="true">→</span></a></li><li hidden class="ev-row" data-ev-item data-ev-venue="g1" data-ev-start="2026-11" data-ev-end="2026-11" data-ev-state="past"><a href="/events/#e-apex-talk-2026-11"><span class="ti">APEX 11월 모임 · 초청 강연</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>강연·정기 모임</span></span><span class="ar" aria-hidden="true">→</span></a></li></ul>
-      </div>
+      <ul class="ev-rows two"><li class="ev-row"><a href="/events/#e-new-year-party-2026"><span class="ti">New Year’s Eve 파티 · The Movement × The Boys</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>연말·새해 파티</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row"><a href="/events/#e-hanatour-global-mingling-time-2026"><span class="ti">하나투어 글로벌 밍글링 타임 서울편</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>네트워킹·교류</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row"><a href="/events/#e-pharms-night-2026"><span class="ti">2026 약대협 결산총회: 팜즈나잇</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>대학 행사</span></span><span class="ar" aria-hidden="true">→</span></a></li><li class="ev-row"><a href="/events/#e-gsis-winter-gala-2026"><span class="ti">연세대학교 국제학대학원 「GSIS Winter Gala」</span><span class="me"><span class="ev-tag v-g1">건대 1호점</span><span>대학 행사</span></span><span class="ar" aria-hidden="true">→</span></a></li></ul>
       <div class="ev-band-news">
-        <div class="ev-band-news-head"><h3 class="h-s">온라인에 올라온 후기·보도</h3><a class="read-more" href="/events/#news">소식·후기 35건 모두 보기</a></div>
+        <div class="ev-band-news-head"><h3 class="h-s">언론에 소개된 행사</h3><a class="read-more" href="/events/#news">기사·게시물 모두 보기</a></div>
         <ul class="ev-src news two">
-          <li><a href="https://www.kpanews.co.kr/news/articleView.html?idxno=552123" target="_blank" rel="noopener"><span class="k">보도</span><span class="l">약대협 결산총회 팜즈나잇 성료</span><span class="w">약사공론 · 2026.12</span><span class="e">건대 1호점 · 2026 약대협 결산총회: 팜즈나잇</span><span class="x" aria-hidden="true">↗</span></a></li>
-          <li><a href="https://www.etoday.co.kr/news/view/2659041" target="_blank" rel="noopener"><span class="k">보도</span><span class="l">겨울여행 특집에서 소개한 서울 밍글링 타임</span><span class="w">이투데이 · 2026.12</span><span class="e">건대 1호점 · 하나투어 글로벌 밍글링 타임 서울편</span><span class="x" aria-hidden="true">↗</span></a></li>
-          <li><a href="https://www.newstap.co.kr/news/articleView.html?idxno=338694" target="_blank" rel="noopener"><span class="k">보도</span><span class="l">섀도우버스 한국 뷰잉파티 개최</span><span class="w">뉴스탭 · 2026.12</span><span class="e">건대 1호점 · Shadowverse World Grand Prix 2026 Grand Finals 한국 뷰잉파티</span><span class="x" aria-hidden="true">↗</span></a></li>
-          <li><a href="https://x.com/Kelly_Minhyuk/status/2126778903700410537" target="_blank" rel="noopener"><span class="k">참석자 후기</span><span class="l">“친구의 홈파티에 초대받은 느낌”이었다는 후기</span><span class="w">X · Kelly · 2026.11</span><span class="e">건대 2호점 · 라키(ROCKY) 솔로 데뷔 3주년 팬미팅</span><span class="x" aria-hidden="true">↗</span></a></li>
+          <li><a href="https://www.mk.co.kr/news/pick/12228901" target="_blank" rel="noopener"><span class="l">혼자 떠나는 여행객을 위한 서울 교류 모임</span><span class="w">매일경제 · 하나투어 글로벌 밍글링 타임</span><span class="x" aria-hidden="true">↗</span></a></li>
+          <li><a href="https://www.gamemeca.com/view.php?gid=1784435" target="_blank" rel="noopener"><span class="l">섀도우버스 결승 뷰잉파티와 현장 미니 이벤트</span><span class="w">게임메카 · 섀도우버스 한국 뷰잉파티</span><span class="x" aria-hidden="true">↗</span></a></li>
+          <li><a href="https://www.kpanews.co.kr/news/articleView.html?idxno=552123" target="_blank" rel="noopener"><span class="l">약대협 결산총회 팜즈나잇 성료</span><span class="w">약사공론 · 약대협 결산총회 팜즈나잇</span><span class="x" aria-hidden="true">↗</span></a></li>
+          <li><a href="https://www.freezinenews.com/news/articleView.html?idxno=30836" target="_blank" rel="noopener"><span class="l">개최 예고 기사</span><span class="w">프리진뉴스 · THE TABLE 청년 네트워킹 디너</span><span class="x" aria-hidden="true">↗</span></a></li>
         </ul>
       </div>
   </div>
@@ -475,6 +468,6 @@
 <script src="/assets/js/pages/home-gallery.js?v=160dfea2a6f3"></script>
 <script src="/assets/js/event-gallery.js?v=83aebdd3328e"></script>
 <script defer src="https://choisijun.com/k1.js" integrity="sha384-E7Xl7wiU1vNu5AUY41kJB1uV52L+UEvqwYRzRj4zdaBGAeyRfCll926ETRo39Jm6" crossorigin="anonymous"></script>
-<script src="/assets/js/pages/events.js?v=c09c8bdfa6d3" defer></script>
+<script src="/assets/js/pages/events.js?v=7aa527796c0a" defer></script>
 </body>
 </html>
