@@ -239,13 +239,12 @@ VENUE_PICKS = {
         'label': '건대 1호', 'hall': 'g1',
         'photos': [
             (HANATOUR_ASSET_DIR, 7, '네트워킹 모임', HANATOUR_TITLE, 'MERRY MINGLING 화면 앞에 도시 이름 팻말을 올린 긴 테이블'),
-            (SHADOWVERSE_ASSET_DIR, 3, '뷰잉파티', f'{SHADOWVERSE_TITLE} · 사진 Cygames Korea', '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
+            (SHADOWVERSE_ASSET_DIR, 3, '뷰잉파티', SHADOWVERSE_TITLE, '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
             (MISOPE_YEAR_END_ASSET_DIR, 2, '기업 송년회', '미소페 2026년 송년의밤', '연말 시상식 화면과 크리스마스 테이블에 둘러앉은 참석자들'),
             (OB_YEAR_END_ASSET_DIR, 1, '연회 만찬', '2026 IH Year-End Party', '대형 스크린을 중심으로 긴 테이블에 참석자들이 둘러앉은 메인 홀'),
             (OB_YEAR_END_ASSET_DIR, 3, '뷔페 세팅', '2026 IH Year-End Party', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
             (RECENT_ASSET_DIR, 2, '발표·설명회', '행사 준비 현장', '대형 빔프로젝터 스크린과 행사 준비 공간'),
         ],
-        'sources': '뷰잉파티 사진 출처 · Cygames Korea',
     },
     'megaspot-gundae-2': {
         'label': '건대 2호', 'hall': 'g2',
@@ -257,8 +256,6 @@ VENUE_PICKS = {
             (JCI_YEAR_END_ASSET_DIR, 3, '연회 만찬', JCI_YEAR_END_TITLE, '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
             (AIR_YEAR_END_ASSET_DIR, 2, '포토존', AIR_YEAR_END_TITLE, 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
         ],
-        'sources': '팬미팅 사진 출처 · ' + ' · '.join(
-            f'<a href="{url}" target="_blank" rel="noopener">X {label}</a>' for label, url in FAN_MEETING_SOURCES),
     },
 }
 
@@ -270,6 +267,8 @@ def venue_picks_section(space):
         ext = 'jpg' if directory == RECENT_ASSET_DIR else 'webp'
         cards.append(f'''      <figure class="event-photo"><a href="{directory}/photo-{i:02}.{ext}" data-event-photo data-event-caption="{escape(f'메가스팟 {v["label"]} · {event}')}" data-title="{title}" aria-label="{title} 사진 크게 보기"><img src="{directory}/thumb-{i:02}.webp" alt="{escape(alt)}" width="720" height="540" loading="lazy" decoding="async"></a><figcaption>{title}</figcaption></figure>''')
     photos = '\n'.join(cards)
+    # 출처 줄은 적어 둔 호점에만 나옵니다 (1·2호점은 2027-01-02 운영자 요청으로 뺌)
+    sources = f'\n    <p class="event-photo-sources tiny muted mt-1">{v["sources"]}</p>' if v.get('sources') else ''
     return f'''<!-- VENUE_EVENT_GALLERY_START -->
 <section class="section sec-white sec-line" id="event-gallery" aria-labelledby="event-gallery-title">
   <div class="container">
@@ -277,8 +276,7 @@ def venue_picks_section(space):
     <div class="venue-event-picks" data-event-gallery>
 {photos}
     </div>
-    <p class="mt-3"><a class="read-more" href="/events/?hall={v["hall"]}">{v["label"]}점 행사 사례 더 보기 →</a></p>
-    <p class="event-photo-sources tiny muted mt-1">{v["sources"]}</p>
+    <p class="mt-3"><a class="read-more" href="/events/?hall={v["hall"]}">{v["label"]}점 행사 사례 더 보기 →</a></p>{sources}
   </div>
 </section>
 <!-- VENUE_EVENT_GALLERY_END -->'''
