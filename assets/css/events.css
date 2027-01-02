@@ -1,7 +1,7 @@
-/* 행사 사례 (/events/ · 첫 화면과 공간 상세의 행사 구역) — 2027-01-02 사진 그리드로 개편
+/* 행사 사례 (/events/ · 첫 화면과 공간 상세의 행사 구역) — 행사마다 대표 사진 한 장 (2027-01-02)
    화면은 tools/events/build.mjs 가 만듭니다. */
 
-/* ---------- 제목 · 호점 필터 ---------- */
+/* ---------- 제목 · 호점과 유형 필터 ---------- */
 .ev-top{background:#fff;padding:28px 0 0}
 body.page-events main .ev-top h1{font-family:var(--font-body);font-size:clamp(30px,3.6vw,44px);font-weight:760;letter-spacing:-.045em;line-height:1.25;margin:20px 0 0;color:var(--ink)}
 .ev-top .lead{margin:8px 0 0;color:var(--ink-2)}
@@ -9,13 +9,16 @@ body.page-events main .ev-top h1{font-family:var(--font-body);font-size:clamp(30
 .ev-filter button{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#F3F4F6;color:var(--ink);font-size:15px;font-weight:650;letter-spacing:-.02em;cursor:pointer;transition:background-color .15s}
 .ev-filter button:hover{background:#E6E8EC}
 .ev-filter button[aria-pressed=true]{background:var(--cobalt);color:#fff}
+.ev-filter:has(+.ev-kinds){margin-bottom:10px}
+.ev-kinds{margin-top:0;gap:6px}
+.ev-kinds button{min-height:40px;padding:0 14px;font-size:14px}
+.ev-kinds button[aria-pressed=true]{background:#141618}
+.ev-filter button[hidden]{display:none}
 
-/* ---------- 사진 그리드 ---------- */
-.ev-bento{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:clamp(150px,17vw,236px);grid-auto-flow:dense;gap:12px}
+/* ---------- 행사 목록 ---------- */
+.ev-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:clamp(180px,21vw,272px);gap:12px}
 .ev-tile{min-width:0}
-.ev-tile.b{grid-column:span 2;grid-row:span 2}
-.ev-tile.w{grid-column:span 2}
-.ev-tile.t{grid-row:span 2}
+.ev-tile.big{grid-column:span 2;grid-row:span 2}
 .ev-tile a{position:relative;display:block;height:100%;border-radius:16px;overflow:hidden;background:var(--concrete-2)}
 .ev-tile img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .4s}
 .ev-tile-cap{position:absolute;inset:auto 0 0;padding:38px 14px 12px;color:#fff;line-height:1.35;background:linear-gradient(transparent,rgba(15,17,20,.76))}
@@ -24,17 +27,20 @@ body.page-events main .ev-top h1{font-family:var(--font-body);font-size:clamp(30
 .ev-tile-play{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:rgba(15,17,20,.72);color:#fff;font-size:12.5px;font-weight:650}
 .ev-tile-play::before{content:"";border:solid transparent;border-width:4.5px 0 4.5px 7px;border-left-color:#fff}
 @media (hover:hover){.ev-tile a:hover img{transform:scale(1.035)}}
-.ev-panel:not(.is-open) .is-more{display:none}
+.ev-tile.is-more,.ev-tile[hidden]{display:none}
 body.page-events main .ev-more-btn.btn{display:flex;width:min(100%,220px);margin:20px auto 0;justify-content:center;border-radius:999px;background:#fff;border:1px solid #D5D9DE}
 body.page-events main .ev-more-btn:hover{background:#F6F7F8}
-body.page-events main .ev-panel.is-open>.ev-more-btn.btn,body.page-events main .ev-more-btn.btn[hidden]{display:none}
+body.page-events main .ev-more-btn.btn[hidden]{display:none}
 @media (max-width:759px){
-  .ev-bento{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(140px,41vw,260px);gap:8px}
+  .ev-kinds{flex-wrap:nowrap;margin-inline:-16px;padding-inline:16px;overflow-x:auto;scrollbar-width:none}
+  .ev-kinds::-webkit-scrollbar{display:none}
+  .ev-kinds button{flex:none}
+  .ev-list{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:clamp(140px,41vw,260px);gap:8px}
   .ev-tile a{border-radius:14px}
   .ev-tile-cap{padding:30px 11px 10px}
   .ev-tile-cap b{font-size:13.5px}
-  .ev-tile-cap small{font-size:12px}
-  .ev-panel:not(.is-open) .is-late{display:none}
+  .ev-tile-cap small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ev-tile.is-late{display:none}
 }
 
 /* ---------- 기사와 주최 측 게시물 ---------- */
