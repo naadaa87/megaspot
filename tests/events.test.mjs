@@ -54,7 +54,7 @@ test('행사 사례 화면: 제목·필터·구조화 데이터가 있고 뺀 �
 
 test('행사 목록: 행사마다 대표 사진 한 장, 맨 앞 행사 다음은 최신순, 유형마다 필터가 있다', () => {
   const tiles = [...main.split('<ul class="ev-list"')[1].split('</ul>')[0].matchAll(/<li class="([^"]+)" data-ev-hall="(\w+)" data-ev-kind="(\w+)"><a href="#e-([^"]+)"/g)].map(m => m.slice(1));
-  const shown = past.filter(e => e.photos?.length || e.videos), slugs = tiles.map(t => t[3]);
+  const shown = past.filter(e => e.photos?.length || e.videos || e.listed), slugs = tiles.map(t => t[3]);
   assert.deepEqual([...slugs].sort(), shown.map(e => e.slug).sort());
   assert.deepEqual(slugs.slice(0, PINNED.length), PINNED);
   const dates = slugs.slice(PINNED.length).map(s => shown.find(e => e.slug === s).date);
