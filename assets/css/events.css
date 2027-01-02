@@ -84,6 +84,7 @@ body.page-events main .ev-dialog h2{margin:3px 0 0;font-size:clamp(19px,2.2vw,25
 .ev-photos img{width:100%;height:100%;object-fit:cover;display:block}
 .ev-photos a:first-child img{aspect-ratio:4/3}
 .ev-photos.f2>:last-child{grid-column:span 2;aspect-ratio:2.69}
+@media (min-width:760px){.ev-photos.f3>:nth-last-child(-n+2){grid-column:span 2;aspect-ratio:2.69}}
 .ev-photos.solo{display:block}
 .ev-photos.solo a{max-width:640px;margin:auto;aspect-ratio:auto}
 .ev-photos.poster a{max-width:380px}
@@ -94,6 +95,7 @@ body.page-events main .ev-dialog h2{margin:3px 0 0;font-size:clamp(19px,2.2vw,25
 .ev-duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.424fr);gap:8px}
 .ev-duo .ev-photos{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ev-duo .ev-photos a:is(:first-child,:last-child){grid-area:auto;aspect-ratio:4/3}
+.ev-duo .ev-photos.f0{grid-template-columns:minmax(0,1fr)}
 .ev-duo .ev-videos{display:block;margin:0}
 .ev-duo .photo-video.tall video{aspect-ratio:9/16}
 .ev-links{margin:18px 0 0;display:grid;gap:8px;font-size:14.5px;line-height:1.6}

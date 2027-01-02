@@ -251,7 +251,7 @@ VENUE_PICKS = {
         'label': '건대 2호', 'hall': 'g2',
         'photos': [
             (JCI_YEAR_END_ASSET_DIR, 4, '이·취임식', JCI_YEAR_END_TITLE, '2027년 회장단 이·취임식 현수막 아래 무대와 강연대, 무대까지 이어진 레드카펫'),
-            (BUFFET_RECEPTION_ASSET_DIR, 1, '뷔페 리셉션', '뷔페 리셉션', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석'),
+            (BUFFET_RECEPTION_ASSET_DIR, 2, '뷔페 리셉션', '뷔페 리셉션', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석'),
             (FAN_MEETING_ASSET_DIR, 18, '팬미팅', '라키 데뷔 3주년 팬미팅', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
             (AIR_YEAR_END_ASSET_DIR, 5, '기업 송년회', AIR_YEAR_END_TITLE, '긴 메인 홀에 줄지어 놓인 테이블'),
             (JCI_YEAR_END_ASSET_DIR, 3, '연회 만찬', JCI_YEAR_END_TITLE, '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
