@@ -220,8 +220,8 @@ function dialog(e) {
     </div>` : ''}${e.videos ? `
     <div class="ev-videos">
       ${e.videos.map(x => `<figure class="photo-video tall"><video controls playsinline muted preload="none" width="${x.width}" height="${x.height}" poster="${x.poster}" aria-label="${esc(x.cap)}"><source src="${x.src}" type="video/mp4"></video><figcaption>${esc(x.cap)}</figcaption></figure>`).join('\n      ')}
-    </div>` : ''}${duo ? '\n    </div>' : ''}${p.length || h.length || e.credit ? `
-    <dl class="ev-links">${p.length ? `<div><dt>기사</dt><dd>${p.map(s => out(s, s.where)).join('')}</dd></div>` : ''}${h.length ? `<div><dt>주최 측</dt><dd>${h.map(s => out(s, channel(s) + ' · ' + s.label)).join('')}</dd></div>` : ''}${e.credit ? `<div><dt>${photos.length || solo ? '사진' : '영상'} 출처</dt><dd>${e.credit.map(([n, u]) => u ? out({ url: u }, n) : `<span>${esc(n)}</span>`).join('')}</dd></div>` : ''}</dl>` : ''}
+    </div>` : ''}${duo ? '\n    </div>' : ''}${p.length || h.length ? `
+    <dl class="ev-links">${p.length ? `<div><dt>기사</dt><dd>${p.map(s => out(s, s.where)).join('')}</dd></div>` : ''}${h.length ? `<div><dt>주최 측</dt><dd>${h.map(s => out(s, channel(s) + ' · ' + s.label)).join('')}</dd></div>` : ''}</dl>` : ''}
   </div>
 </dialog>`;
 }
