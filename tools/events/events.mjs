@@ -11,7 +11,7 @@
 //  name   사진 위와 카드에 쓰는 짧은 이름        use    공간을 꾸민 방식 한 줄
 //  cover  기사 카드의 사진                     photos 사진 창에 나오는 사진(dir 폴더의 photo-NN · thumb-NN)
 //  undated true 면 정확한 날짜를 모르는 행사입니다. date 는 정렬에만 쓰는 어림값이고, 달도 내보내지 않습니다
-//  videos 무음 영상   credit 사진·영상 출처    sources press(기사) · host(주최 측 게시물)
+//  videos 무음 영상   credit 사진·영상 출처(내부 기록, 화면에는 안 나옴)    sources press(기사) · host(주최 측 게시물)
 
 export const ASOF = '2027-01-02';
 
@@ -170,6 +170,7 @@ export const EVENTS = [
       { n: 3, title: '간식 배식 코너', alt: '간식을 준비하는 배식 코너' },
       { n: 4, title: '꼬치·어묵·김밥', alt: '테이블에 차린 꼬치와 어묵, 김밥' },
     ],
+    credit: [['X @Kelly_Minhyuk', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'], ['X @tweety_R_', 'https://x.com/tweety_R_/status/2126668868458615146']],
     sources: [
       { kind: 'host', where: 'X · WONIJIN OFFICIAL', label: 'VIP 선예매·현장 안내', url: 'https://x.com/wonijin_ent/status/2123347042642575440' },
       { kind: 'host', where: 'X · WONIJIN OFFICIAL', label: '1:1 특전회 안내', url: 'https://x.com/wonijin_ent/status/2124835359364177950' },

@@ -87,7 +87,7 @@ test('행사마다 사진 창이 있고 사진·영상·출처가 묶여 있다'
     for (const v of e.videos || []) assert.ok(d.includes(`<source src="${v.src}" type="video/mp4">`), v.src);
   }
   assert.equal((dialog('new-year-party-2026').match(/<video controls playsinline muted preload="none"/g) || []).length, 4);
-  assert.doesNotMatch(dialog('rocky-fanmeeting-2026'), /사진 출처/);   // 운영자 결정으로 뺐다 (2027-01-02)
+  assert.doesNotMatch(main, /(사진|영상) 출처/);   // 화면에는 적지 않고 events.mjs 의 credit 에만 남긴다 (2027-01-02 운영자 결정)
   for (const m of main.matchAll(/data-ev-open="([^"]+)"/g)) assert.ok(main.includes(`<dialog class="ev-dialog" id="e-${m[1]}"`), m[1]);
 });
 
