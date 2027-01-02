@@ -535,7 +535,6 @@ export const RELATED = {
   'spaces/megaspot-gundae-2/index.html': ['capacity', 'seating-layout', 'site-visit'],
   'spaces/megaspot-gundae/pricing/index.html': ['booking-timing', 'event-budget', 'contract-deposit-refund'],
   'spaces/megaspot-gundae-2/pricing/index.html': ['booking-timing', 'event-budget', 'contract-deposit-refund'],
-  'guide/index.html': ['contract-deposit-refund', 'venue-cost', 'glossary'],
   'catering/index.html': ['event-catering', 'event-budget', 'reunion-planning'],
   'planning/index.html': ['100-people-checklist', 'event-budget', 'cue-sheet'],
   'mc/index.html': ['cue-sheet', 'kickoff-new-year', 'networking-party'],

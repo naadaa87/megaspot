@@ -574,3 +574,13 @@
   function out(){ setTimeout(function(){ requestAnimationFrame(function(){ cover.classList.add('is-out'); setTimeout(function(){ cover.remove(); },200); }); },0); }
   if(document.readyState==='complete') out(); else document.addEventListener('DOMContentLoaded', out);
 })();
+
+/* 주소의 #이름 이 접힌 항목이면 펼쳐서 보여 줍니다 (예: /guide/#status) */
+(function(){
+  function openTarget(){
+    var id=location.hash.slice(1), el=id&&document.getElementById(id);
+    if(el && el.tagName==='DETAILS' && !el.open){ el.open=true; el.scrollIntoView(); }
+  }
+  addEventListener('hashchange', openTarget);
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', openTarget); else openTarget();
+})();
