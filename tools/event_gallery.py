@@ -15,15 +15,11 @@ FAN_MEETING_PHOTOS = [
     (4, '핑거푸드 세팅', '컵에 담은 간식과 핑거푸드 테이블'),
     (5, '포스터와 기념품', '포스터를 붙인 벽과 기념품 테이블'),
     (6, '메가스팟 건대 2호 입구', '메가스팟 2호점 간판과 출입구'),
-    (8, '마이크로 전하는 인사', '메가스팟 건대 2호에서 마이크를 든 라키'),
     (10, '팬미팅 포스터', '솔로 데뷔 3주년 팬미팅 안내 포스터'),
     (11, '팬미팅 간식 구성', '테이블에 준비된 김밥과 간식'),
     (12, '풍선으로 꾸민 창가', '창가와 천장에 설치한 노란 풍선 장식'),
     (13, '풍선과 포토존 준비', '창가와 바닥에 풍선으로 준비한 포토존'),
-    (14, '객석과 스크린 전경', '객석 옆 중앙 통로와 대형 스크린을 함께 본 전경'),
-    (15, '연단과 무대 조명', '연단과 보라색 조명이 켜진 무대 옆 좌석'),
-    (16, '객석에서 본 팬미팅', '객석 테이블 너머로 본 팬미팅 진행 모습'),
-    (17, '팬미팅 홀 전체', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
+    (18, '팬미팅 홀 전체', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
 ]
 TABLE_LIGHTING_ASSET_DIR = '/assets/img/events/20261127-table-lighting'
 TABLE_LIGHTING_PHOTOS = [
@@ -144,7 +140,7 @@ def home_second_gallery():
          TABLE_LIGHTING_ASSET_DIR, TABLE_LIGHTING_PHOTOS, 8,
          '메가스팟 건대 2호 · 기본 가구와 조명 배치', ''),
         ('fan-meeting-gallery', '라키 데뷔 3주년 팬미팅',
-         FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, 17,
+         FAN_MEETING_ASSET_DIR, FAN_MEETING_PHOTOS, 18,
          '메가스팟 건대 2호 · 라키 데뷔 3주년 팬미팅',
          f'<p class="event-photo-sources tiny muted mt-3">X 게시물 사진 출처 · {sources}</p>'),
         ('air-year-end-gallery', AIR_YEAR_END_TITLE,
@@ -256,7 +252,7 @@ VENUE_PICKS = {
         'photos': [
             (JCI_YEAR_END_ASSET_DIR, 4, '이·취임식', JCI_YEAR_END_TITLE, '2027년 회장단 이·취임식 현수막 아래 무대와 강연대, 무대까지 이어진 레드카펫'),
             (BUFFET_RECEPTION_ASSET_DIR, 1, '뷔페 리셉션', '뷔페 리셉션', '건대 2호점 창가에 길게 차린 뷔페와 네이비 연회 좌석'),
-            (FAN_MEETING_ASSET_DIR, 17, '팬미팅', '라키 데뷔 3주년 팬미팅', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
+            (FAN_MEETING_ASSET_DIR, 18, '팬미팅', '라키 데뷔 3주년 팬미팅', '객석 뒤에서 본 테이블 배치와 메인 홀 전체'),
             (AIR_YEAR_END_ASSET_DIR, 5, '기업 송년회', AIR_YEAR_END_TITLE, '긴 메인 홀에 줄지어 놓인 테이블'),
             (JCI_YEAR_END_ASSET_DIR, 3, '연회 만찬', JCI_YEAR_END_TITLE, '이·취임식 스크린 옆 원형 테이블에서 식사하며 대화하는 참석자들'),
             (AIR_YEAR_END_ASSET_DIR, 2, '포토존', AIR_YEAR_END_TITLE, 'HAPPY NEW YEAR 풍선과 눈사람·산타 풍선 포토존'),
