@@ -1,0 +1,63 @@
+/* 출장뷔페 (/catering/) · 7개 구역 정리 2027-01-02 */
+.page-catering [hidden]{display:none!important}
+body.page-catering main .section-head{display:block;text-align:left}
+body.page-catering main .section-head .lead{margin-top:10px;max-width:60ch}
+/* 링크로 바로 왔을 때 제목이 고정 목차에 가리지 않게 (public-design.css 의 :target 규칙보다 우선) */
+body.page-catering.ms-live.ms-food main details[id],body.page-catering.ms-live.ms-food main details[id]:target{scroll-margin-top:calc(var(--ms-bar,82px) + var(--fd-bar) + 20px)}
+
+/* 현장 사진: 큰 사진 1장과 작은 사진 4장 */
+.ct-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ct-photos .cat-ph:first-child{grid-column:1/-1}
+@media (min-width:900px){.ct-photos{grid-template-columns:2fr 1fr 1fr;grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;aspect-ratio:8/3}.ct-photos .cat-ph{aspect-ratio:auto}.ct-photos .cat-ph:first-child{grid-column:1;grid-row:1/span 2}}
+.page-catering .ct-photos .cat-ph span,.page-catering .ct-more-photos .cat-ph span{font-size:13px;font-weight:600}
+.ct-more-photos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:900px){.ct-more-photos{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}}
+.ct-videos{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.ct-videos .photo-video{flex:1 1 300px;min-width:0;max-width:640px;margin:0}
+.ct-videos .photo-video video{width:100%;height:auto;max-height:440px;object-fit:contain;background:#111}
+
+/* 접어 둔 자세한 내용 */
+.ct-fold{margin-top:16px}
+.ct-fold>summary{display:inline-flex;align-items:center;min-height:44px;cursor:pointer;list-style:none;font-size:15px;font-weight:700;text-decoration:underline;text-decoration-color:var(--concrete);text-underline-offset:5px}
+.ct-fold>summary::-webkit-details-marker{display:none}
+.ct-fold-body{padding-top:12px}
+
+/* 코스 고르기 */
+.ct-vat{font-size:16px;line-height:1.65;color:var(--ink)}
+.ct-bands{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-width:520px;margin-top:22px;padding:4px;border-radius:calc(var(--radius-btn,10px) + 4px);background:#f0f1f3}
+.ct-bands button{min-height:46px;border-radius:var(--radius-btn,10px);font-size:16px;font-weight:700;color:var(--ink-2)}
+.ct-bands button[aria-pressed=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(20,22,24,.14)}
+.ct-guide{margin:16px 0;max-width:72ch;font-size:15px;line-height:1.7;color:var(--ink-2)}
+.page-catering .cat-course .cc-price>small{font-size:13px}
+
+/* 계산기의 추가 옵션 */
+.page-catering .cc-more>summary{cursor:pointer;list-style:none;margin-bottom:0}
+.page-catering .cc-more>summary::-webkit-details-marker{display:none}
+.page-catering .cc-more>summary::after{content:"+";margin-left:auto;font-size:22px;font-weight:500;color:var(--cobalt)}
+.page-catering .cc-more[open]>summary{margin-bottom:16px}
+.page-catering .cc-more[open]>summary::after{content:"−"}
+
+/* 추가 주문 */
+.ct-extras>details>summary small{display:block;margin-top:3px;font-size:14px;font-weight:500;color:var(--ink-2)}
+body.page-catering .ct-extras .drinks-section{padding:0!important;border:0;background:none}
+.ct-extras .drinks-section>.container{width:auto;max-width:none;padding:0}
+.ct-extras .drinks-section .section-head{display:none!important}
+.ct-extras .tags{margin-top:12px}
+
+/* 진행과 주문 안내 */
+.ct-flow{display:grid;grid-template-columns:minmax(0,1fr);column-gap:56px;margin:0}
+@media (min-width:900px){.ct-flow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ct-flow>div{padding:18px 0;border-top:1px solid var(--concrete)}
+.ct-flow dt{font-size:16px;font-weight:700;color:var(--graphite)}
+.ct-flow dd{margin:4px 0 0;font-size:15px;line-height:1.7;color:var(--ink-2)}
+
+/* 질문 · 문의 */
+.ct-end{display:grid;grid-template-columns:minmax(0,1fr);gap:28px}
+@media (min-width:960px){.ct-end{grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:56px;align-items:start}}
+.ct-end .acc{margin-top:20px}
+.ct-ask{display:grid;gap:12px;padding:28px 24px;border-radius:var(--radius-lg);background:#f4f5f7}
+@media (min-width:960px){.ct-ask{padding:36px}}
+.ct-ask h2{font-size:clamp(1.5rem,2.2vw,1.9rem)!important;line-height:1.35}
+.ct-ask .btn{width:100%}
+.ct-also{font-size:14px;line-height:1.7;color:var(--ink-2)}
+.ct-also a{text-decoration:underline;text-underline-offset:3px}

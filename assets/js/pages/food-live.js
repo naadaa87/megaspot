@@ -13,7 +13,7 @@
         kicker: 'BUFFET', name: '출장 뷔페',
         lead: '따뜻한 한 끼가 필요한 날, 식사 준비부터 그릇을 거두는 일까지 맡겨 주세요.',
         caption: '출장 뷔페 세팅 예시',
-        links: {courses:'코스·가격', menu:'메뉴', extras:'바비큐·주류', drinks:'주류·논알콜', gallery:'현장 사진', flow:'이용 안내', faq:'자주 묻는 질문'}
+        links: {gallery:'현장 사진', courses:'코스·가격', extras:'추가 주문', flow:'주문 안내', faq:'질문·문의'}
       },
       cocktail: {
         kicker: 'COCKTAIL BAR', name: '출장 칵테일 바',

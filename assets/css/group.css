@@ -296,6 +296,15 @@
 .gp-steps li::before{content:counter(st,decimal-leading-zero);display:block;margin-bottom:8px;font-family:var(--font-display);font-size:24px;line-height:1;color:var(--cobalt)}
 .gp-steps b{display:block;font-size:16px;color:var(--graphite)}
 .gp-steps p{margin-top:4px;font-size:14px;line-height:1.65;color:var(--ink-2)}
+/* 행사 당일 시간표 예시: 누르면 펼쳐집니다 */
+.gp-timeline{margin-bottom:36px}
+/* 링크로 바로 왔을 때 제목이 고정 막대에 가리지 않게 (public-design.css 의 :target 규칙보다 우선) */
+.page-group #timeline{scroll-margin-top:calc(var(--header-h) + var(--gp-bar-h) + 24px)}
+.gp-timeline .gp-note{margin:-6px 0 14px}
+.gp-timeline summary small{display:block;margin-top:2px;font-size:14px;font-weight:500;color:var(--ink-2)}
+.gp-timeline li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:7px 0;font-size:15px;line-height:1.6;color:var(--ink)}
+.gp-timeline time{font-weight:700;font-variant-numeric:tabular-nums;color:var(--graphite)}
+.gp-timeline .body p{margin-top:10px;font-size:14px;line-height:1.7}
 .gp-tpl{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:20px;padding:24px 20px;border:1px solid var(--concrete);border-left:1px solid var(--concrete);border-radius:var(--radius-lg);background:var(--white)}
 @media (min-width:960px){.gp-tpl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:36px;padding:32px 36px}}
 .gp-tpl h3{font-size:20px;line-height:1.4}
