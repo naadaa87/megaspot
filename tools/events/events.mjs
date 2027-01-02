@@ -67,7 +67,7 @@ export const GRID = {
     ['hanatour-global-mingling-time-2026', 6, ''],
     ['gsis-winter-gala-2026', 12, ''],
     ['gwangjin-solo-christmas-2026', 1, 'w'],
-    ['rocky-fanmeeting-2026', 14, 'w'],
+    ['rocky-fanmeeting-2026', 13, 'w'],
     ['air-year-end-party-2026', 10, ''],
     ['gsis-winter-gala-2026', 10, ''],
     ['shadowverse-wgp-viewing-2026', 4, 'w'],
@@ -112,10 +112,10 @@ export const GRID = {
     ['air-year-end-party-2026', 7, 'w'],
     ['gwangjin-jci-inauguration-2026', 2, 'w'],
     ['air-year-end-party-2026', 10, ''],
-    ['rocky-fanmeeting-2026', 14, ''],
+    ['rocky-fanmeeting-2026', 13, ''],
     ['air-year-end-party-2026', 11, 'w'],
   ], more: [
-    ['rocky-fanmeeting-2026', 13, 'w'],
+    ['rocky-fanmeeting-2026', 4, 'w'],
     ['air-year-end-party-2026', 6, 'w'],
     ['rocky-fanmeeting-2026', 2, ''],
     ['gwangjin-jci-inauguration-2026', 3, ''],
@@ -141,10 +141,10 @@ export const EVENTS = [
     dir: '2026-11-fanmeeting',
     photos: [
       { n: 17, title: '팬미팅 홀 전체', alt: '객석 뒤에서 본 테이블 배치와 메인 홀 전체' },
-      { n: 14, title: '스크린과 객석 옆 통로', alt: '대형 스크린과 연단, 객석 옆으로 비워 둔 통로' },
       { n: 13, title: '풍선과 포토존 준비', alt: '창가와 바닥에 풍선으로 준비한 포토존' },
       { n: 2, title: '창가 간식 코너', alt: '창가에 설치한 팬미팅 간식 코너' },
       { n: 3, title: '간식 배식 코너', alt: '간식을 준비하는 배식 코너' },
+      { n: 4, title: '꼬치·어묵·김밥', alt: '테이블에 차린 꼬치와 어묵, 김밥' },
     ],
     credit: [['X @Kelly_Minhyuk', 'https://x.com/Kelly_Minhyuk/status/2126656694348546198'], ['X @tweety_R_', 'https://x.com/tweety_R_/status/2126668868458615146']],
     sources: [
