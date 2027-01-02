@@ -10,11 +10,15 @@
   if (hasPreset) { st.course = p0.course || ''; st.people = p0.people || st.people; st.bbq = p0.bbq || ''; st.bbq_extras = p0.bbq_extras || {}; st.beer = p0.beer || 0; st.soju = C.sojuCount(p0.soju); st.canned_beer = C.cannedBeerCount(p0.canned_beer); st.ice = p0.ice || ''; st.meal_time=p0.meal_time||''; }
   var QUICK = [20, 30, 40, 60, 80, 100, 150, 200, 250, 300, 350];
 
-  function courseCard(c){
-    var price = c.tiers ? '<b>' + esc(C.man(c.tiers[0].price)) + '</b><small>' + c.tiers[0].people + '인 · ' + c.tiers[1].people + '인 ' + esc(C.man(c.tiers[1].price)) + '</small>'
-                                  : '<b>' + esc(won(c.price)) + '</b><small>1인 · ' + c.min + '인부터</small>';
-    return '<label class="cc-opt' + (c.popular ? ' pop' : '') + '"><input type="radio" name="cc_course" value="' + c.id + '"' + (st.course === c.id ? ' checked' : '') + '>'
-      + '<span class="cc-opt-name"><b>' + esc(c.name) + '</b>' + (c.popular ? '<em>추천</em>' : '') + '<small>' + esc(c.tag) + ' · ' + c.dishes + '종</small></span><span class="cc-opt-price">' + price + '</span></label>';
+  function courseSelect(){
+    var groups = [['20~39명', function(c){ return !!c.tiers; }], ['40명 이상', function(c){ return !c.tiers && c.group !== 'light'; }], ['다과·한식 (20명부터)', function(c){ return c.group === 'light'; }]];
+    var list = C.courses(st.course);
+    return '<select class="select" name="cc_course" aria-label="코스">' + groups.map(function(g){
+      return '<optgroup label="' + g[0] + '">' + list.filter(g[1]).map(function(c){
+        var price = c.tiers ? c.tiers[0].people + '인 ' + C.man(c.tiers[0].price) : '1인 ' + won(c.price);
+        return '<option value="' + esc(c.id) + '"' + (st.course === c.id ? ' selected' : '') + '>' + esc(c.name + ' · ' + price + (c.min > 40 ? ' · ' + c.min + '명부터' : '') + (c.popular ? ' (추천)' : '')) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('') + '<option value=""' + (!st.course ? ' selected' : '') + '>뷔페 없이 추가 옵션만</option></select>';
   }
   function render(){
     box.innerHTML = '<div class="cc-grid">'
@@ -22,9 +26,8 @@
       + '<div class="cc-step"><div class="cc-step-h"><span>1</span>식사 인원</div>'
       + '<div class="cc-people"><input class="input" type="number" inputmode="numeric" min="1" max="350" name="cc_people" value="' + st.people + '" aria-label="식사 인원"><span>명</span></div>'
       + '<div class="pick cc-quick">' + QUICK.map(function(n){ return '<button type="button" data-n="' + n + '">' + n + '명</button>'; }).join('') + '</div></div>'
-      + '<div class="cc-step"><div class="cc-step-h"><span>2</span>코스</div><div class="cc-opts">' + C.courses(st.course).map(courseCard).join('')
-      + '<label class="cc-opt none"><input type="radio" name="cc_course" value=""' + (!st.course ? ' checked' : '') + '><span class="cc-opt-name"><b>뷔페 없이</b><small>추가 옵션만 주문</small></span><span class="cc-opt-price"></span></label></div></div>'
-      + '<div class="cc-step"><div class="cc-step-h"><span>3</span>추가 옵션 <small class="muted">(선택)</small></div>'
+      + '<div class="cc-step"><div class="cc-step-h"><span>2</span>코스</div>' + courseSelect() + '</div>'
+      + '<details class="cc-step cc-more"' + (st.bbq || st.beer || st.soju || st.canned_beer || st.ice ? ' open' : '') + '><summary class="cc-step-h"><span>3</span>추가 옵션 넣기 <small class="muted">(선택)</small></summary>'
       + '<div class="field-row"><div class="f"><label for="cc-bbq">' + esc(D.bbq.name) + '</label><select class="select" id="cc-bbq" name="cc_bbq">' + C.bbqOptions(st.bbq) + '</select></div>'
       + '<div class="f"><label for="cc-beer">생맥주 (' + D.beer.cupCc + 'cc 잔 기준)</label><select class="select" id="cc-beer" name="cc_beer">' + C.beerOptions(st.beer) + '</select></div>'
       + '<div class="f"><label for="cc-soju">소주 병 수 (1병 ' + esc(won(D.soju.price)) + ' · 부가세 별도)</label><input class="input" type="number" inputmode="numeric" min="0" max="999" step="1" id="cc-soju" name="cc_soju" value="' + st.soju + '"></div>'
@@ -32,7 +35,7 @@
       + '<div class="f"><label for="cc-ice">식용 얼음 + 바스켓 (부가세 별도)</label><select class="select" id="cc-ice" name="cc_ice">' + C.iceOptions(st.ice) + '</select></div></div>'
       + '<fieldset class="cat-bbq-addons" id="cc-bbq-extras"' + (st.bbq ? '' : ' disabled') + '><legend>바베큐 추가 신청 품목</legend>'
       + '<p class="small muted cat-bbq-addon-hint">통돌이 바베큐 중량을 선택하면 수량을 입력할 수 있습니다.</p>'
-      + '<div class="field-row three">' + C.bbqExtraFields('cc-bbq-extra','cc_bbq_extra',st.bbq_extras) + '</div></fieldset></div>'
+      + '<div class="field-row three">' + C.bbqExtraFields('cc-bbq-extra','cc_bbq_extra',st.bbq_extras) + '</div></fieldset></details>'
       + '<div class="cc-step"><div class="field-row">'+places.fields('cc',places.load('catering')?.place)
       + '<div class="f"><label for="cc-meal-time">'+foodTime.label('catering')+' <small class="muted">(필수)</small></label><select class="select" id="cc-meal-time" name="cc_meal_time" required>'+foodTime.options(foodTime.valid(st.meal_time)?st.meal_time:'','시작 시간 선택')+'</select></div></div></div>'
       + '</form>'
@@ -44,7 +47,7 @@
   function read(){
     var f = box.querySelector('.cc-form');
     st.people = Math.max(0, Math.min(999, parseInt(f.cc_people.value, 10) || 0));
-    var r = f.querySelector('[name=cc_course]:checked'); st.course = r ? r.value : '';
+    st.course = f.cc_course.value;
     st.bbq = f.cc_bbq.value;
     var bbqExtras = f.querySelector('#cc-bbq-extras');
     bbqExtras.disabled = !st.bbq;
@@ -74,7 +77,6 @@
   function paint(){
     read();
     box.querySelectorAll('.cc-quick button').forEach(function(b){ b.classList.toggle('on', +b.dataset.n === st.people); });
-    box.querySelectorAll('.cc-opt').forEach(function(l){ l.classList.toggle('on', l.querySelector('input').checked); });
     var r = C.quote(st), out = box.querySelector('[data-out=result]');
     if (r.empty){ out.innerHTML = '<div class="eyebrow">Estimate</div><p class="mt-2 muted">코스나 추가 옵션을 고르면 예상 금액이 나옵니다.</p>'; return; }
     if (r.requiresConsultation) {
@@ -131,13 +133,35 @@
     var b = e.target.closest('[data-pick]'); if (!b || !box) return;
     e.preventDefault();
     var c = C.course(b.dataset.pick); if (!c) return;
-    var r = box.querySelector('[name=cc_course][value="' + c.id + '"]'); if (r) r.checked = true;
+    box.querySelector('[name=cc_course]').value = c.id;
     var pi = box.querySelector('[name=cc_people]');
     if (c.max && +pi.value > c.max) pi.value = c.max;
     if (c.kind === 'per' && +pi.value < c.min) pi.value = c.min;
     paintSelection();
     document.getElementById('calc').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
+  // 인원별로 맞는 코스만 보여 줍니다 (스크립트가 없으면 모두 보임)
+  var bands = document.querySelector('.ct-bands');
+  function pickBand(id){
+    if (!bands) return;
+    bands.querySelectorAll('button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.bandPick === id)); });
+    document.querySelectorAll('#courses [data-band]').forEach(function(el){ el.hidden = el.dataset.band !== id; });
+  }
+  if (bands) {
+    bands.hidden = false; pickBand('main');
+    bands.addEventListener('click', function(e){ var b = e.target.closest('[data-band-pick]'); if (b) pickBand(b.dataset.bandPick); });
+  }
+  // 접어 둔 내용으로 오는 링크(#drinks, #course-vip 등)는 펼쳐서 보여 줍니다
+  function reveal(){
+    var el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (!el) return;
+    var folded = el.closest('details'), card = el.closest('#courses [data-band]');
+    if (!folded && !card) return;
+    if (card) pickBand(card.dataset.band);
+    for (var d = folded; d; d = d.parentElement.closest('details')) d.open = true;
+    requestAnimationFrame(function(){ (folded || el).scrollIntoView({ block: 'start' }); });
+  }
+  window.addEventListener('hashchange', reveal);
+  if (document.readyState === 'complete') reveal(); else window.addEventListener('load', reveal);
   // 사진 크게 보기
   var photoGroups = new Map();
   document.querySelectorAll('.cat-ph[data-lightbox]').forEach(function(link){

@@ -62,7 +62,7 @@ def update_pages():
         page=re.sub(r'<!-- drinks-summary:start -->.*?<!-- drinks-summary:end -->\s*','',page,flags=re.S)
         if '/assets/css/drinks.css' not in page: page=page.replace('</head>',CSS+'\n</head>')
         else: page=re.sub(r'<link rel="stylesheet" href="/assets/css/drinks\.css[^\"]*">',CSS,page)
-        marker='<!-- ===== 06 사진·영상 ===== -->' if name=='catering' else '<section class="section sec-white sec-line" id="process">'
+        marker='<!-- drinks-summary:after -->' if name=='catering' else '<section class="section sec-white sec-line" id="process">'
         assert marker in page, f'Missing drinks insertion target: {name}'
         page=page.replace(marker,drinks_section(buffet=name=='catering')+'\n'+marker,1)
         if name=='catering' and 'href="#drinks"' not in page:
