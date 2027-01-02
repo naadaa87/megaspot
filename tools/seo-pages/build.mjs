@@ -504,7 +504,7 @@ function renderContentIndex(S) {
   const planner = GUIDES.filter(g => !g.host);
   const purpose = ['seminar', 'workshop', 'party', 'networking', 'culture', 'class', 'community', 'popup', 'shooting'].map(id => [`/purpose/${id}/`, pageTitle(`purpose/${id}/index.html`)]);
   const play = ['draw', 'teams', 'wheel', 'bingo', 'quiz', 'balance', 'welcome'].map(id => [`/play/${id}/`, pageTitle(`play/${id}/index.html`)]);
-  const brand = [['/brand/', '메가스팟 브랜드 스토리', '이름의 뜻과 시작한 이유, 다른 점 여덟 가지'], ['/about/', '메가스팟 소개', '한눈에 보는 메가스팟과 운영 원칙'], ['/about/team/', '운영진 소개', '최시준·서영주 대표가 걸어온 길'], ['/events/', '메가스팟 이벤트', '건대 1호·2호에서 열렸거나 열릴 행사'], ['/help/', '자주 묻는 질문 검색', '예약·요금·주차·음식 질문을 검색'], ['/guide/', '이용 안내', '예약 절차·환불·이용 규칙']];
+  const brand = [['/brand/', '메가스팟 브랜드 스토리', '이름의 뜻과 시작한 이유, 다른 점 여덟 가지'], ['/about/', '메가스팟 소개', '한눈에 보는 메가스팟과 운영 원칙'], ['/about/team/', '운영진 소개', '최시준·서영주 대표가 걸어온 길'], ['/events/', '행사 사례', '건대 1호·2호에서 열린 행사의 현장 사진'], ['/help/', '자주 묻는 질문 검색', '예약·요금·주차·음식 질문을 검색'], ['/guide/', '이용 안내', '예약 절차·환불·이용 규칙']];
   const nShown = CONTENTS.length + planner.length + HUBS.length + purpose.length + play.length + brand.length;
   const main = `
 <section class="hl-hero eg-hero ct-hero">
