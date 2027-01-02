@@ -92,7 +92,7 @@ OB_YEAR_END_PHOTOS = [
     (3, '창가 뷔페 세팅', '창가를 따라 꽃 장식과 음료를 놓은 뷔페 테이블'),
     (4, '케이터링 이용 현장', '음식과 꽃으로 꾸민 케이터링 테이블을 이용하는 참석자들'),
 ]
-SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-12-12-shadowverse-viewing-v2'
+SHADOWVERSE_ASSET_DIR = '/assets/img/events/2026-shadowverse-viewing-v2'
 SHADOWVERSE_TITLE = '섀도우버스 월드 그랑프리 2026 한국 뷰잉파티'
 SHADOWVERSE_PHOTOS = [
     (3, '결승 중계를 보는 홀', '대형 스크린과 TV 여러 대로 결승 중계를 보는 참가자들'),
@@ -102,7 +102,7 @@ SHADOWVERSE_PHOTOS = [
     (5, '카드 일러스트 전시', '복도 이젤에 세운 섀도우버스 카드 일러스트 보드'),
     (6, '행사 라벨 생수', 'Korea Viewing Party 라벨을 붙인 생수'),
 ]
-HANATOUR_ASSET_DIR = '/assets/img/events/2026-12-24-hanatour-mingling-v2'
+HANATOUR_ASSET_DIR = '/assets/img/events/2026-hanatour-mingling-v2'
 HANATOUR_TITLE = '하나투어 글로벌 밍글링 타임 서울편'
 HANATOUR_PHOTOS = [
     (7, '스크린과 도시별 테이블', 'MERRY MINGLING 화면 앞에 도시 이름 팻말을 올린 긴 테이블'),
@@ -116,7 +116,7 @@ HANATOUR_PHOTOS = [
     (3, '항공권 모양 입장권', '접수대에 놓인 항공권 모양 입장권'),
     (4, '매칭 추첨함', '하나투어 로고와 WOMEN·MEN 추첨함'),
 ]
-AIR_YEAR_END_ASSET_DIR = '/assets/img/events/2026-12-18-air-yearend'
+AIR_YEAR_END_ASSET_DIR = '/assets/img/events/2026-air-yearend'
 AIR_YEAR_END_TITLE = '기업 송년회 2026 AIR Year-End Party'
 AIR_YEAR_END_PHOTOS = [
     (6, '무대와 메인 홀', '무대 앞 테이블에 모인 송년회 참석자들'),
@@ -253,7 +253,7 @@ def use_case_gallery():
 
 def jci_year_end_gallery():
     return venue_album(
-        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장 · 2026년 12월 10일',
+        'JCI_YEAR_END', 'jci-year-end-gallery', JCI_YEAR_END_TITLE, '행사 현장 · 2026년 12월',
         f'메가스팟 건대 2호 · {JCI_YEAR_END_TITLE}', JCI_YEAR_END_ASSET_DIR, JCI_YEAR_END_PHOTOS, (4, 2, 1, 3),
     )
 
@@ -396,11 +396,11 @@ def build_venue():
         f'메가스팟 건대 1호 · {MISOPE_YEAR_END_TITLE}', MISOPE_YEAR_END_ASSET_DIR, MISOPE_YEAR_END_PHOTOS, (2, 1, 3),
     )
     hanatour = venue_album(
-        'HANATOUR', 'hanatour-mingling-gallery', HANATOUR_TITLE, '행사 현장 · 2026년 12월 24일',
+        'HANATOUR', 'hanatour-mingling-gallery', HANATOUR_TITLE, '행사 현장 · 2026년 12월',
         f'메가스팟 건대 1호 · {HANATOUR_TITLE}', HANATOUR_ASSET_DIR, HANATOUR_PHOTOS, (7, 9, 2),
     )
     shadowverse = venue_album(
-        'SHADOWVERSE', 'shadowverse-viewing-gallery', SHADOWVERSE_TITLE, '행사 현장 · 2026년 12월 12일 · 사진 Cygames Korea',
+        'SHADOWVERSE', 'shadowverse-viewing-gallery', SHADOWVERSE_TITLE, '행사 현장 · 2026년 12월 · 사진 Cygames Korea',
         f'메가스팟 건대 1호 · {SHADOWVERSE_TITLE}', SHADOWVERSE_ASSET_DIR, SHADOWVERSE_PHOTOS, (3, 4, 2),
     )
     year_end = venue_album(

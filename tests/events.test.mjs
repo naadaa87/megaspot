@@ -64,14 +64,14 @@ test('이벤트 화면: 제목·주소·카드·구조화 데이터·질문', ()
   assert.match(s, /\/assets\/js\/pages\/events\.js\?v=[0-9a-f]{12}" defer><\/script>/);
 });
 
-test('하나투어 일정은 건대 1호점으로 표시하고 구조화 데이터에도 날짜만 기록한다', () => {
+test('하나투어 일정은 건대 1호점으로 표시하고, 지난 행사라 구조화 데이터에도 몇 월인지만 기록한다', () => {
   const hub = read('events/index.html'), event = EVENTS.find(e => e.slug === 'hanatour-global-mingling-time-2026');
   const card = hub.split(`id="e-${event.slug}"`)[1].split('</article>')[0];
   assert.match(card, /v-g1[^>]*>건대 1호점/);
   assert.doesNotMatch(card, /<dt>시간<\/dt>/);
   const page = lds(hub)[0]['@graph'].find(x => x['@type'] === 'CollectionPage');
   const entry = page.mainEntity.itemListElement.find(x => x.item.name === event.title).item;
-  assert.equal(entry.startDate, '2026-12-24');
+  assert.equal(entry.startDate, '2026-12');
   assert.equal(entry.location.name, '메가스팟 건대 1호');
   assert.equal(entry.endDate, undefined);
 });
@@ -190,7 +190,7 @@ test('세종대학교에서 열리는 포워드톤은 메가스팟 행사로 표
   for (const path of ['events/index.html', 'index.html', 'spaces/megaspot-gundae-2/index.html', 'events/rocky-fanmeeting-2026/index.html', 'club/index.html', 'llms.txt']) {
     assert.doesNotMatch(read(path), /forwardthon|포워드톤|devevent\.app\/event\/detail\/3609/i, path);
   }
-  assert.match(read('events/index.html').split('id="upcoming"')[1].split('</section>')[0], /id="e-shadowverse-wgp-viewing-2026"/);
+  assert.match(read('events/index.html').split('id="past"')[1].split('</section>')[0], /id="e-shadowverse-wgp-viewing-2026"/);
 });
 
 test('행사 카드에 날짜·요일·시각이 없고, 지난 행사의 날짜는 어느 화면에도 나가지 않는다', async () => {
@@ -241,4 +241,10 @@ test("행사 기록의 '다른 행사' 목록에도 월·날짜·요일을 쓰�
     assert.equal(labels.length, 3, e.slug);
     for (const l of labels) assert.doesNotMatch(l, /\d{1,2}월|\d{1,2}일|\([월화수목금토일]\)|요일/, e.slug + ' ' + l);
   }
+});
+
+test('지난 행사 화면: 참석자 얼굴 처리 안내 문구와 공간 상세·첫 화면의 행사 날짜를 두지 않는다 (2027-01-02)', () => {
+  for (const e of stories) assert.doesNotMatch(read(`events/${e.slug}/index.html`).replace(/<[^>]+>/g, '|'), /모자이크|가림 처리|흐림 처리/, e.slug);
+  for (const f of ['spaces/megaspot-gundae/index.html', 'spaces/megaspot-gundae-2/index.html']) assert.doesNotMatch(read(f), /행사 현장 · \d{4}년 \d{1,2}월 \d{1,2}일/, f);
+  assert.doesNotMatch(read('index.html'), /건대 [12]호점 &nbsp;·&nbsp; \d{4}\.\d\d\.\d\d/);
 });

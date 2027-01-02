@@ -21,11 +21,11 @@
     const photos = second ? [
       {src:'/assets/redesign/d14.jpg', title:'두 스크린과 원형 테이블', cap:'연회 세팅 예시 · 별도 대여'},
       {src:'/assets/img/events/20261127-table-lighting/photo-08-retouched.webp', title:'기본 사각 테이블과 스크린', cap:'기본 가구'},
-      {src:'/assets/img/events/2026-12-18-air-yearend/photo-06.webp', title:'기업 송년회 무대와 좌석 배치', cap:'행사 현장'}
+      {src:'/assets/img/events/2026-air-yearend/photo-06.webp', title:'기업 송년회 무대와 좌석 배치', cap:'행사 현장'}
     ] : [
       {src:'/assets/img/views/v01.jpg', title:'창가와 긴 테이블', cap:'메인 홀'},
       {src:'/assets/img/views/v07.jpg', title:'해 질 무렵의 홀', cap:'저녁 조명'},
-      {src:'/assets/img/events/2026-12-24-hanatour-mingling-v2/photo-07.webp', title:'도시 이름 팻말과 스크린', cap:'행사 현장'}
+      {src:'/assets/img/events/2026-hanatour-mingling-v2/photo-07.webp', title:'도시 이름 팻말과 스크린', cap:'행사 현장'}
     ];
     const seats = find('#facilities .vf-grid > li:nth-child(2) h3 b');
     const facts = [
