@@ -1,6 +1,6 @@
-// 행사 사례 (/events/ · 2026-12-02 · 2027-01-02 사진 그리드로 개편)
+// 행사 사례 (/events/ · 2026-12-02 · 2027-01-02 행사마다 대표 사진 한 장으로 개편)
 //  · tools/events/build.mjs 결과물이 저장소와 같다 (행사 사례 화면 · 첫 화면 띠 · sitemap · rss · llms.txt)
-//  · 지난 행사만 나오고, 사진 그리드에 빈칸이 없고, 행사마다 사진 창이 있다
+//  · 지난 행사만 나오고, 목록에는 행사마다 대표 사진 한 장만 있고, 행사마다 사진 창이 있다
 //  · 기사·주최 측 게시물은 행사마다 한 장으로 묶이고, 후기·날짜·연락처·계좌·금액은 나오지 않는다
 //  · 예전 개별 페이지 주소는 사진 창으로 이어진다
 //   node --test tests/events.test.mjs
@@ -8,7 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { buildAll } from '../tools/events/build.mjs';
-import { EVENTS, VENUES, TYPES, HUB, ASOF, GRID, MOBILE_FIRST, NEWS_ORDER } from '../tools/events/events.mjs';
+import { EVENTS, VENUES, TYPES, HUB, ASOF, KINDS, PINNED, STEP, NEWS_ORDER } from '../tools/events/events.mjs';
 import { POSTAL_ADDRESS } from '../functions/api/_site_info.js';
 
 const at = p => new URL('../' + p, import.meta.url), read = p => readFileSync(at(p), 'utf8');
@@ -52,29 +52,21 @@ test('행사 사례 화면: 제목·필터·구조화 데이터가 있고 뺀 �
   assert.match(hub, /\/assets\/js\/pages\/events\.js\?v=[0-9a-f]{12}" defer><\/script>/);
 });
 
-// 브라우저의 grid-auto-flow: dense 와 같은 순서로 놓아 봅니다
-function holes(tiles, cols) {
-  const used = new Set(), key = (r, c) => r + ',' + c; let rows = 0;
-  for (const [, , size] of tiles) {
-    const w = size === 'b' || size === 'w' ? 2 : 1, h = size === 'b' || size === 't' ? 2 : 1;
-    place: for (let r = 0; ; r++) for (let c = 0; c + w <= cols; c++) {
-      const cells = []; for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) cells.push(key(r + i, c + j));
-      if (cells.some(x => used.has(x))) continue;
-      cells.forEach(x => used.add(x)); rows = Math.max(rows, r + h); break place;
-    }
-  }
-  return rows * cols - used.size;
-}
-test('사진 그리드: 호점별로 그 호점 사진만 있고, PC·모바일 모두 펼치기 전후에 빈칸이 없다', () => {
-  for (const [k, g] of Object.entries(GRID)) {
-    const all = [...g.first, ...g.more];
-    for (const [slug] of all) { const e = past.find(x => x.slug === slug); assert.ok(e, slug); if (k !== 'all') assert.equal(e.venue, k, slug); }
-    assert.equal(new Set(all.map(t => t[0] + t[1])).size, all.length, k + ' 같은 사진 두 번');
-    assert.equal(holes(g.first, 4), 0, k + ' PC'); assert.equal(holes(all, 4), 0, k + ' PC 펼침');
-    assert.equal(holes(g.first.slice(0, MOBILE_FIRST), 2), 0, k + ' 모바일'); assert.equal(holes(all, 2), 0, k + ' 모바일 펼침');
-    const panel = main.split(`data-ev-panel="${k}"`)[1].split('data-ev-more>')[0];
-    assert.equal((panel.match(/<li class="ev-tile/g) || []).length, all.length, k);
-  }
+test('행사 목록: 행사마다 대표 사진 한 장, 맨 앞 행사 다음은 최신순, 유형마다 필터가 있다', () => {
+  const tiles = [...main.split('<ul class="ev-list"')[1].split('</ul>')[0].matchAll(/<li class="([^"]+)" data-ev-hall="(\w+)" data-ev-kind="(\w+)"><a href="#e-([^"]+)"/g)].map(m => m.slice(1));
+  const shown = past.filter(e => e.photos?.length || e.videos), slugs = tiles.map(t => t[3]);
+  assert.deepEqual([...slugs].sort(), shown.map(e => e.slug).sort());
+  assert.deepEqual(slugs.slice(0, PINNED.length), PINNED);
+  const dates = slugs.slice(PINNED.length).map(s => shown.find(e => e.slug === s).date);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+  tiles.forEach(([cls, hall, kind, slug], i) => {
+    const e = shown.find(x => x.slug === slug);
+    assert.equal(hall, e.venue); assert.ok(KINDS[kind].types.includes(e.type), slug);
+    assert.equal(/\bbig\b/.test(cls), i === 0); assert.equal(/is-more/.test(cls), i >= STEP);
+    assert.ok(main.includes(`data-ev-kind-btn="${kind}"`), kind);
+  });
+  for (const t of Object.keys(TYPES)) assert.equal(Object.values(KINDS).filter(k => k.types.includes(t)).length, 1, t);
+  assert.equal(STEP % 3, 0); for (const v of Object.keys(VENUES)) assert.ok(PINNED.some(p => shown.find(e => e.slug === p)?.venue === v), v);
   for (const m of main.matchAll(/(?:src|href|poster|data-ev-photo)="(\/assets\/img\/events\/[^"]+)"/g)) assert.ok(existsSync(new URL('..' + m[1], import.meta.url)), m[1]);
 });
 

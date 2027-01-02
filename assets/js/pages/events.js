@@ -1,14 +1,15 @@
-/* 행사 사례 (/events/) — 호점 필터 · 사진 더 보기 · 행사 사진 창 (2027-01-02)
-   화면은 tools/events/build.mjs 가 만듭니다. 주소: ?hall=g1 은 호점 고른 상태, #e-<행사> 는 그 행사의 사진 창 */
+/* 행사 사례 (/events/) — 호점·유형 필터 · 행사 더 보기 · 행사 사진 창 (2027-01-02)
+   화면은 tools/events/build.mjs 가 만듭니다. 주소: ?hall=g1&type=party 는 호점과 유형을 고른 상태, #e-<행사> 는 그 행사의 사진 창 */
 (function () {
   'use strict';
   var all = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
-  var panels = all('[data-ev-panel]'), halls = all('[data-ev-hall-btn]'), news = document.querySelector('.ev-ncs');
-  if (!panels.length) return;
+  var list = document.querySelector('.ev-list'), halls = all('[data-ev-hall-btn]'), kinds = all('[data-ev-kind-btn]'), news = document.querySelector('.ev-ncs');
+  if (!list) return;
+  var tiles = all('.ev-tile', list), step = +list.getAttribute('data-ev-step'), more = document.querySelector('[data-ev-more]'), kind = 'all', shown = step;
   var newsBtn = document.querySelector('[data-ev-news-more]'), cards = all('.ev-nc', news), newsOpen = false, hall = 'all';
   var small = window.matchMedia('(max-width:759px)');
 
-  // ---------- 호점 필터 ----------
+  // ---------- 호점·유형 필터 ----------
   function showNews() {
     var max = newsOpen ? Infinity : small.matches ? 4 : 6, n = 0;
     cards.forEach(function (c) {
@@ -18,30 +19,47 @@
     newsBtn.hidden = n <= max;
     news.setAttribute('data-ev-ready', '');
   }
-  function setHall(k) {
-    if (!panels.some(function (p) { return p.getAttribute('data-ev-panel') === k; })) k = 'all';
-    hall = k; newsOpen = false;
-    halls.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-ev-hall-btn') === k)); });
-    panels.forEach(function (p) { p.hidden = p.getAttribute('data-ev-panel') !== k; });
-    showNews();
+  function fits(t, h, k) { return (h === 'all' || t.getAttribute('data-ev-hall') === h) && (k === 'all' || t.getAttribute('data-ev-kind') === k); }
+  function showTiles() {   // 첫 사진은 크게. 휴대폰(2칸)은 마지막 줄에 빈칸이 없게 한 건 덜 보여 줍니다
+    var max = shown - (small.matches ? 1 : 0), n = 0;
+    tiles.forEach(function (t) {
+      var mine = fits(t, hall, kind), big = mine && n === 0;
+      t.hidden = !(mine && n < max); t.classList.remove('is-more', 'is-late');
+      if (big !== t.classList.contains('big')) {
+        t.classList.toggle('big', big);
+        t.querySelector('img').sizes = big ? '(max-width:759px) 100vw, 740px' : '(max-width:759px) 50vw, 360px';
+      }
+      if (mine) n++;
+    });
+    more.hidden = n <= max;
+    more.textContent = '행사 더 보기 (' + Math.max(0, n - max) + '건)';
   }
-  halls.forEach(function (b) {
-    b.addEventListener('click', function () {
-      setHall(b.getAttribute('data-ev-hall-btn'));
-      history.replaceState(history.state, '', hall === 'all' ? location.pathname : '?hall=' + hall);
-    });
-  });
-  all('[data-ev-more]').forEach(function (b) {
-    b.addEventListener('click', function () {
-      var p = b.closest('[data-ev-panel]'), next = all('.ev-tile', p).filter(function (t) { return !t.offsetParent; })[0];
-      p.classList.add('is-open'); if (next) next.querySelector('a').focus({ preventScroll: true });
-    });
+  function press(list, attr, k) { list.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === k)); }); }
+  function has(list, attr, k) { return list.some(function (b) { return b.getAttribute(attr) === k; }); }
+  function pick(h, k) {
+    hall = has(halls, 'data-ev-hall-btn', h) ? h : 'all'; kind = has(kinds, 'data-ev-kind-btn', k) ? k : 'all';
+    function none(x) { return !tiles.some(function (t) { return fits(t, hall, x); }); }
+    if (none(kind)) kind = 'all';
+    kinds.forEach(function (b) { b.hidden = none(b.getAttribute('data-ev-kind-btn')); });   // 그 호점에 없는 유형은 감춥니다
+    press(halls, 'data-ev-hall-btn', hall); press(kinds, 'data-ev-kind-btn', kind);
+    shown = step; newsOpen = false; showTiles(); showNews();
+  }
+  function go(h, k) {
+    pick(h, k);
+    var q = [hall === 'all' ? '' : 'hall=' + hall, kind === 'all' ? '' : 'type=' + kind].filter(Boolean).join('&');
+    history.replaceState(history.state, '', q ? '?' + q : location.pathname);
+  }
+  halls.forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-ev-hall-btn'), kind); }); });
+  kinds.forEach(function (b) { b.addEventListener('click', function () { go(hall, b.getAttribute('data-ev-kind-btn')); }); });
+  more.addEventListener('click', function () {
+    var next = tiles.filter(function (t) { return t.hidden && fits(t, hall, kind); })[0];
+    shown += step; showTiles(); if (next) next.querySelector('a').focus({ preventScroll: true });
   });
   newsBtn.addEventListener('click', function () {
     var next = cards.filter(function (c) { return c.hidden && (hall === 'all' || c.getAttribute('data-ev-hall') === hall); })[0];
     newsOpen = true; showNews(); if (next) next.querySelector('h3 a').focus({ preventScroll: true });
   });
-  if (small.addEventListener) small.addEventListener('change', showNews);
+  if (small.addEventListener) small.addEventListener('change', function () { showTiles(); showNews(); });
 
   // ---------- 행사 사진 창 ----------
   var dialogs = all('.ev-dialog'), opener = null;
@@ -84,8 +102,8 @@
   });
   window.addEventListener('popstate', sync);
 
-  var q = new URLSearchParams(location.search).get('hall');
-  setHall(q || 'all');
+  var query = new URLSearchParams(location.search), q = query.get('hall');
+  pick(q, query.get('type'));
   sync();
   if (q && location.hash === '#news') document.getElementById('news').scrollIntoView();
 })();
